@@ -73,6 +73,9 @@ export type CreateAppOptions = {
   omegaCommandAdmissionEvidence?: OmegaCommandAdmissionEvidenceResolver;
   composioGatewayConfig?: ComposioGatewayConfig | null;
   composioFetch?: typeof fetch;
+  tensorCompanionUrl?: string;
+  tensorCompanionFetch?: typeof fetch;
+  tensorSigningKey?: string;
 };
 
 type AuthMode = 'local' | 'required';
@@ -253,7 +256,11 @@ export function createApp(
   };
 
   fastify.register(cors, { origin: corsOrigin });
-  registerTensorDavRoutes(fastify);
+  registerTensorDavRoutes(fastify, {
+    companionUrl: options.tensorCompanionUrl,
+    companionFetch: options.tensorCompanionFetch,
+    signingKey: options.tensorSigningKey ?? attestationSigningKey,
+  });
   fastify.register(async (scope) => {
     await scope.register(rateLimit, { global: false });
     registerOmegaRoutes(scope, omegaCommands, enforceAdminOperatorIdentity, options.omegaCommandAdmissionEvidence);

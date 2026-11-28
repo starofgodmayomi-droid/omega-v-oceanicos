@@ -12,7 +12,13 @@ type TensorReceipt = {
   sha256: string;
 };
 
-type ErrorReceipt = { success: false; status: 'UNKNOWN' | 'DIVERGENT'; error?: string; issues?: string[] };
+type ErrorReceipt = {
+  success: false;
+  status: 'UNKNOWN' | 'DIVERGENT';
+  error?: string;
+  issues?: string[];
+  httpStatus?: number;
+};
 const sizes: TensorSize[] = [4, 6, 8];
 const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
 
@@ -41,7 +47,16 @@ export function TensorDavVisualizer() {
       .then(async (response) => {
         const body = await response.json() as TensorReceipt | ErrorReceipt;
         if (!response.ok || body.success !== true) {
-          setFailure(body.success === false ? body : { success: false, status: 'UNKNOWN', error: 'INVALID_API_RESPONSE' });
+          const failureBody = body.success === false
+            ? body
+            : { success: false as const, status: 'UNKNOWN' as const, error: 'INVALID_API_RESPONSE' };
+          const code = response.status;
+          const label = code === 400 || code === 422 || code === 503 ? `${code} ` : '';
+          setFailure({
+            ...failureBody,
+            httpStatus: code,
+            error: `${label}${failureBody.error ?? failureBody.issues?.join('; ') ?? 'Tensor verification failed closed.'}`,
+          });
           return;
         }
         setReceipt(body);

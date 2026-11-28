@@ -22,6 +22,33 @@ except ImportError:
     HAS_NUMPY = False
 
 
+
+class ChecksumDivergence(Exception):
+    """Observed matrix checksum does not match 2 * n**4 * (n - 1)."""
+
+    def __init__(self, expected: int, observed: int) -> None:
+        super().__init__(f"checksum {observed} != {expected}")
+        self.expected = expected
+        self.observed = observed
+
+
+def expected_checksum(n: int) -> int:
+    return 2 * (n ** 4) * (n - 1)
+
+
+def verify_observed_checksum(matrix: List[List[int]], n: int) -> int:
+    if n not in (4, 6, 8):
+        raise ValueError(f"Unsupported tensor size {n}; allowed sizes are 4, 6, 8")
+    expected = expected_checksum(n)
+    observed = 0
+    for row in matrix:
+        for value in row:
+            observed += int(value)
+    if observed != expected:
+        raise ChecksumDivergence(expected, observed)
+    return expected
+
+
 def compute_tensor_dav(n: int) -> Dict[str, Any]:
     """Compute the 4D hypercube tensor T[i,j,k,l] = i + j + k + l projected to 2D."""
     if n not in (4, 6, 8):
@@ -55,8 +82,7 @@ def compute_tensor_dav(n: int) -> Dict[str, Any]:
     flat_values = [val for row in matrix for val in row]
     actual_checksum = sum(flat_values)
 
-    if actual_checksum != expected_checksum:
-        raise ValueError(f"Checksum mismatch: expected {expected_checksum}, observed {actual_checksum}")
+    verify_observed_checksum(matrix, n)
 
     payload = {
         "success": True,
@@ -161,6 +187,17 @@ async def app(scope: Dict[str, Any], receive: Any, send: Any) -> None:
                 await send({"type": "http.response.start", "status": 200, "headers": headers})
                 await send({"type": "http.response.body", "body": body})
                 return
+            except ChecksumDivergence as err:
+                body = json.dumps({
+                    "success": False,
+                    "status": "DIVERGENT",
+                    "error": "TENSOR_CHECKSUM_DIVERGENCE",
+                    "expected": err.expected,
+                    "observed": err.observed,
+                }).encode("utf-8")
+                await send({"type": "http.response.start", "status": 422, "headers": headers})
+                await send({"type": "http.response.body", "body": body})
+                return
             except Exception as err:
                 body = json.dumps({"success": False, "status": "UNKNOWN", "error": str(err)}).encode("utf-8")
                 await send({"type": "http.response.start", "status": 400, "headers": headers})
@@ -221,6 +258,19 @@ class CompanionHTTPHandler(BaseHTTPRequestHandler):
                     self.end_headers()
                     self.wfile.write(json.dumps(data).encode("utf-8"))
                     return
+                except ChecksumDivergence as err:
+                    self.send_response(422)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Access-Control-Allow-Origin", "*")
+                    self.end_headers()
+                    self.wfile.write(json.dumps({
+                        "success": False,
+                        "status": "DIVERGENT",
+                        "error": "TENSOR_CHECKSUM_DIVERGENCE",
+                        "expected": err.expected,
+                        "observed": err.observed,
+                    }).encode("utf-8"))
+                    return
                 except Exception as err:
                     self.send_response(400)
                     self.send_header("Content-Type", "application/json")
@@ -234,6 +284,54 @@ class CompanionHTTPHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(json.dumps({"error": "NOT_FOUND"}).encode("utf-8"))
 
+
+
+# FastAPI surface when the optional dependency is installed.
+# The stdlib server above remains the zero-dependency entrypoint.
+try:
+    from fastapi import FastAPI
+    from fastapi.responses import JSONResponse
+
+    fastapi_app = FastAPI(title="delta-vro-companion", docs_url=None, redoc_url=None)
+
+    @fastapi_app.get("/health")
+    @fastapi_app.get("/api/health")
+    def fastapi_health() -> Dict[str, Any]:
+        return {
+            "status": "ok",
+            "service": "companion-dav",
+            "port": 8088,
+            "engine": "python-numpy" if HAS_NUMPY else "python-stdlib",
+        }
+
+    @fastapi_app.get("/voice")
+    @fastapi_app.get("/api/voice")
+    def fastapi_voice() -> Dict[str, Any]:
+        return compute_voice_bridge()
+
+    @fastapi_app.get("/tensor/{n}")
+    @fastapi_app.get("/api/tensor/{n}")
+    def fastapi_tensor(n: int):
+        try:
+            return compute_tensor_dav(n)
+        except ChecksumDivergence as err:
+            return JSONResponse(status_code=422, content={
+                "success": False,
+                "status": "DIVERGENT",
+                "error": "TENSOR_CHECKSUM_DIVERGENCE",
+                "expected": err.expected,
+                "observed": err.observed,
+            })
+        except ValueError as err:
+            return JSONResponse(status_code=400, content={
+                "success": False,
+                "status": "UNKNOWN",
+                "error": str(err),
+            })
+
+    app = fastapi_app
+except ImportError:
+    fastapi_app = None
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8088"))
