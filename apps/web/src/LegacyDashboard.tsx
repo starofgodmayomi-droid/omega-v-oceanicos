@@ -13,6 +13,7 @@ import { MoodCodexPanel } from './MoodCodexPanel';
 import { DivergenceAlertsPanel } from './DivergenceAlertsPanel';
 import { ValueNavigatorPanel } from './ValueNavigatorPanel';
 import { ConnectorPanel } from './ConnectorPanel';
+import { ComposioReadPanel } from './ComposioReadPanel';
 import { WholeEcosystemDashboard } from './WholeEcosystemDashboard';
 import { InvisibleComputer } from './InvisibleComputer';
 import { WaterFlowPanel } from './WaterFlowPanel';
@@ -1029,6 +1030,7 @@ export function LegacyDashboard({ onClose }: { onClose: () => void }) {
           <DivergenceAlertsPanel />
           <ValueNavigatorPanel />
           <ConnectorPanel />
+          <ComposioReadPanel />
 
           <IntentFlow
             command={omegaCommand}

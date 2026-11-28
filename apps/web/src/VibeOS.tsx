@@ -3,6 +3,7 @@ import { submitIntent, type IntentReceipt, type Verdict } from './vibe-os-api';
 import { TensorDavVisualizer } from './components/TensorDavVisualizer';
 import { MoodCodexPanel } from './MoodCodexPanel';
 import { EntityCodexModal } from './components/EntityCodexModal';
+import { ComposioReadPanel } from './ComposioReadPanel';
 import './VibeOS.css';
 
 export type ChatMessage = {
@@ -96,6 +97,7 @@ export function VibeOS({ onOpenDashboard }: { onOpenDashboard?: () => void }) {
   const [davOpen, setDavOpen] = useState(false);
   const [moodOpen, setMoodOpen] = useState(false);
   const [codexOpen, setCodexOpen] = useState(false);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
   const [moodState, setMoodState] = useState<HealthObservation>({
     status: 'UNKNOWN',
     detail: 'No mood response observed yet.',
@@ -557,6 +559,30 @@ export function VibeOS({ onOpenDashboard }: { onOpenDashboard?: () => void }) {
 
           {codexOpen && <EntityCodexModal onClose={() => setCodexOpen(false)} />}
 
+          <section className="vibe-proof" aria-label="Read-only source inspection">
+            <div className="vibe-proof-trigger-row">
+              <div>
+                <span className="vibe-proof-kicker">SOURCES</span>
+                <p>Fixed GitHub and Notion reads · server gateway · observation only</p>
+              </div>
+              <button
+                type="button"
+                className="vibe-proof-toggle"
+                aria-expanded={sourcesOpen}
+                aria-controls="composio-read-drawer"
+                onClick={() => setSourcesOpen((open) => !open)}
+              >
+                {sourcesOpen ? 'Close source inspection' : 'Inspect sources'}
+                <span aria-hidden="true">{sourcesOpen ? ' −' : ' +'}</span>
+              </button>
+            </div>
+            {sourcesOpen && (
+              <div id="composio-read-drawer" className="vibe-proof-drawer">
+                <ComposioReadPanel />
+              </div>
+            )}
+          </section>
+
           <div className="vibe-composer-wrap">
             <div className="vibe-actions" role="group" aria-label="Quick actions">
               <button
@@ -604,6 +630,16 @@ export function VibeOS({ onOpenDashboard }: { onOpenDashboard?: () => void }) {
               </button>
               <button type="button" className="vibe-action" onClick={() => void runHealthCheck()} disabled={verifying}>
                 Verify System Health
+              </button>
+              <button
+                type="button"
+                className="vibe-action"
+                aria-expanded={sourcesOpen}
+                aria-controls="composio-read-drawer"
+                onClick={() => setSourcesOpen(true)}
+                disabled={verifying}
+              >
+                Inspect sources
               </button>
             </div>
             <label className="vibe-model-toggle">
