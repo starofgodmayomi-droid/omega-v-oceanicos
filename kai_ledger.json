@@ -781,6 +781,35 @@
       "tests_passed": true,
       "evidence_hash": "b0b54572014797eddcc0c885bfce66b6c4964d0bedf49b225937b804c0adbb83",
       "next_delta": "Ignite global water continuum: cross-platform frictionless desktop launchers (ignite-water.sh/bat), Ollama auto-discovery, live LLM health probe, and VibeOS Ocean Intelligence toggle."
+    },
+    {
+      "timestamp": "2026-11-28T15:02:29.000Z",
+      "agent_id": "grok",
+      "branch": "agent/grok/entity-upgrade",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/index.ts",
+        "apps/api/src/routes/tensor.ts",
+        "apps/api/src/tensor-dav-route.ts",
+        "apps/web/package.json",
+        "apps/web/src/ComposioReadPanel.css",
+        "apps/web/src/ComposioReadPanel.tsx",
+        "apps/web/src/LegacyDashboard.tsx",
+        "apps/web/src/VibeOS.tsx",
+        "apps/web/src/__tests__/dom/ComposioReadPanel.test.tsx",
+        "apps/web/src/components/TensorDavVisualizer.tsx",
+        "apps/web/src/composio-read.ts",
+        "companion/python/main.py",
+        "companion/python/test_tensor_dav.py",
+        "packages/verification/src/index.ts",
+        "packages/verification/src/kaiShield.ts",
+        "packages/verification/tsconfig.json",
+        "tests/integration/tensor-dav.integration.test.ts",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "bf0375fc0c86505de565d9cdaec56f915df101dfda811f63593e67b53dfd1dc6",
+      "next_delta": "Attest one local /api/chat turn against Ollama on :11434. The probe was connection refused, so that path is still UNKNOWN."
     }
   ]
 }
