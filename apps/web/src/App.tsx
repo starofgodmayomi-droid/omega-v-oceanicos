@@ -1,6 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { VibeOS } from './VibeOS';
-import { LegacyDashboard } from './LegacyDashboard';
+
+const LazyLegacyDashboard = lazy(() =>
+  import('./LegacyDashboard').then(({ LegacyDashboard }) => ({ default: LegacyDashboard }))
+);
+
+function DashboardLoading() {
+  return (
+    <div role="status" aria-live="polite" style={{ padding: '24px', textAlign: 'center' }}>
+      Loading full system dashboard…
+    </div>
+  );
+}
 
 /*
  * Two levels, one door each.
@@ -33,7 +44,11 @@ export function App() {
       <div hidden={dashboardOpen} aria-hidden={dashboardOpen}>
         <VibeOS active={!dashboardOpen} onOpenDashboard={() => setDashboardOpen(true)} />
       </div>
-      {dashboardOpen && <LegacyDashboard onClose={() => setDashboardOpen(false)} />}
+      {dashboardOpen && (
+        <Suspense fallback={<DashboardLoading />}>
+          <LazyLegacyDashboard onClose={() => setDashboardOpen(false)} />
+        </Suspense>
+      )}
     </>
   );
 }
