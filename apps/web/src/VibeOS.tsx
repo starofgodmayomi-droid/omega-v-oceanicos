@@ -1,15 +1,38 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { submitIntent, type IntentReceipt, type Verdict } from './vibe-os-api';
-import { TensorDavVisualizer } from './components/TensorDavVisualizer';
 import { ExperienceSwitcher } from './ExperienceSwitcher';
-import { MoodCodexPanel } from './MoodCodexPanel';
-import { EntityCodexModal } from './components/EntityCodexModal';
-import { StudioSettingsModal } from './components/StudioSettingsModal';
-import { HypercubeInspectionModal } from './components/HypercubeInspectionModal';
-import { WaterFlowPanel } from './WaterFlowPanel';
 import { WATER_FLOW_STAGES, type WaterFlowFrameView } from './water-flow-panel-model';
-import { DivineMirror } from './DivineMirror';
 import './VibeOS.css';
+
+const LazyTensorDavVisualizer = lazy(() =>
+  import('./components/TensorDavVisualizer').then(({ TensorDavVisualizer }) => ({ default: TensorDavVisualizer }))
+);
+const LazyMoodCodexPanel = lazy(() =>
+  import('./MoodCodexPanel').then(({ MoodCodexPanel }) => ({ default: MoodCodexPanel }))
+);
+const LazyEntityCodexModal = lazy(() =>
+  import('./components/EntityCodexModal').then(({ EntityCodexModal }) => ({ default: EntityCodexModal }))
+);
+const LazyStudioSettingsModal = lazy(() =>
+  import('./components/StudioSettingsModal').then(({ StudioSettingsModal }) => ({ default: StudioSettingsModal }))
+);
+const LazyHypercubeInspectionModal = lazy(() =>
+  import('./components/HypercubeInspectionModal').then(({ HypercubeInspectionModal }) => ({ default: HypercubeInspectionModal }))
+);
+const LazyWaterFlowPanel = lazy(() =>
+  import('./WaterFlowPanel').then(({ WaterFlowPanel }) => ({ default: WaterFlowPanel }))
+);
+const LazyDivineMirror = lazy(() =>
+  import('./DivineMirror').then(({ DivineMirror }) => ({ default: DivineMirror }))
+);
+
+function LazyFeatureFallback({ label = 'Loading feature…' }: { label?: string }) {
+  return (
+    <div role="status" aria-live="polite">
+      {label}
+    </div>
+  );
+}
 
 export type ChatMessage = {
   role: 'user' | 'ai';
@@ -3097,7 +3120,9 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
       )}
       <div className="vibe-shell">
         {mirrorMode ? (
-          <DivineMirror onExitMirror={() => setMirrorMode(false)} />
+          <Suspense fallback={<LazyFeatureFallback label="Loading Divine Mirror…" />}>
+            <LazyDivineMirror onExitMirror={() => setMirrorMode(false)} />
+          </Suspense>
         ) : (
         <>
         <header className="vibe-topbar">
@@ -3364,7 +3389,9 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
             </div>
             {davOpen && (
               <div id="lucid-dav-drawer" className="vibe-proof-drawer">
-                <TensorDavVisualizer />
+                <Suspense fallback={<LazyFeatureFallback label="Loading DAV proof…" />}>
+                  <LazyTensorDavVisualizer />
+                </Suspense>
               </div>
             )}
           </section>
@@ -3388,7 +3415,9 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
             </div>
             {moodOpen && (
               <div id="lucid-mood-drawer" className="vibe-proof-drawer">
-                <MoodCodexPanel />
+                <Suspense fallback={<LazyFeatureFallback label="Loading Mood Codex…" />}>
+                  <LazyMoodCodexPanel />
+                </Suspense>
               </div>
             )}
           </section>
@@ -3417,14 +3446,28 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
             </div>
             {waterOpen && (
               <div id="lucid-water-drawer" className="vibe-proof-drawer">
-                <WaterFlowPanel frames={waterFrames} />
+                <Suspense fallback={<LazyFeatureFallback label="Loading Water Flow…" />}>
+                  <LazyWaterFlowPanel frames={waterFrames} />
+                </Suspense>
               </div>
             )}
           </section>
 
-          {codexOpen && <EntityCodexModal onClose={() => setCodexOpen(false)} />}
-          {studioOpen && <StudioSettingsModal onClose={() => setStudioOpen(false)} />}
-          {hypercubeModalOpen && <HypercubeInspectionModal onClose={() => setHypercubeModalOpen(false)} />}
+          {codexOpen && (
+            <Suspense fallback={<LazyFeatureFallback label="Loading Living Codex…" />}>
+              <LazyEntityCodexModal onClose={() => setCodexOpen(false)} />
+            </Suspense>
+          )}
+          {studioOpen && (
+            <Suspense fallback={<LazyFeatureFallback label="Loading Studio…" />}>
+              <LazyStudioSettingsModal onClose={() => setStudioOpen(false)} />
+            </Suspense>
+          )}
+          {hypercubeModalOpen && (
+            <Suspense fallback={<LazyFeatureFallback label="Loading Hypercube…" />}>
+              <LazyHypercubeInspectionModal onClose={() => setHypercubeModalOpen(false)} />
+            </Suspense>
+          )}
 
           <div className="vibe-composer-wrap">
             <div className="vibe-actions" role="group" aria-label="Quick actions">

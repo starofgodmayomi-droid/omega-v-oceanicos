@@ -393,7 +393,7 @@ describe('Vibe OS surface', () => {
 
     await user.click(waterBtn);
     expect(await screen.findByRole('region', { name: /Interactive water flow magic drawer/i })).toBeInTheDocument();
-    expect(screen.getByText(/KAI WATER-FLOW · FINITE TRACE/i)).toBeInTheDocument();
+    expect(await screen.findByText(/KAI WATER-FLOW · FINITE TRACE/i)).toBeInTheDocument();
     expect(screen.getAllByText(/REALITY/i).length).toBeGreaterThan(0);
     expect(screen.getByText('RETURN')).toBeInTheDocument();
     expect(screen.getAllByText(/UNKNOWN/i).length).toBeGreaterThan(0);
@@ -2120,4 +2120,3 @@ describe('Vibe OS surface', () => {
     expect(await screen.findByRole('button', { name: /Enter Divine Mirror Mode/i })).toBeInTheDocument();
   });
 });
-
