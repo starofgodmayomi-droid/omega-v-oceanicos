@@ -8,6 +8,7 @@ import { StudioSettingsModal } from './components/StudioSettingsModal';
 import { HypercubeInspectionModal } from './components/HypercubeInspectionModal';
 import { WaterFlowPanel } from './WaterFlowPanel';
 import { WATER_FLOW_STAGES, type WaterFlowFrameView } from './water-flow-panel-model';
+import { DivineMirror } from './DivineMirror';
 import './VibeOS.css';
 
 export type ChatMessage = {
@@ -207,6 +208,7 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
   };
   const logRef = useRef<HTMLDivElement | null>(null);
   const [waveActive, setWaveActive] = useState<boolean>(false);
+  const [mirrorMode, setMirrorMode] = useState<boolean>(false);
 
   const triggerWavePulse = (freq = 432) => {
     playHarmonicTone(freq, 0.6);
@@ -326,6 +328,11 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
     const lower = intent.toLowerCase();
 
     // Autonomous Full-Stack Tool Agent Recognition
+    if (lower.includes('divine mirror') || lower.includes('mirror ui') || lower.includes('enter void')) {
+      setMirrorMode(true);
+      setVerifying(false);
+      return;
+    }
     if (lower.includes('circuit breaker') || lower.includes('breaker status')) {
       await runRealityCircuitBreakerCheck();
       return;
@@ -3057,6 +3064,10 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
         </svg>
       )}
       <div className="vibe-shell">
+        {mirrorMode ? (
+          <DivineMirror onExitMirror={() => setMirrorMode(false)} />
+        ) : (
+        <>
         <header className="vibe-topbar">
           <div className="vibe-brand">
             <img
@@ -3072,6 +3083,14 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
             </span>
           </div>
           <div className="vibe-header-actions">
+            <button
+              type="button"
+              className="vibe-header-button"
+              onClick={() => setMirrorMode(true)}
+              aria-label="Enter Divine Mirror Mode"
+            >
+              🌊 Divine Mirror
+            </button>
             <button
               type="button"
               className="vibe-header-button"
@@ -3616,6 +3635,8 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
             <p className="vibe-footnote">ATTEST, DON&apos;T ASSERT · UNKNOWN IS PRESERVED · NO EXECUTION CLAIM WITHOUT A RECEIPT</p>
           </div>
         </main>
+        </>
+        )}
       </div>
     </div>
   );

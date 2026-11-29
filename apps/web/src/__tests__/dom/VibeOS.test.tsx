@@ -2061,5 +2061,36 @@ describe('Vibe OS surface', () => {
     expect(await screen.findByText(/Continuum Activation \[VERIFIED\]: L1\(Δ\):HUMAN_GOVERNED/i)).toBeInTheDocument();
     expect(screen.getByText(/DAV N=4\/6\/8: 1536\/12960\/57344/i)).toBeInTheDocument();
   });
+
+  it('enters Divine Mirror Mode, reflects verified intent, discloses hidden organs, and exits', async () => {
+    installFetch({
+      '/api/chat': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          output: 'The water reflects verified truth.',
+          hash: '75aeb0183305a35c2fbc63ee1339c5c26ae8dfd94e9f57609cbafe7025576ac0',
+        }),
+    });
+    const user = userEvent.setup();
+    render(<VibeOS />);
+
+    await user.click(screen.getByRole('button', { name: /Enter Divine Mirror Mode/i }));
+    const mirrorInput = await screen.findByPlaceholderText('What shall we reflect?');
+    expect(mirrorInput).toBeInTheDocument();
+
+    await user.type(mirrorInput, 'Show me the mirror');
+    await user.click(screen.getByRole('button', { name: /^Reflect$/i }));
+
+    expect(await screen.findByText('The water reflects verified truth.')).toBeInTheDocument();
+    expect(screen.getByText('🔒 Verified')).toBeInTheDocument();
+    expect(screen.getByText('75aeb0183305a35c…')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Toggle hidden organs/i }));
+    expect(screen.getByRole('menuitem', { name: /DAV Tensors/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('menuitem', { name: /Exit Mirror/i }));
+
+    expect(await screen.findByRole('button', { name: /Enter Divine Mirror Mode/i })).toBeInTheDocument();
+  });
 });
 
