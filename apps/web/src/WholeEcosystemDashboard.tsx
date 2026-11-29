@@ -4,6 +4,7 @@ import { boundedStatus, statusCounts, STATUS_ORDER, summarizeLucidField, type Re
 import { AgentSafetyBoundaryPanel } from './AgentSafetyBoundaryPanel';
 import { WorkerCoordinationPanel } from './WorkerCoordinationPanel';
 import { SingleBodyPanel } from './SingleBodyPanel';
+import { ContinuumActivationPanel } from './ContinuumActivationPanel';
 
 export type NotionSchemaSyncSummary = {
   status: string;
@@ -231,6 +232,8 @@ export function WholeEcosystemDashboard(props: Props) {
       />
 
       <WorkerCoordinationPanel />
+
+      <ContinuumActivationPanel />
 
       <div className="whole-value-current">
         <div><span className="whole-ecosystem-label">VALUE CURRENT</span><strong>Need → Problem → Solution → Delivery → Observed outcome → Earned value</strong></div>
