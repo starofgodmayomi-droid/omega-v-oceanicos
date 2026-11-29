@@ -1064,7 +1064,7 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
         const valueStatus = payload.valueAssessment?.status ?? 'SUPPORTED';
         result = {
           role: 'ai',
-          content: `Ecosystem Composite Status observed: Stage ${stage} (${payload.contract?.name ?? 'omega-v-oceanicos'} v${payload.contract?.version ?? '1.0.0'}). Layers (${layers.length}): ${supportedCount} SUPPORTED · ${unverifiedCount} UNVERIFIED · ${unknownCount} UNKNOWN. Governance: ${govStatus} (Human Gate: ${humanReq}). Value Assessment: ${valueStatus}. Growth Law: "${growthLaw}".`,
+          content: `Ω∞v OCEANICOS — global-frontier AI architecture observed: Stage ${stage} (${payload.contract?.name ?? 'omega-v-oceanicos'} v${payload.contract?.version ?? '1.0.0'}). Layers (${layers.length}): ${supportedCount} SUPPORTED · ${unverifiedCount} UNVERIFIED · ${unknownCount} UNKNOWN. Governance: ${govStatus} (Human Gate: ${humanReq}). Value Assessment: ${valueStatus}. Growth Law: "${growthLaw}". Mood: ambitious, auditable, and still bounded by evidence—not a claim of universal access, consciousness, or superiority beyond humanity.`,
           verified: false,
           status: 'OBSERVED',
           detail: 'GET /v1/ecosystem/status · whole ecosystem composite status; local runtime observation only.',
