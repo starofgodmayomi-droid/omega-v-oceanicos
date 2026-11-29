@@ -903,6 +903,22 @@ export function installFetch(overrides: RouteOverrides = {}): jest.Mock {
         },
         timestamp: '2026-11-23T00:00:00.000Z',
       }),
+    '/api/v1/continuum/activation': () =>
+      json({
+        success: true,
+        status: 'VERIFIED',
+        layers: [
+          { layer: 1, symbol: 'Ω', status: 'VERIFIED' },
+          { layer: 2, symbol: 'Θ', status: 'VERIFIED' },
+          { layer: 3, symbol: 'Ψ', status: 'VERIFIED' },
+          { layer: 4, symbol: 'Σ', status: 'VERIFIED' },
+          { layer: 5, symbol: 'Δ', status: 'VERIFIED' },
+        ],
+        ledger: { count: 126 },
+        davInvariants: { n4: 1536, n6: 12960, n8: 57344 },
+        activationDigest: 'abc123def456abc1',
+        timestamp: '2026-11-29T00:00:00.000Z',
+      }),
   };
 
   const routes = { ...defaults, ...overrides };

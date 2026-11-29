@@ -833,6 +833,22 @@ describe('Vibe OS surface', () => {
     expect(screen.getByLabelText('Edge & FinOps status')).toHaveTextContent('SUPPORTED');
   });
 
+  it('updates Ledger Receipts StatusPill with live count from continuum activation probe', async () => {
+    installFetch();
+    render(<VibeOS />);
+
+    // The health probe fires immediately on mount and fetches /api/v1/continuum/activation
+    // which returns ledger.count = 126 from the harness default.
+    // Wait for the pill detail to reflect the live count (not the stale placeholder '…').
+    expect(await screen.findByLabelText('Ledger Receipts status')).toHaveTextContent('VERIFIED');
+    const pill = screen.getByLabelText('Ledger Receipts status');
+    // The containing element or its parent must display the live count
+    expect(pill.closest('[data-testid="status-pill-ledger-receipts"]') ?? pill.parentElement)
+      .toBeInTheDocument();
+    // Detail text with live count becomes available via aria-description or closest text node
+    expect(await screen.findByText(/126 receipts/i)).toBeInTheDocument();
+  });
+
   it('probes Whole Ecosystem Release Attestation and verifies full-stack platform convergence', async () => {
     installFetch();
     const user = userEvent.setup();
