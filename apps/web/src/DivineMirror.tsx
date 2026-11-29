@@ -1,0 +1,232 @@
+import { useState, type FormEvent } from 'react';
+import { submitIntent } from './vibe-os-api';
+import './DivineMirror.css';
+
+type ReflectionResult = {
+  text: string;
+  verified: boolean;
+  status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN' | 'NOT_EXECUTED';
+  hash?: string | null;
+};
+
+type Props = {
+  onExitMirror: () => void;
+};
+
+const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
+
+/**
+ * The Divine Mirror UI (VibeOS Progressive Disclosure Surface).
+ * Begins as a silent ocean void with a single breathing input ("What shall we reflect?"),
+ * emits Omi waves while verifying through KAI Shield, and reveals hidden organs only on demand.
+ */
+export function DivineMirror({ onExitMirror }: Props) {
+  const [intent, setIntent] = useState('');
+  const [reflecting, setReflecting] = useState(false);
+  const [typingPulse, setTypingPulse] = useState(false);
+  const [reflection, setReflection] = useState<ReflectionResult | null>(null);
+  const [organsOpen, setOrgansOpen] = useState(false);
+  const [showTensorOrbs, setShowTensorOrbs] = useState(false);
+
+  const handleInputChange = (value: string) => {
+    setIntent(value);
+    setTypingPulse(true);
+    window.setTimeout(() => setTypingPulse(false), 450);
+  };
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    const trimmed = intent.trim();
+    if (!trimmed || reflecting) return;
+
+    setReflecting(true);
+    try {
+      const receipt = await submitIntent(trimmed);
+      if (receipt.verified) {
+        setReflection({
+          text: receipt.output ?? '',
+          verified: true,
+          status: 'VERIFIED',
+          hash: receipt.hash,
+        });
+      } else if (receipt.status === 'DIVERGENT') {
+        setReflection({
+          text: receipt.reason ?? 'KAI Shield halted this intent.',
+          verified: false,
+          status: 'DIVERGENT',
+          hash: receipt.hash,
+        });
+      } else {
+        setReflection({
+          text: receipt.reason ?? 'Reflection unverified.',
+          verified: false,
+          status: receipt.status === 'NOT_EXECUTED' ? 'NOT_EXECUTED' : 'UNKNOWN',
+          hash: receipt.hash,
+        });
+      }
+    } catch (error) {
+      setReflection({
+        text: error instanceof Error ? error.message : 'Reflection unavailable.',
+        verified: false,
+        status: 'UNKNOWN',
+      });
+    } finally {
+      setReflecting(false);
+    }
+  };
+
+  const queryOrgan = async (organ: 'continuum' | 'mood') => {
+    setOrgansOpen(false);
+    setReflecting(true);
+    try {
+      const path = organ === 'continuum' ? '/v1/continuum/activation' : '/v1/mood';
+      const response = await fetch(`${API_BASE_URL}${path}`, {
+        headers: { accept: 'application/json' },
+      });
+      const payload = await response.json();
+      if (organ === 'continuum' && response.ok && payload?.status) {
+        setReflection({
+          text: `5-Layer Continuum: ${payload.status} · Ledger ${payload.ledger?.count ?? 0} receipts · DAV ${payload.davInvariants?.n4 ?? '—'}/${payload.davInvariants?.n6 ?? '—'}/${payload.davInvariants?.n8 ?? '—'}`,
+          verified: payload.status === 'VERIFIED',
+          status: payload.status === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN',
+          hash: payload.activationDigest ?? null,
+        });
+      } else if (organ === 'mood' && response.ok && payload?.success) {
+        setReflection({
+          text: `Mood Codex: ${payload.status ?? 'OBSERVED'} · ${payload.evaluation?.description ?? 'Harmonic state observed.'}`,
+          verified: false,
+          status: 'UNKNOWN',
+        });
+      } else {
+        setReflection({
+          text: `${organ} observation unavailable (HTTP ${response.status}).`,
+          verified: false,
+          status: 'UNKNOWN',
+        });
+      }
+    } catch {
+      setReflection({
+        text: `${organ} observation unavailable.`,
+        verified: false,
+        status: 'UNKNOWN',
+      });
+    } finally {
+      setReflecting(false);
+    }
+  };
+
+  return (
+    <section
+      className={`divine-mirror-void${reflection?.verified ? ' crystallized' : ''}`}
+      aria-label="Divine Mirror Void"
+    >
+      <div className="mirror-ocean-layer" aria-hidden="true" />
+      <div
+        className={`mirror-omi-wave${reflecting ? ' active' : typingPulse ? ' typing' : ''}`}
+        aria-hidden="true"
+      />
+
+      <div className="mirror-center-stage">
+        <form className="mirror-input-shell" onSubmit={(e) => void handleSubmit(e)}>
+          <input
+            type="text"
+            className="mirror-input"
+            aria-label="Divine Mirror prompt"
+            placeholder="What shall we reflect?"
+            value={intent}
+            onChange={(e) => handleInputChange(e.target.value)}
+            disabled={reflecting}
+          />
+          <button
+            type="submit"
+            className="mirror-reflect-btn"
+            disabled={reflecting || !intent.trim()}
+          >
+            {reflecting ? 'Flowing…' : 'Reflect'}
+          </button>
+        </form>
+
+        {showTensorOrbs && (
+          <div className="mirror-dav-biolum" aria-label="Bioluminescent DAV Tensor nodes">
+            {[0, 1, 2, 3].map((idx) => (
+              <span
+                key={idx}
+                className="mirror-dav-orb"
+                style={{ animationDelay: `${idx * 0.45}s` }}
+              />
+            ))}
+          </div>
+        )}
+
+        {reflection && (
+          <article className="mirror-reflection-card" aria-live="polite">
+            <p className="mirror-reflection-text">{reflection.text}</p>
+            <div className="mirror-reflection-meta">
+              {reflection.verified ? (
+                <span className="mirror-verified-watermark">🔒 Verified</span>
+              ) : reflection.status === 'DIVERGENT' ? (
+                <span className="mirror-divergent-mark">DIVERGENT · KAI Shield Halt</span>
+              ) : (
+                <span className="mirror-unverified-mark">{reflection.status}</span>
+              )}
+              {reflection.hash && (
+                <span className="mirror-hash-caption">{reflection.hash.slice(0, 16)}…</span>
+              )}
+            </div>
+          </article>
+        )}
+      </div>
+
+      <div className="mirror-plus-dock">
+        {organsOpen && (
+          <div className="mirror-organs-tray" role="menu" aria-label="Hidden organs">
+            <button
+              type="button"
+              role="menuitem"
+              className="mirror-organ-btn"
+              onClick={() => void queryOrgan('continuum')}
+            >
+              Ledger &amp; Continuum
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="mirror-organ-btn"
+              onClick={() => {
+                setShowTensorOrbs((prev) => !prev);
+                setOrgansOpen(false);
+              }}
+            >
+              {showTensorOrbs ? 'Hide DAV Bioluminescence' : 'DAV Tensors'}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="mirror-organ-btn"
+              onClick={() => void queryOrgan('mood')}
+            >
+              Mood Codex
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="mirror-organ-btn"
+              onClick={onExitMirror}
+            >
+              Exit Mirror
+            </button>
+          </div>
+        )}
+        <button
+          type="button"
+          className="mirror-plus-btn"
+          aria-label="Toggle hidden organs"
+          aria-expanded={organsOpen}
+          onClick={() => setOrgansOpen((prev) => !prev)}
+        >
+          +
+        </button>
+      </div>
+    </section>
+  );
+}
