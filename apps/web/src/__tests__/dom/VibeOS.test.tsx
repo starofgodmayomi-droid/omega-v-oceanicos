@@ -2060,6 +2060,8 @@ describe('Vibe OS surface', () => {
     await user.click(screen.getByRole('button', { name: /⚡ Continuum Activation/i }));
     expect(await screen.findByText(/Continuum Activation \[VERIFIED\]: L1\(Δ\):HUMAN_GOVERNED/i)).toBeInTheDocument();
     expect(screen.getByText(/DAV N=4\/6\/8: 1536\/12960\/57344/i)).toBeInTheDocument();
+    expect(screen.getByText('5-Layer Continuum')).toBeInTheDocument();
+    expect(screen.getByText(/5-Layer SAOS · Ledger 121 · Digest abcdef01/i)).toBeInTheDocument();
   });
 
   it('enters Divine Mirror Mode, reflects verified intent, discloses hidden organs, and exits', async () => {

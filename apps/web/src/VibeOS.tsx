@@ -185,6 +185,10 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
     status: 'UNKNOWN',
     detail: 'Notion schema sync unprobed.',
   });
+  const [continuumState, setContinuumState] = useState<HealthObservation>({
+    status: 'UNKNOWN',
+    detail: '5-layer continuum activation unprobed.',
+  });
   const [useExternalModel, setUseExternalModel] = useState<boolean>(() => {
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
@@ -300,6 +304,26 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
         }
       } catch {
         // DAV probe gracefully fails closed to UNKNOWN
+      }
+      try {
+        const contRes = await fetch(apiUrl('/v1/continuum/activation'), {
+          headers: { accept: 'application/json' },
+          signal: current.signal,
+        });
+        const contData = await contRes.json();
+        if (active && !current.signal.aborted && contRes.ok && contData?.status) {
+          setContinuumState({
+            status:
+              contData.status === 'VERIFIED'
+                ? 'VERIFIED'
+                : contData.status === 'DIVERGENT'
+                  ? 'DIVERGENT'
+                  : 'UNKNOWN',
+            detail: `5-Layer SAOS · Ledger ${contData.ledger?.count ?? '—'} · Digest ${contData.activationDigest?.slice(0, 8) ?? '—'}`,
+          });
+        }
+      } catch {
+        // Continuum probe gracefully fails closed to UNKNOWN
       }
     };
     void probe();
@@ -2241,6 +2265,10 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
           .join(' · ');
         const isVerified = payload.status === 'VERIFIED';
         if (isVerified) triggerWavePulse(432);
+        setContinuumState({
+          status: isVerified ? 'VERIFIED' : payload.status === 'DIVERGENT' ? 'DIVERGENT' : 'UNKNOWN',
+          detail: `5-Layer SAOS · Ledger ${payload.ledger?.count ?? '—'} · Digest ${payload.activationDigest?.slice(0, 8) ?? '—'}`,
+        });
         result = {
           role: 'ai',
           content: `Continuum Activation [${payload.status}]: ${layerSummary}. Ledger: ${payload.ledger?.count ?? 0} receipts. DAV N=4/6/8: ${payload.davInvariants?.n4}/${payload.davInvariants?.n6}/${payload.davInvariants?.n8}. Digest: ${(payload.activationDigest || '').slice(0, 16)}…`,
@@ -3177,6 +3205,11 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
               label="Notion Schema Sync"
               status={notionSyncSummary.status}
               detail={notionSyncSummary.detail}
+            />
+            <StatusPill
+              label="5-Layer Continuum"
+              status={continuumState.status}
+              detail={continuumState.detail}
             />
             <StatusPill
               label="Frontend Surface · 3000"
