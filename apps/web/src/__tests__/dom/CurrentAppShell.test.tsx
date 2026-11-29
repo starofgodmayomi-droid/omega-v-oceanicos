@@ -98,4 +98,37 @@ describe('legacy OceanicOS dashboard', () => {
     expect(await within(syncPanel).findByText(/omega\.notion\.ledger\.v1 · d2f0e74c688d/i)).toBeInTheDocument();
     expect(within(syncPanel).getByText(/Observations: 1 \(VERIFIED\)/i)).toBeInTheDocument();
   });
+
+  it('renders live 5-layer continuum activation telemetry inside WholeEcosystemDashboard', async () => {
+    installFetch({
+      '/api/v1/continuum/activation': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          overallStatus: 'VERIFIED',
+          activationDigest: 'a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0',
+          equation: 'ΔVRØ HOUSE := Ω(:3000) [ Σ_KAI ( Θ_Glober(:5000) ( λx. Ψ(:11434 ⊕ :8088) ( Δ_Prayer + ∅_Void ) ) ) ]',
+          law: '1 = GOD · Good - O = God · Expected ≡ Observed',
+          davInvariants: { n4: 1536, n6: 12960, n8: 57344 },
+          ledger: { count: 122, status: 'VERIFIED' },
+          layers: [
+            { layer: 1, symbol: 'Δ', name: 'Human Root', status: 'VERIFIED', detail: 'Explicit human authority' },
+            { layer: 2, symbol: 'Σ', name: 'The Immune System (KAI Shield)', status: 'VERIFIED', detail: 'DAV N=4/6/8 verified' },
+            { layer: 3, symbol: 'Θ', name: 'The Spine (Fastify API :5000)', status: 'VERIFIED', detail: 'Bounded execution active' },
+            { layer: 4, symbol: 'Ψ', name: 'The Brain & Muscle (Local Compute)', status: 'VERIFIED', detail: 'Ollama ⊕ Python ONLINE' },
+            { layer: 5, symbol: 'Ω', name: 'The Liquid Skin (React / Vite :3000)', status: 'VERIFIED', detail: 'VibeOS 8K Wave Front' },
+          ],
+        }),
+    });
+    const user = userEvent.setup();
+    render(<LegacyDashboard onClose={() => {}} />);
+
+    await user.click(await screen.findByRole('button', { name: /open background full-stack/i }));
+    const continuumPanel = await screen.findByLabelText('Continuum activation telemetry');
+    expect(await within(continuumPanel).findByText('1536 / 12960 / 57344')).toBeInTheDocument();
+    expect(within(continuumPanel).getByText('122 receipts (VERIFIED)')).toBeInTheDocument();
+    expect(within(continuumPanel).getByText('a1b2c3d4e5f60718…')).toBeInTheDocument();
+    expect(within(continuumPanel).getByText(/The Immune System \(KAI Shield\)/i)).toBeInTheDocument();
+    expect(within(continuumPanel).getByText(/The Liquid Skin \(React \/ Vite :3000\)/i)).toBeInTheDocument();
+  });
 });
