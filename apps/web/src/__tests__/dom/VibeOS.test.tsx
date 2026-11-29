@@ -826,6 +826,7 @@ describe('Vibe OS surface', () => {
     expect(screen.getByText(/🏛️ 10\/10 Layers Converged · VERIFY\(ΔREALITY\)/i)).toBeInTheDocument();
     expect(screen.getByLabelText('Frontend Surface · 3000 status')).toHaveTextContent('SUPPORTED');
     expect(screen.getByLabelText('Sandbox Runner status')).toHaveTextContent('SUPPORTED');
+    expect(screen.getByLabelText('5-Layer Continuum status')).toBeInTheDocument();
     expect(screen.getByLabelText('Ledger Receipts status')).toHaveTextContent('VERIFIED');
     expect(screen.getByLabelText('MCP Connectors status')).toHaveTextContent('SUPPORTED');
     expect(screen.getByLabelText('Real-Time Stream status')).toHaveTextContent('VERIFIED');
@@ -847,6 +848,14 @@ describe('Vibe OS surface', () => {
       .toBeInTheDocument();
     // Detail text with live count becomes available via aria-description or closest text node
     expect(await screen.findByText(/126 receipts/i)).toBeInTheDocument();
+  });
+
+  it('updates 5-Layer Continuum StatusPill from continuum activation probe', async () => {
+    installFetch();
+    render(<VibeOS />);
+
+    expect(await screen.findByText(/L1\(Ω\):VERIFIED/i)).toBeInTheDocument();
+    expect(screen.getByLabelText('5-Layer Continuum status')).toHaveTextContent('VERIFIED');
   });
 
   it('probes Whole Ecosystem Release Attestation and verifies full-stack platform convergence', async () => {

@@ -210,6 +210,10 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
   const [waveActive, setWaveActive] = useState<boolean>(false);
   const [mirrorMode, setMirrorMode] = useState<boolean>(false);
   const [ledgerCount, setLedgerCount] = useState<number>(0);
+  const [continuumState, setContinuumState] = useState<HealthObservation>({
+    status: 'UNKNOWN',
+    detail: '5-Layer continuum unprobed.',
+  });
 
   const triggerWavePulse = (freq = 432) => {
     playHarmonicTone(freq, 0.6);
@@ -308,8 +312,19 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
           signal: current.signal,
         });
         const continuumData = await continuumRes.json();
-        if (mounted && !current.signal.aborted && continuumRes.ok && typeof continuumData?.ledger?.count === 'number') {
-          setLedgerCount(continuumData.ledger.count);
+        if (mounted && !current.signal.aborted && continuumRes.ok) {
+          if (typeof continuumData?.ledger?.count === 'number') {
+            setLedgerCount(continuumData.ledger.count);
+          }
+          if (continuumData?.status && Array.isArray(continuumData?.layers)) {
+            const layerSummary = continuumData.layers
+              .map((l: { symbol?: string; layer?: number; status?: string }) => `L${l.layer}(${l.symbol}):${l.status}`)
+              .join(' · ');
+            setContinuumState({
+              status: continuumData.status === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN',
+              detail: `${continuumData.status} · ${layerSummary}`,
+            });
+          }
         }
       } catch {
         // Continuum probe gracefully fails closed; ledgerCount retains last known value
@@ -2254,6 +2269,10 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
           .join(' · ');
         const isVerified = payload.status === 'VERIFIED';
         if (isVerified) triggerWavePulse(432);
+        setContinuumState({
+          status: isVerified ? 'VERIFIED' : 'UNKNOWN',
+          detail: `${payload.status} · ${layerSummary}`,
+        });
         result = {
           role: 'ai',
           content: `Continuum Activation [${payload.status}]: ${layerSummary}. Ledger: ${payload.ledger?.count ?? 0} receipts. DAV N=4/6/8: ${payload.davInvariants?.n4}/${payload.davInvariants?.n6}/${payload.davInvariants?.n8}. Digest: ${(payload.activationDigest || '').slice(0, 16)}…`,
@@ -3200,6 +3219,11 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
               label="Sandbox Runner"
               status="SUPPORTED"
               detail="Layer 4: Bounded local sandbox execution boundary."
+            />
+            <StatusPill
+              label="5-Layer Continuum"
+              status={continuumState.status}
+              detail={continuumState.detail}
             />
             <StatusPill
               label="Ledger Receipts"
