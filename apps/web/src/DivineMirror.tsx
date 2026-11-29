@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { submitIntent } from './vibe-os-api';
 import './DivineMirror.css';
 
@@ -27,6 +27,19 @@ export function DivineMirror({ onExitMirror }: Props) {
   const [reflection, setReflection] = useState<ReflectionResult | null>(null);
   const [organsOpen, setOrgansOpen] = useState(false);
   const [showTensorOrbs, setShowTensorOrbs] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (organsOpen) {
+        setOrgansOpen(false);
+        return;
+      }
+      onExitMirror();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [organsOpen, onExitMirror]);
 
   const handleInputChange = (value: string) => {
     setIntent(value);
