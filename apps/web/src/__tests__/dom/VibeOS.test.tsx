@@ -2088,7 +2088,9 @@ describe('Vibe OS surface', () => {
 
     await user.click(screen.getByRole('button', { name: /Toggle hidden organs/i }));
     expect(screen.getByRole('menuitem', { name: /DAV Tensors/i })).toBeInTheDocument();
-    await user.click(screen.getByRole('menuitem', { name: /Exit Mirror/i }));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menuitem', { name: /DAV Tensors/i })).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
 
     expect(await screen.findByRole('button', { name: /Enter Divine Mirror Mode/i })).toBeInTheDocument();
   });
