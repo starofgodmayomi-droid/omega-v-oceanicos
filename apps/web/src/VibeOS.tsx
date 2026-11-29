@@ -209,6 +209,7 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
   const logRef = useRef<HTMLDivElement | null>(null);
   const [waveActive, setWaveActive] = useState<boolean>(false);
   const [mirrorMode, setMirrorMode] = useState<boolean>(false);
+  const [ledgerCount, setLedgerCount] = useState<number>(0);
 
   const triggerWavePulse = (freq = 432) => {
     playHarmonicTone(freq, 0.6);
@@ -300,6 +301,18 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
         }
       } catch {
         // DAV probe gracefully fails closed to UNKNOWN
+      }
+      try {
+        const continuumRes = await fetch(apiUrl('/v1/continuum/activation'), {
+          headers: { accept: 'application/json' },
+          signal: current.signal,
+        });
+        const continuumData = await continuumRes.json();
+        if (mounted && !current.signal.aborted && continuumRes.ok && typeof continuumData?.ledger?.count === 'number') {
+          setLedgerCount(continuumData.ledger.count);
+        }
+      } catch {
+        // Continuum probe gracefully fails closed; ledgerCount retains last known value
       }
     };
     void probe();
@@ -3191,7 +3204,7 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
             <StatusPill
               label="Ledger Receipts"
               status="VERIFIED"
-              detail="Layer 5: Immutable append-only kai_ledger.json (95 receipts)."
+              detail={`Layer 5: Immutable append-only kai_ledger.json (${ledgerCount > 0 ? ledgerCount : '…'} receipts).`}
             />
             <StatusPill
               label="MCP Connectors"
