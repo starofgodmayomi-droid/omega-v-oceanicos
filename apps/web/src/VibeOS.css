@@ -724,3 +724,31 @@
     font-size: 9px !important;
   }
 }
+
+/* WebGL water blanket: capability is observed in the canvas data attribute; CSS remains the fallback. */
+.globe-water-blanket {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.92;
+  display: block;
+  transition: opacity 0.35s ease;
+}
+
+.globe-css-fallback {
+  position: absolute;
+  inset: 0;
+  opacity: 1;
+  transition: opacity 0.35s ease;
+}
+
+.globe-water-blanket[data-renderer-status='OBSERVED'] + .globe-css-fallback {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .globe-water-blanket {
+    transition: none;
+  }
+}
