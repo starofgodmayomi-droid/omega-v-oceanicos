@@ -126,6 +126,13 @@ export function WebGLWaterBlanket({ className }: WebGLWaterBlanketProps) {
     const reducedMotion = prefersReducedMotion();
     let animationFrame = 0;
     let disposed = false;
+    const handleContextLost = (event: Event) => {
+      event.preventDefault();
+      disposed = true;
+      window.cancelAnimationFrame(animationFrame);
+      setStatus('UNKNOWN');
+    };
+    canvas.addEventListener('webglcontextlost', handleContextLost);
     const resize = () => {
       const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
       const width = Math.max(1, Math.floor(canvas.clientWidth * pixelRatio));
@@ -160,6 +167,7 @@ export function WebGLWaterBlanket({ className }: WebGLWaterBlanketProps) {
     return () => {
       disposed = true;
       window.cancelAnimationFrame(animationFrame);
+      canvas.removeEventListener('webglcontextlost', handleContextLost);
       gl.disableVertexAttribArray(position);
       gl.deleteBuffer(buffer);
       gl.deleteProgram(program);

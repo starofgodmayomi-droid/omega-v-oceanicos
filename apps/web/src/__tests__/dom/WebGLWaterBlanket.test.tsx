@@ -120,4 +120,21 @@ describe('WebGL water blanket', () => {
     expect(gl.deleteBuffer).toHaveBeenCalledTimes(1);
     expect(gl.deleteProgram).toHaveBeenCalledTimes(1);
   });
+
+  it('fails closed to UNKNOWN when the browser loses the WebGL context', async () => {
+    const gl = fakeWebGLContext();
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+      configurable: true,
+      value: jest.fn(() => gl),
+    });
+    const view = render(<WebGLWaterBlanket />);
+    const canvas = await screen.findByTestId('webgl-water-blanket');
+    const contextLost = new Event('webglcontextlost', { cancelable: true });
+
+    act(() => canvas.dispatchEvent(contextLost));
+
+    expect(contextLost.defaultPrevented).toBe(true);
+    expect(canvas).toHaveAttribute('data-renderer-status', 'UNKNOWN');
+    view.unmount();
+  });
 });
