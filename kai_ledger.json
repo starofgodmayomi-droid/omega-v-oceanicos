@@ -548,6 +548,19 @@
       "evidence_hash": "ae15e9e693fa6e3c560235a101005b0e90aa7d9d0d5f7dca443db4134027476d",
       "next_delta": "Human-review the direct-repo DAV observer surface and PR #710; do not merge to main or deploy without separate approval.",
       "timestamp": "2026-11-25T10:25:39.000Z"
+    },
+    {
+      "agent_id": "manus",
+      "branch": "agent/manus/unified-entity-dav",
+      "status": "VERIFIED",
+      "files_touched": [
+        "docs/TOTAL-CONTINUUM.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "eb71d160a376cb62f595a1da6ee7da3a0accb4a228275ca663e6c44b2ced6f97",
+      "next_delta": "Human review of the preserved Total Continuum source document; no autonomous execution, Notion sync, companion/python activation, deployment, or merge to main.",
+      "timestamp": "2026-11-30T00:32:10.000Z"
     }
   ]
 }
