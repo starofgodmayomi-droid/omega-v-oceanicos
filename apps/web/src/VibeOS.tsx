@@ -308,6 +308,7 @@ type NotionCrawlLedger = {
   status: string;
   seedPassCount: number;
   latestPassCount: number;
+  accessibleInventory?: { total: number; pages: number; databases: number } | null;
   totalKnown: boolean;
   externalConnectorAuth: string;
 };
@@ -322,6 +323,7 @@ type NotionMeaningInfo = {
   oneBodySpine: string[];
   waterCompression: string[];
   nonCollapseLaws: string[];
+  evidenceMaturity: string[];
   crawlLedger: NotionCrawlLedger | null;
   authority: string;
   evidenceHash: string;
@@ -355,12 +357,23 @@ function parseNotionUnificationObservation(payload: any): {
   const oneBodySpine: string[] = Array.isArray(u.oneBodySpine) ? u.oneBodySpine.map(String) : [];
   const waterCompression: string[] = Array.isArray(u.waterCompression) ? u.waterCompression.map(String) : [];
   const nonCollapseLaws: string[] = Array.isArray(u.nonCollapseLaws) ? u.nonCollapseLaws.map(String) : [];
+  const evidenceMaturity: string[] = Array.isArray(u.evidenceMaturity) ? u.evidenceMaturity.map(String) : [];
+  const invRaw = u.crawlLedger?.accessibleInventory;
+  const accessibleInventory =
+    invRaw && typeof invRaw === 'object'
+      ? {
+          total: Number(invRaw.total ?? 0),
+          pages: Number(invRaw.pages ?? 0),
+          databases: Number(invRaw.databases ?? 0),
+        }
+      : null;
   const crawlLedger: NotionCrawlLedger | null =
     u.crawlLedger && typeof u.crawlLedger === 'object'
       ? {
           status: String(u.crawlLedger.status ?? 'PARTIAL'),
           seedPassCount: Number(u.crawlLedger.seedPassCount ?? 224),
           latestPassCount: Number(u.crawlLedger.latestPassCount ?? 238),
+          accessibleInventory,
           totalKnown: Boolean(u.crawlLedger.totalKnown),
           externalConnectorAuth: String(u.crawlLedger.externalConnectorAuth ?? 'SIGN_IN_REQUIRED'),
         }
@@ -385,6 +398,7 @@ function parseNotionUnificationObservation(payload: any): {
       oneBodySpine,
       waterCompression,
       nonCollapseLaws,
+      evidenceMaturity,
       crawlLedger,
       authority: String(u.authority ?? 'SOVEREIGN_NOTION_UNIFICATION'),
       evidenceHash,
@@ -4446,10 +4460,19 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
                     <p className="vibe-equation-roundtrip">
                       Crawl Ledger: <code>{notionMeaningInfo.crawlLedger.status}</code> ·{' '}
                       <span>
-                        {notionMeaningInfo.crawlLedger.latestPassCount} unique IDs ({notionMeaningInfo.crawlLedger.seedPassCount} seed pass) · Total{' '}
+                        {notionMeaningInfo.crawlLedger.latestPassCount} unique IDs ({notionMeaningInfo.crawlLedger.seedPassCount} seed pass)
+                        {notionMeaningInfo.crawlLedger.accessibleInventory
+                          ? ` · Inventory: ${notionMeaningInfo.crawlLedger.accessibleInventory.total} (${notionMeaningInfo.crawlLedger.accessibleInventory.pages} pages, ${notionMeaningInfo.crawlLedger.accessibleInventory.databases} databases)`
+                          : ''}
+                        {' · Total '}
                         {notionMeaningInfo.crawlLedger.totalKnown ? 'KNOWN' : 'UNKNOWN'} · Connector:{' '}
                         {notionMeaningInfo.crawlLedger.externalConnectorAuth}
                       </span>
+                    </p>
+                  )}
+                  {notionMeaningInfo.evidenceMaturity.length > 0 && (
+                    <p className="vibe-equation-roundtrip">
+                      Evidence Maturity: <code>{notionMeaningInfo.evidenceMaturity.join(' → ')}</code>
                     </p>
                   )}
                   {notionMeaningInfo.waterCompression.length > 0 && (

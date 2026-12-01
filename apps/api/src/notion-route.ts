@@ -88,11 +88,61 @@ export const NOTION_NON_COLLAPSE_LAWS = [
   'CONTAIN MORE WITHOUT CONFUSING MORE',
 ] as const;
 
+export const NOTION_CONSTITUTION_14_LAWS = [
+  '1. Reality is larger than every model.',
+  '2. Everything meaningful begins as a Drop.',
+  '3. Observe before concluding.',
+  '4. Unknown is a valid state.',
+  '5. Represent uncertainty honestly.',
+  '6. Relationships create understanding.',
+  '7. Knowledge needs provenance; nothing important is silently erased.',
+  '8. Explain reasoning.',
+  '9. Protect privacy.',
+  '10. Respect human dignity.',
+  '11. Humans make final decisions.',
+  '12. Leave people more capable.',
+  '13. Every cycle improves the ecosystem.',
+  '14. Leave everything better than found.',
+] as const;
+
+export const NOTION_EVIDENCE_MATURITY = [
+  'SOURCE-DEFINED',
+  'PROPOSED',
+  'IMPLEMENTED',
+  'TESTED',
+  'LIVE/OBSERVED',
+  'OUTCOME-VERIFIED',
+  'REVENUE-EVIDENCED',
+  'PROFIT-EVIDENCED',
+] as const;
+
+export const NOTION_SINGULARITY_CLUSTER = {
+  masterCommandCenterPageId: '33949ca435a281a89c83ca074966bbfa',
+  organizationMapPageId: '41949ca435a28160bdf9cbc700ea2829',
+  singularityEntityPageId: '41949ca435a281398db3df67e702f876',
+  omniBodyPageId: '41949ca435a2813e8236d37338fc1acc',
+  maxSpaceEntityPageId: '41949ca435a281ac8fadcceb29aefdd5',
+  singleFullStackBodyPageId: '40749ca435a2815fb2c8d7bf15925cce',
+  totalEcosystemBodyPageId: '40749ca435a28124825aef465efc4d0c',
+  wholeConversationIndexPageId: '41949ca435a281eda842f8f2e1f1d177',
+  nextCriticalQueuePageId: '41949ca435a280399180fbae2c3d0589',
+  valueFlowCompressionPageId: '41949ca435a281198e61d4d5ad27536c',
+  valueFlowSourcePageId: '41949ca435a2816cb6fcddf16a5ad9e5',
+  forwardReverseMeaningPageId: '41949ca435a281e8b123f2456b3ae889',
+} as const;
+
 export const NOTION_CRAWL_LEDGER = {
   status: 'PARTIAL' as const,
   seedPassCount: 224,
   latestPassCount: 238,
+  accessibleInventory: {
+    total: 654,
+    pages: 604,
+    databases: 50,
+    observedAt: '2026-10-28T12:51:16Z',
+  },
   totalKnown: false,
+  masterCommandCenterPageId: '33949ca435a281a89c83ca074966bbfa',
   auditLedgerPageId: '3f949ca435a2813d89a9d75d402f9b5b',
   crawlIndexPageId: '3f949ca435a2817cbac0c000708f5b91',
   canonicalRegistryPageId: '3f249ca435a28165a2e8e06f3f62d9c2',
@@ -100,7 +150,8 @@ export const NOTION_CRAWL_LEDGER = {
   controlPlanePageId: '3f549ca435a2816a8ebcea9b95899cbc',
   sourceFieldPageId: '3f049ca435a2812d9edff2c56499605a',
   networkIntelligencePageId: '3f249ca435a281258861fe10f117e680',
-  externalConnectorAuth: 'SIGN_IN_REQUIRED' as const,
+  externalConnectorAuth: 'CONNECTED_MCP_SESSION' as const,
+  liveReadBackAt: '2026-12-01T17:20:00Z',
 } as const;
 
 export interface NotionSchemaSyncRequest {
@@ -146,6 +197,9 @@ export function registerNotionUnificationRoutes(
         oneBodySpine: NOTION_ONE_BODY_SPINE,
         waterCompression: NOTION_WATER_COMPRESSION,
         nonCollapseLaws: NOTION_NON_COLLAPSE_LAWS,
+        constitutionLaws: NOTION_CONSTITUTION_14_LAWS,
+        evidenceMaturity: NOTION_EVIDENCE_MATURITY,
+        singularityCluster: NOTION_SINGULARITY_CLUSTER,
         crawlLedger: NOTION_CRAWL_LEDGER,
         authority: 'SOVEREIGN_NOTION_UNIFICATION',
         evidenceHash,

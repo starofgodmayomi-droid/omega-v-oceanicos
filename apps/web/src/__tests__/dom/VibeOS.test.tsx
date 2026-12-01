@@ -2694,12 +2694,14 @@ describe('Vibe OS surface', () => {
             ],
             oneBodySpine: ['🌌 Universal (Source Field)', '💧 Human Root', '🌊 OCEANICOS', '🌎 REALITY'],
             waterCompression: ['DROP', 'CURRENT', 'POOL', 'WATERSHED', 'OCEAN', 'RETURN', 'NEXT Δ'],
+            evidenceMaturity: ['SOURCE-DEFINED', 'PROPOSED', 'IMPLEMENTED', 'TESTED'],
             crawlLedger: {
               status: 'PARTIAL',
               seedPassCount: 224,
               latestPassCount: 238,
+              accessibleInventory: { total: 654, pages: 604, databases: 50 },
               totalKnown: false,
-              externalConnectorAuth: 'SIGN_IN_REQUIRED',
+              externalConnectorAuth: 'CONNECTED_MCP_SESSION',
             },
             authority: 'SOVEREIGN_NOTION_UNIFICATION',
             evidenceHash: 'cafe99887766554433221100aabbccdd',
@@ -2749,7 +2751,8 @@ describe('Vibe OS surface', () => {
     expect(panel).toHaveTextContent(/GitHub · CODE \+ CI TRUTH/i);
     expect(panel).toHaveTextContent(/00–09 CANONICAL ROOM MAP/i);
     expect(panel).toHaveTextContent(/CANON · ROOT · CONSTITUTION/i);
-    expect(panel).toHaveTextContent(/238 unique IDs \(224 seed pass\) · Total UNKNOWN/i);
+    expect(panel).toHaveTextContent(/238 unique IDs \(224 seed pass\) · Inventory: 654 \(604 pages, 50 databases\) · Total UNKNOWN/i);
+    expect(panel).toHaveTextContent(/SOURCE-DEFINED → PROPOSED → IMPLEMENTED → TESTED/i);
     expect(panel).toHaveTextContent(/DROP → CURRENT → POOL → WATERSHED → OCEAN → RETURN → NEXT Δ/i);
     expect(panel).toHaveTextContent(/UNOBSERVED \(in-repo unification verified; live Notion connector sign-in pending\)/i);
 

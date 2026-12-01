@@ -114,6 +114,12 @@ test('notion unification and schema-sync bind 12 roles, 00-09 canonical rooms, c
     assert.equal(uniBody.unification.crawlLedger.status, 'PARTIAL');
     assert.equal(uniBody.unification.crawlLedger.seedPassCount, 224);
     assert.equal(uniBody.unification.crawlLedger.latestPassCount, 238);
+    assert.equal(uniBody.unification.crawlLedger.accessibleInventory.total, 654);
+    assert.equal(uniBody.unification.crawlLedger.accessibleInventory.pages, 604);
+    assert.equal(uniBody.unification.crawlLedger.accessibleInventory.databases, 50);
+    assert.equal(uniBody.unification.crawlLedger.externalConnectorAuth, 'CONNECTED_MCP_SESSION');
+    assert.equal(uniBody.unification.constitutionLaws.length, 14);
+    assert.equal(uniBody.unification.evidenceMaturity.length, 8);
 
     const okRes = await app.inject({
       method: 'POST',
