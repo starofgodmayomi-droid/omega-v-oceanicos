@@ -47,6 +47,43 @@ export type ChatMessage = {
 
 type LiveState = 'OBSERVED' | 'UNKNOWN' | 'VERIFIED' | 'SUPPORTED';
 type HealthObservation = { status: LiveState; detail: string };
+type KaiMemoryEntry = {
+  id: string;
+  timestamp: string;
+  intent: string;
+  evidence_hash: string;
+  status: string;
+  contract_id?: string | null;
+};
+
+function parseKaiMemoryObservation(payload: any): {
+  total: number;
+  records: KaiMemoryEntry[];
+  observation: HealthObservation;
+} | null {
+  if (!payload?.success || typeof payload?.total !== 'number') {
+    return null;
+  }
+  const records: KaiMemoryEntry[] = Array.isArray(payload.records)
+    ? payload.records.slice(0, 5).map((r: any) => ({
+        id: String(r?.id ?? ''),
+        timestamp: String(r?.timestamp ?? ''),
+        intent: String(r?.intent ?? ''),
+        evidence_hash: String(r?.evidence_hash ?? ''),
+        status: String(r?.status ?? 'UNKNOWN'),
+        contract_id: typeof r?.contract_id === 'string' ? r.contract_id : null,
+      }))
+    : [];
+  const total: number = payload.total;
+  return {
+    total,
+    records,
+    observation: {
+      status: 'OBSERVED',
+      detail: `${total} stored · ${records.length} recent · digest-only (MEMORY ≠ PROOF)`,
+    },
+  };
+}
 
 const VERIFYING = '[Verifying against kai_ledger...]';
 const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
@@ -237,6 +274,13 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
     status: 'UNKNOWN',
     detail: '5-Layer continuum unprobed.',
   });
+  const [kaiMemoryState, setKaiMemoryState] = useState<HealthObservation>({
+    status: 'UNKNOWN',
+    detail: 'KAI memory unprobed.',
+  });
+  const [kaiMemoryTotal, setKaiMemoryTotal] = useState<number>(0);
+  const [kaiMemoryRecords, setKaiMemoryRecords] = useState<KaiMemoryEntry[]>([]);
+  const [kaiMemoryOpen, setKaiMemoryOpen] = useState<boolean>(false);
 
   const triggerWavePulse = (freq = 432) => {
     playHarmonicTone(freq, 0.6);
@@ -351,6 +395,23 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
         }
       } catch {
         // Continuum probe gracefully fails closed; ledgerCount retains last known value
+      }
+      try {
+        const memRes = await fetch(apiUrl('/kai/memory?limit=5'), {
+          headers: { accept: 'application/json' },
+          signal: current.signal,
+        });
+        const memData = await memRes.json();
+        if (mounted && !current.signal.aborted && memRes.ok) {
+          const parsed = parseKaiMemoryObservation(memData);
+          if (parsed) {
+            setKaiMemoryTotal(parsed.total);
+            setKaiMemoryRecords(parsed.records);
+            setKaiMemoryState(parsed.observation);
+          }
+        }
+      } catch {
+        // KAI memory probe gracefully fails closed to UNKNOWN
       }
     };
     void probe();
@@ -1429,6 +1490,12 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
           detail: `GET /kai/memory · HTTP ${response.status}`,
         };
       } else {
+        const parsed = parseKaiMemoryObservation(payload);
+        if (parsed) {
+          setKaiMemoryTotal(parsed.total);
+          setKaiMemoryRecords(parsed.records);
+          setKaiMemoryState(parsed.observation);
+        }
         const total = payload.total;
         const records: any[] = Array.isArray(payload.records) ? payload.records : [];
         const verifiedCount = records.filter((r: any) => r.status === 'VERIFIED').length;
@@ -3256,6 +3323,24 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
               detail={`Layer 5: Immutable append-only kai_ledger.json (${ledgerCount > 0 ? ledgerCount : '…'} receipts).`}
             />
             <StatusPill
+              label="KAI Memory"
+              status={kaiMemoryState.status}
+              detail={kaiMemoryState.detail}
+              action={
+                <button
+                  type="button"
+                  className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-indigo-500/40 bg-indigo-950/40 text-indigo-300 hover:bg-indigo-900/60 transition-colors ml-1"
+                  onClick={() => setKaiMemoryOpen((open) => !open)}
+                  aria-expanded={kaiMemoryOpen}
+                  aria-controls="vibe-kai-memory-panel"
+                  aria-label="Toggle KAI Memory live panel"
+                  title="Show or hide recent KAI Memory entries (digest only; MEMORY != PROOF)"
+                >
+                  {kaiMemoryOpen ? 'Hide' : `Entries (${kaiMemoryTotal})`}
+                </button>
+              }
+            />
+            <StatusPill
               label="MCP Connectors"
               status="SUPPORTED"
               detail="Layer 6: Tool protocols & live grounding connectors."
@@ -3276,6 +3361,36 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
               detail="Layer 10: V = (Outcome × Evidence) − (Cost + Risk)."
             />
           </div>
+          {kaiMemoryOpen && (
+            <div
+              id="vibe-kai-memory-panel"
+              className="vibe-kai-memory-panel"
+              role="region"
+              aria-label="KAI Memory live panel"
+            >
+              <div className="vibe-kai-memory-head">
+                <span className="vibe-current-kicker">KAI MEMORY · RECENT DIGESTS ({kaiMemoryTotal} TOTAL)</span>
+                <span className="vibe-current-note">Digest only · stored intent + SHA-256 evidence hash</span>
+              </div>
+              {kaiMemoryRecords.length === 0 ? (
+                <p className="vibe-kai-memory-empty">No KAI memory entries observed yet.</p>
+              ) : (
+                <ul className="vibe-kai-memory-list">
+                  {kaiMemoryRecords.map((entry) => (
+                    <li key={entry.id || `${entry.timestamp}-${entry.evidence_hash}`} className="vibe-kai-memory-item">
+                      <span className={`vibe-status-value vibe-status-value--${entry.status.toLowerCase()}`}>
+                        {entry.status}
+                      </span>
+                      <span className="vibe-kai-memory-intent">{entry.intent || '(empty intent)'}</span>
+                      <code className="vibe-kai-memory-hash">
+                        {entry.evidence_hash ? `${entry.evidence_hash.slice(0, 12)}…` : 'no-digest'}
+                      </code>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
           <p className="vibe-model-disclosure" role="note" aria-label="AI model and provider boundary">
             <strong>What powers this?</strong> OCEANICOS is a chat-enabled application and verification workflow—not the
             ChatGPT or Manus assistant service, and not itself a foundation model. Vibe OS sends only your intent and
