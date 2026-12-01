@@ -13,7 +13,7 @@ type Props = {
   onExitMirror: () => void;
 };
 
-type MirrorOrganId = 'continuum' | 'mood' | 'single-body' | 'kai-memory' | 'saos' | 'notion';
+type MirrorOrganId = 'continuum' | 'mood' | 'single-body' | 'kai-memory' | 'saos' | 'notion' | 'release';
 
 const ORGAN_SPECS: Record<
   MirrorOrganId,
@@ -106,6 +106,23 @@ const ORGAN_SPECS: Record<
         verified: isVerified,
         status: isVerified ? 'VERIFIED' : 'UNKNOWN',
         hash: typeof u.evidenceHash === 'string' ? u.evidenceHash : null,
+      };
+    },
+  },
+  release: {
+    path: '/v1/ecosystem/release',
+    format: (payload) => {
+      if (!payload?.success || typeof payload?.attestation !== 'object') return null;
+      const att = payload.attestation;
+      const eq = att.equations ?? {};
+      const conv = att.convergence ?? {};
+      const seal = att.seal ?? {};
+      const isVerified = payload.status === 'VERIFIED' && seal.verdict === 'VERIFIED';
+      return {
+        text: `Release Seal [${att.release ?? 'Ω∞v-1.0.0-CONTINUUM'}]: ${conv.tenLayers ?? '10/10 CONVERGED'} · ${seal.algorithm ?? 'HMAC-SHA256'} · DAV N=8 ${eq.davChecksumN8 ?? 57344}`,
+        verified: isVerified,
+        status: isVerified ? 'VERIFIED' : 'UNKNOWN',
+        hash: typeof seal.evidenceHash === 'string' ? seal.evidenceHash : null,
       };
     },
   },
@@ -318,6 +335,14 @@ export function DivineMirror({ onExitMirror }: Props) {
               onClick={() => void queryOrgan('notion')}
             >
               Notion · 12-Surface Meaning
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="mirror-organ-btn"
+              onClick={() => void queryOrgan('release')}
+            >
+              Release Attestation Seal
             </button>
             <button
               type="button"

@@ -2787,4 +2787,54 @@ describe('Vibe OS surface', () => {
     expect(screen.getByLabelText('Notion Meaning · 12 status')).toHaveTextContent('UNKNOWN');
     expect(screen.getByLabelText('Notion Meaning · 12 status')).toHaveTextContent(/Notion ↔ Repo unification unprobed\./i);
   });
+
+  it('syncs Release Seal attestation into status grid, toggles panel, and surfaces organ in DivineMirror', async () => {
+    const user = userEvent.setup();
+    installFetch();
+    render(<VibeOS />);
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Release Seal status')).toHaveTextContent('VERIFIED')
+    );
+    expect(screen.getByLabelText('Release Seal status')).toHaveTextContent(
+      /Ω∞v-1\.0\.0-CONTINUUM · ΔVRØ-KAI-OMEGA-SEAL · c4e976db/i
+    );
+
+    const toggleBtn = screen.getByRole('button', { name: /Toggle Release Attestation panel/i });
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggleBtn);
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+
+    const panel = await screen.findByRole('region', { name: /Ecosystem Release Attestation panel/i });
+    expect(panel).toHaveTextContent(/ECOSYSTEM RELEASE SEAL · Ω∞v-1\.0\.0-CONTINUUM/i);
+    expect(panel).toHaveTextContent(/10-Layer Convergence · 10\/10 CONVERGED/i);
+    expect(panel).toHaveTextContent(/256\/256 \(4x4x4x4 lossless projection\)/i);
+    expect(panel).toHaveTextContent(/HMAC-SHA256/i);
+
+    await user.click(toggleBtn);
+    expect(
+      screen.queryByRole('region', { name: /Ecosystem Release Attestation panel/i })
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Enter Divine Mirror Mode/i }));
+    await user.click(screen.getByRole('button', { name: /Toggle hidden organs/i }));
+    await user.click(screen.getByRole('menuitem', { name: /Release Attestation Seal/i }));
+
+    expect(
+      await screen.findByText(/Release Seal \[Ω∞v-1\.0\.0-CONTINUUM\]: 10\/10 CONVERGED · HMAC-SHA256 · DAV N=8 57344/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText('🔒 Verified')).toBeInTheDocument();
+    expect(screen.getByText('c4e976db57fcb596…')).toBeInTheDocument();
+  });
+
+  it('keeps Release Seal status UNKNOWN when /api/v1/ecosystem/release fails closed', async () => {
+    installFetch({
+      '/api/v1/ecosystem/release': () => json({ error: 'RELEASE_UNAVAILABLE' }, { status: 503 }),
+    });
+    render(<VibeOS />);
+
+    await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
+    expect(screen.getByLabelText('Release Seal status')).toHaveTextContent('UNKNOWN');
+    expect(screen.getByLabelText('Release Seal status')).toHaveTextContent(/Release attestation seal unprobed\./i);
+  });
 });

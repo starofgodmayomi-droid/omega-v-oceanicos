@@ -392,6 +392,69 @@ function parseNotionUnificationObservation(payload: any): {
   };
 }
 
+type EcosystemReleaseInfo = {
+  release: string;
+  platform: string;
+  doctrine: string;
+  rootAxiom: string;
+  saosFormula: string;
+  finOpsFormula: string;
+  davChecksumN8: number;
+  tenLayers: string;
+  singleBodyCoordinates: string;
+  outwardRingCompressed: string;
+  swarmLedgerReceipts: string;
+  testSuitesPassed: string;
+  signer: string;
+  algorithm: string;
+  evidenceHash: string;
+  verdict: string;
+  evidenceBoundary: string;
+};
+
+function parseEcosystemReleaseObservation(payload: any): {
+  observation: HealthObservation;
+  info: EcosystemReleaseInfo;
+} | null {
+  if (!payload?.success || typeof payload?.attestation !== 'object' || payload.attestation === null) {
+    return null;
+  }
+  const att = payload.attestation;
+  const eq = att.equations ?? {};
+  const conv = att.convergence ?? {};
+  const seal = att.seal ?? {};
+  const release = String(att.release ?? 'Ω∞v-1.0.0-CONTINUUM');
+  const signer = String(seal.signer ?? 'ΔVRØ-KAI-OMEGA-SEAL');
+  const evidenceHash = typeof seal.evidenceHash === 'string' ? seal.evidenceHash : '';
+  const verified = payload.status === 'VERIFIED' && String(seal.verdict ?? 'UNKNOWN') === 'VERIFIED';
+  const digestShort = evidenceHash ? ` · ${evidenceHash.slice(0, 8)}…` : '';
+  return {
+    observation: {
+      status: verified ? 'VERIFIED' : 'OBSERVED',
+      detail: `${release} · ${signer}${digestShort}`,
+    },
+    info: {
+      release,
+      platform: String(att.platform ?? 'ΔVRØ HOUSE × Ω∞v OCEANICOS'),
+      doctrine: String(att.doctrine ?? ''),
+      rootAxiom: String(eq.rootAxiom ?? ''),
+      saosFormula: String(eq.saosFormula ?? ''),
+      finOpsFormula: String(eq.finOpsFormula ?? ''),
+      davChecksumN8: typeof eq.davChecksumN8 === 'number' ? eq.davChecksumN8 : 57344,
+      tenLayers: String(conv.tenLayers ?? ''),
+      singleBodyCoordinates: String(conv.singleBodyCoordinates ?? ''),
+      outwardRingCompressed: String(conv.outwardRingCompressed ?? ''),
+      swarmLedgerReceipts: String(conv.swarmLedgerReceipts ?? ''),
+      testSuitesPassed: String(conv.testSuitesPassed ?? ''),
+      signer,
+      algorithm: String(seal.algorithm ?? 'HMAC-SHA256'),
+      evidenceHash,
+      verdict: String(seal.verdict ?? 'UNKNOWN'),
+      evidenceBoundary: String(att.evidenceBoundary ?? ''),
+    },
+  };
+}
+
 const VERIFYING = '[Verifying against kai_ledger...]';
 const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
 
@@ -626,6 +689,12 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
   const [notionMeaningInfo, setNotionMeaningInfo] = useState<NotionMeaningInfo | null>(null);
   const [notionMeaningOpen, setNotionMeaningOpen] = useState<boolean>(false);
   const [notionLiveObserved, setNotionLiveObserved] = useState<boolean | null>(null);
+  const [releaseState, setReleaseState] = useState<HealthObservation>({
+    status: 'UNKNOWN',
+    detail: 'Release attestation seal unprobed.',
+  });
+  const [releaseInfo, setReleaseInfo] = useState<EcosystemReleaseInfo | null>(null);
+  const [releaseOpen, setReleaseOpen] = useState<boolean>(false);
 
   const triggerWavePulse = (freq = 432) => {
     playHarmonicTone(freq, 0.6);
@@ -821,6 +890,22 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
         }
       } catch {
         // Notion unification probe gracefully fails closed to UNKNOWN
+      }
+      try {
+        const relRes = await fetch(apiUrl('/v1/ecosystem/release'), {
+          headers: { accept: 'application/json' },
+          signal: current.signal,
+        });
+        const relData = await relRes.json();
+        if (mounted && !current.signal.aborted && relRes.ok) {
+          const parsed = parseEcosystemReleaseObservation(relData);
+          if (parsed) {
+            setReleaseInfo(parsed.info);
+            setReleaseState(parsed.observation);
+          }
+        }
+      } catch {
+        // Release attestation probe gracefully fails closed to UNKNOWN
       }
     };
     void probe();
@@ -2986,7 +3071,8 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
       } catch {
         payload = null;
       }
-      if (!response.ok || !payload?.success || typeof payload?.attestation !== 'object') {
+      const parsedRelease = response.ok ? parseEcosystemReleaseObservation(payload) : null;
+      if (!parsedRelease) {
         result = {
           role: 'ai',
           content: '[UNKNOWN]',
@@ -2995,6 +3081,8 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
           detail: `GET /v1/ecosystem/release · HTTP ${response.status}`,
         };
       } else {
+        setReleaseInfo(parsedRelease.info);
+        setReleaseState(parsedRelease.observation);
         const att = payload.attestation;
         const release = att.release ?? 'Ω∞v-1.0.0-CONTINUUM';
         const platform = att.platform ?? 'ΔVRØ HOUSE × Ω∞v OCEANICOS';
@@ -4023,6 +4111,24 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
                 </button>
               }
             />
+            <StatusPill
+              label="Release Seal"
+              status={releaseState.status}
+              detail={releaseState.detail}
+              action={
+                <button
+                  type="button"
+                  className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-indigo-500/40 bg-indigo-950/40 text-indigo-300 hover:bg-indigo-900/60 transition-colors ml-1"
+                  onClick={() => setReleaseOpen((open) => !open)}
+                  aria-expanded={releaseOpen}
+                  aria-controls="vibe-release-attestation-panel"
+                  aria-label="Toggle Release Attestation panel"
+                  title="Show or hide Whole Ecosystem Release Attestation & HMAC Seal"
+                >
+                  {releaseOpen ? 'Hide Seal' : 'Attestation'}
+                </button>
+              }
+            />
           </div>
           {kaiMemoryOpen && (
             <div
@@ -4387,6 +4493,52 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
                 </>
               ) : (
                 <p className="vibe-kai-memory-empty">No Notion ↔ Repo unification observed yet.</p>
+              )}
+            </div>
+          )}
+          {releaseOpen && (
+            <div
+              id="vibe-release-attestation-panel"
+              className="vibe-kai-memory-panel vibe-release-seal-panel"
+              role="region"
+              aria-label="Ecosystem Release Attestation panel"
+            >
+              <div className="vibe-kai-memory-head">
+                <span className="vibe-current-kicker">
+                  ECOSYSTEM RELEASE SEAL · {releaseInfo?.release ?? 'UNPROBED'}
+                </span>
+                <span className="vibe-current-note">
+                  {releaseInfo?.signer ?? '—'} · {releaseInfo?.algorithm ?? 'HMAC-SHA256'} · DAV N=8 {releaseInfo?.davChecksumN8 ?? 57344}
+                </span>
+              </div>
+              {releaseInfo ? (
+                <>
+                  <p className="vibe-equation-roundtrip">
+                    <strong>{releaseInfo.rootAxiom}</strong> · <code>{releaseInfo.finOpsFormula}</code>
+                  </p>
+                  <ul className="vibe-kai-memory-list">
+                    <li className="vibe-kai-memory-item">
+                      <span className="vibe-status-value vibe-status-value--verified">{releaseInfo.verdict}</span>
+                      <span className="vibe-kai-memory-intent">10-Layer Convergence · {releaseInfo.tenLayers}</span>
+                      <code className="vibe-kai-memory-hash">{releaseInfo.singleBodyCoordinates}</code>
+                    </li>
+                    <li className="vibe-kai-memory-item">
+                      <span className="vibe-status-value vibe-status-value--verified">{releaseInfo.algorithm}</span>
+                      <span className="vibe-kai-memory-intent">Outward Ring · {releaseInfo.outwardRingCompressed}</span>
+                      <code className="vibe-kai-memory-hash">{releaseInfo.evidenceHash ? `${releaseInfo.evidenceHash.slice(0, 16)}…` : '—'}</code>
+                    </li>
+                    <li className="vibe-kai-memory-item">
+                      <span className="vibe-status-value vibe-status-value--verified">LEDGER</span>
+                      <span className="vibe-kai-memory-intent">{releaseInfo.swarmLedgerReceipts}</span>
+                      <code className="vibe-kai-memory-hash">{releaseInfo.testSuitesPassed}</code>
+                    </li>
+                  </ul>
+                  {releaseInfo.evidenceBoundary && (
+                    <p className="vibe-current-disclaimer">{releaseInfo.evidenceBoundary}</p>
+                  )}
+                </>
+              ) : (
+                <p className="vibe-kai-memory-empty">No ecosystem release attestation observed yet.</p>
               )}
             </div>
           )}
