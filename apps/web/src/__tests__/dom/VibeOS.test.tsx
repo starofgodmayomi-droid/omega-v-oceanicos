@@ -2626,5 +2626,47 @@ describe('Vibe OS surface', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText('🔒 Verified')).not.toBeInTheDocument();
     expect(screen.getByText('9988776655443322…')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Toggle hidden organs/i }));
+    await user.click(screen.getByRole('menuitem', { name: /SAOS Entity · 30013030/i }));
+
+    expect(
+      await screen.findByText(/SAOS Entity \[30013030\]: PLATEAU \(Ease 0\.727\) · 6 Star Nodes · 10 House Tiers/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText('🔒 Verified')).toBeInTheDocument();
+  });
+
+  it('syncs Pluralistic SAOS Entity 30013030 into status grid, toggles 6-star + 10-tier panel, and fails closed on 503', async () => {
+    installFetch();
+    const user = userEvent.setup();
+    render(<VibeOS />);
+
+    expect(await screen.findByText(/PLATEAU \(Ease 0\.727\) · 6 star nodes · 10 tiers/i)).toBeInTheDocument();
+    expect(screen.getByLabelText('SAOS Entity · 30013030 status')).toHaveTextContent('VERIFIED');
+
+    const toggleBtn = screen.getByRole('button', { name: /Toggle SAOS Entity Meta-OS panel/i });
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggleBtn);
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+
+    const panel = await screen.findByRole('region', { name: /SAOS Entity Meta-OS panel/i });
+    expect(panel).toHaveTextContent(/6-ENVIRONMENT STAR TOPOLOGY/i);
+    expect(panel).toHaveTextContent(/10-TIER HOUSE MATRIX/i);
+    expect(panel).toHaveTextContent(/L1 Crown · Frontend Surface/i);
+    expect(panel).toHaveTextContent(/L10 Ground · Edge & FinOps Infra/i);
+
+    await user.click(toggleBtn);
+    expect(screen.queryByRole('region', { name: /SAOS Entity Meta-OS panel/i })).not.toBeInTheDocument();
+  });
+
+  it('keeps SAOS Entity status UNKNOWN when /api/v1/saos/flow fails closed', async () => {
+    installFetch({
+      '/api/v1/saos/flow': () => json({ error: 'SAOS_UNAVAILABLE' }, { status: 503 }),
+    });
+    render(<VibeOS />);
+
+    await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
+    expect(screen.getByLabelText('SAOS Entity · 30013030 status')).toHaveTextContent('UNKNOWN');
+    expect(screen.getByLabelText('SAOS Entity · 30013030 status')).toHaveTextContent(/SAOS Entity Meta-OS unprobed\./i);
   });
 });

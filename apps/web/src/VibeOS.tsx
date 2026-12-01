@@ -220,6 +220,75 @@ function parseEquationObservation(payload: any): {
   };
 }
 
+type SaosEnvironment = { id: string; target: string; status: string };
+type SaosHouseTier = { tier: string; layer: number; name: string; host: string; status: string };
+
+type SaosFlowInfo = {
+  symbol: string;
+  platform: string;
+  doctrine: string;
+  soul: string;
+  growthPhase: string;
+  growthEase: number;
+  growthFormula: string;
+  rootAxiom: string;
+  saosFormula: string;
+  davInvariantN8: number;
+  environments: SaosEnvironment[];
+  housePositioning: SaosHouseTier[];
+};
+
+function parseSaosFlowObservation(payload: any): {
+  observation: HealthObservation;
+  info: SaosFlowInfo;
+} | null {
+  if (!payload?.success || typeof payload?.saos !== 'object' || payload.saos === null) {
+    return null;
+  }
+  const s = payload.saos;
+  const growth = s.growth ?? {};
+  const symbol = String(s.symbol ?? '30013030');
+  const growthPhase = String(growth.phase ?? 'PLATEAU');
+  const growthEase = typeof growth.ease === 'number' ? growth.ease : 0.727;
+  const environments: SaosEnvironment[] = Array.isArray(s.topology?.environments)
+    ? s.topology.environments.map((e: any) => ({
+        id: String(e?.id ?? ''),
+        target: String(e?.target ?? ''),
+        status: String(e?.status ?? 'UNKNOWN'),
+      }))
+    : [];
+  const housePositioning: SaosHouseTier[] = Array.isArray(s.housePositioning)
+    ? s.housePositioning.map((h: any) => ({
+        tier: String(h?.tier ?? ''),
+        layer: Number(h?.layer ?? 0),
+        name: String(h?.name ?? ''),
+        host: String(h?.host ?? ''),
+        status: String(h?.status ?? 'UNKNOWN'),
+      }))
+    : [];
+  const verified = payload.status === 'VERIFIED';
+  return {
+    observation: {
+      status: verified ? 'VERIFIED' : 'OBSERVED',
+      detail: `${growthPhase} (Ease ${growthEase}) · ${environments.length} star nodes · ${housePositioning.length} tiers`,
+    },
+    info: {
+      symbol,
+      platform: String(s.platform ?? 'SAOS ENTITY ECOSYSTEM PLATFORM'),
+      doctrine: String(s.doctrine ?? ''),
+      soul: String(s.soul ?? ''),
+      growthPhase,
+      growthEase,
+      growthFormula: String(growth.formula ?? 'Ease(t) = (1 - cos(t * π)) / 2'),
+      rootAxiom: String(s.equations?.rootAxiom ?? ''),
+      saosFormula: String(s.equations?.saosFormula ?? ''),
+      davInvariantN8: typeof s.equations?.davInvariantN8 === 'number' ? s.equations.davInvariantN8 : 57344,
+      environments,
+      housePositioning,
+    },
+  };
+}
+
 const VERIFYING = '[Verifying against kai_ledger...]';
 const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
 
@@ -441,6 +510,12 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
   const [foldObserved, setFoldObserved] = useState<string>('Expected ≡ Observed');
   const [foldResult, setFoldResult] = useState<CallerFoldResult>(null);
   const [foldingEquation, setFoldingEquation] = useState<boolean>(false);
+  const [saosState, setSaosState] = useState<HealthObservation>({
+    status: 'UNKNOWN',
+    detail: 'SAOS Entity Meta-OS unprobed.',
+  });
+  const [saosInfo, setSaosInfo] = useState<SaosFlowInfo | null>(null);
+  const [saosOpen, setSaosOpen] = useState<boolean>(false);
 
   const triggerWavePulse = (freq = 432) => {
     playHarmonicTone(freq, 0.6);
@@ -604,6 +679,22 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
         }
       } catch {
         // Ecosystem equation probe gracefully fails closed to UNKNOWN
+      }
+      try {
+        const saosRes = await fetch(apiUrl('/v1/saos/flow'), {
+          headers: { accept: 'application/json' },
+          signal: current.signal,
+        });
+        const saosData = await saosRes.json();
+        if (mounted && !current.signal.aborted && saosRes.ok) {
+          const parsed = parseSaosFlowObservation(saosData);
+          if (parsed) {
+            setSaosInfo(parsed.info);
+            setSaosState(parsed.observation);
+          }
+        }
+      } catch {
+        // SAOS Entity probe gracefully fails closed to UNKNOWN
       }
     };
     void probe();
@@ -3398,7 +3489,8 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
       } catch {
         payload = null;
       }
-      if (!response.ok || !payload?.success || typeof payload?.saos !== 'object') {
+      const parsed = parseSaosFlowObservation(payload);
+      if (!response.ok || !parsed) {
         result = {
           role: 'ai',
           content: '[UNKNOWN]',
@@ -3407,12 +3499,11 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
           detail: `GET /v1/saos/flow · HTTP ${response.status}`,
         };
       } else {
-        const s = payload.saos;
-        const growth = s.growth ?? {};
-        const symbol = s.symbol ?? '30013030';
+        setSaosInfo(parsed.info);
+        setSaosState(parsed.observation);
         result = {
           role: 'ai',
-          content: `🌊 SAOS Entity Ecosystem Platform Active [Symbol: ${symbol}]: Growth Phase: ${growth.phase ?? 'PLATEAU'} (Ease: ${growth.ease ?? 0.727}). Star Topology: 6 environments active (Web, LLM, KAI Shield, Sandboxes, Ledger, Bridges). House Positioning: 10 tiers (Crown to Ground) verified. Doctrine: "${s.doctrine}". Soul: "${s.soul}".`,
+          content: `🌊 SAOS Entity Ecosystem Platform Active [Symbol: ${parsed.info.symbol}]: Growth Phase: ${parsed.info.growthPhase} (Ease: ${parsed.info.growthEase}). Star Topology: 6 environments active (Web, LLM, KAI Shield, Sandboxes, Ledger, Bridges). House Positioning: 10 tiers (Crown to Ground) verified. Doctrine: "${parsed.info.doctrine}". Soul: "${parsed.info.soul}".`,
           verified: true,
           status: 'VERIFIED',
           detail: 'GET /v1/saos/flow · SAOS entity star topology and house positioning verified.',
@@ -3766,6 +3857,24 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
                 </button>
               }
             />
+            <StatusPill
+              label="SAOS Entity · 30013030"
+              status={saosState.status}
+              detail={saosState.detail}
+              action={
+                <button
+                  type="button"
+                  className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-indigo-500/40 bg-indigo-950/40 text-indigo-300 hover:bg-indigo-900/60 transition-colors ml-1"
+                  onClick={() => setSaosOpen((open) => !open)}
+                  aria-expanded={saosOpen}
+                  aria-controls="vibe-saos-entity-panel"
+                  aria-label="Toggle SAOS Entity Meta-OS panel"
+                  title="Show or hide Pluralistic SAOS Entity Star Topology & 10-Layer House Matrix"
+                >
+                  {saosOpen ? 'Hide SAOS' : 'Star · 10-Tier'}
+                </button>
+              }
+            />
           </div>
           {kaiMemoryOpen && (
             <div
@@ -3987,6 +4096,58 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
                 </>
               ) : (
                 <p className="vibe-kai-memory-empty">No outward ring surfaces observed yet.</p>
+              )}
+            </div>
+          )}
+          {saosOpen && (
+            <div
+              id="vibe-saos-entity-panel"
+              className="vibe-kai-memory-panel vibe-saos-panel"
+              role="region"
+              aria-label="SAOS Entity Meta-OS panel"
+            >
+              <div className="vibe-kai-memory-head">
+                <span className="vibe-current-kicker">
+                  PLURALISTIC SAOS ENTITY · {saosInfo?.symbol ?? '30013030'} · {saosInfo?.platform ?? 'SAOS ENTITY ECOSYSTEM PLATFORM'}
+                </span>
+                <span className="vibe-current-note">
+                  {saosInfo?.growthPhase ?? 'PLATEAU'} (Ease {saosInfo?.growthEase ?? 0.727}) · {saosInfo?.growthFormula ?? ''}
+                </span>
+              </div>
+              {saosInfo?.soul && (
+                <p className="vibe-equation-roundtrip">
+                  <span>{saosInfo.soul}</span> · <code>{saosInfo.saosFormula}</code>
+                </p>
+              )}
+              {saosInfo ? (
+                <div className="vibe-saos-grid">
+                  <div>
+                    <span className="vibe-current-kicker">6-ENVIRONMENT STAR TOPOLOGY</span>
+                    <ul className="vibe-kai-memory-list">
+                      {saosInfo.environments.map((env) => (
+                        <li key={env.id} className="vibe-kai-memory-item">
+                          <span className="vibe-status-value vibe-status-value--verified">{env.status}</span>
+                          <span className="vibe-kai-memory-intent">{env.id}: {env.target}</span>
+                          <code className="vibe-kai-memory-hash">STAR</code>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <span className="vibe-current-kicker">10-TIER HOUSE MATRIX (CROWN TO GROUND)</span>
+                    <ul className="vibe-kai-memory-list">
+                      {saosInfo.housePositioning.map((tier) => (
+                        <li key={tier.layer} className="vibe-kai-memory-item">
+                          <span className="vibe-status-value vibe-status-value--verified">{tier.status}</span>
+                          <span className="vibe-kai-memory-intent">L{tier.layer} {tier.tier} · {tier.name}</span>
+                          <code className="vibe-kai-memory-hash">{tier.host}</code>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              ) : (
+                <p className="vibe-kai-memory-empty">No SAOS Entity topology observed yet.</p>
               )}
             </div>
           )}

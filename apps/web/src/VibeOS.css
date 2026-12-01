@@ -386,6 +386,18 @@
   gap: 6px;
 }
 
+.vibe-saos-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 10px;
+}
+
+.vibe-saos-grid .vibe-kai-memory-list {
+  margin-top: 6px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
 .vibe-current-disclaimer {
   margin: 10px 0 0;
   color: var(--vibe-ink-dim);

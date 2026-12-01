@@ -13,7 +13,7 @@ type Props = {
   onExitMirror: () => void;
 };
 
-type MirrorOrganId = 'continuum' | 'mood' | 'single-body' | 'kai-memory';
+type MirrorOrganId = 'continuum' | 'mood' | 'single-body' | 'kai-memory' | 'saos';
 
 const ORGAN_SPECS: Record<
   MirrorOrganId,
@@ -77,6 +77,21 @@ const ORGAN_SPECS: Record<
             status: 'UNKNOWN',
           }
         : null,
+  },
+  saos: {
+    path: '/v1/saos/flow',
+    format: (payload) => {
+      if (!payload?.success || typeof payload?.saos !== 'object') return null;
+      const s = payload.saos;
+      const envCount = Array.isArray(s.topology?.environments) ? s.topology.environments.length : 0;
+      const tierCount = Array.isArray(s.housePositioning) ? s.housePositioning.length : 0;
+      const isVerified = payload.status === 'VERIFIED';
+      return {
+        text: `SAOS Entity [${s.symbol ?? '30013030'}]: ${s.growth?.phase ?? 'PLATEAU'} (Ease ${s.growth?.ease ?? 0.727}) · ${envCount} Star Nodes · ${tierCount} House Tiers`,
+        verified: isVerified,
+        status: isVerified ? 'VERIFIED' : 'UNKNOWN',
+      };
+    },
   },
 };
 
@@ -271,6 +286,14 @@ export function DivineMirror({ onExitMirror }: Props) {
               onClick={() => void queryOrgan('kai-memory')}
             >
               KAI Memory Digests
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="mirror-organ-btn"
+              onClick={() => void queryOrgan('saos')}
+            >
+              SAOS Entity · 30013030
             </button>
             <button
               type="button"
