@@ -2119,4 +2119,63 @@ describe('Vibe OS surface', () => {
 
     expect(await screen.findByRole('button', { name: /Enter Divine Mirror Mode/i })).toBeInTheDocument();
   });
+
+  it('probes live KAI Memory into status grid and toggles recent digest entries panel', async () => {
+    installFetch({
+      '/api/kai/memory?limit=5': () =>
+        json({
+          success: true,
+          total: 14,
+          records: [
+            {
+              id: 'mem-live-1',
+              timestamp: '2026-11-29T10:00:00.000Z',
+              intent: 'Verify DAV checksum alignment',
+              evidence_hash: '11223344556677889900aabbccddeeff11223344556677889900aabbccddeeff',
+              status: 'VERIFIED',
+              contract_id: 'contract-1122',
+            },
+            {
+              id: 'mem-live-2',
+              timestamp: '2026-11-29T09:50:00.000Z',
+              intent: 'Observe local spine health',
+              evidence_hash: 'ffeeddccbbaa00998877665544332211ffeeddccbbaa00998877665544332211',
+              status: 'OBSERVED',
+              contract_id: null,
+            },
+          ],
+        }),
+    });
+    const user = userEvent.setup();
+    render(<VibeOS />);
+
+    expect(await screen.findByText(/14 stored · 2 recent · digest-only \(MEMORY ≠ PROOF\)/i)).toBeInTheDocument();
+    const kaiStatusPill = screen.getByLabelText('KAI Memory status');
+    expect(kaiStatusPill).toHaveTextContent('OBSERVED');
+
+    const toggleBtn = screen.getByRole('button', { name: /Toggle KAI Memory live panel/i });
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggleBtn);
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+
+    const panel = await screen.findByRole('region', { name: /KAI Memory live panel/i });
+    expect(panel).toHaveTextContent('Verify DAV checksum alignment');
+    expect(panel).toHaveTextContent('112233445566…');
+    expect(panel).toHaveTextContent('Observe local spine health');
+    expect(panel).toHaveTextContent('ffeeddccbbaa…');
+
+    await user.click(toggleBtn);
+    expect(screen.queryByRole('region', { name: /KAI Memory live panel/i })).not.toBeInTheDocument();
+  });
+
+  it('keeps KAI Memory status UNKNOWN when /api/kai/memory fails closed', async () => {
+    installFetch({
+      '/api/kai/memory?limit=5': () => json({ error: 'MEMORY_UNAVAILABLE' }, { status: 503 }),
+    });
+    render(<VibeOS />);
+
+    await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
+    expect(screen.getByLabelText('KAI Memory status')).toHaveTextContent('UNKNOWN');
+    expect(screen.getByLabelText('KAI Memory status')).toHaveTextContent(/KAI memory unprobed\./i);
+  });
 });
