@@ -2574,4 +2574,57 @@ describe('Vibe OS surface', () => {
       await within(foldRegion).findByText(/HALT DIVERGENT · Expected ≢ Observed; reality refused the union\./i)
     ).toBeInTheDocument();
   });
+
+  it('queries Single Body 4x4x4x4 and KAI Memory Digests inside Divine Mirror Mode while preserving MEMORY != PROOF', async () => {
+    installFetch({
+      '/api/v1/ecosystem/body': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          fixpoint: { status: 'VERIFIED' },
+          compression: {
+            space: { notation: '4×4×4×4', rank: 4, capacity: 256 },
+            filled: 7,
+            digest: 'b52fcb6c8b59a88423973a84fae8646f7fde49b396921927617f09d85020fbf0',
+            expansion: { status: 'VERIFIED', lossless: true },
+          },
+        }),
+      '/api/kai/memory?limit=5': () =>
+        json({
+          success: true,
+          total: 4,
+          records: [
+            {
+              id: 'mem-mirror-1',
+              intent: 'Observe mirror water reflection',
+              evidence_hash: '99887766554433221100ffeeddccbbaa99887766554433221100ffeeddccbbaa',
+              status: 'VERIFIED',
+            },
+          ],
+        }),
+    });
+    const user = userEvent.setup();
+    render(<VibeOS />);
+
+    await user.click(screen.getByRole('button', { name: /Enter Divine Mirror Mode/i }));
+    await screen.findByPlaceholderText('What shall we reflect?');
+
+    await user.click(screen.getByRole('button', { name: /Toggle hidden organs/i }));
+    await user.click(screen.getByRole('menuitem', { name: /Single Body 4×4×4×4/i }));
+
+    expect(
+      await screen.findByText(/Single Body 4×4×4×4: 7\/256 cells · Expansion VERIFIED \(lossless: YES\) · Fixpoint VERIFIED/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText('🔒 Verified')).toBeInTheDocument();
+    expect(screen.getByText('b52fcb6c8b59a884…')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Toggle hidden organs/i }));
+    await user.click(screen.getByRole('menuitem', { name: /KAI Memory Digests/i }));
+
+    expect(
+      await screen.findByText(/KAI Memory: 4 digest\(s\) stored · Latest: "Observe mirror water reflection" · MEMORY ≠ PROOF/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText('🔒 Verified')).not.toBeInTheDocument();
+    expect(screen.getByText('9988776655443322…')).toBeInTheDocument();
+  });
 });
