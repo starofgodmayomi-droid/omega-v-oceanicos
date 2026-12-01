@@ -289,6 +289,60 @@ function parseSaosFlowObservation(payload: any): {
   };
 }
 
+type NotionRoleItem = {
+  surface: string;
+  role: string;
+  status: string;
+  detail: string;
+};
+
+type NotionMeaningInfo = {
+  id: string;
+  doctrine: string;
+  axiom: string;
+  rolesCount: number;
+  roles: NotionRoleItem[];
+  authority: string;
+  evidenceHash: string;
+};
+
+function parseNotionUnificationObservation(payload: any): {
+  observation: HealthObservation;
+  info: NotionMeaningInfo;
+} | null {
+  if (!payload?.success || typeof payload?.unification !== 'object' || payload.unification === null) {
+    return null;
+  }
+  const u = payload.unification;
+  const roles: NotionRoleItem[] = Array.isArray(u.roles)
+    ? u.roles.map((r: any) => ({
+        surface: String(r?.surface ?? ''),
+        role: String(r?.role ?? ''),
+        status: String(r?.status ?? 'UNKNOWN'),
+        detail: String(r?.detail ?? ''),
+      }))
+    : [];
+  const rolesCount = typeof u.rolesCount === 'number' ? u.rolesCount : roles.length;
+  const evidenceHash = typeof u.evidenceHash === 'string' ? u.evidenceHash : '';
+  const verified = payload.status === 'VERIFIED';
+  const digestShort = evidenceHash ? ` · ${evidenceHash.slice(0, 8)}…` : '';
+  return {
+    observation: {
+      status: verified ? 'VERIFIED' : 'OBSERVED',
+      detail: `${rolesCount} entity surfaces bound${digestShort}`,
+    },
+    info: {
+      id: String(u.id ?? 'notion.omega.unification.v1'),
+      doctrine: String(u.doctrine ?? ''),
+      axiom: String(u.axiom ?? ''),
+      rolesCount,
+      roles,
+      authority: String(u.authority ?? 'SOVEREIGN_NOTION_UNIFICATION'),
+      evidenceHash,
+    },
+  };
+}
+
 const VERIFYING = '[Verifying against kai_ledger...]';
 const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
 
@@ -516,6 +570,13 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
   });
   const [saosInfo, setSaosInfo] = useState<SaosFlowInfo | null>(null);
   const [saosOpen, setSaosOpen] = useState<boolean>(false);
+  const [notionMeaningState, setNotionMeaningState] = useState<HealthObservation>({
+    status: 'UNKNOWN',
+    detail: 'Notion ↔ Repo unification unprobed.',
+  });
+  const [notionMeaningInfo, setNotionMeaningInfo] = useState<NotionMeaningInfo | null>(null);
+  const [notionMeaningOpen, setNotionMeaningOpen] = useState<boolean>(false);
+  const [notionLiveObserved, setNotionLiveObserved] = useState<boolean | null>(null);
 
   const triggerWavePulse = (freq = 432) => {
     playHarmonicTone(freq, 0.6);
@@ -695,6 +756,22 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
         }
       } catch {
         // SAOS Entity probe gracefully fails closed to UNKNOWN
+      }
+      try {
+        const notionRes = await fetch(apiUrl('/v1/notion/unification'), {
+          headers: { accept: 'application/json' },
+          signal: current.signal,
+        });
+        const notionData = await notionRes.json();
+        if (mounted && !current.signal.aborted && notionRes.ok) {
+          const parsed = parseNotionUnificationObservation(notionData);
+          if (parsed) {
+            setNotionMeaningInfo(parsed.info);
+            setNotionMeaningState(parsed.observation);
+          }
+        }
+      } catch {
+        // Notion unification probe gracefully fails closed to UNKNOWN
       }
     };
     void probe();
@@ -3346,8 +3423,11 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
       });
       let payload: any = null;
       try { payload = await response.json(); } catch { payload = null; }
-      if (response.ok && payload?.success && payload?.unification) {
+      const parsed = response.ok ? parseNotionUnificationObservation(payload) : null;
+      if (parsed) {
         const u = payload.unification;
+        setNotionMeaningInfo(parsed.info);
+        setNotionMeaningState(parsed.observation);
         result = {
           role: 'ai',
           content: `Notion Unified Ecosystem Bridge VERIFIED: ${u.rolesCount} canonical roles bound. Axiom: "${u.axiom}". Evidence Hash: ${(u.evidenceHash || '').slice(0, 16)}… Authority: ${u.authority ?? 'SOVEREIGN_NOTION_UNIFICATION'}`,
@@ -3395,6 +3475,7 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
         const obs = s.observationSummary;
         const obsLabel = obs ? ` · Observations: ${obs.count} (${obs.latestStatus})` : '';
         triggerWavePulse(432);
+        setNotionLiveObserved(Boolean(obs?.liveNotionObserved));
         setNotionSyncSummary({
           status: 'VERIFIED',
           detail: `${s.schemaName} · Obs: ${obs?.count ?? 0} (${obs?.latestStatus ?? 'UNKNOWN'}) · ${(s.schemaHash || '').slice(0, 8)}`,
@@ -3875,6 +3956,24 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
                 </button>
               }
             />
+            <StatusPill
+              label="Notion Meaning · 12"
+              status={notionMeaningState.status}
+              detail={notionMeaningState.detail}
+              action={
+                <button
+                  type="button"
+                  className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-indigo-500/40 bg-indigo-950/40 text-indigo-300 hover:bg-indigo-900/60 transition-colors ml-1"
+                  onClick={() => setNotionMeaningOpen((open) => !open)}
+                  aria-expanded={notionMeaningOpen}
+                  aria-controls="vibe-notion-meaning-panel"
+                  aria-label="Toggle Notion Meaning panel"
+                  title="Show or hide the 12 canonical Notion ↔ Repo entity role bindings"
+                >
+                  {notionMeaningOpen ? 'Hide Map' : `12 Roles (${notionMeaningInfo?.roles.length ?? 0})`}
+                </button>
+              }
+            />
           </div>
           {kaiMemoryOpen && (
             <div
@@ -4148,6 +4247,58 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
                 </div>
               ) : (
                 <p className="vibe-kai-memory-empty">No SAOS Entity topology observed yet.</p>
+              )}
+            </div>
+          )}
+          {notionMeaningOpen && (
+            <div
+              id="vibe-notion-meaning-panel"
+              className="vibe-kai-memory-panel vibe-notion-meaning-panel"
+              role="region"
+              aria-label="Notion Meaning & Repo Unification panel"
+            >
+              <div className="vibe-kai-memory-head">
+                <span className="vibe-current-kicker">
+                  NOTION ↔ REPO UNIFICATION · {notionMeaningInfo?.id ?? 'notion.omega.unification.v1'}
+                </span>
+                <span className="vibe-current-note">
+                  {notionMeaningInfo?.rolesCount ?? 0} Canonical Surfaces · Digest {notionMeaningInfo?.evidenceHash ? `${notionMeaningInfo.evidenceHash.slice(0, 12)}…` : '—'}
+                </span>
+                <button
+                  type="button"
+                  className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-indigo-500/40 bg-indigo-950/40 text-indigo-300 hover:bg-indigo-900/60 transition-colors"
+                  onClick={() => void runNotionSchemaSync()}
+                  disabled={verifying}
+                  aria-label="Sync Notion Ledger Schema from panel"
+                >
+                  Sync Schema
+                </button>
+              </div>
+              {notionMeaningInfo ? (
+                <>
+                  <p className="vibe-equation-roundtrip">
+                    <strong>{notionMeaningInfo.axiom}</strong> · <span>{notionMeaningInfo.doctrine}</span>
+                  </p>
+                  <p className="vibe-equation-roundtrip">
+                    Live Notion Workspace:{' '}
+                    <code>
+                      {notionLiveObserved === true
+                        ? 'OBSERVED (connector records present)'
+                        : 'UNOBSERVED (in-repo unification verified; live Notion connector sign-in pending)'}
+                    </code>
+                  </p>
+                  <ul className="vibe-kai-memory-list">
+                    {notionMeaningInfo.roles.map((r) => (
+                      <li key={r.surface} className="vibe-kai-memory-item">
+                        <span className="vibe-status-value vibe-status-value--verified">{r.status}</span>
+                        <span className="vibe-kai-memory-intent">{r.surface} · {r.role}</span>
+                        <code className="vibe-kai-memory-hash">{r.detail}</code>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <p className="vibe-kai-memory-empty">No Notion ↔ Repo unification observed yet.</p>
               )}
             </div>
           )}

@@ -13,7 +13,7 @@ type Props = {
   onExitMirror: () => void;
 };
 
-type MirrorOrganId = 'continuum' | 'mood' | 'single-body' | 'kai-memory' | 'saos';
+type MirrorOrganId = 'continuum' | 'mood' | 'single-body' | 'kai-memory' | 'saos' | 'notion';
 
 const ORGAN_SPECS: Record<
   MirrorOrganId,
@@ -90,6 +90,22 @@ const ORGAN_SPECS: Record<
         text: `SAOS Entity [${s.symbol ?? '30013030'}]: ${s.growth?.phase ?? 'PLATEAU'} (Ease ${s.growth?.ease ?? 0.727}) · ${envCount} Star Nodes · ${tierCount} House Tiers`,
         verified: isVerified,
         status: isVerified ? 'VERIFIED' : 'UNKNOWN',
+      };
+    },
+  },
+  notion: {
+    path: '/v1/notion/unification',
+    format: (payload) => {
+      if (!payload?.success || typeof payload?.unification !== 'object') return null;
+      const u = payload.unification;
+      const rolesCount = typeof u.rolesCount === 'number' ? u.rolesCount : Array.isArray(u.roles) ? u.roles.length : 0;
+      const hashShort = typeof u.evidenceHash === 'string' && u.evidenceHash ? u.evidenceHash.slice(0, 8) : '—';
+      const isVerified = payload.status === 'VERIFIED';
+      return {
+        text: `Notion ↔ Repo Meaning: ${rolesCount} canonical surfaces · ${hashShort}`,
+        verified: isVerified,
+        status: isVerified ? 'VERIFIED' : 'UNKNOWN',
+        hash: typeof u.evidenceHash === 'string' ? u.evidenceHash : null,
       };
     },
   },
@@ -294,6 +310,14 @@ export function DivineMirror({ onExitMirror }: Props) {
               onClick={() => void queryOrgan('saos')}
             >
               SAOS Entity · 30013030
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="mirror-organ-btn"
+              onClick={() => void queryOrgan('notion')}
+            >
+              Notion · 12-Surface Meaning
             </button>
             <button
               type="button"

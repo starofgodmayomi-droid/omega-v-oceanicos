@@ -2669,4 +2669,105 @@ describe('Vibe OS surface', () => {
     expect(screen.getByLabelText('SAOS Entity · 30013030 status')).toHaveTextContent('UNKNOWN');
     expect(screen.getByLabelText('SAOS Entity · 30013030 status')).toHaveTextContent(/SAOS Entity Meta-OS unprobed\./i);
   });
+
+  it('syncs Notion Meaning unification into status grid, toggles 12-surface panel & schema sync, and surfaces organ in DivineMirror', async () => {
+    const user = userEvent.setup();
+    installFetch({
+      '/api/v1/notion/unification': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          unification: {
+            id: 'notion.omega.unification.v1',
+            doctrine: 'Human command context and cryptographic runtime evidence bound.',
+            axiom: 'Meaning ≡ Observed Surface',
+            rolesCount: 12,
+            roles: [
+              { surface: 'AI SOUL', role: 'HUMAN INTENT + MEANING', status: 'VERIFIED', detail: 'Notion human workspace' },
+              { surface: 'KAI', role: 'SECURITY + MEMORY', status: 'VERIFIED', detail: 'Intent scan & ledger' },
+              { surface: 'Notion', role: 'HUMAN COMMAND OS', status: 'OBSERVED', detail: 'External workspace pending' },
+              { surface: 'GitHub', role: 'CODE + CI TRUTH', status: 'VERIFIED', detail: 'Repository verification gate' },
+            ],
+            authority: 'SOVEREIGN_NOTION_UNIFICATION',
+            evidenceHash: 'cafe99887766554433221100aabbccdd',
+          },
+        }),
+      '/api/v1/notion/schema-sync': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          sync: {
+            id: 'notion.schema.sync.v1',
+            schemaName: 'omega.notion.ledger.v1',
+            properties: ['Surface', 'Role', 'Status'],
+            rolesCount: 12,
+            schemaHash: 'deadbeef12345678',
+            eventLogVerified: true,
+            observationSummary: {
+              count: 0,
+              integrity: null,
+              latestHash: null,
+              latestStatus: 'UNKNOWN',
+              liveNotionObserved: false,
+            },
+            doctrine: 'Schema verified; external workspace unprobed.',
+            authority: 'BOUNDED_SCHEMA_SYNC',
+          },
+        }),
+    });
+    render(<VibeOS />);
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Notion Meaning · 12 status')).toHaveTextContent('VERIFIED')
+    );
+    expect(screen.getByLabelText('Notion Meaning · 12 status')).toHaveTextContent(
+      /12 entity surfaces bound · cafe9988/i
+    );
+
+    const toggleBtn = screen.getByRole('button', { name: /Toggle Notion Meaning panel/i });
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggleBtn);
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+
+    const panel = await screen.findByRole('region', { name: /Notion Meaning & Repo Unification panel/i });
+    expect(panel).toHaveTextContent(/Meaning ≡ Observed Surface/i);
+    expect(panel).toHaveTextContent(/AI SOUL · HUMAN INTENT \+ MEANING/i);
+    expect(panel).toHaveTextContent(/Notion · HUMAN COMMAND OS/i);
+    expect(panel).toHaveTextContent(/GitHub · CODE \+ CI TRUTH/i);
+    expect(panel).toHaveTextContent(/UNOBSERVED \(in-repo unification verified; live Notion connector sign-in pending\)/i);
+
+    await user.click(screen.getByRole('button', { name: /Sync Notion Ledger Schema from panel/i }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Notion Schema Sync status')).toHaveTextContent('VERIFIED')
+    );
+    expect(screen.getByLabelText('Notion Schema Sync status')).toHaveTextContent(
+      /omega\.notion\.ledger\.v1 · Obs: 0 \(UNKNOWN\) · deadbeef/i
+    );
+
+    await user.click(toggleBtn);
+    expect(
+      screen.queryByRole('region', { name: /Notion Meaning & Repo Unification panel/i })
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Enter Divine Mirror Mode/i }));
+    await user.click(screen.getByRole('button', { name: /Toggle hidden organs/i }));
+    await user.click(screen.getByRole('menuitem', { name: /Notion · 12-Surface Meaning/i }));
+
+    expect(
+      await screen.findByText(/Notion ↔ Repo Meaning: 12 canonical surfaces · cafe9988/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText('🔒 Verified')).toBeInTheDocument();
+    expect(screen.getByText('cafe998877665544…')).toBeInTheDocument();
+  });
+
+  it('keeps Notion Meaning status UNKNOWN when /api/v1/notion/unification fails closed', async () => {
+    installFetch({
+      '/api/v1/notion/unification': () => json({ error: 'NOTION_UNAVAILABLE' }, { status: 503 }),
+    });
+    render(<VibeOS />);
+
+    await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
+    expect(screen.getByLabelText('Notion Meaning · 12 status')).toHaveTextContent('UNKNOWN');
+    expect(screen.getByLabelText('Notion Meaning · 12 status')).toHaveTextContent(/Notion ↔ Repo unification unprobed\./i);
+  });
 });
