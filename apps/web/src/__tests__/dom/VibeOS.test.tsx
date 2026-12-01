@@ -2178,4 +2178,94 @@ describe('Vibe OS surface', () => {
     expect(screen.getByLabelText('KAI Memory status')).toHaveTextContent('UNKNOWN');
     expect(screen.getByLabelText('KAI Memory status')).toHaveTextContent(/KAI memory unprobed\./i);
   });
+
+  it('syncs Single Body 4x4x4x4 into status grid, opens interactive drawer, and expands via API', async () => {
+    installFetch({
+      '/api/v1/ecosystem/body': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          fixpoint: {
+            equation: 'omega.ecosystem-body.fixpoint.v1',
+            status: 'VERIFIED',
+          },
+          compression: {
+            space: {
+              notation: '4×4×4×4',
+              rank: 4,
+              capacity: 256,
+            },
+            count: 7,
+            filled: 7,
+            digest: 'b52fcb6c8b59a88423973a84fae8646f7fde49b396921927617f09d85020fbf0',
+            cells: [
+              {
+                address: [0, 0, 0, 1],
+                key: 'reality/sense/runtime/SUPPORTED',
+                digest: 'aa11223344556677',
+                entries: [
+                  { index: 0, id: 'sensory', name: 'Sensory runtime', source: 'observer-runtime', status: 'OBSERVED' },
+                ],
+              },
+              {
+                address: [2, 1, 0, 0],
+                key: 'evidence/verify/runtime/VERIFIED',
+                digest: 'bb22334455667788',
+                entries: [
+                  { index: 1, id: 'verification', name: 'Verification receipt', source: 'declarative-verification', status: 'VERIFIED' },
+                ],
+              },
+            ],
+            expansion: {
+              status: 'VERIFIED',
+              lossless: true,
+            },
+          },
+        }),
+      '/api/v1/ecosystem/body/expand': () =>
+        json({
+          success: true,
+          status: 'EXPANDED',
+          entries: [
+            { index: 0, id: 'sensory', name: 'Sensory runtime', source: 'observer-runtime', status: 'OBSERVED' },
+            { index: 1, id: 'verification', name: 'Verification receipt', source: 'declarative-verification', status: 'VERIFIED' },
+          ],
+          digest: 'b52fcb6c8b59a88423973a84fae8646f7fde49b396921927617f09d85020fbf0',
+          digestMatches: true,
+          evidence: 'LOCAL_ROUND_TRIP_ONLY',
+        }),
+    });
+    const user = userEvent.setup();
+    render(<VibeOS />);
+
+    expect(await screen.findByText(/7\/256 cells \(4×4×4×4\) · b52fcb6c · expand VERIFIED/i)).toBeInTheDocument();
+    const bodyPill = screen.getByLabelText('Single Body · 4⁴ status');
+    expect(bodyPill).toHaveTextContent('VERIFIED');
+
+    const pillToggle = screen.getByRole('button', { name: /Toggle Single Body 4x4x4x4 drawer/i });
+    expect(pillToggle).toHaveAttribute('aria-expanded', 'false');
+    await user.click(pillToggle);
+    expect(pillToggle).toHaveAttribute('aria-expanded', 'true');
+
+    expect(await screen.findByRole('heading', { name: /One body, 256 addresses/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^EXPAND$/i }));
+
+    expect(await screen.findByText(/restored by API/i)).toBeInTheDocument();
+    expect(screen.getByText('Sensory runtime')).toBeInTheDocument();
+    expect(screen.getByText('Verification receipt')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Close Single Body/i }));
+    expect(screen.queryByRole('heading', { name: /One body, 256 addresses/i })).not.toBeInTheDocument();
+  });
+
+  it('keeps Single Body 4x4x4x4 status UNKNOWN when /api/v1/ecosystem/body fails closed', async () => {
+    installFetch({
+      '/api/v1/ecosystem/body': () => json({ error: 'BODY_UNAVAILABLE' }, { status: 503 }),
+    });
+    render(<VibeOS />);
+
+    await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
+    expect(screen.getByLabelText('Single Body · 4⁴ status')).toHaveTextContent('UNKNOWN');
+    expect(screen.getByLabelText('Single Body · 4⁴ status')).toHaveTextContent(/Single Body 4×4×4×4 unprobed\./i);
+  });
 });

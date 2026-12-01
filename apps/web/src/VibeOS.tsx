@@ -22,6 +22,9 @@ const LazyHypercubeInspectionModal = lazy(() =>
 const LazyWaterFlowPanel = lazy(() =>
   import('./WaterFlowPanel').then(({ WaterFlowPanel }) => ({ default: WaterFlowPanel }))
 );
+const LazySingleBodyPanel = lazy(() =>
+  import('./SingleBodyPanel').then(({ SingleBodyPanel }) => ({ default: SingleBodyPanel }))
+);
 const LazyDivineMirror = lazy(() =>
   import('./DivineMirror').then(({ DivineMirror }) => ({ default: DivineMirror }))
 );
@@ -82,6 +85,56 @@ function parseKaiMemoryObservation(payload: any): {
       status: 'OBSERVED',
       detail: `${total} stored · ${records.length} recent · digest-only (MEMORY ≠ PROOF)`,
     },
+  };
+}
+
+function parseSingleBodyObservation(payload: any): {
+  observation: HealthObservation;
+  filled: number;
+  capacity: number;
+  rank: number;
+  notation: string;
+  digest: string;
+  expansionStatus: string;
+  lossless: boolean;
+  fixpointEq: string;
+  fixpointStatus: string;
+} | null {
+  if (!payload?.success || !payload?.compression) {
+    return null;
+  }
+  const c = payload.compression;
+  const notation = c.space?.notation ?? '4×4×4×4';
+  const rank = c.space?.rank ?? 4;
+  const capacity = c.space?.capacity ?? 256;
+  const filled = c.filled ?? 0;
+  const rawDigest = typeof c.digest === 'string' ? c.digest : '';
+  const digest = rawDigest ? `${rawDigest.slice(0, 10)}...` : 'n/a';
+  const expansionStatus = c.expansion?.status ?? 'UNKNOWN';
+  const lossless = c.expansion?.lossless === true;
+  const fixpointEq = payload.fixpoint?.equation ?? 'omega.ecosystem-body.fixpoint.v1';
+  const fixpointStatus = payload.fixpoint?.status ?? 'UNKNOWN';
+  const status: LiveState =
+    expansionStatus === 'VERIFIED' && lossless && (payload.status === 'VERIFIED' || fixpointStatus === 'VERIFIED')
+      ? 'VERIFIED'
+      : c.space
+        ? 'OBSERVED'
+        : 'UNKNOWN';
+
+  return {
+    observation: {
+      status,
+      detail: `${filled}/${capacity} cells (${notation}) · ${rawDigest ? rawDigest.slice(0, 8) : 'no-digest'} · expand ${expansionStatus}`,
+    },
+    filled,
+    capacity,
+    rank,
+    notation,
+    digest,
+    expansionStatus,
+    lossless,
+    fixpointEq,
+    fixpointStatus,
   };
 }
 
@@ -281,6 +334,12 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
   const [kaiMemoryTotal, setKaiMemoryTotal] = useState<number>(0);
   const [kaiMemoryRecords, setKaiMemoryRecords] = useState<KaiMemoryEntry[]>([]);
   const [kaiMemoryOpen, setKaiMemoryOpen] = useState<boolean>(false);
+  const [singleBodyState, setSingleBodyState] = useState<HealthObservation>({
+    status: 'UNKNOWN',
+    detail: 'Single Body 4×4×4×4 unprobed.',
+  });
+  const [singleBodyPayload, setSingleBodyPayload] = useState<any>(null);
+  const [singleBodyOpen, setSingleBodyOpen] = useState<boolean>(false);
 
   const triggerWavePulse = (freq = 432) => {
     playHarmonicTone(freq, 0.6);
@@ -412,6 +471,22 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
         }
       } catch {
         // KAI memory probe gracefully fails closed to UNKNOWN
+      }
+      try {
+        const bodyRes = await fetch(apiUrl('/v1/ecosystem/body'), {
+          headers: { accept: 'application/json' },
+          signal: current.signal,
+        });
+        const bodyData = await bodyRes.json();
+        if (mounted && !current.signal.aborted && bodyRes.ok) {
+          const parsed = parseSingleBodyObservation(bodyData);
+          if (parsed) {
+            setSingleBodyPayload(bodyData);
+            setSingleBodyState(parsed.observation);
+          }
+        }
+      } catch {
+        // Single Body 4×4×4×4 probe gracefully fails closed to UNKNOWN
       }
     };
     void probe();
@@ -1381,7 +1456,8 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
       } catch {
         payload = null;
       }
-      if (!response.ok || !payload?.success || !payload?.compression) {
+      const parsed = parseSingleBodyObservation(payload);
+      if (!response.ok || !parsed) {
         result = {
           role: 'ai',
           content: '[UNKNOWN]',
@@ -1390,19 +1466,11 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
           detail: `GET /v1/ecosystem/body · HTTP ${response.status}`,
         };
       } else {
-        const c = payload.compression;
-        const notation = c.space?.notation ?? '4×4×4×4';
-        const rank = c.space?.rank ?? 4;
-        const capacity = c.space?.capacity ?? 256;
-        const filled = c.filled ?? 7;
-        const digest = typeof c.digest === 'string' ? `${c.digest.slice(0, 10)}...` : 'n/a';
-        const expansionStatus = c.expansion?.status ?? 'VERIFIED';
-        const lossless = c.expansion?.lossless ? 'YES' : 'NO';
-        const fixpointEq = payload.fixpoint?.equation ?? 'omega.ecosystem-body.fixpoint.v1';
-        const fixpointStatus = payload.fixpoint?.status ?? 'VERIFIED';
+        setSingleBodyPayload(payload);
+        setSingleBodyState(parsed.observation);
         result = {
           role: 'ai',
-          content: `Single Body 4×4×4×4 Compression: ${filled}/${capacity} cells (${notation} rank ${rank}) · Digest: ${digest} · Expansion: ${expansionStatus} (lossless: ${lossless}) · Fixpoint: ${fixpointEq} (${fixpointStatus}).`,
+          content: `Single Body 4×4×4×4 Compression: ${parsed.filled}/${parsed.capacity} cells (${parsed.notation} rank ${parsed.rank}) · Digest: ${parsed.digest} · Expansion: ${parsed.expansionStatus} (lossless: ${parsed.lossless ? 'YES' : 'NO'}) · Fixpoint: ${parsed.fixpointEq} (${parsed.fixpointStatus}).`,
           verified: false,
           status: 'OBSERVED',
           detail: 'GET /v1/ecosystem/body · 4×4×4×4 single body compression; declared projection, not inferred truth.',
@@ -3360,6 +3428,24 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
               status="SUPPORTED"
               detail="Layer 10: V = (Outcome × Evidence) − (Cost + Risk)."
             />
+            <StatusPill
+              label="Single Body · 4⁴"
+              status={singleBodyState.status}
+              detail={singleBodyState.detail}
+              action={
+                <button
+                  type="button"
+                  className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-indigo-500/40 bg-indigo-950/40 text-indigo-300 hover:bg-indigo-900/60 transition-colors ml-1"
+                  onClick={() => setSingleBodyOpen((open) => !open)}
+                  aria-expanded={singleBodyOpen}
+                  aria-controls="lucid-single-body-drawer"
+                  aria-label="Toggle Single Body 4x4x4x4 drawer"
+                  title="Open or close interactive 4×4×4×4 Single Body compression & expansion grid"
+                >
+                  {singleBodyOpen ? 'Hide 4⁴' : 'Open 4⁴'}
+                </button>
+              }
+            />
           </div>
           {kaiMemoryOpen && (
             <div
@@ -3563,6 +3649,32 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
               <div id="lucid-water-drawer" className="vibe-proof-drawer">
                 <Suspense fallback={<LazyFeatureFallback label="Loading Water Flow…" />}>
                   <LazyWaterFlowPanel frames={waterFrames} />
+                </Suspense>
+              </div>
+            )}
+          </section>
+
+          <section className="vibe-proof" aria-label="Single Body 4×4×4×4 compression drawer">
+            <div className="vibe-proof-trigger-row">
+              <div>
+                <span className="vibe-proof-kicker">SINGLE ENTITY BODY · 4×4×4×4</span>
+                <p>One body, 256 addresses · lossless compress → expand round trip</p>
+              </div>
+              <button
+                type="button"
+                className="vibe-proof-toggle"
+                aria-expanded={singleBodyOpen}
+                aria-controls="lucid-single-body-drawer"
+                onClick={() => setSingleBodyOpen((open) => !open)}
+              >
+                {singleBodyOpen ? 'Close Single Body' : 'Open Single Body'}
+                <span aria-hidden="true">{singleBodyOpen ? ' −' : ' +'}</span>
+              </button>
+            </div>
+            {singleBodyOpen && (
+              <div id="lucid-single-body-drawer" className="vibe-proof-drawer">
+                <Suspense fallback={<LazyFeatureFallback label="Loading Single Body 4×4×4×4…" />}>
+                  <LazySingleBodyPanel body={singleBodyPayload} />
                 </Suspense>
               </div>
             )}
