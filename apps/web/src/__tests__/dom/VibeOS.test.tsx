@@ -2268,4 +2268,61 @@ describe('Vibe OS surface', () => {
     expect(screen.getByLabelText('Single Body · 4⁴ status')).toHaveTextContent('UNKNOWN');
     expect(screen.getByLabelText('Single Body · 4⁴ status')).toHaveTextContent(/Single Body 4×4×4×4 unprobed\./i);
   });
+
+  it('probes Body Equation into status grid and toggles outward ring panel', async () => {
+    installFetch({
+      '/api/v1/ecosystem/equation': () =>
+        json({
+          success: true,
+          law: 'omega.ecosystem-body.y.v1',
+          source: 'ECOSYSTEM_BODY.md',
+          reality: 'Expected ≡ Observed',
+          equation: 'Omega := Y(...)',
+          compression: {
+            status: 'COMPRESSED',
+            digest: '57e64fb1294dc84721425c55353b7aa24a7fb173d28f354fd60c39a7ff28741d',
+          },
+          upgrade: { execution: 'NOT_EXECUTED' },
+          outward: [
+            { id: 'body-law', path: 'ECOSYSTEM_BODY.md', role: 'contract', admission: 'NOT_OBSERVED', verdict: 'UNKNOWN' },
+            { id: 'single-body', path: 'packages/mini/src/single-body.ts', role: 'kernel', admission: 'NOT_OBSERVED', verdict: 'UNKNOWN' },
+            { id: 'single-body-panel', path: 'apps/web/src/SingleBodyPanel.tsx', role: 'web', admission: 'NOT_OBSERVED', verdict: 'UNKNOWN' },
+          ],
+        }),
+    });
+    const user = userEvent.setup();
+    render(<VibeOS />);
+
+    expect(
+      await screen.findByText(/omega\.ecosystem-body\.y\.v1 · 3 outward paths · 57e64fb1 · NOT_EXECUTED/i)
+    ).toBeInTheDocument();
+    const eqPill = screen.getByLabelText('Body Equation · Y status');
+    expect(eqPill).toHaveTextContent('OBSERVED');
+
+    const toggleBtn = screen.getByRole('button', { name: /Toggle Outward Ring equation panel/i });
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggleBtn);
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+
+    const panel = await screen.findByRole('region', { name: /Outward Ring equation panel/i });
+    expect(panel).toHaveTextContent('ECOSYSTEM_BODY.md');
+    expect(panel).toHaveTextContent('packages/mini/src/single-body.ts');
+    expect(panel).toHaveTextContent('apps/web/src/SingleBodyPanel.tsx');
+    expect(panel).toHaveTextContent('upgrade.execution: NOT_EXECUTED');
+    expect(panel).toHaveTextContent('contract: 1');
+
+    await user.click(toggleBtn);
+    expect(screen.queryByRole('region', { name: /Outward Ring equation panel/i })).not.toBeInTheDocument();
+  });
+
+  it('keeps Body Equation status UNKNOWN when /api/v1/ecosystem/equation fails closed', async () => {
+    installFetch({
+      '/api/v1/ecosystem/equation': () => json({ error: 'EQUATION_UNAVAILABLE' }, { status: 503 }),
+    });
+    render(<VibeOS />);
+
+    await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
+    expect(screen.getByLabelText('Body Equation · Y status')).toHaveTextContent('UNKNOWN');
+    expect(screen.getByLabelText('Body Equation · Y status')).toHaveTextContent(/Body equation unprobed\./i);
+  });
 });

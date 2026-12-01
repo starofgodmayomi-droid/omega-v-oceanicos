@@ -138,6 +138,62 @@ function parseSingleBodyObservation(payload: any): {
   };
 }
 
+type EquationOutwardSurface = {
+  id: string;
+  path: string;
+  role: string;
+  admission: string;
+  verdict: string;
+};
+
+type EquationObservationInfo = {
+  law: string;
+  source: string;
+  reality: string;
+  equation: string;
+  digest: string;
+  compressionStatus: string;
+  upgradeExecution: string;
+  outward: EquationOutwardSurface[];
+};
+
+function parseEquationObservation(payload: any): {
+  observation: HealthObservation;
+  info: EquationObservationInfo;
+} | null {
+  if (!payload?.success || !payload?.law) {
+    return null;
+  }
+  const digest = typeof payload.compression?.digest === 'string' ? payload.compression.digest : '';
+  const outward: EquationOutwardSurface[] = Array.isArray(payload.outward)
+    ? payload.outward.map((s: any) => ({
+        id: String(s?.id ?? ''),
+        path: String(s?.path ?? ''),
+        role: String(s?.role ?? 'unknown'),
+        admission: String(s?.admission ?? 'NOT_OBSERVED'),
+        verdict: String(s?.verdict ?? 'UNKNOWN'),
+      }))
+    : [];
+  const upgradeExecution = String(payload.upgrade?.execution ?? 'NOT_EXECUTED');
+  const law = String(payload.law);
+  return {
+    observation: {
+      status: 'OBSERVED',
+      detail: `${law} · ${outward.length} outward paths${digest ? ` · ${digest.slice(0, 8)}` : ''} · ${upgradeExecution}`,
+    },
+    info: {
+      law,
+      source: String(payload.source ?? 'ECOSYSTEM_BODY.md'),
+      reality: String(payload.reality ?? 'Expected ≡ Observed'),
+      equation: String(payload.equation ?? ''),
+      digest,
+      compressionStatus: String(payload.compression?.status ?? 'UNKNOWN'),
+      upgradeExecution,
+      outward,
+    },
+  };
+}
+
 const VERIFYING = '[Verifying against kai_ledger...]';
 const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
 
@@ -340,6 +396,12 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
   });
   const [singleBodyPayload, setSingleBodyPayload] = useState<any>(null);
   const [singleBodyOpen, setSingleBodyOpen] = useState<boolean>(false);
+  const [equationState, setEquationState] = useState<HealthObservation>({
+    status: 'UNKNOWN',
+    detail: 'Body equation unprobed.',
+  });
+  const [equationInfo, setEquationInfo] = useState<EquationObservationInfo | null>(null);
+  const [equationOpen, setEquationOpen] = useState<boolean>(false);
 
   const triggerWavePulse = (freq = 432) => {
     playHarmonicTone(freq, 0.6);
@@ -487,6 +549,22 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
         }
       } catch {
         // Single Body 4×4×4×4 probe gracefully fails closed to UNKNOWN
+      }
+      try {
+        const eqRes = await fetch(apiUrl('/v1/ecosystem/equation'), {
+          headers: { accept: 'application/json' },
+          signal: current.signal,
+        });
+        const eqData = await eqRes.json();
+        if (mounted && !current.signal.aborted && eqRes.ok) {
+          const parsed = parseEquationObservation(eqData);
+          if (parsed) {
+            setEquationInfo(parsed.info);
+            setEquationState(parsed.observation);
+          }
+        }
+      } catch {
+        // Ecosystem equation probe gracefully fails closed to UNKNOWN
       }
     };
     void probe();
@@ -861,7 +939,8 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
       } catch {
         payload = null;
       }
-      if (!response.ok || !payload?.success) {
+      const parsed = parseEquationObservation(payload);
+      if (!response.ok || !parsed) {
         result = {
           role: 'ai',
           content: '[UNKNOWN]',
@@ -870,10 +949,12 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
           detail: `GET /v1/ecosystem/equation · HTTP ${response.status}`,
         };
       } else {
-        const digest = payload.compression?.digest ? ` · digest ${payload.compression.digest.slice(0, 8)}` : '';
+        setEquationInfo(parsed.info);
+        setEquationState(parsed.observation);
+        const digest = parsed.info.digest ? ` · digest ${parsed.info.digest.slice(0, 8)}` : '';
         result = {
           role: 'ai',
-          content: `Ecosystem Equation observed: ${payload.law} (${payload.reality}). Status: ${payload.compression?.status ?? 'UNKNOWN'}${digest}. Equation: "${payload.equation}". Source: ${payload.source}.`,
+          content: `Ecosystem Equation observed: ${parsed.info.law} (${parsed.info.reality}). Status: ${parsed.info.compressionStatus}${digest}. Equation: "${parsed.info.equation}". Source: ${parsed.info.source}.`,
           verified: false,
           status: 'OBSERVED',
           detail: 'GET /v1/ecosystem/equation · in-process law constant only; not a deployment claim.',
@@ -3446,6 +3527,24 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
                 </button>
               }
             />
+            <StatusPill
+              label="Body Equation · Y"
+              status={equationState.status}
+              detail={equationState.detail}
+              action={
+                <button
+                  type="button"
+                  className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-indigo-500/40 bg-indigo-950/40 text-indigo-300 hover:bg-indigo-900/60 transition-colors ml-1"
+                  onClick={() => setEquationOpen((open) => !open)}
+                  aria-expanded={equationOpen}
+                  aria-controls="vibe-equation-ring-panel"
+                  aria-label="Toggle Outward Ring equation panel"
+                  title="Show or hide declared outward ring surfaces and equation fixpoint boundary"
+                >
+                  {equationOpen ? 'Hide Ring' : `Ring (${equationInfo?.outward.length ?? 0})`}
+                </button>
+              }
+            />
           </div>
           {kaiMemoryOpen && (
             <div
@@ -3474,6 +3573,50 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
                     </li>
                   ))}
                 </ul>
+              )}
+            </div>
+          )}
+          {equationOpen && (
+            <div
+              id="vibe-equation-ring-panel"
+              className="vibe-kai-memory-panel vibe-equation-panel"
+              role="region"
+              aria-label="Outward Ring equation panel"
+            >
+              <div className="vibe-kai-memory-head">
+                <span className="vibe-current-kicker">
+                  OUTWARD RING · {equationInfo?.law ?? 'omega.ecosystem-body.y.v1'} · {equationInfo?.source ?? 'ECOSYSTEM_BODY.md'}
+                </span>
+                <span className="vibe-current-note">
+                  {equationInfo?.reality ?? 'Expected ≡ Observed'} · upgrade.execution: {equationInfo?.upgradeExecution ?? 'NOT_EXECUTED'}
+                </span>
+              </div>
+              {equationInfo && equationInfo.outward.length > 0 ? (
+                <>
+                  <div className="vibe-equation-roles">
+                    {Object.entries(
+                      equationInfo.outward.reduce<Record<string, number>>((acc, s) => {
+                        acc[s.role] = (acc[s.role] ?? 0) + 1;
+                        return acc;
+                      }, {})
+                    ).map(([role, count]) => (
+                      <span key={role} className="vibe-equation-role-chip">
+                        {role}: {count}
+                      </span>
+                    ))}
+                  </div>
+                  <ul className="vibe-kai-memory-list vibe-equation-list">
+                    {equationInfo.outward.map((surface) => (
+                      <li key={surface.id || surface.path} className="vibe-kai-memory-item vibe-equation-item">
+                        <span className="vibe-equation-role-chip">{surface.role}</span>
+                        <span className="vibe-kai-memory-intent">{surface.path}</span>
+                        <code className="vibe-kai-memory-hash">{surface.verdict}</code>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <p className="vibe-kai-memory-empty">No outward ring surfaces observed yet.</p>
               )}
             </div>
           )}

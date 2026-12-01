@@ -312,6 +312,27 @@
   font: 11px 'DM Mono', ui-monospace, monospace;
 }
 
+.vibe-equation-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.vibe-equation-role-chip {
+  padding: 2px 7px;
+  border: 1px solid var(--vibe-line);
+  border-radius: 999px;
+  background: rgba(140, 232, 200, 0.06);
+  color: var(--vibe-current);
+  font: 9px 'DM Mono', ui-monospace, monospace;
+}
+
+.vibe-equation-list {
+  max-height: 180px;
+  overflow-y: auto;
+}
+
 .vibe-current-disclaimer {
   margin: 10px 0 0;
   color: var(--vibe-ink-dim);
@@ -399,7 +420,7 @@
   letter-spacing: -0.035em;
 }
 
-.vibe-empty > p:last-child {
+.vibe-empty>p:last-child {
   max-width: 48ch;
   margin: 0;
   color: var(--vibe-ink-dim);
@@ -493,8 +514,15 @@
 }
 
 @keyframes vibe-breathe {
-  0%, 100% { opacity: 0.48; }
-  50% { opacity: 1; }
+
+  0%,
+  100% {
+    opacity: 0.48;
+  }
+
+  50% {
+    opacity: 1;
+  }
 }
 
 .vibe-detail {
