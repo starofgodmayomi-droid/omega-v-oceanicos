@@ -177,6 +177,11 @@ type EquationExpansionState = {
   detail: string;
 };
 
+type CallerFoldResult = {
+  status: 'COMPRESSED' | 'HALTED' | 'INVALID' | 'UNKNOWN';
+  detail: string;
+} | null;
+
 function parseEquationObservation(payload: any): {
   observation: HealthObservation;
   info: EquationObservationInfo;
@@ -431,6 +436,11 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
   const [kaiPreimage, setKaiPreimage] = useState<string>('');
   const [kaiReconcileResult, setKaiReconcileResult] = useState<KaiReconcileResult>(null);
   const [reconcilingKai, setReconcilingKai] = useState<boolean>(false);
+  const [foldSurfaceId, setFoldSurfaceId] = useState<string>('');
+  const [foldExpected, setFoldExpected] = useState<string>('Expected ≡ Observed');
+  const [foldObserved, setFoldObserved] = useState<string>('Expected ≡ Observed');
+  const [foldResult, setFoldResult] = useState<CallerFoldResult>(null);
+  const [foldingEquation, setFoldingEquation] = useState<boolean>(false);
 
   const triggerWavePulse = (freq = 432) => {
     playHarmonicTone(freq, 0.6);
@@ -728,6 +738,67 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
       });
     } finally {
       setExpandingEquation(false);
+    }
+  };
+
+  const foldSelectedSurface = async () => {
+    if (!equationInfo || equationInfo.outward.length === 0 || foldingEquation) return;
+    const targetSurface = equationInfo.outward.find((s) => s.id === foldSurfaceId) ?? equationInfo.outward[0];
+    setFoldingEquation(true);
+    try {
+      const response = await fetch(apiUrl('/v1/ecosystem/equation'), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({
+          surfaces: [
+            {
+              id: targetSurface.id,
+              path: targetSurface.path,
+              role: targetSurface.role,
+              evidence: 'caller-observation',
+              scam: false,
+              authority: 1,
+              required: 1,
+              expected: foldExpected,
+              observed: foldObserved,
+            },
+          ],
+        }),
+      });
+      let payload: any = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+      if (!response.ok || !payload?.success) {
+        const issueMsg = payload?.issues?.[0]?.message || `refused (HTTP ${response.status})`;
+        setFoldResult({
+          status: response.status >= 400 && response.status < 500 ? 'INVALID' : 'UNKNOWN',
+          detail: `Fold refused · ${issueMsg}`,
+        });
+      } else if (payload.status === 'HALTED') {
+        const halt = payload.compression?.halt;
+        setFoldResult({
+          status: 'HALTED',
+          detail: `HALT ${halt?.verdict ?? 'DIVERGENT'} · ${halt?.reason ?? 'Equation halted caller surface.'}`,
+        });
+      } else {
+        const digest = typeof payload.compression?.digest === 'string' ? payload.compression.digest.slice(0, 8) : 'n/a';
+        const upgradeExec = String(payload.upgrade?.execution ?? 'NOT_EXECUTED');
+        const selectedId = typeof payload.upgrade?.selected?.id === 'string' ? payload.upgrade.selected.id : null;
+        setFoldResult({
+          status: 'COMPRESSED',
+          detail: `CALLER_SUPPLIED · ${targetSurface.path} · digest ${digest} · upgrade ${upgradeExec}${selectedId ? ` (${selectedId})` : ''}`,
+        });
+      }
+    } catch (error) {
+      setFoldResult({
+        status: 'UNKNOWN',
+        detail: `POST /v1/ecosystem/equation unavailable${error instanceof Error ? ` · ${error.message}` : ''}`,
+      });
+    } finally {
+      setFoldingEquation(false);
     }
   };
 
@@ -3859,6 +3930,60 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
                         </li>
                       ))}
                   </ul>
+                  <div className="vibe-kai-reconcile-box" role="region" aria-label="Caller surface equation fold">
+                    <div className="vibe-kai-memory-head">
+                      <span className="vibe-current-kicker">CALLER SURFACE FOLD · CALLER_SUPPLIED</span>
+                      <span className="vibe-current-note">Expected ≡ Observed check · not an independent disk read</span>
+                    </div>
+                    <div className="vibe-equation-actions">
+                      <select
+                        className="vibe-equation-filter"
+                        aria-label="Select surface to fold"
+                        value={foldSurfaceId || equationInfo.outward[0]?.id || ''}
+                        onChange={(e) => setFoldSurfaceId(e.target.value)}
+                        disabled={foldingEquation}
+                      >
+                        {equationInfo.outward.map((s) => (
+                          <option key={s.id || s.path} value={s.id}>
+                            {s.role}: {s.path}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="text"
+                        className="vibe-equation-filter"
+                        aria-label="Fold expected value"
+                        value={foldExpected}
+                        onChange={(e) => setFoldExpected(e.target.value)}
+                        disabled={foldingEquation}
+                      />
+                      <input
+                        type="text"
+                        className="vibe-equation-filter"
+                        aria-label="Fold observed value"
+                        value={foldObserved}
+                        onChange={(e) => setFoldObserved(e.target.value)}
+                        disabled={foldingEquation}
+                      />
+                      <button
+                        type="button"
+                        className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-indigo-500/40 bg-indigo-950/40 text-indigo-300 hover:bg-indigo-900/60 transition-colors"
+                        onClick={() => void foldSelectedSurface()}
+                        disabled={foldingEquation}
+                        aria-label="Fold caller surface through equation"
+                      >
+                        {foldingEquation ? 'Folding…' : 'Fold Surface'}
+                      </button>
+                    </div>
+                    {foldResult && (
+                      <p className="vibe-equation-roundtrip">
+                        <strong className={`vibe-status-value vibe-status-value--${foldResult.status === 'COMPRESSED' ? 'verified' : foldResult.status === 'HALTED' || foldResult.status === 'INVALID' ? 'divergent' : 'unknown'}`}>
+                          {foldResult.status}
+                        </strong>{' '}
+                        <span>{foldResult.detail}</span>
+                      </p>
+                    )}
+                  </div>
                 </>
               ) : (
                 <p className="vibe-kai-memory-empty">No outward ring surfaces observed yet.</p>

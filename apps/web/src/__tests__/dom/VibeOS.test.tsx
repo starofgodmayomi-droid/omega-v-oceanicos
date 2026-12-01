@@ -2502,4 +2502,76 @@ describe('Vibe OS surface', () => {
 
     expect(await within(reconcileRegion).findByText(/Expected ≡ Observed and SHA-256 matched\./i)).toBeInTheDocument();
   });
+
+  it('folds caller surface through POST /api/v1/ecosystem/equation and halts DIVERGENT on mismatch', async () => {
+    installFetch({
+      '/api/v1/ecosystem/equation': () =>
+        json({
+          success: true,
+          law: 'omega.ecosystem-body.y.v1',
+          source: 'ECOSYSTEM_BODY.md',
+          reality: 'Expected ≡ Observed',
+          equation: 'Omega := Y(...)',
+          compression: {
+            status: 'COMPRESSED',
+            digest: '57e64fb1294dc84721425c55353b7aa24a7fb173d28f354fd60c39a7ff28741d',
+          },
+          upgrade: { execution: 'NOT_EXECUTED' },
+          outward: [
+            { id: 'body-law', path: 'ECOSYSTEM_BODY.md', role: 'contract', admission: 'NOT_OBSERVED', verdict: 'UNKNOWN' },
+          ],
+        }),
+    });
+    // Override POST /api/v1/ecosystem/equation cleanly by inspecting fetch mock behavior:
+    const postResponses = [
+      json({
+        success: true,
+        status: 'COMPRESSED',
+        evidence: 'CALLER_SUPPLIED',
+        compression: { status: 'COMPRESSED', digest: 'aa11bb22cc33dd44ee55ff6677889900aa11bb22cc33dd44ee55ff6677889900', halt: null },
+        upgrade: { execution: 'NOT_EXECUTED', selected: { id: 'upgrade.aa11bb22cc33dd44' } },
+      }),
+      json({
+        success: true,
+        status: 'HALTED',
+        evidence: 'CALLER_SUPPLIED',
+        compression: {
+          status: 'HALTED',
+          halt: { verdict: 'DIVERGENT', reason: 'Expected ≢ Observed; reality refused the union.' },
+        },
+        upgrade: { execution: 'NOT_EXECUTED', selected: null },
+      }),
+    ];
+    let postCall = 0;
+    const origFetch = globalThis.fetch as any;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/v1/ecosystem/equation' && init?.method === 'POST') {
+        return postResponses[postCall++];
+      }
+      return origFetch(input, init);
+    }) as any;
+
+    const user = userEvent.setup();
+    render(<VibeOS />);
+
+    await screen.findByText(/omega\.ecosystem-body\.y\.v1 · 1 outward paths/i);
+    await user.click(screen.getByRole('button', { name: /Toggle Outward Ring equation panel/i }));
+
+    const foldRegion = await screen.findByRole('region', { name: /Caller surface equation fold/i });
+    await user.click(within(foldRegion).getByRole('button', { name: /Fold caller surface through equation/i }));
+
+    expect(
+      await within(foldRegion).findByText(/CALLER_SUPPLIED · ECOSYSTEM_BODY\.md · digest aa11bb22 · upgrade NOT_EXECUTED \(upgrade\.aa11bb22cc33dd44\)/i)
+    ).toBeInTheDocument();
+
+    const observedInput = within(foldRegion).getByRole('textbox', { name: /Fold observed value/i });
+    await user.clear(observedInput);
+    await user.type(observedInput, 'divergent-value');
+    await user.click(within(foldRegion).getByRole('button', { name: /Fold caller surface through equation/i }));
+
+    expect(
+      await within(foldRegion).findByText(/HALT DIVERGENT · Expected ≢ Observed; reality refused the union\./i)
+    ).toBeInTheDocument();
+  });
 });
