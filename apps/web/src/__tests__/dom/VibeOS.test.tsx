@@ -2688,6 +2688,19 @@ describe('Vibe OS surface', () => {
               { surface: 'Notion', role: 'HUMAN COMMAND OS', status: 'OBSERVED', detail: 'External workspace pending' },
               { surface: 'GitHub', role: 'CODE + CI TRUTH', status: 'VERIFIED', detail: 'Repository verification gate' },
             ],
+            rooms: [
+              { code: '00', name: 'CANON · ROOT · CONSTITUTION', pageId: '3f049ca435a281bd94daf4f7de7a7c58', placement: 'Source Field & non-collapse laws', roleClass: 'CANONICAL' },
+              { code: '05', name: 'OCEANICOS · ΩIR • Ω∞v • SYSTEM', pageId: '3f049ca435a28112af63fa68a1c99885', placement: 'OceanicOS · ΩIR · KAI-KERNEL', roleClass: 'CANONICAL' },
+            ],
+            oneBodySpine: ['🌌 Universal (Source Field)', '💧 Human Root', '🌊 OCEANICOS', '🌎 REALITY'],
+            waterCompression: ['DROP', 'CURRENT', 'POOL', 'WATERSHED', 'OCEAN', 'RETURN', 'NEXT Δ'],
+            crawlLedger: {
+              status: 'PARTIAL',
+              seedPassCount: 224,
+              latestPassCount: 238,
+              totalKnown: false,
+              externalConnectorAuth: 'SIGN_IN_REQUIRED',
+            },
             authority: 'SOVEREIGN_NOTION_UNIFICATION',
             evidenceHash: 'cafe99887766554433221100aabbccdd',
           },
@@ -2721,7 +2734,7 @@ describe('Vibe OS surface', () => {
       expect(screen.getByLabelText('Notion Meaning · 12 status')).toHaveTextContent('VERIFIED')
     );
     expect(screen.getByLabelText('Notion Meaning · 12 status')).toHaveTextContent(
-      /12 entity surfaces bound · cafe9988/i
+      /12 entity surfaces bound · 2 rooms · cafe9988/i
     );
 
     const toggleBtn = screen.getByRole('button', { name: /Toggle Notion Meaning panel/i });
@@ -2734,6 +2747,10 @@ describe('Vibe OS surface', () => {
     expect(panel).toHaveTextContent(/AI SOUL · HUMAN INTENT \+ MEANING/i);
     expect(panel).toHaveTextContent(/Notion · HUMAN COMMAND OS/i);
     expect(panel).toHaveTextContent(/GitHub · CODE \+ CI TRUTH/i);
+    expect(panel).toHaveTextContent(/00–09 CANONICAL ROOM MAP/i);
+    expect(panel).toHaveTextContent(/CANON · ROOT · CONSTITUTION/i);
+    expect(panel).toHaveTextContent(/238 unique IDs \(224 seed pass\) · Total UNKNOWN/i);
+    expect(panel).toHaveTextContent(/DROP → CURRENT → POOL → WATERSHED → OCEAN → RETURN → NEXT Δ/i);
     expect(panel).toHaveTextContent(/UNOBSERVED \(in-repo unification verified; live Notion connector sign-in pending\)/i);
 
     await user.click(screen.getByRole('button', { name: /Sync Notion Ledger Schema from panel/i }));

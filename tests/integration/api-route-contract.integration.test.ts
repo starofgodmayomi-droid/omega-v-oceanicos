@@ -95,12 +95,26 @@ test('compiled API serves JavaScript and CSS assets with browser-compatible MIME
   }
 });
 
-test('notion schema-sync binds observation store and fails closed on checksum mismatch', async () => {
+test('notion unification and schema-sync bind 12 roles, 00-09 canonical rooms, crawl ledger, and fail closed on checksum mismatch', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'omega-api-notion-sync-'));
   const app = createApp(join(directory, 'ledger.db'), false, { allowUnsignedCycle: true });
 
   try {
     await app.ready();
+    const uniRes = await app.inject({ method: 'GET', url: '/v1/notion/unification' });
+    assert.equal(uniRes.statusCode, 200);
+    const uniBody = uniRes.json();
+    assert.equal(uniBody.status, 'VERIFIED');
+    assert.equal(uniBody.unification.rolesCount, 12);
+    assert.equal(uniBody.unification.roomsCount, 10);
+    assert.equal(uniBody.unification.rooms[0].code, '00');
+    assert.equal(uniBody.unification.rooms[9].code, '09');
+    assert.equal(uniBody.unification.oneBodySpine.length, 14);
+    assert.equal(uniBody.unification.waterCompression.length, 7);
+    assert.equal(uniBody.unification.crawlLedger.status, 'PARTIAL');
+    assert.equal(uniBody.unification.crawlLedger.seedPassCount, 224);
+    assert.equal(uniBody.unification.crawlLedger.latestPassCount, 238);
+
     const okRes = await app.inject({
       method: 'POST',
       url: '/v1/notion/schema-sync',

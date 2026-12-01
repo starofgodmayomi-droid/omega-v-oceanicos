@@ -27,6 +27,82 @@ export const NOTION_CANONICAL_ROLES: NotionCanonicalMapEntry[] = [
   { surface: 'Workers', role: 'Bounded execution', status: 'BOUNDED', detail: 'Sandboxed microVM & local task execution units' },
 ];
 
+export interface NotionCanonicalRoomEntry {
+  code: string;
+  name: string;
+  pageId: string;
+  placement: string;
+  roleClass: 'CANONICAL';
+}
+
+export const NOTION_CANONICAL_ROOMS: NotionCanonicalRoomEntry[] = [
+  { code: '00', name: 'CANON · ROOT · CONSTITUTION', pageId: '3f049ca435a281bd94daf4f7de7a7c58', placement: 'Source Field · Ω∞v invariants · non-collapse laws', roleClass: 'CANONICAL' },
+  { code: '01', name: 'HUMAN ROOT · LIFE · CLARITY', pageId: '3f049ca435a281098f22e71fe135e6c9', placement: 'My Own From All · life operating system · Root Law', roleClass: 'CANONICAL' },
+  { code: '02', name: 'AI SOUL · INTELLIGENCE · DOCTRINE', pageId: '3f049ca435a28139a303eb07ccab1b73', placement: 'Soul AI doctrine · agent universe · Truth Matrix', roleClass: 'CANONICAL' },
+  { code: '03', name: 'CREATION · ECHOFRAME · VOICE', pageId: '3f049ca435a28159aadafc6c09d9460e', placement: 'ECHOFRAME · V10 / God-Mood · THE VOICE · Voice Bridge', roleClass: 'CANONICAL' },
+  { code: '04', name: 'VALUE · TRUTHOS · BUSINESS · MONEY', pageId: '3f049ca435a281b8b550e8c60cec2e39', placement: 'TRUTHOS · offers · Law of Return Journal ($17) · wealth', roleClass: 'CANONICAL' },
+  { code: '05', name: 'OCEANICOS · ΩIR • Ω∞v • SYSTEM', pageId: '3f049ca435a28112af63fa68a1c99885', placement: 'OceanicOS · ΩIR · Ω∞v · KAI-KERNEL · MIRRIO · ƆREADE', roleClass: 'CANONICAL' },
+  { code: '06', name: 'EXECUTION · OPERATIONS · ACTIVATION', pageId: '3f049ca435a28148801ed1520d0b2f34', placement: 'Launch plans · daily ops · activation work queues', roleClass: 'CANONICAL' },
+  { code: '07', name: 'MEMORY · RECORDS · EVIDENCE · RECONCILIATION', pageId: '3f049ca435a281249f6adb87edf0bd7e', placement: 'KAI memory · Drops/Pools · repo/runtime observations', roleClass: 'CANONICAL' },
+  { code: '08', name: 'ARCHIVE · HISTORY · EXPERIMENTS', pageId: '3f049ca435a281d09f55f54d90073262', placement: 'Superseded generations & preserved historical lineage', roleClass: 'CANONICAL' },
+  { code: '09', name: 'DOMAINS · 12 ORGANS', pageId: '3f049ca435a28161a4f3c9e9eb3fb19f', placement: 'Application domains · databases · operational surfaces', roleClass: 'CANONICAL' },
+];
+
+export const NOTION_ONE_BODY_SPINE = [
+  '🌌 Universal (Source Field)',
+  '💧 Human Root',
+  '🧠 AI SOUL',
+  '🪞 MIRRIO',
+  '🧬 KAI',
+  '🗣 ƆREADE',
+  '💎 TRUTHOS',
+  '🎨 ECHOFRAME',
+  '🌊 OCEANICOS',
+  'ΩIR',
+  'Ω∞v',
+  'BOUNDED WORKERS',
+  'GITHUB / RUNTIME',
+  '🌎 REALITY',
+] as const;
+
+export const NOTION_WATER_COMPRESSION = [
+  'DROP',
+  'CURRENT',
+  'POOL',
+  'WATERSHED',
+  'OCEAN',
+  'RETURN',
+  'NEXT Δ',
+] as const;
+
+export const NOTION_NON_COLLAPSE_LAWS = [
+  'RAW ≠ CANONICAL',
+  'IDEA ≠ DECISION',
+  'PLAN ≠ EXECUTION',
+  'MEMORY ≠ PROOF',
+  'MODEL OUTPUT ≠ TRUTH',
+  'CAPABILITY ≠ AUTHORITY',
+  'SIMULATION ≠ REALITY',
+  'TEST / CI ≠ RUNTIME',
+  'DOCUMENTATION ≠ EVIDENCE',
+  'CONTAIN MORE WITHOUT CONFUSING MORE',
+] as const;
+
+export const NOTION_CRAWL_LEDGER = {
+  status: 'PARTIAL' as const,
+  seedPassCount: 224,
+  latestPassCount: 238,
+  totalKnown: false,
+  auditLedgerPageId: '3f949ca435a2813d89a9d75d402f9b5b',
+  crawlIndexPageId: '3f949ca435a2817cbac0c000708f5b91',
+  canonicalRegistryPageId: '3f249ca435a28165a2e8e06f3f62d9c2',
+  graphConstitutionPageId: '3f249ca435a2819d801cc3ef5dd50609',
+  controlPlanePageId: '3f549ca435a2816a8ebcea9b95899cbc',
+  sourceFieldPageId: '3f049ca435a2812d9edff2c56499605a',
+  networkIntelligencePageId: '3f249ca435a281258861fe10f117e680',
+  externalConnectorAuth: 'SIGN_IN_REQUIRED' as const,
+} as const;
+
 export interface NotionSchemaSyncRequest {
   schemaName?: string;
   properties?: string[];
@@ -48,7 +124,12 @@ export function registerNotionUnificationRoutes(
   observationStore?: ConnectorObservationStore,
 ): void {
   fastify.get('/v1/notion/unification', async () => {
-    const raw = JSON.stringify(NOTION_CANONICAL_ROLES);
+    const raw = JSON.stringify({
+      roles: NOTION_CANONICAL_ROLES,
+      rooms: NOTION_CANONICAL_ROOMS,
+      oneBodySpine: NOTION_ONE_BODY_SPINE,
+      waterCompression: NOTION_WATER_COMPRESSION,
+    });
     const evidenceHash = createHash('sha256').update(raw).digest('hex');
 
     return {
@@ -60,6 +141,12 @@ export function registerNotionUnificationRoutes(
         axiom: 'ONE ROOT • ONE CURRENT • MANY BOUNDED FORMS • ONE TRUST BOUNDARY • REALITY FIRST',
         rolesCount: NOTION_CANONICAL_ROLES.length,
         roles: NOTION_CANONICAL_ROLES,
+        roomsCount: NOTION_CANONICAL_ROOMS.length,
+        rooms: NOTION_CANONICAL_ROOMS,
+        oneBodySpine: NOTION_ONE_BODY_SPINE,
+        waterCompression: NOTION_WATER_COMPRESSION,
+        nonCollapseLaws: NOTION_NON_COLLAPSE_LAWS,
+        crawlLedger: NOTION_CRAWL_LEDGER,
         authority: 'SOVEREIGN_NOTION_UNIFICATION',
         evidenceHash,
       },

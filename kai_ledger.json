@@ -2200,6 +2200,24 @@
       "status": "VERIFIED",
       "tests_passed": true,
       "timestamp": "2026-12-01T16:39:49.882Z"
+    },
+    {
+      "agent_id": "agent/gemini/notion-canonical-rooms-sync",
+      "branch": "agent/gemini/notion-canonical-rooms-sync",
+      "evidence_hash": "f8571b93bce665f79f06b0aae97a744aa42148604ac8204e2f525c8a6e1ba238",
+      "files_touched": [
+        "apps/api/src/notion-route.ts",
+        "apps/web/src/VibeOS.tsx",
+        "apps/web/src/__tests__/dom/VibeOS.test.tsx",
+        "docs/architecture/NOTION-REPO-TOTAL-FULL-STACK-UNIFICATION.md",
+        "tests/integration/api-route-contract.integration.test.ts",
+        "ΩVØØS/ASSIGNMENTS/090-beta-notion-canonical-rooms-sync.md",
+        "kai_ledger.json"
+      ],
+      "next_delta": "Sign in to Notion plugin to run live workspace read-back against the 238 partial crawl IDs and reconcile protected main PR stack upon Human Root approval.",
+      "status": "VERIFIED",
+      "tests_passed": true,
+      "timestamp": "2026-12-01T16:52:28.659Z"
     }
   ]
 }

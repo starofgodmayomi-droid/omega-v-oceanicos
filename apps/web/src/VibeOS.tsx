@@ -296,12 +296,33 @@ type NotionRoleItem = {
   detail: string;
 };
 
+type NotionRoomItem = {
+  code: string;
+  name: string;
+  pageId: string;
+  placement: string;
+  roleClass: string;
+};
+
+type NotionCrawlLedger = {
+  status: string;
+  seedPassCount: number;
+  latestPassCount: number;
+  totalKnown: boolean;
+  externalConnectorAuth: string;
+};
+
 type NotionMeaningInfo = {
   id: string;
   doctrine: string;
   axiom: string;
   rolesCount: number;
   roles: NotionRoleItem[];
+  rooms: NotionRoomItem[];
+  oneBodySpine: string[];
+  waterCompression: string[];
+  nonCollapseLaws: string[];
+  crawlLedger: NotionCrawlLedger | null;
   authority: string;
   evidenceHash: string;
 };
@@ -322,14 +343,37 @@ function parseNotionUnificationObservation(payload: any): {
         detail: String(r?.detail ?? ''),
       }))
     : [];
+  const rooms: NotionRoomItem[] = Array.isArray(u.rooms)
+    ? u.rooms.map((rm: any) => ({
+        code: String(rm?.code ?? ''),
+        name: String(rm?.name ?? ''),
+        pageId: String(rm?.pageId ?? ''),
+        placement: String(rm?.placement ?? ''),
+        roleClass: String(rm?.roleClass ?? 'CANONICAL'),
+      }))
+    : [];
+  const oneBodySpine: string[] = Array.isArray(u.oneBodySpine) ? u.oneBodySpine.map(String) : [];
+  const waterCompression: string[] = Array.isArray(u.waterCompression) ? u.waterCompression.map(String) : [];
+  const nonCollapseLaws: string[] = Array.isArray(u.nonCollapseLaws) ? u.nonCollapseLaws.map(String) : [];
+  const crawlLedger: NotionCrawlLedger | null =
+    u.crawlLedger && typeof u.crawlLedger === 'object'
+      ? {
+          status: String(u.crawlLedger.status ?? 'PARTIAL'),
+          seedPassCount: Number(u.crawlLedger.seedPassCount ?? 224),
+          latestPassCount: Number(u.crawlLedger.latestPassCount ?? 238),
+          totalKnown: Boolean(u.crawlLedger.totalKnown),
+          externalConnectorAuth: String(u.crawlLedger.externalConnectorAuth ?? 'SIGN_IN_REQUIRED'),
+        }
+      : null;
   const rolesCount = typeof u.rolesCount === 'number' ? u.rolesCount : roles.length;
+  const roomsLabel = rooms.length > 0 ? ` · ${rooms.length} rooms` : '';
   const evidenceHash = typeof u.evidenceHash === 'string' ? u.evidenceHash : '';
   const verified = payload.status === 'VERIFIED';
   const digestShort = evidenceHash ? ` · ${evidenceHash.slice(0, 8)}…` : '';
   return {
     observation: {
       status: verified ? 'VERIFIED' : 'OBSERVED',
-      detail: `${rolesCount} entity surfaces bound${digestShort}`,
+      detail: `${rolesCount} entity surfaces bound${roomsLabel}${digestShort}`,
     },
     info: {
       id: String(u.id ?? 'notion.omega.unification.v1'),
@@ -337,6 +381,11 @@ function parseNotionUnificationObservation(payload: any): {
       axiom: String(u.axiom ?? ''),
       rolesCount,
       roles,
+      rooms,
+      oneBodySpine,
+      waterCompression,
+      nonCollapseLaws,
+      crawlLedger,
       authority: String(u.authority ?? 'SOVEREIGN_NOTION_UNIFICATION'),
       evidenceHash,
     },
@@ -4287,15 +4336,54 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
                         : 'UNOBSERVED (in-repo unification verified; live Notion connector sign-in pending)'}
                     </code>
                   </p>
-                  <ul className="vibe-kai-memory-list">
-                    {notionMeaningInfo.roles.map((r) => (
-                      <li key={r.surface} className="vibe-kai-memory-item">
-                        <span className="vibe-status-value vibe-status-value--verified">{r.status}</span>
-                        <span className="vibe-kai-memory-intent">{r.surface} · {r.role}</span>
-                        <code className="vibe-kai-memory-hash">{r.detail}</code>
-                      </li>
-                    ))}
-                  </ul>
+                  {notionMeaningInfo.crawlLedger && (
+                    <p className="vibe-equation-roundtrip">
+                      Crawl Ledger: <code>{notionMeaningInfo.crawlLedger.status}</code> ·{' '}
+                      <span>
+                        {notionMeaningInfo.crawlLedger.latestPassCount} unique IDs ({notionMeaningInfo.crawlLedger.seedPassCount} seed pass) · Total{' '}
+                        {notionMeaningInfo.crawlLedger.totalKnown ? 'KNOWN' : 'UNKNOWN'} · Connector:{' '}
+                        {notionMeaningInfo.crawlLedger.externalConnectorAuth}
+                      </span>
+                    </p>
+                  )}
+                  {notionMeaningInfo.waterCompression.length > 0 && (
+                    <p className="vibe-equation-roundtrip">
+                      Water Scale: <code>{notionMeaningInfo.waterCompression.join(' → ')}</code>
+                    </p>
+                  )}
+                  {notionMeaningInfo.oneBodySpine.length > 0 && (
+                    <p className="vibe-equation-roundtrip">
+                      One-Body Spine: <span>{notionMeaningInfo.oneBodySpine.join(' → ')}</span>
+                    </p>
+                  )}
+                  <div className={notionMeaningInfo.rooms.length > 0 ? 'vibe-saos-grid' : undefined}>
+                    <div>
+                      <span className="vibe-current-kicker">12 CANONICAL ENTITY SURFACES</span>
+                      <ul className="vibe-kai-memory-list">
+                        {notionMeaningInfo.roles.map((r) => (
+                          <li key={r.surface} className="vibe-kai-memory-item">
+                            <span className="vibe-status-value vibe-status-value--verified">{r.status}</span>
+                            <span className="vibe-kai-memory-intent">{r.surface} · {r.role}</span>
+                            <code className="vibe-kai-memory-hash">{r.detail}</code>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    {notionMeaningInfo.rooms.length > 0 && (
+                      <div>
+                        <span className="vibe-current-kicker">00–09 CANONICAL ROOM MAP (ONE BODY)</span>
+                        <ul className="vibe-kai-memory-list">
+                          {notionMeaningInfo.rooms.map((rm) => (
+                            <li key={rm.code} className="vibe-kai-memory-item">
+                              <span className="vibe-status-value vibe-status-value--verified">{rm.code}</span>
+                              <span className="vibe-kai-memory-intent">{rm.name}</span>
+                              <code className="vibe-kai-memory-hash">{rm.placement}</code>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
                 </>
               ) : (
                 <p className="vibe-kai-memory-empty">No Notion ↔ Repo unification observed yet.</p>
