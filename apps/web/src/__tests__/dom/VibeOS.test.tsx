@@ -2409,4 +2409,97 @@ describe('Vibe OS surface', () => {
 
     expect(await screen.findByText(/Expansion refused · compressed digest mismatch/i)).toBeInTheDocument();
   });
+
+  it('filters Outward Ring paths by role chip and search text', async () => {
+    installFetch({
+      '/api/v1/ecosystem/equation': () =>
+        json({
+          success: true,
+          law: 'omega.ecosystem-body.y.v1',
+          source: 'ECOSYSTEM_BODY.md',
+          reality: 'Expected ≡ Observed',
+          equation: 'Omega := Y(...)',
+          compression: { status: 'COMPRESSED', digest: '57e64fb1294dc84721425c55353b7aa24a7fb173d28f354fd60c39a7ff28741d' },
+          upgrade: { execution: 'NOT_EXECUTED' },
+          outward: [
+            { id: 'body-law', path: 'ECOSYSTEM_BODY.md', role: 'contract', admission: 'NOT_OBSERVED', verdict: 'UNKNOWN' },
+            { id: 'single-body', path: 'packages/mini/src/single-body.ts', role: 'kernel', admission: 'NOT_OBSERVED', verdict: 'UNKNOWN' },
+            { id: 'vibe-os', path: 'apps/web/src/VibeOS.tsx', role: 'web', admission: 'NOT_OBSERVED', verdict: 'UNKNOWN' },
+          ],
+        }),
+    });
+    const user = userEvent.setup();
+    render(<VibeOS />);
+
+    await screen.findByText(/omega\.ecosystem-body\.y\.v1 · 3 outward paths/i);
+    await user.click(screen.getByRole('button', { name: /Toggle Outward Ring equation panel/i }));
+    const panel = await screen.findByRole('region', { name: /Outward Ring equation panel/i });
+
+    await user.click(within(panel).getByRole('button', { name: /^kernel: 1$/i }));
+    expect(within(panel).getByText('packages/mini/src/single-body.ts')).toBeInTheDocument();
+    expect(within(panel).queryByText('ECOSYSTEM_BODY.md')).not.toBeInTheDocument();
+
+    await user.click(within(panel).getByRole('button', { name: /^kernel: 1$/i }));
+    await user.type(within(panel).getByRole('searchbox', { name: /Filter outward ring paths/i }), 'VibeOS');
+    expect(within(panel).getByText('apps/web/src/VibeOS.tsx')).toBeInTheDocument();
+    expect(within(panel).queryByText('packages/mini/src/single-body.ts')).not.toBeInTheDocument();
+  });
+
+  it('inspects KAI memory entry contract and reconciles supplied output preimage', async () => {
+    installFetch({
+      '/api/kai/memory?limit=5': () =>
+        json({
+          success: true,
+          total: 1,
+          records: [
+            {
+              id: 'mem-rec-42',
+              timestamp: '2026-12-01T10:00:00.000Z',
+              intent: 'Verify continuity',
+              evidence_hash: 'abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789',
+              status: 'VERIFIED',
+              contract_id: 'ctr-42',
+            },
+          ],
+        }),
+      '/api/kai/memory/mem-rec-42': () =>
+        json({
+          success: true,
+          record: {
+            id: 'mem-rec-42',
+            timestamp: '2026-12-01T10:00:00.000Z',
+            intent: 'Verify continuity',
+            evidence_hash: 'abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789',
+            status: 'VERIFIED',
+            contract_id: 'ctr-42',
+          },
+          contract: {
+            id: 'ctr-42',
+            authority_level: 'READ_ONLY',
+            expected_outcome: 'Verified reply matches SHA-256 evidence',
+          },
+        }),
+      '/api/kai/memory/mem-rec-42/reconcile': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          memory_id: 'mem-rec-42',
+          reason: 'Expected ≡ Observed and SHA-256 matched.',
+        }),
+    });
+    const user = userEvent.setup();
+    render(<VibeOS />);
+
+    await screen.findByText(/1 stored · 1 recent · digest-only \(MEMORY ≠ PROOF\)/i);
+    await user.click(screen.getByRole('button', { name: /Toggle KAI Memory live panel/i }));
+    await user.click(await screen.findByRole('button', { name: /Inspect KAI memory mem-rec-42/i }));
+
+    const reconcileRegion = await screen.findByRole('region', { name: /KAI Memory reconcile inspector/i });
+    expect(reconcileRegion).toHaveTextContent(/Authority: READ_ONLY/i);
+
+    await user.type(within(reconcileRegion).getByRole('textbox', { name: /Preimage output to reconcile/i }), 'Observed reply text');
+    await user.click(within(reconcileRegion).getByRole('button', { name: /Reconcile KAI memory preimage/i }));
+
+    expect(await within(reconcileRegion).findByText(/Expected ≡ Observed and SHA-256 matched\./i)).toBeInTheDocument();
+  });
 });

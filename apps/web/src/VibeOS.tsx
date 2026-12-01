@@ -59,6 +59,16 @@ type KaiMemoryEntry = {
   contract_id?: string | null;
 };
 
+type KaiMemoryDetailState = {
+  record: KaiMemoryEntry;
+  contract: { id: string; authority_level: string; expected_outcome: string } | null;
+} | null;
+
+type KaiReconcileResult = {
+  status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN';
+  reason: string;
+} | null;
+
 function parseKaiMemoryObservation(payload: any): {
   total: number;
   records: KaiMemoryEntry[];
@@ -415,6 +425,12 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
   const [equationOpen, setEquationOpen] = useState<boolean>(false);
   const [equationExpansion, setEquationExpansion] = useState<EquationExpansionState | null>(null);
   const [expandingEquation, setExpandingEquation] = useState<boolean>(false);
+  const [equationRoleFilter, setEquationRoleFilter] = useState<string | null>(null);
+  const [equationPathQuery, setEquationPathQuery] = useState<string>('');
+  const [selectedKaiMemory, setSelectedKaiMemory] = useState<KaiMemoryDetailState>(null);
+  const [kaiPreimage, setKaiPreimage] = useState<string>('');
+  const [kaiReconcileResult, setKaiReconcileResult] = useState<KaiReconcileResult>(null);
+  const [reconcilingKai, setReconcilingKai] = useState<boolean>(false);
 
   const triggerWavePulse = (freq = 432) => {
     playHarmonicTone(freq, 0.6);
@@ -593,6 +609,75 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
     const log = logRef.current;
     if (log) log.scrollTop = log.scrollHeight;
   }, [messages, verifying]);
+
+  const inspectKaiMemoryEntry = async (id: string) => {
+    if (!id || reconcilingKai) return;
+    setReconcilingKai(true);
+    setKaiReconcileResult(null);
+    setKaiPreimage('');
+    try {
+      const response = await fetch(apiUrl(`/kai/memory/${encodeURIComponent(id)}`), {
+        headers: { accept: 'application/json' },
+      });
+      let payload: any = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+      if (!response.ok || !payload?.success || !payload?.record) {
+        setSelectedKaiMemory(null);
+        setKaiReconcileResult({ status: 'UNKNOWN', reason: `Memory lookup failed (HTTP ${response.status}).` });
+      } else {
+        setSelectedKaiMemory({
+          record: payload.record,
+          contract: payload.contract ?? null,
+        });
+      }
+    } catch (error) {
+      setSelectedKaiMemory(null);
+      setKaiReconcileResult({
+        status: 'UNKNOWN',
+        reason: `GET /kai/memory/${id} unavailable${error instanceof Error ? ` · ${error.message}` : ''}`,
+      });
+    } finally {
+      setReconcilingKai(false);
+    }
+  };
+
+  const reconcileKaiMemoryEntry = async () => {
+    if (!selectedKaiMemory?.record?.id || reconcilingKai) return;
+    setReconcilingKai(true);
+    try {
+      const response = await fetch(apiUrl(`/kai/memory/${encodeURIComponent(selectedKaiMemory.record.id)}/reconcile`), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ output: kaiPreimage }),
+      });
+      let payload: any = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+      if (!response.ok || !payload?.success) {
+        setKaiReconcileResult({ status: 'UNKNOWN', reason: `Reconcile failed (HTTP ${response.status}).` });
+      } else {
+        const verdict = payload.status === 'VERIFIED' || payload.status === 'DIVERGENT' ? payload.status : 'UNKNOWN';
+        setKaiReconcileResult({
+          status: verdict,
+          reason: String(payload.reason ?? `Reconcile verdict: ${verdict}`),
+        });
+      }
+    } catch (error) {
+      setKaiReconcileResult({
+        status: 'UNKNOWN',
+        reason: `POST /kai/memory/reconcile unavailable${error instanceof Error ? ` · ${error.message}` : ''}`,
+      });
+    } finally {
+      setReconcilingKai(false);
+    }
+  };
 
   const verifyEquationRoundTrip = async () => {
     if (!equationInfo?.compression || expandingEquation) return;
@@ -3635,9 +3720,62 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
                       <code className="vibe-kai-memory-hash">
                         {entry.evidence_hash ? `${entry.evidence_hash.slice(0, 12)}…` : 'no-digest'}
                       </code>
+                      <button
+                        type="button"
+                        className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-indigo-500/40 bg-indigo-950/40 text-indigo-300 hover:bg-indigo-900/60 transition-colors"
+                        onClick={() => void inspectKaiMemoryEntry(entry.id)}
+                        disabled={!entry.id || reconcilingKai}
+                        aria-label={`Inspect KAI memory ${entry.id}`}
+                      >
+                        Inspect
+                      </button>
                     </li>
                   ))}
                 </ul>
+              )}
+              {(selectedKaiMemory || kaiReconcileResult) && (
+                <div className="vibe-kai-reconcile-box" role="region" aria-label="KAI Memory reconcile inspector">
+                  {selectedKaiMemory && (
+                    <>
+                      <div className="vibe-kai-memory-head">
+                        <span className="vibe-current-kicker">RECONCILE DIGEST · {selectedKaiMemory.record.id}</span>
+                        <span className="vibe-current-note">
+                          {selectedKaiMemory.contract
+                            ? `Authority: ${selectedKaiMemory.contract.authority_level} · Expected: ${selectedKaiMemory.contract.expected_outcome}`
+                            : 'No OmegaIR contract linked'}
+                        </span>
+                      </div>
+                      <div className="vibe-equation-actions">
+                        <input
+                          type="text"
+                          className="vibe-equation-filter"
+                          aria-label="Preimage output to reconcile"
+                          placeholder="Supply exact output preimage to recompute SHA-256…"
+                          value={kaiPreimage}
+                          onChange={(e) => setKaiPreimage(e.target.value)}
+                          disabled={reconcilingKai}
+                        />
+                        <button
+                          type="button"
+                          className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-indigo-500/40 bg-indigo-950/40 text-indigo-300 hover:bg-indigo-900/60 transition-colors"
+                          onClick={() => void reconcileKaiMemoryEntry()}
+                          disabled={reconcilingKai || !kaiPreimage.trim()}
+                          aria-label="Reconcile KAI memory preimage"
+                        >
+                          {reconcilingKai ? 'Reconciling…' : 'Reconcile'}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                  {kaiReconcileResult && (
+                    <p className="vibe-equation-roundtrip">
+                      <strong className={`vibe-status-value vibe-status-value--${kaiReconcileResult.status.toLowerCase()}`}>
+                        {kaiReconcileResult.status}
+                      </strong>{' '}
+                      <span>{kaiReconcileResult.reason}</span>
+                    </p>
+                  )}
+                </div>
               )}
             </div>
           )}
@@ -3677,26 +3815,49 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
               )}
               {equationInfo && equationInfo.outward.length > 0 ? (
                 <>
-                  <div className="vibe-equation-roles">
-                    {Object.entries(
-                      equationInfo.outward.reduce<Record<string, number>>((acc, s) => {
-                        acc[s.role] = (acc[s.role] ?? 0) + 1;
-                        return acc;
-                      }, {})
-                    ).map(([role, count]) => (
-                      <span key={role} className="vibe-equation-role-chip">
-                        {role}: {count}
-                      </span>
-                    ))}
+                  <div className="vibe-equation-filter-bar">
+                    <div className="vibe-equation-roles">
+                      {Object.entries(
+                        equationInfo.outward.reduce<Record<string, number>>((acc, s) => {
+                          acc[s.role] = (acc[s.role] ?? 0) + 1;
+                          return acc;
+                        }, {})
+                      ).map(([role, count]) => (
+                        <button
+                          key={role}
+                          type="button"
+                          className={`vibe-equation-role-chip${equationRoleFilter === role ? ' is-active' : ''}`}
+                          aria-pressed={equationRoleFilter === role}
+                          onClick={() => setEquationRoleFilter((curr) => (curr === role ? null : role))}
+                        >
+                          {role}: {count}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      type="search"
+                      className="vibe-equation-filter"
+                      aria-label="Filter outward ring paths"
+                      placeholder="Filter ring path…"
+                      value={equationPathQuery}
+                      onChange={(e) => setEquationPathQuery(e.target.value)}
+                    />
                   </div>
                   <ul className="vibe-kai-memory-list vibe-equation-list">
-                    {equationInfo.outward.map((surface) => (
-                      <li key={surface.id || surface.path} className="vibe-kai-memory-item vibe-equation-item">
-                        <span className="vibe-equation-role-chip">{surface.role}</span>
-                        <span className="vibe-kai-memory-intent">{surface.path}</span>
-                        <code className="vibe-kai-memory-hash">{surface.verdict}</code>
-                      </li>
-                    ))}
+                    {equationInfo.outward
+                      .filter((surface) => {
+                        if (equationRoleFilter && surface.role !== equationRoleFilter) return false;
+                        const q = equationPathQuery.trim().toLowerCase();
+                        if (q && !surface.path.toLowerCase().includes(q) && !surface.id.toLowerCase().includes(q)) return false;
+                        return true;
+                      })
+                      .map((surface) => (
+                        <li key={surface.id || surface.path} className="vibe-kai-memory-item vibe-equation-item">
+                          <span className="vibe-equation-role-chip">{surface.role}</span>
+                          <span className="vibe-kai-memory-intent">{surface.path}</span>
+                          <code className="vibe-kai-memory-hash">{surface.verdict}</code>
+                        </li>
+                      ))}
                   </ul>
                 </>
               ) : (
