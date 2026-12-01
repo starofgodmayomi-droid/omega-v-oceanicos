@@ -2325,4 +2325,88 @@ describe('Vibe OS surface', () => {
     expect(screen.getByLabelText('Body Equation · Y status')).toHaveTextContent('UNKNOWN');
     expect(screen.getByLabelText('Body Equation · Y status')).toHaveTextContent(/Body equation unprobed\./i);
   });
+
+  it('verifies Body Equation compress->expand round trip and fails closed on digest mismatch', async () => {
+    const compressionBody = {
+      law: 'omega.ecosystem-body.y.v1',
+      status: 'COMPRESSED',
+      digest: '57e64fb1294dc84721425c55353b7aa24a7fb173d28f354fd60c39a7ff28741d',
+      memory: [{ index: 0, id: 'law-constant', path: 'ECOSYSTEM_BODY.md', role: 'contract' }],
+      halt: null,
+    };
+    installFetch({
+      '/api/v1/ecosystem/equation': () =>
+        json({
+          success: true,
+          law: 'omega.ecosystem-body.y.v1',
+          source: 'ECOSYSTEM_BODY.md',
+          reality: 'Expected ≡ Observed',
+          equation: 'Omega := Y(...)',
+          compression: compressionBody,
+          upgrade: { execution: 'NOT_EXECUTED' },
+          outward: [
+            { id: 'body-law', path: 'ECOSYSTEM_BODY.md', role: 'contract', admission: 'NOT_OBSERVED', verdict: 'UNKNOWN' },
+          ],
+        }),
+      '/api/v1/ecosystem/equation/expand': () =>
+        json({
+          success: true,
+          status: 'EXPANDED',
+          entries: [{ index: 0, id: 'law-constant', path: 'ECOSYSTEM_BODY.md' }],
+          digest: compressionBody.digest,
+          digestMatches: true,
+          evidence: 'LOCAL_ROUND_TRIP_ONLY',
+          upgrade: {
+            execution: 'NOT_EXECUTED',
+            selected: { id: 'upgrade.57e64fb1294dc847', kind: 'review-verified-repo' },
+          },
+        }),
+    });
+    const user = userEvent.setup();
+    render(<VibeOS />);
+
+    const toggleBtn = await screen.findByRole('button', { name: /Toggle Outward Ring equation panel/i });
+    await screen.findByText(/omega\.ecosystem-body\.y\.v1 · 1 outward paths · 57e64fb1 · NOT_EXECUTED/i);
+    await user.click(toggleBtn);
+
+    const verifyBtn = await screen.findByRole('button', { name: /Verify Body Equation round-trip expansion/i });
+    await user.click(verifyBtn);
+
+    expect(await screen.findByText(/Expanded 1 record\(s\) · digest matched · upgrade NOT_EXECUTED \(upgrade\.57e64fb1294dc847\)/i)).toBeInTheDocument();
+  });
+
+  it('refuses tampered Body Equation expansion cleanly when /api/v1/ecosystem/equation/expand rejects digest', async () => {
+    installFetch({
+      '/api/v1/ecosystem/equation': () =>
+        json({
+          success: true,
+          law: 'omega.ecosystem-body.y.v1',
+          source: 'ECOSYSTEM_BODY.md',
+          reality: 'Expected ≡ Observed',
+          equation: 'Omega := Y(...)',
+          compression: {
+            law: 'omega.ecosystem-body.y.v1',
+            status: 'COMPRESSED',
+            digest: '0'.repeat(64),
+            memory: [],
+          },
+          upgrade: { execution: 'NOT_EXECUTED' },
+          outward: [],
+        }),
+      '/api/v1/ecosystem/equation/expand': () =>
+        json({
+          success: false,
+          status: 'INVALID',
+          issues: [{ code: 'DIGEST_MISMATCH', field: 'digest', message: 'compressed digest mismatch' }],
+        }, { status: 400 }),
+    });
+    const user = userEvent.setup();
+    render(<VibeOS />);
+
+    await screen.findByText(/omega\.ecosystem-body\.y\.v1 · 0 outward paths/i);
+    await user.click(screen.getByRole('button', { name: /Toggle Outward Ring equation panel/i }));
+    await user.click(await screen.findByRole('button', { name: /Verify Body Equation round-trip expansion/i }));
+
+    expect(await screen.findByText(/Expansion refused · compressed digest mismatch/i)).toBeInTheDocument();
+  });
 });

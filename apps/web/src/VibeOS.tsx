@@ -154,7 +154,17 @@ type EquationObservationInfo = {
   digest: string;
   compressionStatus: string;
   upgradeExecution: string;
+  compression: unknown | null;
   outward: EquationOutwardSurface[];
+};
+
+type EquationExpansionState = {
+  status: 'EXPANDED' | 'INVALID' | 'UNKNOWN';
+  entriesCount: number;
+  digestMatches: boolean;
+  upgradeExecution: string;
+  selectedId: string | null;
+  detail: string;
 };
 
 function parseEquationObservation(payload: any): {
@@ -189,6 +199,7 @@ function parseEquationObservation(payload: any): {
       digest,
       compressionStatus: String(payload.compression?.status ?? 'UNKNOWN'),
       upgradeExecution,
+      compression: payload.compression ?? null,
       outward,
     },
   };
@@ -402,6 +413,8 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
   });
   const [equationInfo, setEquationInfo] = useState<EquationObservationInfo | null>(null);
   const [equationOpen, setEquationOpen] = useState<boolean>(false);
+  const [equationExpansion, setEquationExpansion] = useState<EquationExpansionState | null>(null);
+  const [expandingEquation, setExpandingEquation] = useState<boolean>(false);
 
   const triggerWavePulse = (freq = 432) => {
     playHarmonicTone(freq, 0.6);
@@ -580,6 +593,58 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
     const log = logRef.current;
     if (log) log.scrollTop = log.scrollHeight;
   }, [messages, verifying]);
+
+  const verifyEquationRoundTrip = async () => {
+    if (!equationInfo?.compression || expandingEquation) return;
+    setExpandingEquation(true);
+    try {
+      const response = await fetch(apiUrl('/v1/ecosystem/equation/expand'), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ compression: equationInfo.compression }),
+      });
+      let payload: any = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+      if (!response.ok || payload?.status !== 'EXPANDED' || payload?.digestMatches !== true) {
+        const issueMsg = payload?.issues?.[0]?.message || `refused (HTTP ${response.status})`;
+        setEquationExpansion({
+          status: response.status >= 400 && response.status < 500 ? 'INVALID' : 'UNKNOWN',
+          entriesCount: 0,
+          digestMatches: false,
+          upgradeExecution: 'NOT_EXECUTED',
+          selectedId: null,
+          detail: `Expansion refused · ${issueMsg}`,
+        });
+      } else {
+        const entriesCount = Array.isArray(payload.entries) ? payload.entries.length : 0;
+        const upgradeExecution = String(payload.upgrade?.execution ?? 'NOT_EXECUTED');
+        const selectedId = typeof payload.upgrade?.selected?.id === 'string' ? payload.upgrade.selected.id : null;
+        setEquationExpansion({
+          status: 'EXPANDED',
+          entriesCount,
+          digestMatches: true,
+          upgradeExecution,
+          selectedId,
+          detail: `Expanded ${entriesCount} record(s) · digest matched · upgrade ${upgradeExecution}${selectedId ? ` (${selectedId})` : ''}`,
+        });
+      }
+    } catch (error) {
+      setEquationExpansion({
+        status: 'UNKNOWN',
+        entriesCount: 0,
+        digestMatches: false,
+        upgradeExecution: 'NOT_EXECUTED',
+        selectedId: null,
+        detail: `POST /v1/ecosystem/equation/expand unavailable${error instanceof Error ? ` · ${error.message}` : ''}`,
+      });
+    } finally {
+      setExpandingEquation(false);
+    }
+  };
 
   const send = async () => {
     const intent = draft.trim();
@@ -3587,10 +3652,29 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
                 <span className="vibe-current-kicker">
                   OUTWARD RING · {equationInfo?.law ?? 'omega.ecosystem-body.y.v1'} · {equationInfo?.source ?? 'ECOSYSTEM_BODY.md'}
                 </span>
-                <span className="vibe-current-note">
-                  {equationInfo?.reality ?? 'Expected ≡ Observed'} · upgrade.execution: {equationInfo?.upgradeExecution ?? 'NOT_EXECUTED'}
-                </span>
+                <div className="vibe-equation-actions">
+                  <span className="vibe-current-note">
+                    {equationInfo?.reality ?? 'Expected ≡ Observed'} · upgrade.execution: {equationInfo?.upgradeExecution ?? 'NOT_EXECUTED'}
+                  </span>
+                  <button
+                    type="button"
+                    className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-indigo-500/40 bg-indigo-950/40 text-indigo-300 hover:bg-indigo-900/60 transition-colors"
+                    onClick={() => void verifyEquationRoundTrip()}
+                    disabled={expandingEquation || !equationInfo?.compression}
+                    aria-label="Verify Body Equation round-trip expansion"
+                  >
+                    {expandingEquation ? 'Verifying…' : 'Verify Round-Trip'}
+                  </button>
+                </div>
               </div>
+              {equationExpansion && (
+                <p className="vibe-equation-roundtrip">
+                  <strong className={`vibe-status-value vibe-status-value--${equationExpansion.status === 'EXPANDED' ? 'verified' : equationExpansion.status === 'INVALID' ? 'divergent' : 'unknown'}`}>
+                    {equationExpansion.status}
+                  </strong>{' '}
+                  <span>{equationExpansion.detail}</span>
+                </p>
+              )}
               {equationInfo && equationInfo.outward.length > 0 ? (
                 <>
                   <div className="vibe-equation-roles">

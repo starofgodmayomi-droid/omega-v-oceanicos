@@ -333,6 +333,22 @@
   overflow-y: auto;
 }
 
+.vibe-equation-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vibe-equation-roundtrip {
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--vibe-line);
+  border-radius: 7px;
+  background: rgba(140, 232, 200, 0.04);
+  color: var(--vibe-ink-muted);
+  font: 10px 'DM Mono', ui-monospace, monospace;
+}
+
 .vibe-current-disclaimer {
   margin: 10px 0 0;
   color: var(--vibe-ink-dim);

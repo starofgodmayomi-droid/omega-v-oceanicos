@@ -2105,6 +2105,22 @@
       "status": "VERIFIED",
       "tests_passed": true,
       "timestamp": "2026-12-01T15:10:01.074Z"
+    },
+    {
+      "agent_id": "agent/gemini/equation-expand-roundtrip",
+      "branch": "agent/gemini/equation-expand-roundtrip",
+      "evidence_hash": "f13370b2b724732667435cae628247596898ccfa636a30edebb199b04140aeac",
+      "files_touched": [
+        "apps/web/src/VibeOS.tsx",
+        "apps/web/src/VibeOS.css",
+        "apps/web/src/__tests__/dom/VibeOS.test.tsx",
+        "ΩVØØS/ASSIGNMENTS/084-beta-equation-expand-roundtrip.md",
+        "kai_ledger.json"
+      ],
+      "next_delta": "Order 085 — Add Live Outward Ring file/role search filter inside #vibe-equation-ring-panel and reconcile KAI memory item details via /api/kai/memory/:id.",
+      "status": "VERIFIED",
+      "tests_passed": true,
+      "timestamp": "2026-12-01T15:29:38.505Z"
     }
   ]
 }
