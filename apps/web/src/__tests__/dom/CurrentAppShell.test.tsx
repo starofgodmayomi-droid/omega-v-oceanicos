@@ -100,9 +100,7 @@ describe('legacy OceanicOS dashboard', () => {
   });
 
   it('renders live 5-layer continuum activation telemetry inside WholeEcosystemDashboard', async () => {
-    installFetch({
-      '/api/v1/continuum/activation': () =>
-        json({
+    const activationPayload = {
           success: true,
           status: 'VERIFIED',
           overallStatus: 'VERIFIED',
@@ -118,7 +116,9 @@ describe('legacy OceanicOS dashboard', () => {
             { layer: 4, symbol: 'Ψ', name: 'The Brain & Muscle (Local Compute)', status: 'VERIFIED', detail: 'Ollama ⊕ Python ONLINE' },
             { layer: 5, symbol: 'Ω', name: 'The Liquid Skin (React / Vite :3000)', status: 'VERIFIED', detail: 'VibeOS 8K Wave Front' },
           ],
-        }),
+        };
+    installFetch({
+      '/api/v1/continuum/activation': () => json(activationPayload),
     });
     const user = userEvent.setup();
     render(<LegacyDashboard onClose={() => {}} />);
@@ -131,5 +131,12 @@ describe('legacy OceanicOS dashboard', () => {
     expect(within(continuumPanel).getByText('a1b2c3d4e5f60718…')).toBeInTheDocument();
     expect(within(continuumPanel).getByText(/The Immune System \(KAI Shield\)/i)).toBeInTheDocument();
     expect(within(continuumPanel).getByText(/The Liquid Skin \(React \/ Vite :3000\)/i)).toBeInTheDocument();
+
+    activationPayload.success = true;
+    activationPayload.status = 'UNKNOWN';
+    activationPayload.overallStatus = 'UNKNOWN';
+    activationPayload.ledger = { count: 122, status: 'UNKNOWN', integrity: 'unknown', reason: 'receipt-order-invalid' };
+    await user.click(within(continuumPanel).getByRole('button', { name: /refresh continuum/i }));
+    expect(await within(continuumPanel).findByText('integrity unknown · receipt-order-invalid')).toBeInTheDocument();
   });
 });
