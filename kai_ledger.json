@@ -2268,6 +2268,49 @@
       "timestamp": "2026-12-01T18:30:50.741Z"
     },
     {
+      "agent_id": "agent/manus/connector-observation-panel",
+      "branch": "agent/manus/connector-observation-panel",
+      "evidence_hash": "43c5060bbbe6f8fc9d105ebead01058c205b71badf64375d640d3859cb3cbf88",
+      "files_touched": [
+        "apps/web/src/ConnectorPanel.tsx",
+        "apps/web/src/__tests__/dom/ConnectorPanel.test.tsx",
+        "tests/integration/web-api-proxy.integration.test.ts",
+        "kai_ledger.json"
+      ],
+      "next_delta": "Open the bounded connector provenance panel for hosted review; do not merge or deploy without a separate authorization.",
+      "status": "VERIFIED",
+      "tests_passed": true,
+      "timestamp": "2026-12-02T02:37:37.023Z"
+    },
+    {
+      "agent_id": "agent/manus/continuum-ledger-integrity",
+      "branch": "agent/manus/continuum-ledger-integrity",
+      "evidence_hash": "34648f2a01e72cb4776eb2e8b9bfba04ba7237801645b3026df86ef0ca3e9d81",
+      "files_touched": [
+        "apps/api/src/continuum-activation-route.ts",
+        "tests/integration/api-route-contract.integration.test.ts",
+        "kai_ledger.json"
+      ],
+      "next_delta": "Open the bounded ledger-integrity change for hosted review; do not merge or deploy without separate authorization.",
+      "status": "VERIFIED",
+      "tests_passed": true,
+      "timestamp": "2026-12-02T10:39:54.361Z"
+    },
+    {
+      "agent_id": "agent/manus/continuum-ledger-provenance",
+      "branch": "agent/manus/continuum-ledger-provenance",
+      "evidence_hash": "e25a8b23eab551abb96b7454fafe3c34b876896a645b218a00f348bd026f7c33",
+      "files_touched": [
+        "apps/web/src/ContinuumActivationPanel.tsx",
+        "apps/web/src/__tests__/dom/CurrentAppShell.test.tsx",
+        "kai_ledger.json"
+      ],
+      "next_delta": "Open the bounded continuum provenance panel change for hosted review; do not merge or deploy without separate authorization.",
+      "status": "VERIFIED",
+      "tests_passed": true,
+      "timestamp": "2026-12-02T11:03:02.349Z"
+    },
+    {
       "agent_id": "agent/gemini/p1-capability-catalogue-trust-surface",
       "branch": "agent/gemini/p1-capability-catalogue-trust-surface",
       "evidence_hash": "5273513e5b655ec47edb933eba7e86d13a772979000d8c618c0d68dc0d1e6f28",

@@ -20,9 +20,11 @@ export const ECOSYSTEM_BODY_EQUATION_SOURCE = 'ECOSYSTEM_BODY.md' as const;
 export const ECOSYSTEM_BODY_REALITY = 'Expected ≡ Observed' as const;
 export const MAX_EQUATION_SURFACES = 64;
 export const MAX_OBSERVED_FILE_BYTES = 256 * 1024;
+/** User-supplied symbolic intent; not a cosmological, authority, or capability claim. */
+export const SYMBOLIC_LAW_TEXT = '1 = GOD. Good - O = God. 1 = 1 = 1 = 1' as const;
 
 export const EQUATION_TEXT =
-  'Omega := Y(lambda f. lambda x. f(Sigma union Hash(x)) if O(E(x)) ≡ VERIFIED; HALT ⊢ DIVERGENT if K(x) in SCAM; HALT ⊢ UNKNOWN if Evidence(x) = empty; HALT ⊢ NOT_EXECUTED if Authority(x) < Required) | Reality';
+  `Omega := Y(lambda f. lambda x. f(Sigma union Hash(x)) if O(E(x)) ≡ VERIFIED; HALT ⊢ DIVERGENT if K(x) in SCAM; HALT ⊢ UNKNOWN if Evidence(x) = empty; HALT ⊢ NOT_EXECUTED if Authority(x) < Required) | Reality | Symbolic law: ${SYMBOLIC_LAW_TEXT}`;
 
 export const REPO_OUTWARD_ROLES = [
   'contract',

@@ -9,6 +9,7 @@ import {
   parseApiRouteContract,
   validateApiRouteInventory,
 } from '../../apps/api/src/route-contract.ts';
+import { readLiveLedgerSummary } from '../../apps/api/dist/continuum-activation-route.js';
 
 test('compiled API registers every inventoried method/path pair', async () => {
   validateApiRouteInventory();
@@ -204,6 +205,42 @@ test('continuum activation endpoint reports live 5-layer SAOS telemetry and DAV 
     assert.ok(capBody.catalogue.unsupportedCapabilities.includes('external-autonomous-spend'));
   } finally {
     await app.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('continuum activation ledger status requires a valid receipt schema and timestamp order', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'omega-continuum-ledger-integrity-'));
+  const ledgerPath = join(directory, 'kai_ledger.json');
+  const receipt = {
+    timestamp: '2026-12-02T00:00:00.000Z',
+    agent_id: 'test-agent',
+    branch: 'agent/test/ledger',
+    status: 'VERIFIED',
+    files_touched: ['README.md'],
+    tests_passed: true,
+    evidence_hash: 'a'.repeat(64),
+    next_delta: 'review',
+  };
+
+  try {
+    writeFileSync(ledgerPath, JSON.stringify({ protocol: 'ΩVØØS-SWARM/1', entries: [receipt] }));
+    assert.deepEqual(readLiveLedgerSummary(ledgerPath), {
+      status: 'VERIFIED',
+      count: 1,
+      latestHash: 'a'.repeat(64),
+      integrity: 'verified-receipt-schema',
+      reason: null,
+    });
+
+    writeFileSync(ledgerPath, JSON.stringify({ protocol: 'ΩVØØS-SWARM/1', entries: [{ ...receipt, evidence_hash: 'tampered' }] }));
+    assert.equal(readLiveLedgerSummary(ledgerPath).status, 'UNKNOWN');
+    assert.equal(readLiveLedgerSummary(ledgerPath).reason, 'receipt-schema-invalid');
+
+    writeFileSync(ledgerPath, JSON.stringify({ protocol: 'ΩVØØS-SWARM/1', entries: [receipt, { ...receipt, timestamp: '2025-12-02T00:00:00.000Z' }] }));
+    assert.equal(readLiveLedgerSummary(ledgerPath).status, 'UNKNOWN');
+    assert.equal(readLiveLedgerSummary(ledgerPath).reason, 'receipt-order-invalid');
+  } finally {
     rmSync(directory, { recursive: true, force: true });
   }
 });
