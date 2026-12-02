@@ -2311,6 +2311,19 @@
       "timestamp": "2026-12-02T11:03:02.349Z"
     },
     {
+      "agent_id": "agent/manus/continuum-ledger-degraded-ui",
+      "branch": "agent/manus/continuum-ledger-degraded-ui",
+      "evidence_hash": "da4ba6838d17ff6742d700641e4e7313a970ee6b08fb620ef9f09daa67422f9a",
+      "files_touched": [
+        "apps/web/src/__tests__/dom/CurrentAppShell.test.tsx",
+        "kai_ledger.json"
+      ],
+      "next_delta": "Open the bounded degraded-provenance regression for hosted review; do not merge or deploy without separate authorization.",
+      "status": "VERIFIED",
+      "tests_passed": true,
+      "timestamp": "2026-12-02T11:30:00.748Z"
+    },
+    {
       "agent_id": "agent/gemini/p1-capability-catalogue-trust-surface",
       "branch": "agent/gemini/p1-capability-catalogue-trust-surface",
       "evidence_hash": "5273513e5b655ec47edb933eba7e86d13a772979000d8c618c0d68dc0d1e6f28",
