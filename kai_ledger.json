@@ -2074,6 +2074,21 @@
       "status": "VERIFIED",
       "tests_passed": true,
       "timestamp": "2026-12-01T14:27:00.173Z"
+    },
+    {
+      "agent_id": "agent/manus/connector-observation-panel",
+      "branch": "agent/manus/connector-observation-panel",
+      "evidence_hash": "43c5060bbbe6f8fc9d105ebead01058c205b71badf64375d640d3859cb3cbf88",
+      "files_touched": [
+        "apps/web/src/ConnectorPanel.tsx",
+        "apps/web/src/__tests__/dom/ConnectorPanel.test.tsx",
+        "tests/integration/web-api-proxy.integration.test.ts",
+        "kai_ledger.json"
+      ],
+      "next_delta": "Open the bounded connector provenance panel for hosted review; do not merge or deploy without a separate authorization.",
+      "status": "VERIFIED",
+      "tests_passed": true,
+      "timestamp": "2026-12-02T02:37:37.023Z"
     }
   ]
 }

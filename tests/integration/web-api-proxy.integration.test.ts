@@ -28,8 +28,12 @@ test('all web API clients preserve VITE_API_URL and default to the /api proxy', 
 test('ConnectorPanel reads the connector API entries envelope safely', async () => {
   const { readFileSync } = await import('node:fs');
   const source = readFileSync(new URL('../../apps/web/src/ConnectorPanel.tsx', import.meta.url), 'utf8');
-  assert.ok(source.includes("request<{ entries: Observation[] }>"), 'the client type must match the API entries envelope');
-  assert.ok(source.includes('Array.isArray(data.entries) ? data.entries : []'), 'a malformed list must not crash rendering');
+  assert.ok(source.includes('request<JournalResponse>'), 'the client type must match the journal response envelope');
+  assert.ok(source.includes("data.integrity !== 'verified-local-hash-chain'"), 'unknown journal integrity must fail closed');
+  assert.ok(source.includes('data.entries.every(isJournalEntry)'), 'malformed journal entries must be withheld');
+  assert.ok(source.includes("setJournalIntegrity('UNKNOWN')"), 'failed journal reads must clear the integrity state');
+  assert.ok(source.includes('entry.observation.status'), 'journal entries must preserve the nested observation status');
+  assert.ok(source.includes('entry.previousHash'), 'the panel must expose hash-chain provenance');
 });
 
 test('Vite proxies browser-relative API requests to the local API', () => {
