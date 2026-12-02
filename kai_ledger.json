@@ -810,6 +810,32 @@
       "tests_passed": true,
       "evidence_hash": "bf0375fc0c86505de565d9cdaec56f915df101dfda811f63593e67b53dfd1dc6",
       "next_delta": "Attest one local /api/chat turn against Ollama on :11434. The probe was connection refused, so that path is still UNKNOWN."
+    },
+    {
+      "timestamp": "2026-12-02T19:09:08.176Z",
+      "agent_id": "grok",
+      "branch": "agent/grok/entity-upgrade",
+      "status": "UNKNOWN",
+      "files_touched": [
+        "ONE_FILE_OS.js"
+      ],
+      "tests_passed": null,
+      "evidence_hash": null,
+      "next_delta": "Runtime boot only. Tensor floor 4:1536 6:12960 8:57344. Entity PARTIAL_SYNC. Ollama DEGRADED. Mesh and mirror stay NOT_EXECUTED. Not a CI gate."
+    },
+    {
+      "timestamp": "2026-12-02T19:09:09.176Z",
+      "agent_id": "grok",
+      "branch": "agent/grok/entity-upgrade",
+      "status": "VERIFIED",
+      "files_touched": [
+        "ONE_FILE_OS.js",
+        "ONE_FILE_OS.test.js",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "0ca63ddb01a239ceca633ac80212ceb23debf7692474d68ce59630953b9e54f3",
+      "next_delta": "Add ONE_FILE_OS.test.js to the pnpm test script. Ollama remains DEGRADED until :11434 answers."
     }
   ]
 }
