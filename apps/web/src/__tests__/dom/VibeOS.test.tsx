@@ -2840,4 +2840,74 @@ describe('Vibe OS surface', () => {
     expect(screen.getByLabelText('Release Seal status')).toHaveTextContent('UNKNOWN');
     expect(screen.getByLabelText('Release Seal status')).toHaveTextContent(/Release attestation seal unprobed\./i);
   });
+
+  it('syncs P1 Capability Catalogue into status grid, toggles read-only vs gated panel, and surfaces organ in DivineMirror', async () => {
+    const user = userEvent.setup();
+    installFetch({
+      '/api/v1/omega/workers': () =>
+        json({
+          success: true,
+          workers: [
+            { id: 'observer', role: 'normalize observations', risk: 'read-only', humanApprovalRequired: false },
+            { id: 'researcher', role: 'collect evidence', risk: 'read-only', humanApprovalRequired: false },
+            { id: 'repo-builder', role: 'prepare local change', risk: 'local-mutating', humanApprovalRequired: true },
+          ],
+          activeWorkers: [{ id: 'observer-1' }],
+        }),
+      '/api/v1/kernel/capabilities': () =>
+        json({
+          success: true,
+          capability: { contract: 'oceanicos-kernel.v1', execution: 'local-simulation-only', capabilities: { observe: true } },
+          catalogue: {
+            authMode: 'local',
+            routesCount: 68,
+            unsupportedCapabilities: ['external-autonomous-spend', 'unapproved-merge-or-deploy'],
+          },
+        }),
+    });
+    render(<VibeOS />);
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Capability Catalogue status')).toHaveTextContent('OBSERVED')
+    );
+    expect(screen.getByLabelText('Capability Catalogue status')).toHaveTextContent(
+      /2 read-only · 1 gated mutating · 1 active/i
+    );
+
+    const toggleBtn = screen.getByRole('button', { name: /Toggle Capability Catalogue panel/i });
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggleBtn);
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+
+    const panel = await screen.findByRole('region', { name: /Trusted Capability Catalogue panel/i });
+    expect(panel).toHaveTextContent(/P1 CAPABILITY CATALOGUE · oceanicos-kernel\.v1/i);
+    expect(panel).toHaveTextContent(/68 inventoried routes · Auth: local/i);
+    expect(panel).toHaveTextContent(/READ-ONLY/i);
+    expect(panel).toHaveTextContent(/HUMAN-GATED MUTATING/i);
+    expect(panel).toHaveTextContent(/external-autonomous-spend/i);
+
+    await user.click(toggleBtn);
+    expect(
+      screen.queryByRole('region', { name: /Trusted Capability Catalogue panel/i })
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Enter Divine Mirror Mode/i }));
+    await user.click(screen.getByRole('button', { name: /Toggle hidden organs/i }));
+    await user.click(screen.getByRole('menuitem', { name: /Capability & Worker Catalogue/i }));
+
+    expect(
+      await screen.findByText(/Capability & Worker Catalogue: 2 read-only · 1 gated mutating · 1 active/i)
+    ).toBeInTheDocument();
+  });
+
+  it('keeps Capability Catalogue status UNKNOWN when /api/v1/omega/workers fails closed', async () => {
+    installFetch({
+      '/api/v1/omega/workers': () => json({ error: 'WORKERS_UNAVAILABLE' }, { status: 503 }),
+    });
+    render(<VibeOS />);
+
+    await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
+    expect(screen.getByLabelText('Capability Catalogue status')).toHaveTextContent('UNKNOWN');
+    expect(screen.getByLabelText('Capability Catalogue status')).toHaveTextContent(/Capability catalogue unprobed\./i);
+  });
 });

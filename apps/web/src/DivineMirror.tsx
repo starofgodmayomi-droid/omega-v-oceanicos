@@ -13,7 +13,7 @@ type Props = {
   onExitMirror: () => void;
 };
 
-type MirrorOrganId = 'continuum' | 'mood' | 'single-body' | 'kai-memory' | 'saos' | 'notion' | 'release';
+type MirrorOrganId = 'continuum' | 'mood' | 'single-body' | 'kai-memory' | 'saos' | 'notion' | 'release' | 'workers';
 
 const ORGAN_SPECS: Record<
   MirrorOrganId,
@@ -123,6 +123,20 @@ const ORGAN_SPECS: Record<
         verified: isVerified,
         status: isVerified ? 'VERIFIED' : 'UNKNOWN',
         hash: typeof seal.evidenceHash === 'string' ? seal.evidenceHash : null,
+      };
+    },
+  },
+  workers: {
+    path: '/v1/omega/workers',
+    format: (payload) => {
+      if (!payload?.success || !Array.isArray(payload?.workers)) return null;
+      const readOnly = payload.workers.filter((w: any) => w?.risk === 'read-only').length;
+      const gatedMutating = payload.workers.filter((w: any) => w?.risk === 'local-mutating').length;
+      const activeCount = Array.isArray(payload.activeWorkers) ? payload.activeWorkers.length : 0;
+      return {
+        text: `Capability & Worker Catalogue: ${readOnly} read-only · ${gatedMutating} gated mutating · ${activeCount} active`,
+        verified: false,
+        status: 'UNKNOWN',
       };
     },
   },
@@ -343,6 +357,14 @@ export function DivineMirror({ onExitMirror }: Props) {
               onClick={() => void queryOrgan('release')}
             >
               Release Attestation Seal
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="mirror-organ-btn"
+              onClick={() => void queryOrgan('workers')}
+            >
+              Capability &amp; Worker Catalogue
             </button>
             <button
               type="button"

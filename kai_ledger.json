@@ -2266,6 +2266,24 @@
       "status": "VERIFIED",
       "tests_passed": true,
       "timestamp": "2026-12-01T18:30:50.741Z"
+    },
+    {
+      "agent_id": "agent/gemini/p1-capability-catalogue-trust-surface",
+      "branch": "agent/gemini/p1-capability-catalogue-trust-surface",
+      "evidence_hash": "5273513e5b655ec47edb933eba7e86d13a772979000d8c618c0d68dc0d1e6f28",
+      "files_touched": [
+        "apps/api/src/index.ts",
+        "apps/web/src/VibeOS.tsx",
+        "apps/web/src/DivineMirror.tsx",
+        "apps/web/src/__tests__/dom/VibeOS.test.tsx",
+        "tests/integration/api-route-contract.integration.test.ts",
+        "ΩVØØS/ASSIGNMENTS/094-beta-p1-capability-catalogue-trust-surface.md",
+        "kai_ledger.json"
+      ],
+      "next_delta": "Await Human Root review/merge decision across stacked PRs #739-#751 and optionally reconnect Notion plugin to push Order 094 proof into NOW control plane.",
+      "status": "VERIFIED",
+      "tests_passed": true,
+      "timestamp": "2026-12-02T11:44:30.531Z"
     }
   ]
 }

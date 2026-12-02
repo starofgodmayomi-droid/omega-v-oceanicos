@@ -469,6 +469,68 @@ function parseEcosystemReleaseObservation(payload: any): {
   };
 }
 
+type CapabilityWorkerEntry = {
+  id: string;
+  role: string;
+  risk: string;
+  humanApprovalRequired: boolean;
+  enabled: boolean;
+};
+
+type CapabilityCatalogueInfo = {
+  workers: CapabilityWorkerEntry[];
+  readOnlyCount: number;
+  mutatingCount: number;
+  activeCount: number;
+  kernelContract: string;
+  routesCount: number | null;
+  authMode: string;
+  unsupportedCapabilities: string[];
+};
+
+function parseCapabilityCatalogueObservation(
+  workersPayload: any,
+  kernelPayload?: any,
+): {
+  observation: HealthObservation;
+  info: CapabilityCatalogueInfo;
+} | null {
+  if (!workersPayload?.success || !Array.isArray(workersPayload.workers)) {
+    return null;
+  }
+  const workers: CapabilityWorkerEntry[] = workersPayload.workers.map((w: any) => ({
+    id: String(w?.id ?? ''),
+    role: String(w?.role ?? ''),
+    risk: String(w?.risk ?? 'unknown'),
+    humanApprovalRequired: Boolean(w?.humanApprovalRequired),
+    enabled: w?.enabled !== false,
+  }));
+  const readOnlyCount = workers.filter((w) => w.risk === 'read-only').length;
+  const mutatingCount = workers.filter((w) => w.risk === 'local-mutating').length;
+  const activeCount = Array.isArray(workersPayload.activeWorkers) ? workersPayload.activeWorkers.length : 0;
+  const cat = kernelPayload?.success && typeof kernelPayload?.catalogue === 'object' ? kernelPayload.catalogue : null;
+  const kernelCap = kernelPayload?.success && typeof kernelPayload?.capability === 'object' ? kernelPayload.capability : null;
+  const unsupportedCapabilities: string[] = Array.isArray(cat?.unsupportedCapabilities)
+    ? cat.unsupportedCapabilities.map(String)
+    : ['external-autonomous-spend', 'unapproved-merge-or-deploy', 'live-cloud-production-health-claim'];
+  return {
+    observation: {
+      status: 'OBSERVED',
+      detail: `${readOnlyCount} read-only · ${mutatingCount} gated mutating · ${activeCount} active`,
+    },
+    info: {
+      workers,
+      readOnlyCount,
+      mutatingCount,
+      activeCount,
+      kernelContract: String(kernelCap?.contract ?? 'oceanicos-kernel.v1'),
+      routesCount: typeof cat?.routesCount === 'number' ? cat.routesCount : null,
+      authMode: String(cat?.authMode ?? 'scoped'),
+      unsupportedCapabilities,
+    },
+  };
+}
+
 const VERIFYING = '[Verifying against kai_ledger...]';
 const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
 
@@ -709,6 +771,12 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
   });
   const [releaseInfo, setReleaseInfo] = useState<EcosystemReleaseInfo | null>(null);
   const [releaseOpen, setReleaseOpen] = useState<boolean>(false);
+  const [capabilityState, setCapabilityState] = useState<HealthObservation>({
+    status: 'UNKNOWN',
+    detail: 'Capability catalogue unprobed.',
+  });
+  const [capabilityInfo, setCapabilityInfo] = useState<CapabilityCatalogueInfo | null>(null);
+  const [capabilityOpen, setCapabilityOpen] = useState<boolean>(false);
 
   const triggerWavePulse = (freq = 432) => {
     playHarmonicTone(freq, 0.6);
@@ -920,6 +988,30 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
         }
       } catch {
         // Release attestation probe gracefully fails closed to UNKNOWN
+      }
+      try {
+        const [workersRes, kernelRes] = await Promise.all([
+          fetch(apiUrl('/v1/omega/workers'), { headers: { accept: 'application/json' }, signal: current.signal }),
+          fetch(apiUrl('/v1/kernel/capabilities'), { headers: { accept: 'application/json' }, signal: current.signal }).catch(() => null),
+        ]);
+        const workersData = await workersRes.json();
+        let kernelData: any = null;
+        if (kernelRes && kernelRes.ok) {
+          try {
+            kernelData = await kernelRes.json();
+          } catch {
+            kernelData = null;
+          }
+        }
+        if (mounted && !current.signal.aborted && workersRes.ok) {
+          const parsed = parseCapabilityCatalogueObservation(workersData, kernelData);
+          if (parsed) {
+            setCapabilityInfo(parsed.info);
+            setCapabilityState(parsed.observation);
+          }
+        }
+      } catch {
+        // Capability catalogue probe gracefully fails closed to UNKNOWN
       }
     };
     void probe();
@@ -1947,6 +2039,11 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
           detail: `GET /v1/omega/workers · HTTP ${response.status}`,
         };
       } else {
+        const parsedWorkers = parseCapabilityCatalogueObservation(payload);
+        if (parsedWorkers) {
+          setCapabilityInfo(parsedWorkers.info);
+          setCapabilityState(parsedWorkers.observation);
+        }
         const workers = payload.workers;
         const readOnlyCount = workers.filter((w: any) => w.risk === 'read-only').length;
         const mutatingCount = workers.filter((w: any) => w.risk === 'local-mutating').length;
@@ -4143,6 +4240,24 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
                 </button>
               }
             />
+            <StatusPill
+              label="Capability Catalogue"
+              status={capabilityState.status}
+              detail={capabilityState.detail}
+              action={
+                <button
+                  type="button"
+                  className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-indigo-500/40 bg-indigo-950/40 text-indigo-300 hover:bg-indigo-900/60 transition-colors ml-1"
+                  onClick={() => setCapabilityOpen((open) => !open)}
+                  aria-expanded={capabilityOpen}
+                  aria-controls="vibe-capability-catalogue-panel"
+                  aria-label="Toggle Capability Catalogue panel"
+                  title="Show or hide P1 read-only vs human-gated mutating worker and route catalogue"
+                >
+                  {capabilityOpen ? 'Hide Catalogue' : `Roles (${capabilityInfo?.workers.length ?? 0})`}
+                </button>
+              }
+            />
           </div>
           {kaiMemoryOpen && (
             <div
@@ -4562,6 +4677,53 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
                 </>
               ) : (
                 <p className="vibe-kai-memory-empty">No ecosystem release attestation observed yet.</p>
+              )}
+            </div>
+          )}
+          {capabilityOpen && (
+            <div
+              id="vibe-capability-catalogue-panel"
+              className="vibe-kai-memory-panel vibe-capability-catalogue-panel"
+              role="region"
+              aria-label="Trusted Capability Catalogue panel"
+            >
+              <div className="vibe-kai-memory-head">
+                <span className="vibe-current-kicker">
+                  P1 CAPABILITY CATALOGUE · {capabilityInfo?.kernelContract ?? 'UNPROBED'}
+                </span>
+                <span className="vibe-current-note">
+                  {capabilityInfo?.routesCount !== null && capabilityInfo?.routesCount !== undefined
+                    ? `${capabilityInfo.routesCount} inventoried routes · `
+                    : ''}
+                  Auth: {capabilityInfo?.authMode ?? 'scoped'} · Active Workers: {capabilityInfo?.activeCount ?? 0}
+                </span>
+              </div>
+              {capabilityInfo ? (
+                <>
+                  <ul className="vibe-kai-memory-list">
+                    {capabilityInfo.workers.map((w) => (
+                      <li key={w.id} className="vibe-kai-memory-item">
+                        <span
+                          className={`vibe-status-value vibe-status-value--${
+                            w.risk === 'read-only' ? 'verified' : 'unknown'
+                          }`}
+                        >
+                          {w.risk === 'read-only' ? 'READ-ONLY' : 'HUMAN-GATED MUTATING'}
+                        </span>
+                        <span className="vibe-kai-memory-intent">{w.id} · {w.role || w.risk}</span>
+                        <code className="vibe-kai-memory-hash">
+                          {w.humanApprovalRequired ? 'approval-required' : 'read-safe'}
+                        </code>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="vibe-equation-roundtrip">
+                    <strong>UNSUPPORTED / BLOCKED:</strong>{' '}
+                    <code>{capabilityInfo.unsupportedCapabilities.join(' · ')}</code>
+                  </p>
+                </>
+              ) : (
+                <p className="vibe-kai-memory-empty">No capability catalogue observed yet.</p>
               )}
             </div>
           )}

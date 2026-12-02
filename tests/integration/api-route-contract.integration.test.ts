@@ -191,6 +191,17 @@ test('continuum activation endpoint reports live 5-layer SAOS telemetry and DAV 
     assert.equal(body.davInvariants.n8, 57344);
     assert.equal(body.layers.length, 5);
     assert.match(body.activationDigest, /^[0-9a-f]{64}$/);
+
+    const capRes = await app.inject({ method: 'GET', url: '/v1/kernel/capabilities' });
+    assert.equal(capRes.statusCode, 200);
+    const capBody = capRes.json();
+    assert.equal(capBody.success, true);
+    assert.equal(capBody.catalogue.routesCount, API_ROUTE_INVENTORY.length);
+    assert.ok(capBody.catalogue.readOnlyRoutesCount > 0);
+    assert.ok(capBody.catalogue.mutatingRoutesCount > 0);
+    assert.ok(capBody.catalogue.readOnlyWorkersCount > 0);
+    assert.ok(capBody.catalogue.humanGatedMutatingCount > 0);
+    assert.ok(capBody.catalogue.unsupportedCapabilities.includes('external-autonomous-spend'));
   } finally {
     await app.close();
     rmSync(directory, { recursive: true, force: true });
