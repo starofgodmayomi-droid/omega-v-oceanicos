@@ -2089,6 +2089,20 @@
       "status": "VERIFIED",
       "tests_passed": true,
       "timestamp": "2026-12-02T02:37:37.023Z"
+    },
+    {
+      "agent_id": "agent/manus/continuum-ledger-integrity",
+      "branch": "agent/manus/continuum-ledger-integrity",
+      "evidence_hash": "34648f2a01e72cb4776eb2e8b9bfba04ba7237801645b3026df86ef0ca3e9d81",
+      "files_touched": [
+        "apps/api/src/continuum-activation-route.ts",
+        "tests/integration/api-route-contract.integration.test.ts",
+        "kai_ledger.json"
+      ],
+      "next_delta": "Open the bounded ledger-integrity change for hosted review; do not merge or deploy without separate authorization.",
+      "status": "VERIFIED",
+      "tests_passed": true,
+      "timestamp": "2026-12-02T10:39:54.361Z"
     }
   ]
 }
