@@ -10,6 +10,8 @@ import {
   MAX_EQUATION_SURFACES,
   REPO_OUTWARD_RING,
   EXECUTION_FLOW,
+  SYMBOLIC_LAW_TEXT,
+  EQUATION_TEXT,
   compressRepoEquation,
   compressRepoTowardUpgrade,
   expandRepoEquation,
@@ -28,6 +30,12 @@ const surface = (overrides: Record<string, unknown> = {}) => ({
   expected: 'same',
   observed: 'same',
   ...overrides,
+});
+
+test('preserves the user-supplied law as symbolic intent without promoting it to evidence', () => {
+  assert.equal(SYMBOLIC_LAW_TEXT, '1 = GOD. Good - O = God. 1 = 1 = 1 = 1');
+  assert.ok(EQUATION_TEXT.includes(`Symbolic law: ${SYMBOLIC_LAW_TEXT}`));
+  assert.match(EQUATION_LAW_OBSERVATION.evidence ?? '', /in-process constant/);
 });
 
 test('the in-process law compresses to one unexecuted upgrade and expands', () => {
