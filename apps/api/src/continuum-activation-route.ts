@@ -13,23 +13,65 @@ type LayerObservation = {
   detail: string;
 };
 
-function readLiveLedgerSummary(): { status: 'VERIFIED' | 'UNKNOWN'; count: number; latestHash: string | null } {
-  const candidates = [
-    resolve(process.cwd(), 'kai_ledger.json'),
-    resolve(process.cwd(), '../../kai_ledger.json'),
-  ];
+type LedgerSummary = {
+  status: 'VERIFIED' | 'UNKNOWN';
+  count: number;
+  latestHash: string | null;
+  integrity: 'verified-receipt-schema' | 'unknown';
+  reason: string | null;
+};
+
+const RECEIPT_STATUSES = new Set(['VERIFIED', 'DIVERGENT', 'UNKNOWN', 'NOT_EXECUTED']);
+const SHA256_HEX = /^[0-9a-f]{64}$/i;
+
+function isReceipt(value: unknown): value is {
+  timestamp: string;
+  agent_id: string;
+  branch: string;
+  status: string;
+  files_touched: unknown[];
+  tests_passed: boolean | null;
+  evidence_hash: string | null;
+  next_delta: string;
+} {
+  if (!value || typeof value !== 'object') return false;
+  const receipt = value as Record<string, unknown>;
+  return (
+    typeof receipt.timestamp === 'string' && Number.isFinite(Date.parse(receipt.timestamp)) &&
+    typeof receipt.agent_id === 'string' && receipt.agent_id.trim().length > 0 &&
+    typeof receipt.branch === 'string' && receipt.branch.trim().length > 0 &&
+    typeof receipt.status === 'string' && RECEIPT_STATUSES.has(receipt.status) &&
+    Array.isArray(receipt.files_touched) &&
+    (receipt.tests_passed === null || typeof receipt.tests_passed === 'boolean') &&
+    (receipt.evidence_hash === null || (typeof receipt.evidence_hash === 'string' && SHA256_HEX.test(receipt.evidence_hash))) &&
+    typeof receipt.next_delta === 'string'
+  );
+}
+
+export function readLiveLedgerSummary(ledgerPath?: string): LedgerSummary {
+  const candidates = ledgerPath
+    ? [resolve(ledgerPath)]
+    : [resolve(process.cwd(), 'kai_ledger.json'), resolve(process.cwd(), '../../kai_ledger.json')];
   for (const filePath of candidates) {
     if (!existsSync(filePath)) continue;
     try {
-      const parsed = JSON.parse(readFileSync(filePath, 'utf8')) as { entries?: Array<{ evidence_hash?: string }> };
+      const parsed = JSON.parse(readFileSync(filePath, 'utf8')) as { protocol?: unknown; entries?: unknown[] };
       const entries = Array.isArray(parsed.entries) ? parsed.entries : [];
-      const latestHash = entries.length > 0 ? (entries[entries.length - 1]?.evidence_hash ?? null) : null;
-      return { status: entries.length > 0 ? 'VERIFIED' : 'UNKNOWN', count: entries.length, latestHash };
+      if (parsed.protocol !== 'ΩVØØS-SWARM/1' || entries.length === 0 || !entries.every(isReceipt)) {
+        return { status: 'UNKNOWN', count: entries.length, latestHash: null, integrity: 'unknown', reason: 'receipt-schema-invalid' };
+      }
+      for (let index = 1; index < entries.length; index += 1) {
+        if (Date.parse((entries[index - 1] as { timestamp: string }).timestamp) > Date.parse((entries[index] as { timestamp: string }).timestamp)) {
+          return { status: 'UNKNOWN', count: entries.length, latestHash: null, integrity: 'unknown', reason: 'receipt-order-invalid' };
+        }
+      }
+      const latestHash = (entries.at(-1) as { evidence_hash: string | null }).evidence_hash;
+      return { status: 'VERIFIED', count: entries.length, latestHash, integrity: 'verified-receipt-schema', reason: null };
     } catch {
-      return { status: 'UNKNOWN', count: 0, latestHash: null };
+      return { status: 'UNKNOWN', count: 0, latestHash: null, integrity: 'unknown', reason: 'ledger-unreadable' };
     }
   }
-  return { status: 'UNKNOWN', count: 0, latestHash: null };
+  return { status: 'UNKNOWN', count: 0, latestHash: null, integrity: 'unknown', reason: 'ledger-not-found' };
 }
 
 async function probeLocalEndpoint(url: string): Promise<boolean> {
