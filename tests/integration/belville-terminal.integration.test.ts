@@ -88,3 +88,28 @@ test('Project Belville Simulant Terminal API persists corkboard, artifacts, freq
     await app.close();
   }
 });
+
+test('Project Belville SSE stream emits initial state and preserves CORS headers', async () => {
+  const app = createApp(':memory:', false, { allowUnsignedCycle: true });
+  const baseUrl = await app.listen({ port: 0, host: '127.0.0.1' });
+  const controller = new AbortController();
+
+  try {
+    const res = await fetch(`${baseUrl}/v1/belville/stream`, {
+      headers: { Origin: 'http://127.0.0.1:3000' },
+      signal: controller.signal,
+    });
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-type') ?? '', /text\/event-stream/);
+    assert.ok(res.headers.get('access-control-allow-origin'));
+    const reader = res.body?.getReader();
+    assert.ok(reader);
+    const { value } = await reader.read();
+    const text = new TextDecoder().decode(value);
+    assert.match(text, /"event":"BELVILLE_STATE"/);
+    assert.match(text, /PROJECT_BELVILLE_SIMULANT_TERMINAL/);
+  } finally {
+    controller.abort();
+    await app.close();
+  }
+});
