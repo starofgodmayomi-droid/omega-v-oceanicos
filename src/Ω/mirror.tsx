@@ -19,7 +19,7 @@ const raised = "#0b1d1a";
 export function Mirror({
   checksum = 1536,
   receipts = 52,
-  entity = "PARTIAL_SYNC",
+  entity = "TOTAL_SYNC",
 }: MirrorProps): ReactElement {
   const shell: CSSProperties = {
     minHeight: "100%",
