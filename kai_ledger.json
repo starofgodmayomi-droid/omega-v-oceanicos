@@ -2510,6 +2510,36 @@
       "status": "VERIFIED",
       "tests_passed": true,
       "timestamp": "2026-12-03T14:47:55.720Z"
+    },
+    {
+      "agent_id": "agent/gemini/p4-project-belville-terminal",
+      "branch": "agent/gemini/p4-project-belville-terminal",
+      "evidence_hash": "fb042aa5eb2ab7b21c5781f58fe060ebad52d69b6530b40be339e2d082d21ba0",
+      "files_touched": [
+        "\"\\316\\251V\\303\\230\\303\\230S/ASSIGNMENTS/097-alpha-project-belville-simulant-terminal.md\"",
+        "apps/api/src/belville-route.ts",
+        "apps/api/src/belville-store.ts",
+        "apps/api/src/index.ts",
+        "apps/api/src/route-contract.ts",
+        "apps/web/package.json",
+        "apps/web/src/App.tsx",
+        "apps/web/src/VibeOS.tsx",
+        "apps/web/src/__tests__/dom/ProjectBelvilleTerminal.test.tsx",
+        "apps/web/src/components/BelvilleCorkboard.tsx",
+        "apps/web/src/components/BelvilleInventoryModals.tsx",
+        "apps/web/src/components/FreeWillTracker.tsx",
+        "apps/web/src/components/ProjectBelvilleTerminal.css",
+        "apps/web/src/components/ProjectBelvilleTerminal.tsx",
+        "apps/web/src/components/belvilleAudio.ts",
+        "docs/PROJECT-BELVILLE.md",
+        "kai_ledger.json",
+        "prisma/schema.prisma",
+        "tests/integration/belville-terminal.integration.test.ts"
+      ],
+      "next_delta": "Merge PR to main and keep :8088, :5000, :3000 Belville Simulant Terminal live.",
+      "status": "VERIFIED",
+      "tests_passed": true,
+      "timestamp": "2026-12-03T15:06:20.668Z"
     }
   ]
 }
