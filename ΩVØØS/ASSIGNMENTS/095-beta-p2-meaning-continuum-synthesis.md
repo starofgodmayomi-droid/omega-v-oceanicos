@@ -10,8 +10,8 @@
     - `src/flip-switch.ts` (`FLIP_SWITCH = false`, zero autonomous daemons) + 5-body stubs (`src/delta/human-root.ts`, `src/sigma/kai.ts`, `src/theta/spine.ts`, `src/psi/brain.ts`, `src/psi/pidgin.ts`, `src/omega/water.ts`, `src/omega/mirror.ts`) + `kai_ledger.schema.json` (`assertHumanAuthorized`, `tensorDimension`, `verifyInvariantLaw`, `validateLedgerEntry`, `getSpineStatus`, `checkBrainWitness`, `translateTensorState`, `SPIRAL_LAW`, `syncReflectionState`).
     - `tests/integration/drop-flip-switch.integration.test.ts`.
   - **P2 Meaning & Continuum Synthesis:**
-    - `apps/api/src/continuum-audit-route.ts`: Wired live `readLiveLedgerSummary()`, `createTensorDav(4|6|8)`, `API_ROUTE_INVENTORY.length`, and `wholeConversationSynthesis` (symbolic axiom, 8-step loop, DAV invariants, 9 integrated organs, `flipSwitchDefault: false`, and `nonCollapseBoundary`).
-    - `apps/web/src/VibeOS.tsx`: Added `parseContinuumAuditObservation`, background probe of `/api/v1/continuum/audit`, `Meta-OS Continuum` `StatusPill` (`10/10 layers · N receipts · VERIFIED` / fail-closed `UNKNOWN`), and collapsible `#vibe-continuum-audit-panel`.
+    - `apps/api/src/continuum-audit-route.ts`: Wired live `readLiveLedgerSummary()`, `createTensorDav(4|6|8)`, `API_ROUTE_INVENTORY.length`, `resolveCheckoutRoot()` surface presence probe (`18` drop surfaces), `synthesisDigest`, and `wholeConversationSynthesis` (`unifiedMeaning`, `belvilleSeed: 6`, `unifiedBlocks`, `runtimeGates`, 9 `integratedOrgans`, `flipSwitchDefault: false`).
+    - `apps/web/src/VibeOS.tsx` & `apps/web/public/Glober/index.html`: Added live `/Glober/index.html` serving, `CORE THESIS (Seed 6)`, observed surface telemetry (`18/18 surfaces · Spine: STUB_OPTIONAL`), and unified 4-block compression view in `#vibe-continuum-audit-panel`.
     - `tests/integration/api-route-contract.integration.test.ts` & `apps/web/src/__tests__/dom/VibeOS.test.tsx`: Added API and DOM contract tests for live synthesis and HTTP 503 fail-closed `UNKNOWN` behavior.
 - **Boundaries Preserved:**
   - `NO_PUSH`: Changes committed locally on `agent/gemini/p2-meaning-continuum-synthesis` only.

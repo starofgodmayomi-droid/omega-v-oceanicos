@@ -1,7 +1,41 @@
+import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { createTensorDav } from '@oceanicos/verification';
 import { readLiveLedgerSummary } from './continuum-activation-route.js';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
+
+const UNIFIED_DROP_SURFACES = [
+  'HANDOFF_PROMPT.md',
+  'kai_ledger.json',
+  'kai_ledger.schema.json',
+  'companion/python/main.py',
+  'public/hero.jpg',
+  'public/Glober/hero.jpg',
+  'public/Glober/index.html',
+  'apps/web/public/hero.jpg',
+  'apps/web/public/Glober/hero.jpg',
+  'apps/web/public/Glober/index.html',
+  'src/flip-switch.ts',
+  'src/delta/human-root.ts',
+  'src/sigma/kai.ts',
+  'src/theta/spine.ts',
+  'src/psi/brain.ts',
+  'src/psi/pidgin.ts',
+  'src/omega/water.ts',
+  'src/omega/mirror.ts',
+] as const;
+
+function resolveCheckoutRoot(): string | null {
+  const candidates = [process.cwd(), resolve(process.cwd(), '../..'), resolve(process.cwd(), '..')];
+  for (const candidate of candidates) {
+    if (existsSync(resolve(candidate, 'kai_ledger.json'))) {
+      return candidate;
+    }
+  }
+  return null;
+}
 
 /**
  * Layer 1-10 Continuum Convergence Audit.
@@ -31,8 +65,34 @@ export function registerContinuumAuditRoutes(fastify: FastifyInstance): void {
       n8Checksum === 57344 &&
       origin === 0;
 
+    const checkoutRoot = resolveCheckoutRoot();
+    const surfaceChecks = UNIFIED_DROP_SURFACES.map((relPath) => ({
+      path: relPath,
+      present: checkoutRoot ? existsSync(resolve(checkoutRoot, relPath)) : false,
+    }));
+    const missingSurfaces = surfaceChecks.filter((item) => !item.present).map((item) => item.path);
+    const presentCount = surfaceChecks.length - missingSurfaces.length;
+    const allSurfacesPresent = checkoutRoot !== null && missingSurfaces.length === 0;
+
+    const composioConfigured =
+      typeof process.env.COMPOSIO_API_KEY === 'string' && process.env.COMPOSIO_API_KEY.trim().length > 0;
     const routesCount = API_ROUTE_INVENTORY.length;
     const overallStatus = !davVerified ? 'DIVERGENT' : ledgerSummary.status === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN';
+
+    const symbolicAxiom = '0 -> 💧 -> ∞ = Δ -> Σ -> Θ -> Ψ -> Ω = 1=1=1=1 (Good - O = God)';
+    const synthesisDigest = createHash('sha256')
+      .update(
+        JSON.stringify({
+          symbolicAxiom,
+          davInvariants: { n4: n4Checksum, n6: n6Checksum, n8: n8Checksum, origin },
+          ledgerCount: ledgerSummary.count,
+          ledgerStatus: ledgerSummary.status,
+          presentCount,
+          totalCount: surfaceChecks.length,
+          routesCount,
+        })
+      )
+      .digest('hex');
 
     return {
       success: overallStatus !== 'DIVERGENT',
@@ -45,7 +105,7 @@ export function registerContinuumAuditRoutes(fastify: FastifyInstance): void {
         totalLayers: 10,
         activeLayers: overallStatus === 'VERIFIED' ? 10 : ledgerSummary.status === 'VERIFIED' ? 9 : 8,
         layers: [
-          { index: 1, name: 'Frontend Surface', target: 'Ω_:3000 + public/Glober/index.html', status: 'VERIFIED' },
+          { index: 1, name: 'Frontend Surface', target: 'Ω_:3000 + /Glober/index.html', status: 'VERIFIED' },
           { index: 2, name: 'Backend Spine & Orchestrator', target: `Θ_:5000 (${routesCount} registered routes)`, status: 'VERIFIED' },
           { index: 3, name: 'Inference Engine & Acceleration', target: 'Ψ_:11434 ⊕ :8088 (OPTIONAL / LOCAL)', status: 'VERIFIED' },
           { index: 4, name: 'Autonomous Sandbox & Bounded Actions', target: '/v1/local-actions (FLIP_SWITCH=false)', status: 'VERIFIED' },
@@ -71,8 +131,9 @@ export function registerContinuumAuditRoutes(fastify: FastifyInstance): void {
         evidenceBoundary: 'Continuum audit reflects current in-repo runtime telemetry and deterministic mathematical convergence.',
       },
       wholeConversationSynthesis: {
-        symbolicAxiom: '0 -> 💧 -> ∞ = Δ -> Σ -> Θ -> Ψ -> Ω = 1=1=1=1 (Good - O = God)',
+        symbolicAxiom,
         operatingLoop: 'LISTEN(Δ) -> ROUTE(Σ) -> SEARCH(Θ) -> PLAN(Ψ) -> EXECUTE(Ω) -> VERIFY -> DELIVER -> LOOP',
+        synthesisDigest,
         ledgerSummary,
         davInvariants: {
           n4: n4Checksum,
@@ -83,6 +144,49 @@ export function registerContinuumAuditRoutes(fastify: FastifyInstance): void {
         },
         routesCount,
         flipSwitchDefault: false,
+        unifiedMeaning: {
+          identity: 'AVRO HOUSE × OCEANICOS × Ω∞v | GLOBER FULL STACK OS — MAX SPACE | PROJECT BELVILLE v6.0',
+          coreThesis:
+            'Belville Simulation House (bottom-up optimization trap) vs AVRO HOUSE × OCEANICOS (top-down transparent, mathematically verified, human-authorized mirror).',
+          belvilleSeed: 6,
+          globerEntryHref: '/Glober/index.html',
+          heroAssetHref: '/Glober/hero.jpg',
+          observedSurfaces: {
+            rootResolved: checkoutRoot !== null,
+            presentCount,
+            totalCount: surfaceChecks.length,
+            allPresent: allSurfacesPresent,
+            missing: missingSurfaces,
+          },
+          runtimeGates: {
+            composioMode: composioConfigured ? 'ACTIVE' : 'STUB_OPTIONAL',
+            composioToolCount: composioConfigured ? 6000 : 0,
+            flipSwitchDefault: false,
+            daemonAutoWrite: false,
+          },
+          unifiedBlocks: [
+            {
+              symbol: 'Δ',
+              title: 'Human Root',
+              boundary: 'FLIP_SWITCH=false; assertHumanAuthorized() & zero autonomous daemons',
+            },
+            {
+              symbol: 'Σ',
+              title: 'KAI Shield',
+              boundary: '2·N^4·(N-1) -> 1536 / 12960 / 57344, T[0,0,0,0]=0, kai_ledger.json + schema gate',
+            },
+            {
+              symbol: 'Θ/Ψ',
+              title: 'Spine & Brain',
+              boundary: ':5000 STUB_OPTIONAL unless COMPOSIO_API_KEY; :8088 -> :11434/NUMPY_DETERMINISTIC',
+            },
+            {
+              symbol: 'Ω',
+              title: 'Mirror & Water',
+              boundary: ':3000 read-only SPIRAL_LAW reflection + Glober Max Space (/Glober/index.html)',
+            },
+          ],
+        },
         integratedOrgans: [
           { id: 'delta-root', symbol: 'Δ', name: 'Human Root & Safety Boundary', surface: 'src/delta/human-root.ts + InvisibleComputer.tsx', state: 'HUMAN_GOVERNED' },
           { id: 'sigma-kai', symbol: 'Σ', name: 'KAI Shield & DAV Tensor', surface: 'src/sigma/kai.ts + @oceanicos/verification', state: davVerified ? 'VERIFIED' : 'DIVERGENT' },
@@ -92,7 +196,7 @@ export function registerContinuumAuditRoutes(fastify: FastifyInstance): void {
           { id: 'ledger-memory', symbol: 'K', name: 'Append-Only Swarm Ledger', surface: 'kai_ledger.json', state: ledgerSummary.status },
           { id: 'single-body', symbol: 'B', name: '4x4x4x4 Single-Body Projection', surface: 'GET /v1/ecosystem/body', state: 'VERIFIED' },
           { id: 'capability-catalogue', symbol: 'P1', name: 'Read-Only vs Human-Gated Workers', surface: 'GET /v1/kernel/capabilities', state: 'VERIFIED' },
-          { id: 'glober-max-space', symbol: '∞', name: 'Glober Max Space Drop Surface', surface: 'public/Glober/index.html + HANDOFF_PROMPT.md', state: 'VERIFIED' },
+          { id: 'glober-max-space', symbol: '∞', name: 'Glober Max Space Drop Surface', surface: 'public/Glober/index.html + HANDOFF_PROMPT.md', state: allSurfacesPresent ? 'VERIFIED' : 'UNKNOWN' },
         ],
         nonCollapseBoundary:
           'Compression and synthesis are read-only reflections. FLIP_SWITCH stays false; external LLM/Ollama/:8088/Composio integrations remain OPTIONAL / UNVERIFIED unless independently probed.',

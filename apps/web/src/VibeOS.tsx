@@ -539,6 +539,12 @@ type ContinuumAuditOrgan = {
   state: string;
 };
 
+type ContinuumUnifiedBlock = {
+  symbol: string;
+  title: string;
+  boundary: string;
+};
+
 type ContinuumAuditInfo = {
   convergence: string;
   activeLayers: number;
@@ -549,7 +555,15 @@ type ContinuumAuditInfo = {
   routesCount: number | null;
   symbolicAxiom: string;
   operatingLoop: string;
+  synthesisDigest: string | null;
   flipSwitchDefault: boolean;
+  coreThesis: string;
+  belvilleSeed: number;
+  globerEntryHref: string;
+  observedSurfacesPresent: number;
+  observedSurfacesTotal: number;
+  composioMode: string;
+  unifiedBlocks: ContinuumUnifiedBlock[];
   organs: ContinuumAuditOrgan[];
   nonCollapseBoundary: string;
 };
@@ -584,6 +598,18 @@ function parseContinuumAuditObservation(payload: any): {
         state: String(o?.state ?? 'UNKNOWN'),
       }))
     : [];
+  const um = syn?.unifiedMeaning && typeof syn.unifiedMeaning === 'object' ? syn.unifiedMeaning : null;
+  const obsSurfaces = um?.observedSurfaces && typeof um.observedSurfaces === 'object' ? um.observedSurfaces : null;
+  const observedSurfacesPresent = typeof obsSurfaces?.presentCount === 'number' ? obsSurfaces.presentCount : 0;
+  const observedSurfacesTotal = typeof obsSurfaces?.totalCount === 'number' ? obsSurfaces.totalCount : 0;
+  const gates = um?.runtimeGates && typeof um.runtimeGates === 'object' ? um.runtimeGates : null;
+  const unifiedBlocks: ContinuumUnifiedBlock[] = Array.isArray(um?.unifiedBlocks)
+    ? um.unifiedBlocks.map((b: any) => ({
+        symbol: String(b?.symbol ?? '·'),
+        title: String(b?.title ?? ''),
+        boundary: String(b?.boundary ?? ''),
+      }))
+    : [];
   const topStatus = String(payload.status ?? 'UNKNOWN');
   return {
     observation: {
@@ -604,7 +630,18 @@ function parseContinuumAuditObservation(payload: any): {
       operatingLoop: String(
         syn?.operatingLoop ?? 'LISTEN(Δ) -> ROUTE(Σ) -> SEARCH(Θ) -> PLAN(Ψ) -> EXECUTE(Ω) -> VERIFY -> DELIVER -> LOOP'
       ),
+      synthesisDigest: typeof syn?.synthesisDigest === 'string' ? syn.synthesisDigest : null,
       flipSwitchDefault: Boolean(syn?.flipSwitchDefault ?? false),
+      coreThesis: String(
+        um?.coreThesis ??
+          'Belville Simulation House (bottom-up optimization trap) vs AVRO HOUSE × OCEANICOS (top-down transparent, human-authorized mirror).'
+      ),
+      belvilleSeed: typeof um?.belvilleSeed === 'number' ? um.belvilleSeed : 6,
+      globerEntryHref: String(um?.globerEntryHref ?? '/Glober/index.html'),
+      observedSurfacesPresent,
+      observedSurfacesTotal,
+      composioMode: String(gates?.composioMode ?? 'STUB_OPTIONAL'),
+      unifiedBlocks,
       organs,
       nonCollapseBoundary: String(
         syn?.nonCollapseBoundary ??
@@ -4885,11 +4922,48 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
               {continuumAuditInfo ? (
                 <>
                   <p className="vibe-equation-roundtrip">
+                    <strong>CORE THESIS (Seed {continuumAuditInfo.belvilleSeed}):</strong>{' '}
+                    <span>{continuumAuditInfo.coreThesis}</span>
+                    {' '}
+                    <a
+                      href={continuumAuditInfo.globerEntryHref}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-indigo-300 underline ml-1"
+                    >
+                      Open Glober Max Space
+                    </a>
+                  </p>
+                  <p className="vibe-equation-roundtrip">
+                    <strong>UNIFIED TELEMETRY:</strong>{' '}
+                    <code>
+                      {continuumAuditInfo.observedSurfacesTotal > 0
+                        ? `${continuumAuditInfo.observedSurfacesPresent}/${continuumAuditInfo.observedSurfacesTotal} surfaces · `
+                        : ''}
+                      Spine: {continuumAuditInfo.composioMode}
+                      {continuumAuditInfo.synthesisDigest
+                        ? ` · sha256:${continuumAuditInfo.synthesisDigest.slice(0, 12)}`
+                        : ''}
+                    </code>
+                  </p>
+                  <p className="vibe-equation-roundtrip">
                     <strong>SYMBOLIC AXIOM:</strong> <code>{continuumAuditInfo.symbolicAxiom}</code>
                   </p>
                   <p className="vibe-equation-roundtrip">
                     <strong>LOOP:</strong> <code>{continuumAuditInfo.operatingLoop}</code>
                   </p>
+                  {continuumAuditInfo.unifiedBlocks.length > 0 && (
+                    <ul className="vibe-kai-memory-list">
+                      {continuumAuditInfo.unifiedBlocks.map((block) => (
+                        <li key={block.symbol} className="vibe-kai-memory-item">
+                          <span className="vibe-status-value vibe-status-value--observed">
+                            {block.symbol} · {block.title}
+                          </span>
+                          <code className="vibe-kai-memory-hash">{block.boundary}</code>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   <ul className="vibe-kai-memory-list">
                     {continuumAuditInfo.organs.map((organ) => (
                       <li key={organ.id} className="vibe-kai-memory-item">

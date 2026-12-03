@@ -2927,9 +2927,23 @@ describe('Vibe OS surface', () => {
           wholeConversationSynthesis: {
             symbolicAxiom: '0 -> 💧 -> ∞ = Δ -> Σ -> Θ -> Ψ -> Ω = 1=1=1=1 (Good - O = God)',
             operatingLoop: 'LISTEN(Δ) -> ROUTE(Σ) -> SEARCH(Θ) -> PLAN(Ψ) -> EXECUTE(Ω) -> VERIFY -> DELIVER -> LOOP',
-            ledgerSummary: { status: 'VERIFIED', count: 145, latestHash: 'b'.repeat(64), integrity: 'verified-receipt-schema', reason: null },
+            synthesisDigest: 'c'.repeat(64),
+            ledgerSummary: { status: 'VERIFIED', count: 147, latestHash: 'b'.repeat(64), integrity: 'verified-receipt-schema', reason: null },
             routesCount: 68,
             flipSwitchDefault: false,
+            unifiedMeaning: {
+              coreThesis: 'Belville Simulation House (bottom-up optimization trap) vs AVRO HOUSE × OCEANICOS (top-down transparent mirror).',
+              belvilleSeed: 6,
+              globerEntryHref: '/Glober/index.html',
+              observedSurfaces: { rootResolved: true, presentCount: 18, totalCount: 18, allPresent: true, missing: [] },
+              runtimeGates: { composioMode: 'STUB_OPTIONAL', composioToolCount: 0, flipSwitchDefault: false, daemonAutoWrite: false },
+              unifiedBlocks: [
+                { symbol: 'Δ', title: 'Human Root', boundary: 'FLIP_SWITCH=false; zero autonomous daemons' },
+                { symbol: 'Σ', title: 'KAI Shield', boundary: '2·N^4·(N-1)=1536, T[0,0,0,0]=0' },
+                { symbol: 'Θ/Ψ', title: 'Spine & Brain', boundary: ':5000 STUB_OPTIONAL; :8088 -> :11434' },
+                { symbol: 'Ω', title: 'Mirror & Water', boundary: ':3000 SPIRAL_LAW + /Glober/index.html' },
+              ],
+            },
             integratedOrgans: [
               { id: 'delta-root', symbol: 'Δ', name: 'Human Root & Safety Boundary', surface: 'src/delta/human-root.ts', state: 'HUMAN_GOVERNED' },
               { id: 'sigma-kai', symbol: 'Σ', name: 'KAI Shield & DAV Tensor', surface: 'src/sigma/kai.ts', state: 'VERIFIED' },
@@ -2951,7 +2965,7 @@ describe('Vibe OS surface', () => {
       expect(screen.getByLabelText('Meta-OS Continuum status')).toHaveTextContent('OBSERVED')
     );
     expect(screen.getByLabelText('Meta-OS Continuum status')).toHaveTextContent(
-      /10\/10 layers · 145 receipts · VERIFIED/i
+      /10\/10 layers · 147 receipts · VERIFIED/i
     );
 
     const toggleBtn = screen.getByRole('button', { name: /Toggle Meta-OS Continuum panel/i });
@@ -2961,9 +2975,12 @@ describe('Vibe OS surface', () => {
 
     const panel = await screen.findByRole('region', { name: /Meta-OS Continuum live panel/i });
     expect(panel).toHaveTextContent(/P2 META-OS CONTINUUM · CONVERGED/i);
+    expect(panel).toHaveTextContent(/CORE THESIS \(Seed 6\):/i);
+    expect(panel).toHaveTextContent(/18\/18 surfaces · Spine: STUB_OPTIONAL/i);
     expect(panel).toHaveTextContent(/FLIP_SWITCH=false/i);
     expect(panel).toHaveTextContent(/Human Root & Safety Boundary/i);
     expect(panel).toHaveTextContent(/Glober Max Space Drop Surface/i);
+    expect(panel.querySelector('a[href="/Glober/index.html"]')).toHaveTextContent(/Open Glober Max Space/i);
 
     await user.click(toggleBtn);
     expect(

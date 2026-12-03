@@ -121,6 +121,7 @@ test('Θ Ψ Ω stubs, Belville tensor bridge, schema file, and Glober hero asset
     'public/Glober/index.html',
     'apps/web/public/hero.jpg',
     'apps/web/public/Glober/hero.jpg',
+    'apps/web/public/Glober/index.html',
   ]) {
     assert.equal(existsSync(join(root, rel)), true, `missing expected drop artifact: ${rel}`);
   }
