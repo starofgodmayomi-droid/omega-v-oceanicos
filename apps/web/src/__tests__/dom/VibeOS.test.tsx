@@ -2988,6 +2988,14 @@ describe('Vibe OS surface', () => {
     expect(
       screen.queryByRole('region', { name: /Meta-OS Continuum live panel/i })
     ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Enter Divine Mirror Mode/i }));
+    await user.click(screen.getByRole('button', { name: /Toggle hidden organs/i }));
+    await user.click(screen.getByRole('menuitem', { name: /Meta-OS Continuum & Human Root/i }));
+
+    expect(
+      await screen.findByText(/Meta-OS Continuum & Human Root: 10\/10 layers · 147 receipts · 18\/18 surfaces · FLIP_SWITCH=false/i)
+    ).toBeInTheDocument();
   });
 
   it('keeps Meta-OS Continuum status UNKNOWN when /api/v1/continuum/audit fails closed', async () => {

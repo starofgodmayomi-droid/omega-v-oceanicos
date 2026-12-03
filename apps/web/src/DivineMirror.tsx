@@ -13,7 +13,16 @@ type Props = {
   onExitMirror: () => void;
 };
 
-type MirrorOrganId = 'continuum' | 'mood' | 'single-body' | 'kai-memory' | 'saos' | 'notion' | 'release' | 'workers';
+type MirrorOrganId =
+  | 'continuum'
+  | 'meta-continuum'
+  | 'mood'
+  | 'single-body'
+  | 'kai-memory'
+  | 'saos'
+  | 'notion'
+  | 'release'
+  | 'workers';
 
 const ORGAN_SPECS: Record<
   MirrorOrganId,
@@ -27,11 +36,11 @@ const ORGAN_SPECS: Record<
     format: (payload) =>
       payload?.status
         ? {
-            text: `5-Layer Continuum: ${payload.status} · Ledger ${payload.ledger?.count ?? 0} receipts · DAV ${payload.davInvariants?.n4 ?? '—'}/${payload.davInvariants?.n6 ?? '—'}/${payload.davInvariants?.n8 ?? '—'}`,
-            verified: payload.status === 'VERIFIED',
-            status: payload.status === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN',
-            hash: payload.activationDigest ?? null,
-          }
+          text: `5-Layer Continuum: ${payload.status} · Ledger ${payload.ledger?.count ?? 0} receipts · DAV ${payload.davInvariants?.n4 ?? '—'}/${payload.davInvariants?.n6 ?? '—'}/${payload.davInvariants?.n8 ?? '—'}`,
+          verified: payload.status === 'VERIFIED',
+          status: payload.status === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN',
+          hash: payload.activationDigest ?? null,
+        }
         : null,
   },
   'single-body': {
@@ -72,10 +81,10 @@ const ORGAN_SPECS: Record<
     format: (payload) =>
       payload?.success
         ? {
-            text: `Mood Codex: ${payload.status ?? 'OBSERVED'} · ${payload.evaluation?.description ?? 'Harmonic state observed.'}`,
-            verified: false,
-            status: 'UNKNOWN',
-          }
+          text: `Mood Codex: ${payload.status ?? 'OBSERVED'} · ${payload.evaluation?.description ?? 'Harmonic state observed.'}`,
+          verified: false,
+          status: 'UNKNOWN',
+        }
         : null,
   },
   saos: {
@@ -137,6 +146,31 @@ const ORGAN_SPECS: Record<
         text: `Capability & Worker Catalogue: ${readOnly} read-only · ${gatedMutating} gated mutating · ${activeCount} active`,
         verified: false,
         status: 'UNKNOWN',
+      };
+    },
+  },
+  'meta-continuum': {
+    path: '/v1/continuum/audit',
+    format: (payload) => {
+      if (!payload?.success || typeof payload?.continuum !== 'object') return null;
+      const c = payload.continuum;
+      const syn = payload.wholeConversationSynthesis ?? c.wholeConversationSynthesis ?? null;
+      const um = syn?.unifiedMeaning ?? null;
+      const active = c.activeLayers ?? 10;
+      const total = c.totalLayers ?? 10;
+      const receipts = syn?.ledgerSummary?.count ?? 0;
+      const surfacesPresent = um?.observedSurfaces?.presentCount;
+      const surfacesTotal = um?.observedSurfaces?.totalCount;
+      const surfaceText =
+        typeof surfacesPresent === 'number' && typeof surfacesTotal === 'number'
+          ? ` · ${surfacesPresent}/${surfacesTotal} surfaces`
+          : '';
+      const isVerified = payload.status === 'VERIFIED' && c.convergence === 'CONVERGED';
+      return {
+        text: `Meta-OS Continuum & Human Root: ${active}/${total} layers · ${receipts} receipts${surfaceText} · FLIP_SWITCH=${String(Boolean(syn?.flipSwitchDefault ?? false))}`,
+        verified: isVerified,
+        status: isVerified ? 'VERIFIED' : 'UNKNOWN',
+        hash: typeof syn?.synthesisDigest === 'string' ? syn.synthesisDigest : null,
       };
     },
   },
@@ -365,6 +399,14 @@ export function DivineMirror({ onExitMirror }: Props) {
               onClick={() => void queryOrgan('workers')}
             >
               Capability &amp; Worker Catalogue
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="mirror-organ-btn"
+              onClick={() => void queryOrgan('meta-continuum')}
+            >
+              Meta-OS Continuum &amp; Human Root
             </button>
             <button
               type="button"
