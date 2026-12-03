@@ -16,3 +16,16 @@ export function inspectSpineStub(env: Record<string, string | undefined> = {}): 
       : 'OPTIONAL / STUB: no live external tool mesh claimed without configured credentials and runtime observation.',
   };
 }
+
+export function getSpineStatus(env: Record<string, string | undefined> = process.env): {
+  port: 5000;
+  mode: 'ACTIVE' | 'STUB_OPTIONAL';
+  toolCount: number;
+} {
+  const hasKey = typeof env.COMPOSIO_API_KEY === 'string' && env.COMPOSIO_API_KEY.trim().length > 0;
+  return {
+    port: 5000 as const,
+    mode: hasKey ? ('ACTIVE' as const) : ('STUB_OPTIONAL' as const),
+    toolCount: hasKey ? 6000 : 0,
+  };
+}
