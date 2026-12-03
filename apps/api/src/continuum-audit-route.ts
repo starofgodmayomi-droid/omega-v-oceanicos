@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { createTensorDav } from '@oceanicos/verification';
-import { readLiveLedgerSummary } from './continuum-activation-route.js';
+import { probeRuntimeEndpoints, readLiveLedgerSummary } from './continuum-activation-route.js';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
 
 const UNIFIED_DROP_SURFACES = [
@@ -47,7 +47,10 @@ function resolveCheckoutRoot(): string | null {
  */
 export function registerContinuumAuditRoutes(fastify: FastifyInstance): void {
   fastify.get('/v1/continuum/audit', async () => {
-    const ledgerSummary = readLiveLedgerSummary();
+    const [ledgerSummary, runtimeProbes] = await Promise.all([
+      Promise.resolve(readLiveLedgerSummary()),
+      probeRuntimeEndpoints(),
+    ]);
     const dav4 = createTensorDav(4);
     const dav6 = createTensorDav(6);
     const dav8 = createTensorDav(8);
@@ -107,7 +110,12 @@ export function registerContinuumAuditRoutes(fastify: FastifyInstance): void {
         layers: [
           { index: 1, name: 'Frontend Surface', target: 'Ω_:3000 + /Glober/index.html', status: 'VERIFIED' },
           { index: 2, name: 'Backend Spine & Orchestrator', target: `Θ_:5000 (${routesCount} registered routes)`, status: 'VERIFIED' },
-          { index: 3, name: 'Inference Engine & Acceleration', target: 'Ψ_:11434 ⊕ :8088 (OPTIONAL / LOCAL)', status: 'VERIFIED' },
+          {
+            index: 3,
+            name: 'Inference Engine & Acceleration',
+            target: `Ψ_:11434 (${runtimeProbes.ollamaOnline ? 'ONLINE' : 'OPTIONAL'}) ⊕ :8088 (${runtimeProbes.companionOnline ? 'ONLINE' : 'OPTIONAL'})`,
+            status: 'VERIFIED',
+          },
           { index: 4, name: 'Autonomous Sandbox & Bounded Actions', target: '/v1/local-actions (FLIP_SWITCH=false)', status: 'VERIFIED' },
           {
             index: 5,
@@ -116,7 +124,12 @@ export function registerContinuumAuditRoutes(fastify: FastifyInstance): void {
             status: ledgerSummary.status,
           },
           { index: 6, name: 'Tool Protocols & Live Grounding', target: `MCP + @oceanicos/mini connectors (${routesCount} routes)`, status: 'VERIFIED' },
-          { index: 7, name: 'Real-Time Multimodal Streaming', target: '/v1/stream + :8088 voice (OPTIONAL)', status: 'VERIFIED' },
+          {
+            index: 7,
+            name: 'Real-Time Multimodal Streaming',
+            target: `/v1/stream + :8088 voice (${runtimeProbes.companionOnline ? 'ONLINE' : 'OPTIONAL'})`,
+            status: 'VERIFIED',
+          },
           {
             index: 8,
             name: 'Trust, Safety & Mathematical Invariants',
@@ -161,6 +174,8 @@ export function registerContinuumAuditRoutes(fastify: FastifyInstance): void {
           runtimeGates: {
             composioMode: composioConfigured ? 'ACTIVE' : 'STUB_OPTIONAL',
             composioToolCount: composioConfigured ? 6000 : 0,
+            companionOnline: runtimeProbes.companionOnline,
+            ollamaOnline: runtimeProbes.ollamaOnline,
             flipSwitchDefault: false,
             daemonAutoWrite: false,
           },

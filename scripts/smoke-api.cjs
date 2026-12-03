@@ -162,6 +162,15 @@ const wait = (milliseconds) => new Promise((resolveWait) => setTimeout(resolveWa
     if (mood.status !== 200 || mood.body.status !== 'MAX GOOD-O') {
       throw new Error(`Mood contract failed with HTTP ${mood.status}`);
     }
+    const continuumAudit = await request('GET', '/v1/continuum/audit');
+    if (
+      continuumAudit.status !== 200 ||
+      continuumAudit.body.status !== 'VERIFIED' ||
+      continuumAudit.body.wholeConversationSynthesis?.unifiedMeaning?.observedSurfaces?.allPresent !== true ||
+      continuumAudit.body.wholeConversationSynthesis?.davInvariants?.n4 !== 1536
+    ) {
+      throw new Error(`Continuum audit contract failed with HTTP ${continuumAudit.status}`);
+    }
     const streamEvents = openStream();
     await wait(150);
     const secondCycle = await request('POST', '/v1/cycle', {});
@@ -174,6 +183,11 @@ const wait = (milliseconds) => new Promise((resolveWait) => setTimeout(resolveWa
       ledger: tip.body.status,
       mood: mood.body.status,
       ecosystemBody: { version: body.body.bodyVersion, status: body.body.status, layers: expectedLayers },
+      continuumAudit: {
+        status: continuumAudit.body.status,
+        surfaces: continuumAudit.body.wholeConversationSynthesis.unifiedMeaning.observedSurfaces,
+        runtimeGates: continuumAudit.body.wholeConversationSynthesis.unifiedMeaning.runtimeGates,
+      },
       telemetry: { endpoint: '/v1/stream', events },
       verified: true,
     }, null, 2));

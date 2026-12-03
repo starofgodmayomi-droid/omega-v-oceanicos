@@ -2936,7 +2936,7 @@ describe('Vibe OS surface', () => {
               belvilleSeed: 6,
               globerEntryHref: '/Glober/index.html',
               observedSurfaces: { rootResolved: true, presentCount: 18, totalCount: 18, allPresent: true, missing: [] },
-              runtimeGates: { composioMode: 'STUB_OPTIONAL', composioToolCount: 0, flipSwitchDefault: false, daemonAutoWrite: false },
+              runtimeGates: { composioMode: 'STUB_OPTIONAL', composioToolCount: 0, companionOnline: false, ollamaOnline: true, flipSwitchDefault: false, daemonAutoWrite: false },
               unifiedBlocks: [
                 { symbol: 'Δ', title: 'Human Root', boundary: 'FLIP_SWITCH=false; zero autonomous daemons' },
                 { symbol: 'Σ', title: 'KAI Shield', boundary: '2·N^4·(N-1)=1536, T[0,0,0,0]=0' },
@@ -2978,7 +2978,7 @@ describe('Vibe OS surface', () => {
     expect(panel).toHaveTextContent(/CORE THESIS \(Seed 6\):/i);
     expect(panel).toHaveTextContent(/AUTHORITY:/i);
     expect(panel).toHaveTextContent(/CYBER BOUNDARY:/i);
-    expect(panel).toHaveTextContent(/18\/18 surfaces · Spine: STUB_OPTIONAL/i);
+    expect(panel).toHaveTextContent(/18\/18 surfaces · Spine: STUB_OPTIONAL · Companion: OPTIONAL · Ollama: ONLINE/i);
     expect(panel).toHaveTextContent(/FLIP_SWITCH=false/i);
     expect(panel).toHaveTextContent(/Human Root & Safety Boundary/i);
     expect(panel).toHaveTextContent(/Glober Max Space Drop Surface/i);

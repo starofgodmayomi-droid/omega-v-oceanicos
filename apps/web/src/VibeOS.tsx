@@ -563,6 +563,8 @@ type ContinuumAuditInfo = {
   observedSurfacesPresent: number;
   observedSurfacesTotal: number;
   composioMode: string;
+  companionOnline: boolean | null;
+  ollamaOnline: boolean | null;
   unifiedBlocks: ContinuumUnifiedBlock[];
   authorityHierarchy: string;
   organChain: string;
@@ -649,6 +651,8 @@ function parseContinuumAuditObservation(payload: any): {
       observedSurfacesPresent,
       observedSurfacesTotal,
       composioMode: String(gates?.composioMode ?? 'STUB_OPTIONAL'),
+      companionOnline: typeof gates?.companionOnline === 'boolean' ? gates.companionOnline : null,
+      ollamaOnline: typeof gates?.ollamaOnline === 'boolean' ? gates.ollamaOnline : null,
       unifiedBlocks,
       authorityHierarchy: String(
         hrc?.authorityHierarchy ?? 'REALITY > OBSERVATION > VERIFIED EVIDENCE > ATTESTATION > CODE/CI > DOCUMENTATION/MEMORY > AI INTERPRETATION'
@@ -4959,6 +4963,12 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
                         ? `${continuumAuditInfo.observedSurfacesPresent}/${continuumAuditInfo.observedSurfacesTotal} surfaces · `
                         : ''}
                       Spine: {continuumAuditInfo.composioMode}
+                      {continuumAuditInfo.companionOnline !== null
+                        ? ` · Companion: ${continuumAuditInfo.companionOnline ? 'ONLINE' : 'OPTIONAL'}`
+                        : ''}
+                      {continuumAuditInfo.ollamaOnline !== null
+                        ? ` · Ollama: ${continuumAuditInfo.ollamaOnline ? 'ONLINE' : 'OPTIONAL'}`
+                        : ''}
                       {continuumAuditInfo.synthesisDigest
                         ? ` · sha256:${continuumAuditInfo.synthesisDigest.slice(0, 12)}`
                         : ''}

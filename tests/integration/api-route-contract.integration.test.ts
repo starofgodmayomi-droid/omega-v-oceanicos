@@ -230,6 +230,14 @@ test('continuum activation endpoint reports live 5-layer SAOS telemetry and DAV 
     assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.unifiedBlocks.length, 4);
     assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.runtimeGates.flipSwitchDefault, false);
     assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.runtimeGates.daemonAutoWrite, false);
+    assert.equal(
+      typeof auditBody.wholeConversationSynthesis.unifiedMeaning.runtimeGates.companionOnline,
+      'boolean'
+    );
+    assert.equal(
+      typeof auditBody.wholeConversationSynthesis.unifiedMeaning.runtimeGates.ollamaOnline,
+      'boolean'
+    );
     assert.match(
       auditBody.wholeConversationSynthesis.unifiedMeaning.humanRootContinuity.authorityHierarchy,
       /REALITY > OBSERVATION > VERIFIED EVIDENCE/i
