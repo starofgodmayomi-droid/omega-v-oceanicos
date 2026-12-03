@@ -74,7 +74,7 @@ export function readLiveLedgerSummary(ledgerPath?: string): LedgerSummary {
   return { status: 'UNKNOWN', count: 0, latestHash: null, integrity: 'unknown', reason: 'ledger-not-found' };
 }
 
-async function probeLocalEndpoint(url: string): Promise<boolean> {
+export async function probeLocalEndpoint(url: string): Promise<boolean> {
   try {
     const response = await fetch(url, {
       headers: { accept: 'application/json' },
@@ -84,6 +84,21 @@ async function probeLocalEndpoint(url: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+export async function probeRuntimeEndpoints(): Promise<{
+  companionOnline: boolean;
+  ollamaOnline: boolean;
+  companionUrl: string;
+  llmBaseUrl: string;
+}> {
+  const companionUrl = (process.env.OMEGA_COMPANION_URL || 'http://127.0.0.1:8088').replace(/\/$/, '');
+  const llmBaseUrl = (process.env.OMEGA_LLM_BASE_URL || 'http://127.0.0.1:11434/v1').replace(/\/v1\/?$/, '');
+  const [companionOnline, ollamaOnline] = await Promise.all([
+    probeLocalEndpoint(`${companionUrl}/voice`),
+    probeLocalEndpoint(`${llmBaseUrl}/api/tags`),
+  ]);
+  return { companionOnline, ollamaOnline, companionUrl, llmBaseUrl };
 }
 
 export function registerContinuumActivationRoutes(fastify: FastifyInstance): void {
@@ -100,13 +115,7 @@ export function registerContinuumActivationRoutes(fastify: FastifyInstance): voi
       dav8.payload.invariants.checksum === 57344;
 
     const ledger = readLiveLedgerSummary();
-    const companionUrl = (process.env.OMEGA_COMPANION_URL || 'http://127.0.0.1:8088').replace(/\/$/, '');
-    const llmBaseUrl = (process.env.OMEGA_LLM_BASE_URL || 'http://127.0.0.1:11434/v1').replace(/\/v1\/?$/, '');
-
-    const [voiceOnline, ollamaOnline] = await Promise.all([
-      probeLocalEndpoint(`${companionUrl}/voice`),
-      probeLocalEndpoint(`${llmBaseUrl}/api/tags`),
-    ]);
+    const { companionOnline: voiceOnline, ollamaOnline } = await probeRuntimeEndpoints();
 
     const layers: LayerObservation[] = [
       {

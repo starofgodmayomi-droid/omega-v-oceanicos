@@ -203,6 +203,57 @@ test('continuum activation endpoint reports live 5-layer SAOS telemetry and DAV 
     assert.ok(capBody.catalogue.readOnlyWorkersCount > 0);
     assert.ok(capBody.catalogue.humanGatedMutatingCount > 0);
     assert.ok(capBody.catalogue.unsupportedCapabilities.includes('external-autonomous-spend'));
+
+    const auditRes = await app.inject({ method: 'GET', url: '/v1/continuum/audit' });
+    assert.equal(auditRes.statusCode, 200);
+    const auditBody = auditRes.json();
+    assert.equal(auditBody.success, true);
+    assert.equal(auditBody.status, 'VERIFIED');
+    assert.equal(auditBody.continuum.totalLayers, 10);
+    assert.equal(auditBody.continuum.activeLayers, 10);
+    assert.equal(auditBody.wholeConversationSynthesis.ledgerSummary.status, 'VERIFIED');
+    assert.ok(auditBody.wholeConversationSynthesis.ledgerSummary.count > 0);
+    assert.equal(auditBody.wholeConversationSynthesis.davInvariants.n4, 1536);
+    assert.equal(auditBody.wholeConversationSynthesis.davInvariants.n6, 12960);
+    assert.equal(auditBody.wholeConversationSynthesis.davInvariants.n8, 57344);
+    assert.equal(auditBody.wholeConversationSynthesis.davInvariants.origin, 0);
+    assert.equal(auditBody.wholeConversationSynthesis.davInvariants.verified, true);
+    assert.equal(auditBody.wholeConversationSynthesis.routesCount, API_ROUTE_INVENTORY.length);
+    assert.equal(auditBody.wholeConversationSynthesis.integratedOrgans.length, 9);
+    assert.equal(auditBody.wholeConversationSynthesis.flipSwitchDefault, false);
+    assert.match(auditBody.wholeConversationSynthesis.synthesisDigest, /^[0-9a-f]{64}$/);
+    assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.belvilleSeed, 6);
+    assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.globerEntryHref, '/Glober/index.html');
+    assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.observedSurfaces.allPresent, true);
+    assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.observedSurfaces.presentCount, 18);
+    assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.observedSurfaces.totalCount, 18);
+    assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.unifiedBlocks.length, 4);
+    assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.runtimeGates.flipSwitchDefault, false);
+    assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.runtimeGates.daemonAutoWrite, false);
+    assert.equal(
+      typeof auditBody.wholeConversationSynthesis.unifiedMeaning.runtimeGates.companionOnline,
+      'boolean'
+    );
+    assert.equal(
+      typeof auditBody.wholeConversationSynthesis.unifiedMeaning.runtimeGates.ollamaOnline,
+      'boolean'
+    );
+    assert.match(
+      auditBody.wholeConversationSynthesis.unifiedMeaning.humanRootContinuity.authorityHierarchy,
+      /REALITY > OBSERVATION > VERIFIED EVIDENCE/i
+    );
+    assert.equal(
+      auditBody.wholeConversationSynthesis.unifiedMeaning.humanRootContinuity.fourLayerReadingModel.length,
+      4
+    );
+    assert.equal(
+      auditBody.wholeConversationSynthesis.unifiedMeaning.humanRootContinuity.nonCollapseDistinctions.length,
+      10
+    );
+    assert.match(
+      auditBody.wholeConversationSynthesis.unifiedMeaning.humanRootContinuity.cyberSimulationBoundary,
+      /SIMULATE -> DISCLOSE -> AUTHORIZE/i
+    );
   } finally {
     await app.close();
     rmSync(directory, { recursive: true, force: true });

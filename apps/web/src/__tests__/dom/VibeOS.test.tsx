@@ -2910,4 +2910,102 @@ describe('Vibe OS surface', () => {
     expect(screen.getByLabelText('Capability Catalogue status')).toHaveTextContent('UNKNOWN');
     expect(screen.getByLabelText('Capability Catalogue status')).toHaveTextContent(/Capability catalogue unprobed\./i);
   });
+
+  it('probes Meta-OS Continuum synthesis and toggles live organ panel', async () => {
+    const user = userEvent.setup();
+    installFetch({
+      '/api/v1/continuum/audit': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          continuum: {
+            convergence: 'CONVERGED',
+            totalLayers: 10,
+            activeLayers: 10,
+            invariant: 'VERIFY(ΔREALITY)',
+          },
+          wholeConversationSynthesis: {
+            symbolicAxiom: '0 -> 💧 -> ∞ = Δ -> Σ -> Θ -> Ψ -> Ω = 1=1=1=1 (Good - O = God)',
+            operatingLoop: 'LISTEN(Δ) -> ROUTE(Σ) -> SEARCH(Θ) -> PLAN(Ψ) -> EXECUTE(Ω) -> VERIFY -> DELIVER -> LOOP',
+            synthesisDigest: 'c'.repeat(64),
+            ledgerSummary: { status: 'VERIFIED', count: 147, latestHash: 'b'.repeat(64), integrity: 'verified-receipt-schema', reason: null },
+            routesCount: 68,
+            flipSwitchDefault: false,
+            unifiedMeaning: {
+              coreThesis: 'Belville Simulation House (bottom-up optimization trap) vs AVRO HOUSE × OCEANICOS (top-down transparent mirror).',
+              belvilleSeed: 6,
+              globerEntryHref: '/Glober/index.html',
+              observedSurfaces: { rootResolved: true, presentCount: 18, totalCount: 18, allPresent: true, missing: [] },
+              runtimeGates: { composioMode: 'STUB_OPTIONAL', composioToolCount: 0, companionOnline: false, ollamaOnline: true, flipSwitchDefault: false, daemonAutoWrite: false },
+              unifiedBlocks: [
+                { symbol: 'Δ', title: 'Human Root', boundary: 'FLIP_SWITCH=false; zero autonomous daemons' },
+                { symbol: 'Σ', title: 'KAI Shield', boundary: '2·N^4·(N-1)=1536, T[0,0,0,0]=0' },
+                { symbol: 'Θ/Ψ', title: 'Spine & Brain', boundary: ':5000 STUB_OPTIONAL; :8088 -> :11434' },
+                { symbol: 'Ω', title: 'Mirror & Water', boundary: ':3000 SPIRAL_LAW + /Glober/index.html' },
+              ],
+            },
+            integratedOrgans: [
+              { id: 'delta-root', symbol: 'Δ', name: 'Human Root & Safety Boundary', surface: 'src/delta/human-root.ts', state: 'HUMAN_GOVERNED' },
+              { id: 'sigma-kai', symbol: 'Σ', name: 'KAI Shield & DAV Tensor', surface: 'src/sigma/kai.ts', state: 'VERIFIED' },
+              { id: 'theta-spine', symbol: 'Θ', name: 'Fastify API Spine & Route Contracts', surface: 'apps/api/src', state: 'VERIFIED' },
+              { id: 'psi-brain', symbol: 'Ψ', name: 'Local Brain & Pidgin Framing', surface: 'src/psi/brain.ts', state: 'OPTIONAL_LOCAL' },
+              { id: 'omega-water', symbol: 'Ω', name: 'Water Spiral & Mirror Surface', surface: 'src/omega/water.ts', state: 'VERIFIED' },
+              { id: 'ledger-memory', symbol: 'K', name: 'Append-Only Swarm Ledger', surface: 'kai_ledger.json', state: 'VERIFIED' },
+              { id: 'single-body', symbol: 'B', name: '4x4x4x4 Single-Body Projection', surface: 'GET /v1/ecosystem/body', state: 'VERIFIED' },
+              { id: 'capability-catalogue', symbol: 'P1', name: 'Read-Only vs Human-Gated Workers', surface: 'GET /v1/kernel/capabilities', state: 'VERIFIED' },
+              { id: 'glober-max-space', symbol: '∞', name: 'Glober Max Space Drop Surface', surface: 'public/Glober/index.html', state: 'VERIFIED' },
+            ],
+            nonCollapseBoundary: 'FLIP_SWITCH stays false; external providers remain OPTIONAL / UNVERIFIED.',
+          },
+        }),
+    });
+    render(<VibeOS />);
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Meta-OS Continuum status')).toHaveTextContent('OBSERVED')
+    );
+    expect(screen.getByLabelText('Meta-OS Continuum status')).toHaveTextContent(
+      /10\/10 layers · 147 receipts · VERIFIED/i
+    );
+
+    const toggleBtn = screen.getByRole('button', { name: /Toggle Meta-OS Continuum panel/i });
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggleBtn);
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+
+    const panel = await screen.findByRole('region', { name: /Meta-OS Continuum live panel/i });
+    expect(panel).toHaveTextContent(/P2 META-OS CONTINUUM · CONVERGED/i);
+    expect(panel).toHaveTextContent(/CORE THESIS \(Seed 6\):/i);
+    expect(panel).toHaveTextContent(/AUTHORITY:/i);
+    expect(panel).toHaveTextContent(/CYBER BOUNDARY:/i);
+    expect(panel).toHaveTextContent(/18\/18 surfaces · Spine: STUB_OPTIONAL · Companion: OPTIONAL · Ollama: ONLINE/i);
+    expect(panel).toHaveTextContent(/FLIP_SWITCH=false/i);
+    expect(panel).toHaveTextContent(/Human Root & Safety Boundary/i);
+    expect(panel).toHaveTextContent(/Glober Max Space Drop Surface/i);
+    expect(panel.querySelector('a[href="/Glober/index.html"]')).toHaveTextContent(/Open Glober Max Space/i);
+
+    await user.click(toggleBtn);
+    expect(
+      screen.queryByRole('region', { name: /Meta-OS Continuum live panel/i })
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Enter Divine Mirror Mode/i }));
+    await user.click(screen.getByRole('button', { name: /Toggle hidden organs/i }));
+    await user.click(screen.getByRole('menuitem', { name: /Meta-OS Continuum & Human Root/i }));
+
+    expect(
+      await screen.findByText(/Meta-OS Continuum & Human Root: 10\/10 layers · 147 receipts · 18\/18 surfaces · FLIP_SWITCH=false/i)
+    ).toBeInTheDocument();
+  });
+
+  it('keeps Meta-OS Continuum status UNKNOWN when /api/v1/continuum/audit fails closed', async () => {
+    installFetch({
+      '/api/v1/continuum/audit': () => json({ error: 'CONTINUUM_UNAVAILABLE' }, { status: 503 }),
+    });
+    render(<VibeOS />);
+
+    await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
+    expect(screen.getByLabelText('Meta-OS Continuum status')).toHaveTextContent('UNKNOWN');
+    expect(screen.getByLabelText('Meta-OS Continuum status')).toHaveTextContent(/Continuum audit unavailable\./i);
+  });
 });

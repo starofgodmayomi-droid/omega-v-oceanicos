@@ -531,6 +531,148 @@ function parseCapabilityCatalogueObservation(
   };
 }
 
+type ContinuumAuditOrgan = {
+  id: string;
+  symbol: string;
+  name: string;
+  surface: string;
+  state: string;
+};
+
+type ContinuumUnifiedBlock = {
+  symbol: string;
+  title: string;
+  boundary: string;
+};
+
+type ContinuumAuditInfo = {
+  convergence: string;
+  activeLayers: number;
+  totalLayers: number;
+  invariant: string;
+  ledgerCount: number;
+  ledgerStatus: string;
+  routesCount: number | null;
+  symbolicAxiom: string;
+  operatingLoop: string;
+  synthesisDigest: string | null;
+  flipSwitchDefault: boolean;
+  coreThesis: string;
+  belvilleSeed: number;
+  globerEntryHref: string;
+  observedSurfacesPresent: number;
+  observedSurfacesTotal: number;
+  composioMode: string;
+  companionOnline: boolean | null;
+  ollamaOnline: boolean | null;
+  unifiedBlocks: ContinuumUnifiedBlock[];
+  authorityHierarchy: string;
+  organChain: string;
+  cyberSimulationBoundary: string;
+  nonCollapseDistinctions: string[];
+  organs: ContinuumAuditOrgan[];
+  nonCollapseBoundary: string;
+};
+
+function parseContinuumAuditObservation(payload: any): {
+  observation: HealthObservation;
+  info: ContinuumAuditInfo;
+} | null {
+  if (!payload?.success || typeof payload?.continuum !== 'object' || payload.continuum === null) {
+    return null;
+  }
+  const c = payload.continuum;
+  const totalLayers = typeof c.totalLayers === 'number' ? c.totalLayers : 10;
+  const activeLayers = typeof c.activeLayers === 'number' ? c.activeLayers : totalLayers;
+  const convergence = String(c.convergence ?? 'CONVERGED');
+  const invariant = String(c.invariant ?? 'VERIFY(ΔREALITY)');
+  const syn =
+    payload.wholeConversationSynthesis && typeof payload.wholeConversationSynthesis === 'object'
+      ? payload.wholeConversationSynthesis
+      : c.wholeConversationSynthesis && typeof c.wholeConversationSynthesis === 'object'
+        ? c.wholeConversationSynthesis
+        : null;
+  const ledgerSummary = syn?.ledgerSummary && typeof syn.ledgerSummary === 'object' ? syn.ledgerSummary : null;
+  const ledgerCount = typeof ledgerSummary?.count === 'number' ? ledgerSummary.count : 0;
+  const ledgerStatus = String(ledgerSummary?.status ?? (payload.status === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN'));
+  const organs: ContinuumAuditOrgan[] = Array.isArray(syn?.integratedOrgans)
+    ? syn.integratedOrgans.map((o: any) => ({
+        id: String(o?.id ?? ''),
+        symbol: String(o?.symbol ?? '·'),
+        name: String(o?.name ?? ''),
+        surface: String(o?.surface ?? ''),
+        state: String(o?.state ?? 'UNKNOWN'),
+      }))
+    : [];
+  const um = syn?.unifiedMeaning && typeof syn.unifiedMeaning === 'object' ? syn.unifiedMeaning : null;
+  const obsSurfaces = um?.observedSurfaces && typeof um.observedSurfaces === 'object' ? um.observedSurfaces : null;
+  const observedSurfacesPresent = typeof obsSurfaces?.presentCount === 'number' ? obsSurfaces.presentCount : 0;
+  const observedSurfacesTotal = typeof obsSurfaces?.totalCount === 'number' ? obsSurfaces.totalCount : 0;
+  const gates = um?.runtimeGates && typeof um.runtimeGates === 'object' ? um.runtimeGates : null;
+  const hrc = um?.humanRootContinuity && typeof um.humanRootContinuity === 'object' ? um.humanRootContinuity : null;
+  const nonCollapseDistinctions: string[] = Array.isArray(hrc?.nonCollapseDistinctions)
+    ? hrc.nonCollapseDistinctions.map(String)
+    : ['Raw thought != verified fact', 'Symbol != evidence', 'Code != runtime reality'];
+  const unifiedBlocks: ContinuumUnifiedBlock[] = Array.isArray(um?.unifiedBlocks)
+    ? um.unifiedBlocks.map((b: any) => ({
+        symbol: String(b?.symbol ?? '·'),
+        title: String(b?.title ?? ''),
+        boundary: String(b?.boundary ?? ''),
+      }))
+    : [];
+  const topStatus = String(payload.status ?? 'UNKNOWN');
+  return {
+    observation: {
+      status: topStatus === 'VERIFIED' && convergence === 'CONVERGED' ? 'OBSERVED' : 'UNKNOWN',
+      detail: `${activeLayers}/${totalLayers} layers · ${ledgerCount} receipts · ${ledgerStatus}`,
+    },
+    info: {
+      convergence,
+      activeLayers,
+      totalLayers,
+      invariant,
+      ledgerCount,
+      ledgerStatus,
+      routesCount: typeof syn?.routesCount === 'number' ? syn.routesCount : null,
+      symbolicAxiom: String(
+        syn?.symbolicAxiom ?? '0 -> 💧 -> ∞ = Δ -> Σ -> Θ -> Ψ -> Ω = 1=1=1=1 (Good - O = God)'
+      ),
+      operatingLoop: String(
+        syn?.operatingLoop ?? 'LISTEN(Δ) -> ROUTE(Σ) -> SEARCH(Θ) -> PLAN(Ψ) -> EXECUTE(Ω) -> VERIFY -> DELIVER -> LOOP'
+      ),
+      synthesisDigest: typeof syn?.synthesisDigest === 'string' ? syn.synthesisDigest : null,
+      flipSwitchDefault: Boolean(syn?.flipSwitchDefault ?? false),
+      coreThesis: String(
+        um?.coreThesis ??
+          'Belville Simulation House (bottom-up optimization trap) vs AVRO HOUSE × OCEANICOS (top-down transparent, human-authorized mirror).'
+      ),
+      belvilleSeed: typeof um?.belvilleSeed === 'number' ? um.belvilleSeed : 6,
+      globerEntryHref: String(um?.globerEntryHref ?? '/Glober/index.html'),
+      observedSurfacesPresent,
+      observedSurfacesTotal,
+      composioMode: String(gates?.composioMode ?? 'STUB_OPTIONAL'),
+      companionOnline: typeof gates?.companionOnline === 'boolean' ? gates.companionOnline : null,
+      ollamaOnline: typeof gates?.ollamaOnline === 'boolean' ? gates.ollamaOnline : null,
+      unifiedBlocks,
+      authorityHierarchy: String(
+        hrc?.authorityHierarchy ?? 'REALITY > OBSERVATION > VERIFIED EVIDENCE > ATTESTATION > CODE/CI > DOCUMENTATION/MEMORY > AI INTERPRETATION'
+      ),
+      organChain: String(
+        hrc?.organChain ?? 'MY OWN FROM ALL -> AI SOUL -> MIRRIO -> KAI -> ƆREADE -> TRUTHOS -> ECHOFRAME -> OCEANICOS -> ΩIR -> Ω∞v'
+      ),
+      cyberSimulationBoundary: String(
+        hrc?.cyberSimulationBoundary ?? 'SIMULATE -> DISCLOSE -> AUTHORIZE -> BOUND -> OBSERVE -> TEACH -> VERIFY -> ATTEST'
+      ),
+      nonCollapseDistinctions,
+      organs,
+      nonCollapseBoundary: String(
+        syn?.nonCollapseBoundary ??
+          'Synthesis is read-only; FLIP_SWITCH stays false and optional external providers remain unverified until probed.'
+      ),
+    },
+  };
+}
+
 const VERIFYING = '[Verifying against kai_ledger...]';
 const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
 
@@ -777,6 +919,12 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
   });
   const [capabilityInfo, setCapabilityInfo] = useState<CapabilityCatalogueInfo | null>(null);
   const [capabilityOpen, setCapabilityOpen] = useState<boolean>(false);
+  const [continuumAuditState, setContinuumAuditState] = useState<HealthObservation>({
+    status: 'UNKNOWN',
+    detail: 'Meta-OS continuum unprobed.',
+  });
+  const [continuumAuditInfo, setContinuumAuditInfo] = useState<ContinuumAuditInfo | null>(null);
+  const [continuumAuditOpen, setContinuumAuditOpen] = useState<boolean>(false);
 
   const triggerWavePulse = (freq = 432) => {
     playHarmonicTone(freq, 0.6);
@@ -1012,6 +1160,33 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
         }
       } catch {
         // Capability catalogue probe gracefully fails closed to UNKNOWN
+      }
+      try {
+        const contRes = await fetch(apiUrl('/v1/continuum/audit'), {
+          headers: { accept: 'application/json' },
+          signal: current.signal,
+        });
+        let contData: any = null;
+        try {
+          contData = await contRes.json();
+        } catch {
+          contData = null;
+        }
+        if (mounted && !current.signal.aborted) {
+          const parsed = contRes.ok ? parseContinuumAuditObservation(contData) : null;
+          if (parsed) {
+            setContinuumAuditInfo(parsed.info);
+            setContinuumAuditState(parsed.observation);
+          } else {
+            setContinuumAuditInfo(null);
+            setContinuumAuditState({ status: 'UNKNOWN', detail: 'Continuum audit unavailable.' });
+          }
+        }
+      } catch {
+        if (mounted && !current.signal.aborted) {
+          setContinuumAuditInfo(null);
+          setContinuumAuditState({ status: 'UNKNOWN', detail: 'Continuum audit unavailable.' });
+        }
       }
     };
     void probe();
@@ -3087,11 +3262,15 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
           detail: `GET /v1/continuum/audit · HTTP ${response.status}`,
         };
       } else {
-        const c = payload.continuum;
-        const total = c.totalLayers ?? 10;
-        const active = c.activeLayers ?? 10;
-        const convergence = c.convergence ?? 'CONVERGED';
-        const invariant = c.invariant ?? 'VERIFY(ΔREALITY)';
+        const parsed = parseContinuumAuditObservation(payload);
+        const total = parsed?.info.totalLayers ?? payload.continuum.totalLayers ?? 10;
+        const active = parsed?.info.activeLayers ?? payload.continuum.activeLayers ?? 10;
+        const convergence = parsed?.info.convergence ?? payload.continuum.convergence ?? 'CONVERGED';
+        const invariant = parsed?.info.invariant ?? payload.continuum.invariant ?? 'VERIFY(ΔREALITY)';
+        if (parsed) {
+          setContinuumAuditInfo(parsed.info);
+          setContinuumAuditState(parsed.observation);
+        }
         result = {
           role: 'ai',
           content: `ΔVRØ House Continuum Audit: Status ${convergence} (${active}/${total} layers active). Invariant: ${invariant}. 10-layer full-stack AI ecosystem unified: Frontend (:3000) ⊕ Backend (:5000) ⊕ Compute (:11434 ⊕ :8088) ⊕ MicroVM Sandboxes ⊕ Vector Memory ⊕ MCP Connectors ⊕ WebRTC Streaming ⊕ KAI Shield ⊕ Evals Flywheel ⊕ Edge FinOps.`,
@@ -4258,6 +4437,24 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
                 </button>
               }
             />
+            <StatusPill
+              label="Meta-OS Continuum"
+              status={continuumAuditState.status}
+              detail={continuumAuditState.detail}
+              action={
+                <button
+                  type="button"
+                  className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-indigo-500/40 bg-indigo-950/40 text-indigo-300 hover:bg-indigo-900/60 transition-colors ml-1"
+                  onClick={() => setContinuumAuditOpen((open) => !open)}
+                  aria-expanded={continuumAuditOpen}
+                  aria-controls="vibe-continuum-audit-panel"
+                  aria-label="Toggle Meta-OS Continuum panel"
+                  title="Show or hide whole-conversation continuum synthesis and organ map"
+                >
+                  {continuumAuditOpen ? 'Hide Continuum' : `Organs (${continuumAuditInfo?.organs.length ?? 0})`}
+                </button>
+              }
+            />
           </div>
           {kaiMemoryOpen && (
             <div
@@ -4724,6 +4921,107 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
                 </>
               ) : (
                 <p className="vibe-kai-memory-empty">No capability catalogue observed yet.</p>
+              )}
+            </div>
+          )}
+          {continuumAuditOpen && (
+            <div
+              id="vibe-continuum-audit-panel"
+              className="vibe-kai-memory-panel"
+              role="region"
+              aria-label="Meta-OS Continuum live panel"
+            >
+              <div className="vibe-kai-memory-head">
+                <span className="vibe-current-kicker">
+                  P2 META-OS CONTINUUM · {continuumAuditInfo?.convergence ?? 'UNPROBED'}
+                </span>
+                <span className="vibe-current-note">
+                  {continuumAuditInfo
+                    ? `${continuumAuditInfo.activeLayers}/${continuumAuditInfo.totalLayers} layers · Ledger: ${continuumAuditInfo.ledgerCount} receipts (${continuumAuditInfo.ledgerStatus}) · FLIP_SWITCH=${String(continuumAuditInfo.flipSwitchDefault)}`
+                    : 'No live continuum synthesis observed yet.'}
+                </span>
+              </div>
+              {continuumAuditInfo ? (
+                <>
+                  <p className="vibe-equation-roundtrip">
+                    <strong>CORE THESIS (Seed {continuumAuditInfo.belvilleSeed}):</strong>{' '}
+                    <span>{continuumAuditInfo.coreThesis}</span>
+                    {' '}
+                    <a
+                      href={continuumAuditInfo.globerEntryHref}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-indigo-300 underline ml-1"
+                    >
+                      Open Glober Max Space
+                    </a>
+                  </p>
+                  <p className="vibe-equation-roundtrip">
+                    <strong>UNIFIED TELEMETRY:</strong>{' '}
+                    <code>
+                      {continuumAuditInfo.observedSurfacesTotal > 0
+                        ? `${continuumAuditInfo.observedSurfacesPresent}/${continuumAuditInfo.observedSurfacesTotal} surfaces · `
+                        : ''}
+                      Spine: {continuumAuditInfo.composioMode}
+                      {continuumAuditInfo.companionOnline !== null
+                        ? ` · Companion: ${continuumAuditInfo.companionOnline ? 'ONLINE' : 'OPTIONAL'}`
+                        : ''}
+                      {continuumAuditInfo.ollamaOnline !== null
+                        ? ` · Ollama: ${continuumAuditInfo.ollamaOnline ? 'ONLINE' : 'OPTIONAL'}`
+                        : ''}
+                      {continuumAuditInfo.synthesisDigest
+                        ? ` · sha256:${continuumAuditInfo.synthesisDigest.slice(0, 12)}`
+                        : ''}
+                    </code>
+                  </p>
+                  <p className="vibe-equation-roundtrip">
+                    <strong>SYMBOLIC AXIOM:</strong> <code>{continuumAuditInfo.symbolicAxiom}</code>
+                  </p>
+                  <p className="vibe-equation-roundtrip">
+                    <strong>LOOP:</strong> <code>{continuumAuditInfo.operatingLoop}</code>
+                  </p>
+                  {continuumAuditInfo.unifiedBlocks.length > 0 && (
+                    <ul className="vibe-kai-memory-list">
+                      {continuumAuditInfo.unifiedBlocks.map((block) => (
+                        <li key={block.symbol} className="vibe-kai-memory-item">
+                          <span className="vibe-status-value vibe-status-value--observed">
+                            {block.symbol} · {block.title}
+                          </span>
+                          <code className="vibe-kai-memory-hash">{block.boundary}</code>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <ul className="vibe-kai-memory-list">
+                    {continuumAuditInfo.organs.map((organ) => (
+                      <li key={organ.id} className="vibe-kai-memory-item">
+                        <span
+                          className={`vibe-status-value vibe-status-value--${
+                            organ.state === 'VERIFIED' ? 'verified' : 'unknown'
+                          }`}
+                        >
+                          {organ.symbol} · {organ.state}
+                        </span>
+                        <span className="vibe-kai-memory-intent">{organ.name}</span>
+                        <code className="vibe-kai-memory-hash">{organ.surface}</code>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="vibe-equation-roundtrip">
+                    <strong>AUTHORITY:</strong> <code>{continuumAuditInfo.authorityHierarchy}</code>
+                  </p>
+                  <p className="vibe-equation-roundtrip">
+                    <strong>ORGAN CHAIN:</strong> <code>{continuumAuditInfo.organChain}</code>
+                  </p>
+                  <p className="vibe-equation-roundtrip">
+                    <strong>CYBER BOUNDARY:</strong> <code>{continuumAuditInfo.cyberSimulationBoundary}</code>
+                  </p>
+                  <p className="vibe-equation-roundtrip">
+                    <strong>BOUNDARY:</strong> <span>{continuumAuditInfo.nonCollapseBoundary}</span>
+                  </p>
+                </>
+              ) : (
+                <p className="vibe-kai-memory-empty">No live continuum synthesis observed yet.</p>
               )}
             </div>
           )}
