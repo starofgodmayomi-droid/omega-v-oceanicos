@@ -35,6 +35,14 @@ const UNIFIED_DROP_SURFACES = [
   'src/psi/pidgin.ts',
   'src/omega/water.ts',
   'src/omega/mirror.ts',
+  'prisma/schema.prisma',
+  'apps/api/src/belville-store.ts',
+  'apps/api/src/belville-route.ts',
+  'apps/web/src/components/ProjectBelvilleTerminal.tsx',
+  'apps/web/src/components/BelvilleCorkboard.tsx',
+  'apps/web/src/components/FreeWillTracker.tsx',
+  'apps/web/src/components/BelvilleInventoryModals.tsx',
+  'docs/PROJECT-BELVILLE.md',
 ] as const;
 
 function resolveCheckoutRoot(): string | null {
