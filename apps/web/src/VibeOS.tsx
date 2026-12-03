@@ -531,6 +531,89 @@ function parseCapabilityCatalogueObservation(
   };
 }
 
+type ContinuumAuditOrgan = {
+  id: string;
+  symbol: string;
+  name: string;
+  surface: string;
+  state: string;
+};
+
+type ContinuumAuditInfo = {
+  convergence: string;
+  activeLayers: number;
+  totalLayers: number;
+  invariant: string;
+  ledgerCount: number;
+  ledgerStatus: string;
+  routesCount: number | null;
+  symbolicAxiom: string;
+  operatingLoop: string;
+  flipSwitchDefault: boolean;
+  organs: ContinuumAuditOrgan[];
+  nonCollapseBoundary: string;
+};
+
+function parseContinuumAuditObservation(payload: any): {
+  observation: HealthObservation;
+  info: ContinuumAuditInfo;
+} | null {
+  if (!payload?.success || typeof payload?.continuum !== 'object' || payload.continuum === null) {
+    return null;
+  }
+  const c = payload.continuum;
+  const totalLayers = typeof c.totalLayers === 'number' ? c.totalLayers : 10;
+  const activeLayers = typeof c.activeLayers === 'number' ? c.activeLayers : totalLayers;
+  const convergence = String(c.convergence ?? 'CONVERGED');
+  const invariant = String(c.invariant ?? 'VERIFY(ΔREALITY)');
+  const syn =
+    payload.wholeConversationSynthesis && typeof payload.wholeConversationSynthesis === 'object'
+      ? payload.wholeConversationSynthesis
+      : c.wholeConversationSynthesis && typeof c.wholeConversationSynthesis === 'object'
+        ? c.wholeConversationSynthesis
+        : null;
+  const ledgerSummary = syn?.ledgerSummary && typeof syn.ledgerSummary === 'object' ? syn.ledgerSummary : null;
+  const ledgerCount = typeof ledgerSummary?.count === 'number' ? ledgerSummary.count : 0;
+  const ledgerStatus = String(ledgerSummary?.status ?? (payload.status === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN'));
+  const organs: ContinuumAuditOrgan[] = Array.isArray(syn?.integratedOrgans)
+    ? syn.integratedOrgans.map((o: any) => ({
+        id: String(o?.id ?? ''),
+        symbol: String(o?.symbol ?? '·'),
+        name: String(o?.name ?? ''),
+        surface: String(o?.surface ?? ''),
+        state: String(o?.state ?? 'UNKNOWN'),
+      }))
+    : [];
+  const topStatus = String(payload.status ?? 'UNKNOWN');
+  return {
+    observation: {
+      status: topStatus === 'VERIFIED' && convergence === 'CONVERGED' ? 'OBSERVED' : 'UNKNOWN',
+      detail: `${activeLayers}/${totalLayers} layers · ${ledgerCount} receipts · ${ledgerStatus}`,
+    },
+    info: {
+      convergence,
+      activeLayers,
+      totalLayers,
+      invariant,
+      ledgerCount,
+      ledgerStatus,
+      routesCount: typeof syn?.routesCount === 'number' ? syn.routesCount : null,
+      symbolicAxiom: String(
+        syn?.symbolicAxiom ?? '0 -> 💧 -> ∞ = Δ -> Σ -> Θ -> Ψ -> Ω = 1=1=1=1 (Good - O = God)'
+      ),
+      operatingLoop: String(
+        syn?.operatingLoop ?? 'LISTEN(Δ) -> ROUTE(Σ) -> SEARCH(Θ) -> PLAN(Ψ) -> EXECUTE(Ω) -> VERIFY -> DELIVER -> LOOP'
+      ),
+      flipSwitchDefault: Boolean(syn?.flipSwitchDefault ?? false),
+      organs,
+      nonCollapseBoundary: String(
+        syn?.nonCollapseBoundary ??
+          'Synthesis is read-only; FLIP_SWITCH stays false and optional external providers remain unverified until probed.'
+      ),
+    },
+  };
+}
+
 const VERIFYING = '[Verifying against kai_ledger...]';
 const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
 
@@ -777,6 +860,12 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
   });
   const [capabilityInfo, setCapabilityInfo] = useState<CapabilityCatalogueInfo | null>(null);
   const [capabilityOpen, setCapabilityOpen] = useState<boolean>(false);
+  const [continuumAuditState, setContinuumAuditState] = useState<HealthObservation>({
+    status: 'UNKNOWN',
+    detail: 'Meta-OS continuum unprobed.',
+  });
+  const [continuumAuditInfo, setContinuumAuditInfo] = useState<ContinuumAuditInfo | null>(null);
+  const [continuumAuditOpen, setContinuumAuditOpen] = useState<boolean>(false);
 
   const triggerWavePulse = (freq = 432) => {
     playHarmonicTone(freq, 0.6);
@@ -1012,6 +1101,33 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
         }
       } catch {
         // Capability catalogue probe gracefully fails closed to UNKNOWN
+      }
+      try {
+        const contRes = await fetch(apiUrl('/v1/continuum/audit'), {
+          headers: { accept: 'application/json' },
+          signal: current.signal,
+        });
+        let contData: any = null;
+        try {
+          contData = await contRes.json();
+        } catch {
+          contData = null;
+        }
+        if (mounted && !current.signal.aborted) {
+          const parsed = contRes.ok ? parseContinuumAuditObservation(contData) : null;
+          if (parsed) {
+            setContinuumAuditInfo(parsed.info);
+            setContinuumAuditState(parsed.observation);
+          } else {
+            setContinuumAuditInfo(null);
+            setContinuumAuditState({ status: 'UNKNOWN', detail: 'Continuum audit unavailable.' });
+          }
+        }
+      } catch {
+        if (mounted && !current.signal.aborted) {
+          setContinuumAuditInfo(null);
+          setContinuumAuditState({ status: 'UNKNOWN', detail: 'Continuum audit unavailable.' });
+        }
       }
     };
     void probe();
@@ -3087,11 +3203,15 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
           detail: `GET /v1/continuum/audit · HTTP ${response.status}`,
         };
       } else {
-        const c = payload.continuum;
-        const total = c.totalLayers ?? 10;
-        const active = c.activeLayers ?? 10;
-        const convergence = c.convergence ?? 'CONVERGED';
-        const invariant = c.invariant ?? 'VERIFY(ΔREALITY)';
+        const parsed = parseContinuumAuditObservation(payload);
+        const total = parsed?.info.totalLayers ?? payload.continuum.totalLayers ?? 10;
+        const active = parsed?.info.activeLayers ?? payload.continuum.activeLayers ?? 10;
+        const convergence = parsed?.info.convergence ?? payload.continuum.convergence ?? 'CONVERGED';
+        const invariant = parsed?.info.invariant ?? payload.continuum.invariant ?? 'VERIFY(ΔREALITY)';
+        if (parsed) {
+          setContinuumAuditInfo(parsed.info);
+          setContinuumAuditState(parsed.observation);
+        }
         result = {
           role: 'ai',
           content: `ΔVRØ House Continuum Audit: Status ${convergence} (${active}/${total} layers active). Invariant: ${invariant}. 10-layer full-stack AI ecosystem unified: Frontend (:3000) ⊕ Backend (:5000) ⊕ Compute (:11434 ⊕ :8088) ⊕ MicroVM Sandboxes ⊕ Vector Memory ⊕ MCP Connectors ⊕ WebRTC Streaming ⊕ KAI Shield ⊕ Evals Flywheel ⊕ Edge FinOps.`,
@@ -4258,6 +4378,24 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
                 </button>
               }
             />
+            <StatusPill
+              label="Meta-OS Continuum"
+              status={continuumAuditState.status}
+              detail={continuumAuditState.detail}
+              action={
+                <button
+                  type="button"
+                  className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-indigo-500/40 bg-indigo-950/40 text-indigo-300 hover:bg-indigo-900/60 transition-colors ml-1"
+                  onClick={() => setContinuumAuditOpen((open) => !open)}
+                  aria-expanded={continuumAuditOpen}
+                  aria-controls="vibe-continuum-audit-panel"
+                  aria-label="Toggle Meta-OS Continuum panel"
+                  title="Show or hide whole-conversation continuum synthesis and organ map"
+                >
+                  {continuumAuditOpen ? 'Hide Continuum' : `Organs (${continuumAuditInfo?.organs.length ?? 0})`}
+                </button>
+              }
+            />
           </div>
           {kaiMemoryOpen && (
             <div
@@ -4724,6 +4862,55 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
                 </>
               ) : (
                 <p className="vibe-kai-memory-empty">No capability catalogue observed yet.</p>
+              )}
+            </div>
+          )}
+          {continuumAuditOpen && (
+            <div
+              id="vibe-continuum-audit-panel"
+              className="vibe-kai-memory-panel"
+              role="region"
+              aria-label="Meta-OS Continuum live panel"
+            >
+              <div className="vibe-kai-memory-head">
+                <span className="vibe-current-kicker">
+                  P2 META-OS CONTINUUM · {continuumAuditInfo?.convergence ?? 'UNPROBED'}
+                </span>
+                <span className="vibe-current-note">
+                  {continuumAuditInfo
+                    ? `${continuumAuditInfo.activeLayers}/${continuumAuditInfo.totalLayers} layers · Ledger: ${continuumAuditInfo.ledgerCount} receipts (${continuumAuditInfo.ledgerStatus}) · FLIP_SWITCH=${String(continuumAuditInfo.flipSwitchDefault)}`
+                    : 'No live continuum synthesis observed yet.'}
+                </span>
+              </div>
+              {continuumAuditInfo ? (
+                <>
+                  <p className="vibe-equation-roundtrip">
+                    <strong>SYMBOLIC AXIOM:</strong> <code>{continuumAuditInfo.symbolicAxiom}</code>
+                  </p>
+                  <p className="vibe-equation-roundtrip">
+                    <strong>LOOP:</strong> <code>{continuumAuditInfo.operatingLoop}</code>
+                  </p>
+                  <ul className="vibe-kai-memory-list">
+                    {continuumAuditInfo.organs.map((organ) => (
+                      <li key={organ.id} className="vibe-kai-memory-item">
+                        <span
+                          className={`vibe-status-value vibe-status-value--${
+                            organ.state === 'VERIFIED' ? 'verified' : 'unknown'
+                          }`}
+                        >
+                          {organ.symbol} · {organ.state}
+                        </span>
+                        <span className="vibe-kai-memory-intent">{organ.name}</span>
+                        <code className="vibe-kai-memory-hash">{organ.surface}</code>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="vibe-equation-roundtrip">
+                    <strong>BOUNDARY:</strong> <span>{continuumAuditInfo.nonCollapseBoundary}</span>
+                  </p>
+                </>
+              ) : (
+                <p className="vibe-kai-memory-empty">No live continuum synthesis observed yet.</p>
               )}
             </div>
           )}

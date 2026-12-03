@@ -203,6 +203,24 @@ test('continuum activation endpoint reports live 5-layer SAOS telemetry and DAV 
     assert.ok(capBody.catalogue.readOnlyWorkersCount > 0);
     assert.ok(capBody.catalogue.humanGatedMutatingCount > 0);
     assert.ok(capBody.catalogue.unsupportedCapabilities.includes('external-autonomous-spend'));
+
+    const auditRes = await app.inject({ method: 'GET', url: '/v1/continuum/audit' });
+    assert.equal(auditRes.statusCode, 200);
+    const auditBody = auditRes.json();
+    assert.equal(auditBody.success, true);
+    assert.equal(auditBody.status, 'VERIFIED');
+    assert.equal(auditBody.continuum.totalLayers, 10);
+    assert.equal(auditBody.continuum.activeLayers, 10);
+    assert.equal(auditBody.wholeConversationSynthesis.ledgerSummary.status, 'VERIFIED');
+    assert.ok(auditBody.wholeConversationSynthesis.ledgerSummary.count > 0);
+    assert.equal(auditBody.wholeConversationSynthesis.davInvariants.n4, 1536);
+    assert.equal(auditBody.wholeConversationSynthesis.davInvariants.n6, 12960);
+    assert.equal(auditBody.wholeConversationSynthesis.davInvariants.n8, 57344);
+    assert.equal(auditBody.wholeConversationSynthesis.davInvariants.origin, 0);
+    assert.equal(auditBody.wholeConversationSynthesis.davInvariants.verified, true);
+    assert.equal(auditBody.wholeConversationSynthesis.routesCount, API_ROUTE_INVENTORY.length);
+    assert.equal(auditBody.wholeConversationSynthesis.integratedOrgans.length, 9);
+    assert.equal(auditBody.wholeConversationSynthesis.flipSwitchDefault, false);
   } finally {
     await app.close();
     rmSync(directory, { recursive: true, force: true });
