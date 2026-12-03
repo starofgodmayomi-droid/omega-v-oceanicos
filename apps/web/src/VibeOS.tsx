@@ -795,7 +795,15 @@ function generateWaterFlowFrames(state: string, intent: string): readonly WaterF
   }));
 }
 
-export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: () => void; active?: boolean }) {
+export function VibeOS({
+  onOpenDashboard,
+  onOpenBelville,
+  active = true,
+}: {
+  onOpenDashboard?: () => void;
+  onOpenBelville?: () => void;
+  active?: boolean;
+}) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [verifying, setVerifying] = useState(false);
@@ -4437,6 +4445,24 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
                 </button>
               }
             />
+            {onOpenBelville && (
+              <StatusPill
+                label="Belville Garage · 6"
+                status="OBSERVED"
+                detail="Project Belville: Simulant Terminal — Red-String Conspiracy Board, J & L Tracker, and Foiled #329 Archive."
+                action={
+                  <button
+                    type="button"
+                    className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-rose-500/40 bg-rose-950/40 text-rose-200 hover:bg-rose-900/60 transition-colors ml-1"
+                    onClick={onOpenBelville}
+                    aria-label="Open Project Belville Simulant Terminal"
+                    title="Launch Project Belville: Simulant Terminal"
+                  >
+                    Open Terminal
+                  </button>
+                }
+              />
+            )}
             <StatusPill
               label="Meta-OS Continuum"
               status={continuumAuditState.status}

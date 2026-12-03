@@ -1,0 +1,76 @@
+// PROJECT BELVILLE: SIMULANT TERMINAL — Database Schema
+// Zero-config SQLite datasource mirrored 1:1 at runtime by apps/api/src/belville-store.ts
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Clue {
+  id            String     @id @default(cuid())
+  slug          String     @unique
+  title         String
+  quote         String
+  detail        String
+  category      String
+  posX          Int        @default(120)
+  posY          Int        @default(120)
+  pinned        Boolean    @default(true)
+  decrypted     Boolean    @default(false)
+  cipherText    String
+  decryptedNote String
+  confidence    Int        @default(72)
+  edgesFrom     ClueEdge[] @relation("ClueEdgesFrom")
+  edgesTo       ClueEdge[] @relation("ClueEdgesTo")
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+model ClueEdge {
+  id         String @id @default(cuid())
+  fromClueId String
+  toClueId   String
+  label      String
+  color      String @default("#dc2626")
+  fromClue   Clue   @relation("ClueEdgesFrom", fields: [fromClueId], references: [id], onDelete: Cascade)
+  toClue     Clue   @relation("ClueEdgesTo", fields: [toClueId], references: [id], onDelete: Cascade)
+
+  @@unique([fromClueId, toClueId])
+}
+
+model Artifact {
+  id              String   @id @default(cuid())
+  slug            String   @unique
+  name            String
+  locationNote    String
+  inspected       Boolean  @default(false)
+  decrypted       Boolean  @default(false)
+  stabilityImpact Int      @default(-6)
+  payloadJson     String
+  updatedAt       DateTime @updatedAt
+}
+
+model AnomalyEvent {
+  id        String   @id @default(cuid())
+  subject   String
+  eventType String
+  district  String
+  coords    String
+  severity  String
+  payload   String
+  createdAt DateTime @default(now())
+}
+
+model SimulantSession {
+  id                String   @id
+  stabilityScore    Int      @default(88)
+  awakeningPct      Int      @default(14)
+  frequency6Decoded Boolean  @default(false)
+  totalGlitches     Int      @default(2)
+  cloneCount        Int      @default(140)
+  updatedAt         DateTime @updatedAt
+}

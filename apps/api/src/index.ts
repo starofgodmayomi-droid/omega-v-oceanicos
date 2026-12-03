@@ -44,6 +44,7 @@ import { registerSaosFlowRoutes } from './saos-flow-route.js';
 import { registerStudioRoutes } from './studio-route.js';
 import { registerRealityToolsRoutes } from './reality-tools-route.js';
 import { registerNotionUnificationRoutes } from './notion-route.js';
+import { registerBelvilleRoutes } from './belville-route.js';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
 import { scanIntent } from './invisible-computer.js';
 import {
@@ -305,6 +306,7 @@ export function createApp(
   registerStudioRoutes(fastify);
   registerRealityToolsRoutes(fastify);
   registerNotionUnificationRoutes(fastify, connectorObservationStore);
+  registerBelvilleRoutes(fastify, dbPath);
   fastify.register(async (scope) => {
     await scope.register(rateLimit, { global: false });
     registerPipelineRoute(scope, jsonError, options.pipelineAdmissionEvidence);
