@@ -3,7 +3,7 @@
 > **ATTEST, DON'T ASSERT.** Symbolic meaning (`0 → 💧 → ∞` / `PROJECT BELVILLE v6.0` seed `6`) stays strictly separate from verified local implementation, runtime execution, and human authorization (`FLIP_SWITCH = false`). **No daemon auto-writes. No `git push` unless explicitly commanded `drop + push`.**
 
 **Repository:** `starofgodmayomi-droid/omega-v-oceanicos`
-**Active Branch (this checkout):** `agent/gemini/p2-meaning-continuum-synthesis` (with historical reference branch `remotes/origin/agent/grok/entity-upgrade` checked separately)
+**Active Branch (Continuum Sync):** converged `main` + `agent/grok/entity-upgrade` (`e112bdd3` synced cleanly with `main`)
 **Identity:** `AVRO HOUSE × OCEANICOS × Ω∞v` | `GLOBER FULL STACK OS — MAX SPACE` | `PROJECT BELVILLE v6.0`
 
 ![AVRØ HOUSE × OCEANICOS — GLOBER FULL STACK OS](public/Glober/hero.jpg)
@@ -22,7 +22,7 @@
 | **Spinal conduit** | `Θ` Spine (`:5000`) | [`src/theta/spine.ts`](src/theta/spine.ts), [`apps/api/src/index.ts`](apps/api/src/index.ts), [`apps/api/src/continuum-audit-route.ts`](apps/api/src/continuum-audit-route.ts) | `getSpineStatus()` reports `{ port: 5000, mode: 'STUB_OPTIONAL', toolCount: 0 }` unless `COMPOSIO_API_KEY` is configured (`OPTIONAL / STUB`). |
 | **Cognition & culture** | `Ψ` Brain & Pidgin | [`src/psi/brain.ts`](src/psi/brain.ts), [`src/psi/pidgin.ts`](src/psi/pidgin.ts), [`companion/python/main.py`](companion/python/main.py) | `checkBrainWitness()` probes `http://127.0.0.1:8088/tensor/4` and degrades cleanly to `:11434` / `NUMPY_DETERMINISTIC`; `:8088` & `:11434` are `OPTIONAL / UNVERIFIED` unless live-probed. |
 | **Water reflection & spiral** | `Ω` Mirror & Water (`:3000`) | [`src/omega/water.ts`](src/omega/water.ts), [`src/omega/mirror.ts`](src/omega/mirror.ts), [`apps/web/src/VibeOS.tsx`](apps/web/src/VibeOS.tsx) | `syncReflectionState()` enforces `readOnly: true` (`SPIRAL_LAW`); Meta-OS Continuum panel mirrors observed `/v1/continuum/audit` state. |
-| **Silhouette on water** | Flesh / Human Value | [`public/Glober/index.html`](public/Glober/index.html), [`public/Glober/hero.jpg`](public/Glober/hero.jpg), [`public/hero.jpg`](public/hero.jpg) | Human dignity stays outside automated self-modification; `NOT_PRESENT` items on this branch (`ONE_FILE_OS.js`, `test.js`, `public/Glober/os-telemetry.png`, `public/Glober/belville-bridge.png`) are never fabricated (`ONE_FILE_OS.js` & `ONE_FILE_OS.test.js` reside on historical remote `origin/agent/grok/entity-upgrade`). |
+| **Silhouette on water** | Flesh / Human Value | [`public/index.html`](public/index.html), [`public/Glober/index.html`](public/Glober/index.html), [`public/Glober/hero.jpg`](public/Glober/hero.jpg), [`public/final-sync.jpg`](public/final-sync.jpg), [`public/Belville/garage.jpg`](public/Belville/garage.jpg), [`src/FULL_STACK_SELF.ts`](src/FULL_STACK_SELF.ts), [`ONE_FILE_OS.js`](ONE_FILE_OS.js) | Human dignity stays outside automated self-modification; `ONE_FILE_OS.js` & `ONE_FILE_OS.test.js` (`5/5`) are locked and verified on disk; Composio `6000`-tool mesh (`:5000`) & `8K` renderer remain explicitly labeled `STUB`. |
 
 ## 2. Anti-Wishful-Thinking Law & Human Root Continuity (`MY OWN FROM ALL → Ω∞v`)
 
@@ -30,7 +30,7 @@
 2. **Ten Non-Collapse Distinctions:** `Raw thought ≠ verified fact`, `Philosophy ≠ empirical claim`, `Dream ≠ prediction`, `Symbol ≠ evidence`, `AI output ≠ authority`, `Proposal ≠ execution`, `Code ≠ runtime reality`, `CI pass ≠ real-world health`, `Memory ≠ current state`, `Potential value ≠ earned value`.
 3. **Four-Layer Reading Model & Organ Chain:** Classify extracted ideas cleanly as `Human Root`, `Meaning/Symbol`, `Creative/Product`, or `Engineering Input` across `MY OWN FROM ALL → AI SOUL → MIRRIO → KAI → ƆREADE → TRUTHOS → ECHOFRAME → OCEANICOS → ΩIR → Ω∞v` while leaving [`ΩVØØS/00_SOUL/human_root.txt`](ΩVØØS/00_SOUL/human_root.txt) and [`ΩVØØS/CORE/ECOSYSTEM_BODY.md`](ΩVØØS/CORE/ECOSYSTEM_BODY.md) read-only.
 4. **Defensive Cybersecurity Simulation Boundary:** Any fraud/social-engineering awareness material follows `SIMULATE → DISCLOSE → AUTHORIZE → BOUND → OBSERVE → TEACH → VERIFY → ATTEST` strictly for defense and education—never covert impersonation, victim targeting, credential theft, or financial deception.
-5. **Safe default (`FLIP_SWITCH = false`):** No self-evolving daemon or background auto-writer executes without explicit human approval (`requireHumanAuthorization`); missing files (`ONE_FILE_OS.js`, `test.js`), unprobed optional services, and unpushed local changes stay explicitly visible (`NO git push` unless commanded `drop + push`).
+5. **Safe default (`FLIP_SWITCH = false`):** No self-evolving daemon or background auto-writer executes without explicit human approval (`requireHumanAuthorization`); unprobed optional services, `STUB` boundaries (`:5000` Composio mesh, `8K` mirror), and local changes stay explicitly visible.
 
 ## 3. Verification Checksum Token
 
