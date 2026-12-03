@@ -96,12 +96,32 @@ test('compiled API serves JavaScript and CSS assets with browser-compatible MIME
   }
 });
 
-test('notion schema-sync binds observation store and fails closed on checksum mismatch', async () => {
+test('notion unification and schema-sync bind 12 roles, 00-09 canonical rooms, crawl ledger, and fail closed on checksum mismatch', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'omega-api-notion-sync-'));
   const app = createApp(join(directory, 'ledger.db'), false, { allowUnsignedCycle: true });
 
   try {
     await app.ready();
+    const uniRes = await app.inject({ method: 'GET', url: '/v1/notion/unification' });
+    assert.equal(uniRes.statusCode, 200);
+    const uniBody = uniRes.json();
+    assert.equal(uniBody.status, 'VERIFIED');
+    assert.equal(uniBody.unification.rolesCount, 12);
+    assert.equal(uniBody.unification.roomsCount, 10);
+    assert.equal(uniBody.unification.rooms[0].code, '00');
+    assert.equal(uniBody.unification.rooms[9].code, '09');
+    assert.equal(uniBody.unification.oneBodySpine.length, 14);
+    assert.equal(uniBody.unification.waterCompression.length, 7);
+    assert.equal(uniBody.unification.crawlLedger.status, 'PARTIAL');
+    assert.equal(uniBody.unification.crawlLedger.seedPassCount, 224);
+    assert.equal(uniBody.unification.crawlLedger.latestPassCount, 238);
+    assert.equal(uniBody.unification.crawlLedger.accessibleInventory.total, 654);
+    assert.equal(uniBody.unification.crawlLedger.accessibleInventory.pages, 604);
+    assert.equal(uniBody.unification.crawlLedger.accessibleInventory.databases, 50);
+    assert.equal(uniBody.unification.crawlLedger.externalConnectorAuth, 'CONNECTED_MCP_SESSION');
+    assert.equal(uniBody.unification.constitutionLaws.length, 14);
+    assert.equal(uniBody.unification.evidenceMaturity.length, 8);
+
     const okRes = await app.inject({
       method: 'POST',
       url: '/v1/notion/schema-sync',
@@ -172,6 +192,17 @@ test('continuum activation endpoint reports live 5-layer SAOS telemetry and DAV 
     assert.equal(body.davInvariants.n8, 57344);
     assert.equal(body.layers.length, 5);
     assert.match(body.activationDigest, /^[0-9a-f]{64}$/);
+
+    const capRes = await app.inject({ method: 'GET', url: '/v1/kernel/capabilities' });
+    assert.equal(capRes.statusCode, 200);
+    const capBody = capRes.json();
+    assert.equal(capBody.success, true);
+    assert.equal(capBody.catalogue.routesCount, API_ROUTE_INVENTORY.length);
+    assert.ok(capBody.catalogue.readOnlyRoutesCount > 0);
+    assert.ok(capBody.catalogue.mutatingRoutesCount > 0);
+    assert.ok(capBody.catalogue.readOnlyWorkersCount > 0);
+    assert.ok(capBody.catalogue.humanGatedMutatingCount > 0);
+    assert.ok(capBody.catalogue.unsupportedCapabilities.includes('external-autonomous-spend'));
   } finally {
     await app.close();
     rmSync(directory, { recursive: true, force: true });

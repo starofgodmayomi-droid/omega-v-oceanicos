@@ -13,6 +13,135 @@ type Props = {
   onExitMirror: () => void;
 };
 
+type MirrorOrganId = 'continuum' | 'mood' | 'single-body' | 'kai-memory' | 'saos' | 'notion' | 'release' | 'workers';
+
+const ORGAN_SPECS: Record<
+  MirrorOrganId,
+  {
+    path: string;
+    format: (payload: any) => ReflectionResult | null;
+  }
+> = {
+  continuum: {
+    path: '/v1/continuum/activation',
+    format: (payload) =>
+      payload?.status
+        ? {
+            text: `5-Layer Continuum: ${payload.status} · Ledger ${payload.ledger?.count ?? 0} receipts · DAV ${payload.davInvariants?.n4 ?? '—'}/${payload.davInvariants?.n6 ?? '—'}/${payload.davInvariants?.n8 ?? '—'}`,
+            verified: payload.status === 'VERIFIED',
+            status: payload.status === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN',
+            hash: payload.activationDigest ?? null,
+          }
+        : null,
+  },
+  'single-body': {
+    path: '/v1/ecosystem/body',
+    format: (payload) => {
+      if (!payload?.success || !payload?.compression) return null;
+      const c = payload.compression;
+      const filled = c.filled ?? 0;
+      const capacity = c.space?.capacity ?? 256;
+      const expStatus = c.expansion?.status ?? 'UNKNOWN';
+      const lossless = c.expansion?.lossless === true;
+      const fixStatus = payload.fixpoint?.status ?? 'UNKNOWN';
+      const isVerified = payload.status === 'VERIFIED' && expStatus === 'VERIFIED' && lossless;
+      return {
+        text: `Single Body 4×4×4×4: ${filled}/${capacity} cells · Expansion ${expStatus} (lossless: ${lossless ? 'YES' : 'NO'}) · Fixpoint ${fixStatus}`,
+        verified: isVerified,
+        status: isVerified ? 'VERIFIED' : 'UNKNOWN',
+        hash: typeof c.digest === 'string' ? c.digest : null,
+      };
+    },
+  },
+  'kai-memory': {
+    path: '/kai/memory?limit=5',
+    format: (payload) => {
+      if (!payload?.success || typeof payload?.total !== 'number') return null;
+      const records: any[] = Array.isArray(payload.records) ? payload.records : [];
+      const latestIntent = records[0]?.intent ? `"${String(records[0].intent).slice(0, 36)}"` : 'none';
+      return {
+        text: `KAI Memory: ${payload.total} digest(s) stored · Latest: ${latestIntent} · MEMORY ≠ PROOF`,
+        verified: false,
+        status: 'UNKNOWN',
+        hash: typeof records[0]?.evidence_hash === 'string' ? records[0].evidence_hash : null,
+      };
+    },
+  },
+  mood: {
+    path: '/v1/mood',
+    format: (payload) =>
+      payload?.success
+        ? {
+            text: `Mood Codex: ${payload.status ?? 'OBSERVED'} · ${payload.evaluation?.description ?? 'Harmonic state observed.'}`,
+            verified: false,
+            status: 'UNKNOWN',
+          }
+        : null,
+  },
+  saos: {
+    path: '/v1/saos/flow',
+    format: (payload) => {
+      if (!payload?.success || typeof payload?.saos !== 'object') return null;
+      const s = payload.saos;
+      const envCount = Array.isArray(s.topology?.environments) ? s.topology.environments.length : 0;
+      const tierCount = Array.isArray(s.housePositioning) ? s.housePositioning.length : 0;
+      const isVerified = payload.status === 'VERIFIED';
+      return {
+        text: `SAOS Entity [${s.symbol ?? '30013030'}]: ${s.growth?.phase ?? 'PLATEAU'} (Ease ${s.growth?.ease ?? 0.727}) · ${envCount} Star Nodes · ${tierCount} House Tiers`,
+        verified: isVerified,
+        status: isVerified ? 'VERIFIED' : 'UNKNOWN',
+      };
+    },
+  },
+  notion: {
+    path: '/v1/notion/unification',
+    format: (payload) => {
+      if (!payload?.success || typeof payload?.unification !== 'object') return null;
+      const u = payload.unification;
+      const rolesCount = typeof u.rolesCount === 'number' ? u.rolesCount : Array.isArray(u.roles) ? u.roles.length : 0;
+      const hashShort = typeof u.evidenceHash === 'string' && u.evidenceHash ? u.evidenceHash.slice(0, 8) : '—';
+      const isVerified = payload.status === 'VERIFIED';
+      return {
+        text: `Notion ↔ Repo Meaning: ${rolesCount} canonical surfaces · ${hashShort}`,
+        verified: isVerified,
+        status: isVerified ? 'VERIFIED' : 'UNKNOWN',
+        hash: typeof u.evidenceHash === 'string' ? u.evidenceHash : null,
+      };
+    },
+  },
+  release: {
+    path: '/v1/ecosystem/release',
+    format: (payload) => {
+      if (!payload?.success || typeof payload?.attestation !== 'object') return null;
+      const att = payload.attestation;
+      const eq = att.equations ?? {};
+      const conv = att.convergence ?? {};
+      const seal = att.seal ?? {};
+      const isVerified = payload.status === 'VERIFIED' && seal.verdict === 'VERIFIED';
+      return {
+        text: `Release Seal [${att.release ?? 'Ω∞v-1.0.0-CONTINUUM'}]: ${conv.tenLayers ?? '10/10 CONVERGED'} · ${seal.algorithm ?? 'HMAC-SHA256'} · DAV N=8 ${eq.davChecksumN8 ?? 57344}`,
+        verified: isVerified,
+        status: isVerified ? 'VERIFIED' : 'UNKNOWN',
+        hash: typeof seal.evidenceHash === 'string' ? seal.evidenceHash : null,
+      };
+    },
+  },
+  workers: {
+    path: '/v1/omega/workers',
+    format: (payload) => {
+      if (!payload?.success || !Array.isArray(payload?.workers)) return null;
+      const readOnly = payload.workers.filter((w: any) => w?.risk === 'read-only').length;
+      const gatedMutating = payload.workers.filter((w: any) => w?.risk === 'local-mutating').length;
+      const activeCount = Array.isArray(payload.activeWorkers) ? payload.activeWorkers.length : 0;
+      return {
+        text: `Capability & Worker Catalogue: ${readOnly} read-only · ${gatedMutating} gated mutating · ${activeCount} active`,
+        verified: false,
+        status: 'UNKNOWN',
+      };
+    },
+  },
+};
+
 const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
 
 /**
@@ -88,35 +217,23 @@ export function DivineMirror({ onExitMirror }: Props) {
     }
   };
 
-  const queryOrgan = async (organ: 'continuum' | 'mood') => {
+  const queryOrgan = async (organ: MirrorOrganId) => {
     setOrgansOpen(false);
     setReflecting(true);
+    const spec = ORGAN_SPECS[organ];
     try {
-      const path = organ === 'continuum' ? '/v1/continuum/activation' : '/v1/mood';
-      const response = await fetch(`${API_BASE_URL}${path}`, {
+      const response = await fetch(`${API_BASE_URL}${spec.path}`, {
         headers: { accept: 'application/json' },
       });
       const payload = await response.json();
-      if (organ === 'continuum' && response.ok && payload?.status) {
-        setReflection({
-          text: `5-Layer Continuum: ${payload.status} · Ledger ${payload.ledger?.count ?? 0} receipts · DAV ${payload.davInvariants?.n4 ?? '—'}/${payload.davInvariants?.n6 ?? '—'}/${payload.davInvariants?.n8 ?? '—'}`,
-          verified: payload.status === 'VERIFIED',
-          status: payload.status === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN',
-          hash: payload.activationDigest ?? null,
-        });
-      } else if (organ === 'mood' && response.ok && payload?.success) {
-        setReflection({
-          text: `Mood Codex: ${payload.status ?? 'OBSERVED'} · ${payload.evaluation?.description ?? 'Harmonic state observed.'}`,
-          verified: false,
-          status: 'UNKNOWN',
-        });
-      } else {
-        setReflection({
+      const formatted = response.ok ? spec.format(payload) : null;
+      setReflection(
+        formatted ?? {
           text: `${organ} observation unavailable (HTTP ${response.status}).`,
           verified: false,
           status: 'UNKNOWN',
-        });
-      }
+        }
+      );
     } catch {
       setReflection({
         text: `${organ} observation unavailable.`,
@@ -200,6 +317,54 @@ export function DivineMirror({ onExitMirror }: Props) {
               onClick={() => void queryOrgan('continuum')}
             >
               Ledger &amp; Continuum
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="mirror-organ-btn"
+              onClick={() => void queryOrgan('single-body')}
+            >
+              Single Body 4×4×4×4
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="mirror-organ-btn"
+              onClick={() => void queryOrgan('kai-memory')}
+            >
+              KAI Memory Digests
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="mirror-organ-btn"
+              onClick={() => void queryOrgan('saos')}
+            >
+              SAOS Entity · 30013030
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="mirror-organ-btn"
+              onClick={() => void queryOrgan('notion')}
+            >
+              Notion · 12-Surface Meaning
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="mirror-organ-btn"
+              onClick={() => void queryOrgan('release')}
+            >
+              Release Attestation Seal
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="mirror-organ-btn"
+              onClick={() => void queryOrgan('workers')}
+            >
+              Capability &amp; Worker Catalogue
             </button>
             <button
               type="button"

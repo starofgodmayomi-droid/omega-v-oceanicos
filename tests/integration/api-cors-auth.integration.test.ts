@@ -123,3 +123,120 @@ test('required authentication CORS boundary', async (t) => {
   assert.equal(listedHeader.statusCode, 409);
   assert.equal(listedHeader.json().error, 'PERSISTENCE_REENCRYPTION_NOT_READY');
 });
+
+test('required authentication enforces read vs admin boundaries on /v1/omega/* routes without mutating state on denial', async (t) => {
+  const originalEnvironment = { ...process.env };
+  t.after(() => {
+    process.env = originalEnvironment;
+  });
+
+  process.env.NODE_ENV = 'production';
+  process.env.OMEGA_AUTH_MODE = 'required';
+  process.env.OMEGA_READ_TOKEN = 'read-token';
+  process.env.OMEGA_ADMIN_TOKEN = 'admin-token';
+  process.env.OMEGA_CORS_ORIGINS = 'https://dashboard.example';
+  process.env.OMEGA_PERSISTENCE = 'off';
+
+  const app = createApp(':memory:', false);
+  t.after(async () => {
+    await app.close();
+  });
+  await app.ready();
+
+  const readHeaders = { authorization: 'Bearer read-token' };
+  const adminHeaders = { authorization: 'Bearer admin-token' };
+
+  for (const url of [
+    '/v1/omega/workers',
+    '/v1/omega/commands',
+    '/v1/omega/events',
+    '/v1/omega/connectors/observations',
+  ]) {
+    const anonGet = await app.inject({ method: 'GET', url });
+    assert.equal(anonGet.statusCode, 401, `anonymous GET ${url} must be 401`);
+    assert.equal(anonGet.json().error, 'READ_ACCESS_REQUIRED');
+
+    const readGet = await app.inject({ method: 'GET', url, headers: readHeaders });
+    assert.equal(readGet.statusCode, 200, `read GET ${url} must succeed`);
+  }
+
+  const blockedWorkerAttempts = [undefined, readHeaders];
+  for (const headers of blockedWorkerAttempts) {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/v1/omega/workers/register',
+      headers,
+      payload: { workerId: 'unauthorized-worker', capabilities: ['PROBE'] },
+    });
+    assert.equal(res.statusCode, 401);
+    assert.equal(res.json().error, 'ADMIN_ACCESS_REQUIRED');
+  }
+
+  const workersAfterDenied = await app.inject({
+    method: 'GET',
+    url: '/v1/omega/workers',
+    headers: readHeaders,
+  });
+  assert.equal(workersAfterDenied.statusCode, 200);
+  assert.deepEqual(workersAfterDenied.json().activeWorkers, []);
+
+  for (const headers of blockedWorkerAttempts) {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/v1/omega/commands',
+      headers,
+      payload: {
+        intent: 'unauthorized command attempt',
+        requestedBy: 'attacker',
+        workers: ['observer'],
+        idempotencyKey: 'unauth-cmd-1',
+      },
+    });
+    assert.equal(res.statusCode, 401);
+    assert.equal(res.json().error, 'ADMIN_ACCESS_REQUIRED');
+  }
+
+  const commandsBeforeAdmin = await app.inject({
+    method: 'GET',
+    url: '/v1/omega/commands',
+    headers: readHeaders,
+  });
+  assert.equal(commandsBeforeAdmin.statusCode, 200);
+  assert.deepEqual(commandsBeforeAdmin.json().commands, []);
+
+  const created = await app.inject({
+    method: 'POST',
+    url: '/v1/omega/commands',
+    headers: adminHeaders,
+    payload: {
+      intent: 'admin auth boundary verification command',
+      requestedBy: 'admin-operator',
+      workers: ['observer'],
+      idempotencyKey: 'admin-cmd-auth-1',
+    },
+  });
+  assert.equal(created.statusCode, 201);
+  const commandId = created.json().command.commandId;
+  assert.equal(created.json().command.status, 'PROPOSED');
+
+  for (const transition of ['admit', 'approve', 'execute', 'lease-execute']) {
+    for (const headers of blockedWorkerAttempts) {
+      const res = await app.inject({
+        method: 'POST',
+        url: `/v1/omega/commands/${commandId}/${transition}`,
+        headers,
+        payload: {},
+      });
+      assert.equal(res.statusCode, 401, `${transition} must reject non-admin requests`);
+      assert.equal(res.json().error, 'ADMIN_ACCESS_REQUIRED');
+    }
+  }
+
+  const inspectedAfterDenied = await app.inject({
+    method: 'GET',
+    url: `/v1/omega/commands/${commandId}`,
+    headers: readHeaders,
+  });
+  assert.equal(inspectedAfterDenied.statusCode, 200);
+  assert.equal(inspectedAfterDenied.json().command.status, 'PROPOSED');
+});

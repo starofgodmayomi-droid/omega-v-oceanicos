@@ -2178,4 +2178,736 @@ describe('Vibe OS surface', () => {
     expect(screen.getByLabelText('KAI Memory status')).toHaveTextContent('UNKNOWN');
     expect(screen.getByLabelText('KAI Memory status')).toHaveTextContent(/KAI memory unprobed\./i);
   });
+
+  it('syncs Single Body 4x4x4x4 into status grid, opens interactive drawer, and expands via API', async () => {
+    installFetch({
+      '/api/v1/ecosystem/body': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          fixpoint: {
+            equation: 'omega.ecosystem-body.fixpoint.v1',
+            status: 'VERIFIED',
+          },
+          compression: {
+            space: {
+              notation: '4×4×4×4',
+              rank: 4,
+              capacity: 256,
+            },
+            count: 7,
+            filled: 7,
+            digest: 'b52fcb6c8b59a88423973a84fae8646f7fde49b396921927617f09d85020fbf0',
+            cells: [
+              {
+                address: [0, 0, 0, 1],
+                key: 'reality/sense/runtime/SUPPORTED',
+                digest: 'aa11223344556677',
+                entries: [
+                  { index: 0, id: 'sensory', name: 'Sensory runtime', source: 'observer-runtime', status: 'OBSERVED' },
+                ],
+              },
+              {
+                address: [2, 1, 0, 0],
+                key: 'evidence/verify/runtime/VERIFIED',
+                digest: 'bb22334455667788',
+                entries: [
+                  { index: 1, id: 'verification', name: 'Verification receipt', source: 'declarative-verification', status: 'VERIFIED' },
+                ],
+              },
+            ],
+            expansion: {
+              status: 'VERIFIED',
+              lossless: true,
+            },
+          },
+        }),
+      '/api/v1/ecosystem/body/expand': () =>
+        json({
+          success: true,
+          status: 'EXPANDED',
+          entries: [
+            { index: 0, id: 'sensory', name: 'Sensory runtime', source: 'observer-runtime', status: 'OBSERVED' },
+            { index: 1, id: 'verification', name: 'Verification receipt', source: 'declarative-verification', status: 'VERIFIED' },
+          ],
+          digest: 'b52fcb6c8b59a88423973a84fae8646f7fde49b396921927617f09d85020fbf0',
+          digestMatches: true,
+          evidence: 'LOCAL_ROUND_TRIP_ONLY',
+        }),
+    });
+    const user = userEvent.setup();
+    render(<VibeOS />);
+
+    expect(await screen.findByText(/7\/256 cells \(4×4×4×4\) · b52fcb6c · expand VERIFIED/i)).toBeInTheDocument();
+    const bodyPill = screen.getByLabelText('Single Body · 4⁴ status');
+    expect(bodyPill).toHaveTextContent('VERIFIED');
+
+    const pillToggle = screen.getByRole('button', { name: /Toggle Single Body 4x4x4x4 drawer/i });
+    expect(pillToggle).toHaveAttribute('aria-expanded', 'false');
+    await user.click(pillToggle);
+    expect(pillToggle).toHaveAttribute('aria-expanded', 'true');
+
+    expect(await screen.findByRole('heading', { name: /One body, 256 addresses/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^EXPAND$/i }));
+
+    expect(await screen.findByText(/restored by API/i)).toBeInTheDocument();
+    expect(screen.getByText('Sensory runtime')).toBeInTheDocument();
+    expect(screen.getByText('Verification receipt')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Close Single Body/i }));
+    expect(screen.queryByRole('heading', { name: /One body, 256 addresses/i })).not.toBeInTheDocument();
+  });
+
+  it('keeps Single Body 4x4x4x4 status UNKNOWN when /api/v1/ecosystem/body fails closed', async () => {
+    installFetch({
+      '/api/v1/ecosystem/body': () => json({ error: 'BODY_UNAVAILABLE' }, { status: 503 }),
+    });
+    render(<VibeOS />);
+
+    await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
+    expect(screen.getByLabelText('Single Body · 4⁴ status')).toHaveTextContent('UNKNOWN');
+    expect(screen.getByLabelText('Single Body · 4⁴ status')).toHaveTextContent(/Single Body 4×4×4×4 unprobed\./i);
+  });
+
+  it('probes Body Equation into status grid and toggles outward ring panel', async () => {
+    installFetch({
+      '/api/v1/ecosystem/equation': () =>
+        json({
+          success: true,
+          law: 'omega.ecosystem-body.y.v1',
+          source: 'ECOSYSTEM_BODY.md',
+          reality: 'Expected ≡ Observed',
+          equation: 'Omega := Y(...)',
+          compression: {
+            status: 'COMPRESSED',
+            digest: '57e64fb1294dc84721425c55353b7aa24a7fb173d28f354fd60c39a7ff28741d',
+          },
+          upgrade: { execution: 'NOT_EXECUTED' },
+          outward: [
+            { id: 'body-law', path: 'ECOSYSTEM_BODY.md', role: 'contract', admission: 'NOT_OBSERVED', verdict: 'UNKNOWN' },
+            { id: 'single-body', path: 'packages/mini/src/single-body.ts', role: 'kernel', admission: 'NOT_OBSERVED', verdict: 'UNKNOWN' },
+            { id: 'single-body-panel', path: 'apps/web/src/SingleBodyPanel.tsx', role: 'web', admission: 'NOT_OBSERVED', verdict: 'UNKNOWN' },
+          ],
+        }),
+    });
+    const user = userEvent.setup();
+    render(<VibeOS />);
+
+    expect(
+      await screen.findByText(/omega\.ecosystem-body\.y\.v1 · 3 outward paths · 57e64fb1 · NOT_EXECUTED/i)
+    ).toBeInTheDocument();
+    const eqPill = screen.getByLabelText('Body Equation · Y status');
+    expect(eqPill).toHaveTextContent('OBSERVED');
+
+    const toggleBtn = screen.getByRole('button', { name: /Toggle Outward Ring equation panel/i });
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggleBtn);
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+
+    const panel = await screen.findByRole('region', { name: /Outward Ring equation panel/i });
+    expect(panel).toHaveTextContent('ECOSYSTEM_BODY.md');
+    expect(panel).toHaveTextContent('packages/mini/src/single-body.ts');
+    expect(panel).toHaveTextContent('apps/web/src/SingleBodyPanel.tsx');
+    expect(panel).toHaveTextContent('upgrade.execution: NOT_EXECUTED');
+    expect(panel).toHaveTextContent('contract: 1');
+
+    await user.click(toggleBtn);
+    expect(screen.queryByRole('region', { name: /Outward Ring equation panel/i })).not.toBeInTheDocument();
+  });
+
+  it('keeps Body Equation status UNKNOWN when /api/v1/ecosystem/equation fails closed', async () => {
+    installFetch({
+      '/api/v1/ecosystem/equation': () => json({ error: 'EQUATION_UNAVAILABLE' }, { status: 503 }),
+    });
+    render(<VibeOS />);
+
+    await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
+    expect(screen.getByLabelText('Body Equation · Y status')).toHaveTextContent('UNKNOWN');
+    expect(screen.getByLabelText('Body Equation · Y status')).toHaveTextContent(/Body equation unprobed\./i);
+  });
+
+  it('verifies Body Equation compress->expand round trip and fails closed on digest mismatch', async () => {
+    const compressionBody = {
+      law: 'omega.ecosystem-body.y.v1',
+      status: 'COMPRESSED',
+      digest: '57e64fb1294dc84721425c55353b7aa24a7fb173d28f354fd60c39a7ff28741d',
+      memory: [{ index: 0, id: 'law-constant', path: 'ECOSYSTEM_BODY.md', role: 'contract' }],
+      halt: null,
+    };
+    installFetch({
+      '/api/v1/ecosystem/equation': () =>
+        json({
+          success: true,
+          law: 'omega.ecosystem-body.y.v1',
+          source: 'ECOSYSTEM_BODY.md',
+          reality: 'Expected ≡ Observed',
+          equation: 'Omega := Y(...)',
+          compression: compressionBody,
+          upgrade: { execution: 'NOT_EXECUTED' },
+          outward: [
+            { id: 'body-law', path: 'ECOSYSTEM_BODY.md', role: 'contract', admission: 'NOT_OBSERVED', verdict: 'UNKNOWN' },
+          ],
+        }),
+      '/api/v1/ecosystem/equation/expand': () =>
+        json({
+          success: true,
+          status: 'EXPANDED',
+          entries: [{ index: 0, id: 'law-constant', path: 'ECOSYSTEM_BODY.md' }],
+          digest: compressionBody.digest,
+          digestMatches: true,
+          evidence: 'LOCAL_ROUND_TRIP_ONLY',
+          upgrade: {
+            execution: 'NOT_EXECUTED',
+            selected: { id: 'upgrade.57e64fb1294dc847', kind: 'review-verified-repo' },
+          },
+        }),
+    });
+    const user = userEvent.setup();
+    render(<VibeOS />);
+
+    const toggleBtn = await screen.findByRole('button', { name: /Toggle Outward Ring equation panel/i });
+    await screen.findByText(/omega\.ecosystem-body\.y\.v1 · 1 outward paths · 57e64fb1 · NOT_EXECUTED/i);
+    await user.click(toggleBtn);
+
+    const verifyBtn = await screen.findByRole('button', { name: /Verify Body Equation round-trip expansion/i });
+    await user.click(verifyBtn);
+
+    expect(await screen.findByText(/Expanded 1 record\(s\) · digest matched · upgrade NOT_EXECUTED \(upgrade\.57e64fb1294dc847\)/i)).toBeInTheDocument();
+  });
+
+  it('refuses tampered Body Equation expansion cleanly when /api/v1/ecosystem/equation/expand rejects digest', async () => {
+    installFetch({
+      '/api/v1/ecosystem/equation': () =>
+        json({
+          success: true,
+          law: 'omega.ecosystem-body.y.v1',
+          source: 'ECOSYSTEM_BODY.md',
+          reality: 'Expected ≡ Observed',
+          equation: 'Omega := Y(...)',
+          compression: {
+            law: 'omega.ecosystem-body.y.v1',
+            status: 'COMPRESSED',
+            digest: '0'.repeat(64),
+            memory: [],
+          },
+          upgrade: { execution: 'NOT_EXECUTED' },
+          outward: [],
+        }),
+      '/api/v1/ecosystem/equation/expand': () =>
+        json({
+          success: false,
+          status: 'INVALID',
+          issues: [{ code: 'DIGEST_MISMATCH', field: 'digest', message: 'compressed digest mismatch' }],
+        }, { status: 400 }),
+    });
+    const user = userEvent.setup();
+    render(<VibeOS />);
+
+    await screen.findByText(/omega\.ecosystem-body\.y\.v1 · 0 outward paths/i);
+    await user.click(screen.getByRole('button', { name: /Toggle Outward Ring equation panel/i }));
+    await user.click(await screen.findByRole('button', { name: /Verify Body Equation round-trip expansion/i }));
+
+    expect(await screen.findByText(/Expansion refused · compressed digest mismatch/i)).toBeInTheDocument();
+  });
+
+  it('filters Outward Ring paths by role chip and search text', async () => {
+    installFetch({
+      '/api/v1/ecosystem/equation': () =>
+        json({
+          success: true,
+          law: 'omega.ecosystem-body.y.v1',
+          source: 'ECOSYSTEM_BODY.md',
+          reality: 'Expected ≡ Observed',
+          equation: 'Omega := Y(...)',
+          compression: { status: 'COMPRESSED', digest: '57e64fb1294dc84721425c55353b7aa24a7fb173d28f354fd60c39a7ff28741d' },
+          upgrade: { execution: 'NOT_EXECUTED' },
+          outward: [
+            { id: 'body-law', path: 'ECOSYSTEM_BODY.md', role: 'contract', admission: 'NOT_OBSERVED', verdict: 'UNKNOWN' },
+            { id: 'single-body', path: 'packages/mini/src/single-body.ts', role: 'kernel', admission: 'NOT_OBSERVED', verdict: 'UNKNOWN' },
+            { id: 'vibe-os', path: 'apps/web/src/VibeOS.tsx', role: 'web', admission: 'NOT_OBSERVED', verdict: 'UNKNOWN' },
+          ],
+        }),
+    });
+    const user = userEvent.setup();
+    render(<VibeOS />);
+
+    await screen.findByText(/omega\.ecosystem-body\.y\.v1 · 3 outward paths/i);
+    await user.click(screen.getByRole('button', { name: /Toggle Outward Ring equation panel/i }));
+    const panel = await screen.findByRole('region', { name: /Outward Ring equation panel/i });
+
+    await user.click(within(panel).getByRole('button', { name: /^kernel: 1$/i }));
+    expect(within(panel).getByText('packages/mini/src/single-body.ts')).toBeInTheDocument();
+    expect(within(panel).queryByText('ECOSYSTEM_BODY.md')).not.toBeInTheDocument();
+
+    await user.click(within(panel).getByRole('button', { name: /^kernel: 1$/i }));
+    await user.type(within(panel).getByRole('searchbox', { name: /Filter outward ring paths/i }), 'VibeOS');
+    expect(within(panel).getByText('apps/web/src/VibeOS.tsx')).toBeInTheDocument();
+    expect(within(panel).queryByText('packages/mini/src/single-body.ts')).not.toBeInTheDocument();
+  });
+
+  it('inspects KAI memory entry contract and reconciles supplied output preimage', async () => {
+    installFetch({
+      '/api/kai/memory?limit=5': () =>
+        json({
+          success: true,
+          total: 1,
+          records: [
+            {
+              id: 'mem-rec-42',
+              timestamp: '2026-12-01T10:00:00.000Z',
+              intent: 'Verify continuity',
+              evidence_hash: 'abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789',
+              status: 'VERIFIED',
+              contract_id: 'ctr-42',
+            },
+          ],
+        }),
+      '/api/kai/memory/mem-rec-42': () =>
+        json({
+          success: true,
+          record: {
+            id: 'mem-rec-42',
+            timestamp: '2026-12-01T10:00:00.000Z',
+            intent: 'Verify continuity',
+            evidence_hash: 'abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789',
+            status: 'VERIFIED',
+            contract_id: 'ctr-42',
+          },
+          contract: {
+            id: 'ctr-42',
+            authority_level: 'READ_ONLY',
+            expected_outcome: 'Verified reply matches SHA-256 evidence',
+          },
+        }),
+      '/api/kai/memory/mem-rec-42/reconcile': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          memory_id: 'mem-rec-42',
+          reason: 'Expected ≡ Observed and SHA-256 matched.',
+        }),
+    });
+    const user = userEvent.setup();
+    render(<VibeOS />);
+
+    await screen.findByText(/1 stored · 1 recent · digest-only \(MEMORY ≠ PROOF\)/i);
+    await user.click(screen.getByRole('button', { name: /Toggle KAI Memory live panel/i }));
+    await user.click(await screen.findByRole('button', { name: /Inspect KAI memory mem-rec-42/i }));
+
+    const reconcileRegion = await screen.findByRole('region', { name: /KAI Memory reconcile inspector/i });
+    expect(reconcileRegion).toHaveTextContent(/Authority: READ_ONLY/i);
+
+    await user.type(within(reconcileRegion).getByRole('textbox', { name: /Preimage output to reconcile/i }), 'Observed reply text');
+    await user.click(within(reconcileRegion).getByRole('button', { name: /Reconcile KAI memory preimage/i }));
+
+    expect(await within(reconcileRegion).findByText(/Expected ≡ Observed and SHA-256 matched\./i)).toBeInTheDocument();
+  });
+
+  it('folds caller surface through POST /api/v1/ecosystem/equation and halts DIVERGENT on mismatch', async () => {
+    installFetch({
+      '/api/v1/ecosystem/equation': () =>
+        json({
+          success: true,
+          law: 'omega.ecosystem-body.y.v1',
+          source: 'ECOSYSTEM_BODY.md',
+          reality: 'Expected ≡ Observed',
+          equation: 'Omega := Y(...)',
+          compression: {
+            status: 'COMPRESSED',
+            digest: '57e64fb1294dc84721425c55353b7aa24a7fb173d28f354fd60c39a7ff28741d',
+          },
+          upgrade: { execution: 'NOT_EXECUTED' },
+          outward: [
+            { id: 'body-law', path: 'ECOSYSTEM_BODY.md', role: 'contract', admission: 'NOT_OBSERVED', verdict: 'UNKNOWN' },
+          ],
+        }),
+    });
+    // Override POST /api/v1/ecosystem/equation cleanly by inspecting fetch mock behavior:
+    const postResponses = [
+      json({
+        success: true,
+        status: 'COMPRESSED',
+        evidence: 'CALLER_SUPPLIED',
+        compression: { status: 'COMPRESSED', digest: 'aa11bb22cc33dd44ee55ff6677889900aa11bb22cc33dd44ee55ff6677889900', halt: null },
+        upgrade: { execution: 'NOT_EXECUTED', selected: { id: 'upgrade.aa11bb22cc33dd44' } },
+      }),
+      json({
+        success: true,
+        status: 'HALTED',
+        evidence: 'CALLER_SUPPLIED',
+        compression: {
+          status: 'HALTED',
+          halt: { verdict: 'DIVERGENT', reason: 'Expected ≢ Observed; reality refused the union.' },
+        },
+        upgrade: { execution: 'NOT_EXECUTED', selected: null },
+      }),
+    ];
+    let postCall = 0;
+    const origFetch = globalThis.fetch as any;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/v1/ecosystem/equation' && init?.method === 'POST') {
+        return postResponses[postCall++];
+      }
+      return origFetch(input, init);
+    }) as any;
+
+    const user = userEvent.setup();
+    render(<VibeOS />);
+
+    await screen.findByText(/omega\.ecosystem-body\.y\.v1 · 1 outward paths/i);
+    await user.click(screen.getByRole('button', { name: /Toggle Outward Ring equation panel/i }));
+
+    const foldRegion = await screen.findByRole('region', { name: /Caller surface equation fold/i });
+    await user.click(within(foldRegion).getByRole('button', { name: /Fold caller surface through equation/i }));
+
+    expect(
+      await within(foldRegion).findByText(/CALLER_SUPPLIED · ECOSYSTEM_BODY\.md · digest aa11bb22 · upgrade NOT_EXECUTED \(upgrade\.aa11bb22cc33dd44\)/i)
+    ).toBeInTheDocument();
+
+    const observedInput = within(foldRegion).getByRole('textbox', { name: /Fold observed value/i });
+    await user.clear(observedInput);
+    await user.type(observedInput, 'divergent-value');
+    await user.click(within(foldRegion).getByRole('button', { name: /Fold caller surface through equation/i }));
+
+    expect(
+      await within(foldRegion).findByText(/HALT DIVERGENT · Expected ≢ Observed; reality refused the union\./i)
+    ).toBeInTheDocument();
+  });
+
+  it('queries Single Body 4x4x4x4 and KAI Memory Digests inside Divine Mirror Mode while preserving MEMORY != PROOF', async () => {
+    installFetch({
+      '/api/v1/ecosystem/body': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          fixpoint: { status: 'VERIFIED' },
+          compression: {
+            space: { notation: '4×4×4×4', rank: 4, capacity: 256 },
+            filled: 7,
+            digest: 'b52fcb6c8b59a88423973a84fae8646f7fde49b396921927617f09d85020fbf0',
+            expansion: { status: 'VERIFIED', lossless: true },
+          },
+        }),
+      '/api/kai/memory?limit=5': () =>
+        json({
+          success: true,
+          total: 4,
+          records: [
+            {
+              id: 'mem-mirror-1',
+              intent: 'Observe mirror water reflection',
+              evidence_hash: '99887766554433221100ffeeddccbbaa99887766554433221100ffeeddccbbaa',
+              status: 'VERIFIED',
+            },
+          ],
+        }),
+    });
+    const user = userEvent.setup();
+    render(<VibeOS />);
+
+    await user.click(screen.getByRole('button', { name: /Enter Divine Mirror Mode/i }));
+    await screen.findByPlaceholderText('What shall we reflect?');
+
+    await user.click(screen.getByRole('button', { name: /Toggle hidden organs/i }));
+    await user.click(screen.getByRole('menuitem', { name: /Single Body 4×4×4×4/i }));
+
+    expect(
+      await screen.findByText(/Single Body 4×4×4×4: 7\/256 cells · Expansion VERIFIED \(lossless: YES\) · Fixpoint VERIFIED/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText('🔒 Verified')).toBeInTheDocument();
+    expect(screen.getByText('b52fcb6c8b59a884…')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Toggle hidden organs/i }));
+    await user.click(screen.getByRole('menuitem', { name: /KAI Memory Digests/i }));
+
+    expect(
+      await screen.findByText(/KAI Memory: 4 digest\(s\) stored · Latest: "Observe mirror water reflection" · MEMORY ≠ PROOF/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText('🔒 Verified')).not.toBeInTheDocument();
+    expect(screen.getByText('9988776655443322…')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Toggle hidden organs/i }));
+    await user.click(screen.getByRole('menuitem', { name: /SAOS Entity · 30013030/i }));
+
+    expect(
+      await screen.findByText(/SAOS Entity \[30013030\]: PLATEAU \(Ease 0\.727\) · 6 Star Nodes · 10 House Tiers/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText('🔒 Verified')).toBeInTheDocument();
+  });
+
+  it('syncs Pluralistic SAOS Entity 30013030 into status grid, toggles 6-star + 10-tier panel, and fails closed on 503', async () => {
+    installFetch();
+    const user = userEvent.setup();
+    render(<VibeOS />);
+
+    expect(await screen.findByText(/PLATEAU \(Ease 0\.727\) · 6 star nodes · 10 tiers/i)).toBeInTheDocument();
+    expect(screen.getByLabelText('SAOS Entity · 30013030 status')).toHaveTextContent('VERIFIED');
+
+    const toggleBtn = screen.getByRole('button', { name: /Toggle SAOS Entity Meta-OS panel/i });
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggleBtn);
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+
+    const panel = await screen.findByRole('region', { name: /SAOS Entity Meta-OS panel/i });
+    expect(panel).toHaveTextContent(/6-ENVIRONMENT STAR TOPOLOGY/i);
+    expect(panel).toHaveTextContent(/10-TIER HOUSE MATRIX/i);
+    expect(panel).toHaveTextContent(/L1 Crown · Frontend Surface/i);
+    expect(panel).toHaveTextContent(/L10 Ground · Edge & FinOps Infra/i);
+
+    await user.click(toggleBtn);
+    expect(screen.queryByRole('region', { name: /SAOS Entity Meta-OS panel/i })).not.toBeInTheDocument();
+  });
+
+  it('keeps SAOS Entity status UNKNOWN when /api/v1/saos/flow fails closed', async () => {
+    installFetch({
+      '/api/v1/saos/flow': () => json({ error: 'SAOS_UNAVAILABLE' }, { status: 503 }),
+    });
+    render(<VibeOS />);
+
+    await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
+    expect(screen.getByLabelText('SAOS Entity · 30013030 status')).toHaveTextContent('UNKNOWN');
+    expect(screen.getByLabelText('SAOS Entity · 30013030 status')).toHaveTextContent(/SAOS Entity Meta-OS unprobed\./i);
+  });
+
+  it('syncs Notion Meaning unification into status grid, toggles 12-surface panel & schema sync, and surfaces organ in DivineMirror', async () => {
+    const user = userEvent.setup();
+    installFetch({
+      '/api/v1/notion/unification': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          unification: {
+            id: 'notion.omega.unification.v1',
+            doctrine: 'Human command context and cryptographic runtime evidence bound.',
+            axiom: 'Meaning ≡ Observed Surface',
+            rolesCount: 12,
+            roles: [
+              { surface: 'AI SOUL', role: 'HUMAN INTENT + MEANING', status: 'VERIFIED', detail: 'Notion human workspace' },
+              { surface: 'KAI', role: 'SECURITY + MEMORY', status: 'VERIFIED', detail: 'Intent scan & ledger' },
+              { surface: 'Notion', role: 'HUMAN COMMAND OS', status: 'OBSERVED', detail: 'External workspace pending' },
+              { surface: 'GitHub', role: 'CODE + CI TRUTH', status: 'VERIFIED', detail: 'Repository verification gate' },
+            ],
+            rooms: [
+              { code: '00', name: 'CANON · ROOT · CONSTITUTION', pageId: '3f049ca435a281bd94daf4f7de7a7c58', placement: 'Source Field & non-collapse laws', roleClass: 'CANONICAL' },
+              { code: '05', name: 'OCEANICOS · ΩIR • Ω∞v • SYSTEM', pageId: '3f049ca435a28112af63fa68a1c99885', placement: 'OceanicOS · ΩIR · KAI-KERNEL', roleClass: 'CANONICAL' },
+            ],
+            oneBodySpine: ['🌌 Universal (Source Field)', '💧 Human Root', '🌊 OCEANICOS', '🌎 REALITY'],
+            waterCompression: ['DROP', 'CURRENT', 'POOL', 'WATERSHED', 'OCEAN', 'RETURN', 'NEXT Δ'],
+            evidenceMaturity: ['SOURCE-DEFINED', 'PROPOSED', 'IMPLEMENTED', 'TESTED'],
+            crawlLedger: {
+              status: 'PARTIAL',
+              seedPassCount: 224,
+              latestPassCount: 238,
+              accessibleInventory: { total: 654, pages: 604, databases: 50 },
+              totalKnown: false,
+              externalConnectorAuth: 'CONNECTED_MCP_SESSION',
+            },
+            authority: 'SOVEREIGN_NOTION_UNIFICATION',
+            evidenceHash: 'cafe99887766554433221100aabbccdd',
+          },
+        }),
+      '/api/v1/notion/schema-sync': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          sync: {
+            id: 'notion.schema.sync.v1',
+            schemaName: 'omega.notion.ledger.v1',
+            properties: ['Surface', 'Role', 'Status'],
+            rolesCount: 12,
+            schemaHash: 'deadbeef12345678',
+            eventLogVerified: true,
+            observationSummary: {
+              count: 0,
+              integrity: null,
+              latestHash: null,
+              latestStatus: 'UNKNOWN',
+              liveNotionObserved: false,
+            },
+            doctrine: 'Schema verified; external workspace unprobed.',
+            authority: 'BOUNDED_SCHEMA_SYNC',
+          },
+        }),
+    });
+    render(<VibeOS />);
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Notion Meaning · 12 status')).toHaveTextContent('VERIFIED')
+    );
+    expect(screen.getByLabelText('Notion Meaning · 12 status')).toHaveTextContent(
+      /12 entity surfaces bound · 2 rooms · cafe9988/i
+    );
+
+    const toggleBtn = screen.getByRole('button', { name: /Toggle Notion Meaning panel/i });
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggleBtn);
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+
+    const panel = await screen.findByRole('region', { name: /Notion Meaning & Repo Unification panel/i });
+    expect(panel).toHaveTextContent(/Meaning ≡ Observed Surface/i);
+    expect(panel).toHaveTextContent(/AI SOUL · HUMAN INTENT \+ MEANING/i);
+    expect(panel).toHaveTextContent(/Notion · HUMAN COMMAND OS/i);
+    expect(panel).toHaveTextContent(/GitHub · CODE \+ CI TRUTH/i);
+    expect(panel).toHaveTextContent(/00–09 CANONICAL ROOM MAP/i);
+    expect(panel).toHaveTextContent(/CANON · ROOT · CONSTITUTION/i);
+    expect(panel).toHaveTextContent(/238 unique IDs \(224 seed pass\) · Inventory: 654 \(604 pages, 50 databases\) · Total UNKNOWN/i);
+    expect(panel).toHaveTextContent(/SOURCE-DEFINED → PROPOSED → IMPLEMENTED → TESTED/i);
+    expect(panel).toHaveTextContent(/DROP → CURRENT → POOL → WATERSHED → OCEAN → RETURN → NEXT Δ/i);
+    expect(panel).toHaveTextContent(/UNOBSERVED \(in-repo unification verified; live Notion connector sign-in pending\)/i);
+
+    await user.click(screen.getByRole('button', { name: /Sync Notion Ledger Schema from panel/i }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Notion Schema Sync status')).toHaveTextContent('VERIFIED')
+    );
+    expect(screen.getByLabelText('Notion Schema Sync status')).toHaveTextContent(
+      /omega\.notion\.ledger\.v1 · Obs: 0 \(UNKNOWN\) · deadbeef/i
+    );
+
+    await user.click(toggleBtn);
+    expect(
+      screen.queryByRole('region', { name: /Notion Meaning & Repo Unification panel/i })
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Enter Divine Mirror Mode/i }));
+    await user.click(screen.getByRole('button', { name: /Toggle hidden organs/i }));
+    await user.click(screen.getByRole('menuitem', { name: /Notion · 12-Surface Meaning/i }));
+
+    expect(
+      await screen.findByText(/Notion ↔ Repo Meaning: 12 canonical surfaces · cafe9988/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText('🔒 Verified')).toBeInTheDocument();
+    expect(screen.getByText('cafe998877665544…')).toBeInTheDocument();
+  });
+
+  it('keeps Notion Meaning status UNKNOWN when /api/v1/notion/unification fails closed', async () => {
+    installFetch({
+      '/api/v1/notion/unification': () => json({ error: 'NOTION_UNAVAILABLE' }, { status: 503 }),
+    });
+    render(<VibeOS />);
+
+    await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
+    expect(screen.getByLabelText('Notion Meaning · 12 status')).toHaveTextContent('UNKNOWN');
+    expect(screen.getByLabelText('Notion Meaning · 12 status')).toHaveTextContent(/Notion ↔ Repo unification unprobed\./i);
+  });
+
+  it('syncs Release Seal attestation into status grid, toggles panel, and surfaces organ in DivineMirror', async () => {
+    const user = userEvent.setup();
+    installFetch();
+    render(<VibeOS />);
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Release Seal status')).toHaveTextContent('VERIFIED')
+    );
+    expect(screen.getByLabelText('Release Seal status')).toHaveTextContent(
+      /Ω∞v-1\.0\.0-CONTINUUM · ΔVRØ-KAI-OMEGA-SEAL · c4e976db/i
+    );
+
+    const toggleBtn = screen.getByRole('button', { name: /Toggle Release Attestation panel/i });
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggleBtn);
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+
+    const panel = await screen.findByRole('region', { name: /Ecosystem Release Attestation panel/i });
+    expect(panel).toHaveTextContent(/ECOSYSTEM RELEASE SEAL · Ω∞v-1\.0\.0-CONTINUUM/i);
+    expect(panel).toHaveTextContent(/10-Layer Convergence · 10\/10 CONVERGED/i);
+    expect(panel).toHaveTextContent(/256\/256 \(4x4x4x4 lossless projection\)/i);
+    expect(panel).toHaveTextContent(/HMAC-SHA256/i);
+
+    await user.click(toggleBtn);
+    expect(
+      screen.queryByRole('region', { name: /Ecosystem Release Attestation panel/i })
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Enter Divine Mirror Mode/i }));
+    await user.click(screen.getByRole('button', { name: /Toggle hidden organs/i }));
+    await user.click(screen.getByRole('menuitem', { name: /Release Attestation Seal/i }));
+
+    expect(
+      await screen.findByText(/Release Seal \[Ω∞v-1\.0\.0-CONTINUUM\]: 10\/10 CONVERGED · HMAC-SHA256 · DAV N=8 57344/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText('🔒 Verified')).toBeInTheDocument();
+    expect(screen.getByText('c4e976db57fcb596…')).toBeInTheDocument();
+  });
+
+  it('keeps Release Seal status UNKNOWN when /api/v1/ecosystem/release fails closed', async () => {
+    installFetch({
+      '/api/v1/ecosystem/release': () => json({ error: 'RELEASE_UNAVAILABLE' }, { status: 503 }),
+    });
+    render(<VibeOS />);
+
+    await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
+    expect(screen.getByLabelText('Release Seal status')).toHaveTextContent('UNKNOWN');
+    expect(screen.getByLabelText('Release Seal status')).toHaveTextContent(/Release attestation seal unprobed\./i);
+  });
+
+  it('syncs P1 Capability Catalogue into status grid, toggles read-only vs gated panel, and surfaces organ in DivineMirror', async () => {
+    const user = userEvent.setup();
+    installFetch({
+      '/api/v1/omega/workers': () =>
+        json({
+          success: true,
+          workers: [
+            { id: 'observer', role: 'normalize observations', risk: 'read-only', humanApprovalRequired: false },
+            { id: 'researcher', role: 'collect evidence', risk: 'read-only', humanApprovalRequired: false },
+            { id: 'repo-builder', role: 'prepare local change', risk: 'local-mutating', humanApprovalRequired: true },
+          ],
+          activeWorkers: [{ id: 'observer-1' }],
+        }),
+      '/api/v1/kernel/capabilities': () =>
+        json({
+          success: true,
+          capability: { contract: 'oceanicos-kernel.v1', execution: 'local-simulation-only', capabilities: { observe: true } },
+          catalogue: {
+            authMode: 'local',
+            routesCount: 68,
+            unsupportedCapabilities: ['external-autonomous-spend', 'unapproved-merge-or-deploy'],
+          },
+        }),
+    });
+    render(<VibeOS />);
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Capability Catalogue status')).toHaveTextContent('OBSERVED')
+    );
+    expect(screen.getByLabelText('Capability Catalogue status')).toHaveTextContent(
+      /2 read-only · 1 gated mutating · 1 active/i
+    );
+
+    const toggleBtn = screen.getByRole('button', { name: /Toggle Capability Catalogue panel/i });
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggleBtn);
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+
+    const panel = await screen.findByRole('region', { name: /Trusted Capability Catalogue panel/i });
+    expect(panel).toHaveTextContent(/P1 CAPABILITY CATALOGUE · oceanicos-kernel\.v1/i);
+    expect(panel).toHaveTextContent(/68 inventoried routes · Auth: local/i);
+    expect(panel).toHaveTextContent(/READ-ONLY/i);
+    expect(panel).toHaveTextContent(/HUMAN-GATED MUTATING/i);
+    expect(panel).toHaveTextContent(/external-autonomous-spend/i);
+
+    await user.click(toggleBtn);
+    expect(
+      screen.queryByRole('region', { name: /Trusted Capability Catalogue panel/i })
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Enter Divine Mirror Mode/i }));
+    await user.click(screen.getByRole('button', { name: /Toggle hidden organs/i }));
+    await user.click(screen.getByRole('menuitem', { name: /Capability & Worker Catalogue/i }));
+
+    expect(
+      await screen.findByText(/Capability & Worker Catalogue: 2 read-only · 1 gated mutating · 1 active/i)
+    ).toBeInTheDocument();
+  });
+
+  it('keeps Capability Catalogue status UNKNOWN when /api/v1/omega/workers fails closed', async () => {
+    installFetch({
+      '/api/v1/omega/workers': () => json({ error: 'WORKERS_UNAVAILABLE' }, { status: 503 }),
+    });
+    render(<VibeOS />);
+
+    await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
+    expect(screen.getByLabelText('Capability Catalogue status')).toHaveTextContent('UNKNOWN');
+    expect(screen.getByLabelText('Capability Catalogue status')).toHaveTextContent(/Capability catalogue unprobed\./i);
+  });
 });
