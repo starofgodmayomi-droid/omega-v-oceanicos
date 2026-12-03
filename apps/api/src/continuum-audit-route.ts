@@ -186,6 +186,36 @@ export function registerContinuumAuditRoutes(fastify: FastifyInstance): void {
               boundary: ':3000 read-only SPIRAL_LAW reflection + Glober Max Space (/Glober/index.html)',
             },
           ],
+          humanRootContinuity: {
+            authorityHierarchy:
+              'REALITY > OBSERVATION > VERIFIED EVIDENCE > ATTESTATION > CODE/CI > DOCUMENTATION/MEMORY > AI INTERPRETATION',
+            organChain:
+              'MY OWN FROM ALL -> AI SOUL -> MIRRIO -> KAI -> ƆREADE -> TRUTHOS -> ECHOFRAME -> OCEANICOS -> ΩIR -> Ω∞v',
+            fourLayerReadingModel: [
+              'Human Root',
+              'Meaning/Symbol',
+              'Creative/Product',
+              'Engineering Input',
+            ],
+            nonCollapseDistinctions: [
+              'Raw thought != verified fact',
+              'Philosophy != empirical claim',
+              'Dream != prediction',
+              'Symbol != evidence',
+              'AI output != authority',
+              'Proposal != execution',
+              'Code != runtime reality',
+              'CI pass != real-world health',
+              'Memory != current state',
+              'Potential value != earned value',
+            ],
+            cyberSimulationBoundary:
+              'SIMULATE -> DISCLOSE -> AUTHORIZE -> BOUND -> OBSERVE -> TEACH -> VERIFY -> ATTEST (defensive awareness only; no covert impersonation or financial deception)',
+            notionContextPlanes: {
+              nowControlPlane: 'Ω∞v — NOTION EXECUTIVE CONTROL PLANE / NOW (context only, external auth required)',
+              aiSoulCommandCenter: 'AI SOUL — MASTER COMMAND CENTER (context only)',
+            },
+          },
         },
         integratedOrgans: [
           { id: 'delta-root', symbol: 'Δ', name: 'Human Root & Safety Boundary', surface: 'src/delta/human-root.ts + InvisibleComputer.tsx', state: 'HUMAN_GOVERNED' },

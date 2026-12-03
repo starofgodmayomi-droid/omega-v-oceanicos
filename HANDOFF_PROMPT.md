@@ -24,12 +24,13 @@
 | **Water reflection & spiral** | `Ω` Mirror & Water (`:3000`) | [`src/omega/water.ts`](src/omega/water.ts), [`src/omega/mirror.ts`](src/omega/mirror.ts), [`apps/web/src/VibeOS.tsx`](apps/web/src/VibeOS.tsx) | `syncReflectionState()` enforces `readOnly: true` (`SPIRAL_LAW`); Meta-OS Continuum panel mirrors observed `/v1/continuum/audit` state. |
 | **Silhouette on water** | Flesh / Human Value | [`public/Glober/index.html`](public/Glober/index.html), [`public/Glober/hero.jpg`](public/Glober/hero.jpg), [`public/hero.jpg`](public/hero.jpg) | Human dignity stays outside automated self-modification; `NOT_PRESENT` items on this branch (`ONE_FILE_OS.js`, `test.js`, `public/Glober/os-telemetry.png`, `public/Glober/belville-bridge.png`) are never fabricated (`ONE_FILE_OS.js` & `ONE_FILE_OS.test.js` reside on historical remote `origin/agent/grok/entity-upgrade`). |
 
-## 2. Anti-Wishful-Thinking Law ("Less Wrong + Critical Feedback")
+## 2. Anti-Wishful-Thinking Law & Human Root Continuity (`MY OWN FROM ALL → Ω∞v`)
 
-1. **No wishful thinking:** Never confuse symbolic diagrams, pasted specs, or aspirational commit messages with observed code or runtime truth.
-2. **Safe default (`FLIP_SWITCH = false`):** No self-evolving daemon or background auto-writer executes without explicit human approval.
-3. **Critical feedback over comfort:** Contradictions, unverified optional dependencies, absent files, and unpushed local changes remain explicitly visible.
-4. **Repository contract discipline:** Verify gates (`node --test`, `pnpm lint`, `pnpm validate:docs`, `pnpm validate:swarm`) before reporting, and hold remote pushes unless explicitly commanded `drop + push`.
+1. **Reality Authority Hierarchy:** `REALITY > OBSERVATION > VERIFIED EVIDENCE > ATTESTATION > CODE/CI > DOCUMENTATION/MEMORY > AI INTERPRETATION`.
+2. **Ten Non-Collapse Distinctions:** `Raw thought ≠ verified fact`, `Philosophy ≠ empirical claim`, `Dream ≠ prediction`, `Symbol ≠ evidence`, `AI output ≠ authority`, `Proposal ≠ execution`, `Code ≠ runtime reality`, `CI pass ≠ real-world health`, `Memory ≠ current state`, `Potential value ≠ earned value`.
+3. **Four-Layer Reading Model & Organ Chain:** Classify extracted ideas cleanly as `Human Root`, `Meaning/Symbol`, `Creative/Product`, or `Engineering Input` across `MY OWN FROM ALL → AI SOUL → MIRRIO → KAI → ƆREADE → TRUTHOS → ECHOFRAME → OCEANICOS → ΩIR → Ω∞v` while leaving [`ΩVØØS/00_SOUL/human_root.txt`](ΩVØØS/00_SOUL/human_root.txt) and [`ΩVØØS/CORE/ECOSYSTEM_BODY.md`](ΩVØØS/CORE/ECOSYSTEM_BODY.md) read-only.
+4. **Defensive Cybersecurity Simulation Boundary:** Any fraud/social-engineering awareness material follows `SIMULATE → DISCLOSE → AUTHORIZE → BOUND → OBSERVE → TEACH → VERIFY → ATTEST` strictly for defense and education—never covert impersonation, victim targeting, credential theft, or financial deception.
+5. **Safe default (`FLIP_SWITCH = false`):** No self-evolving daemon or background auto-writer executes without explicit human approval (`requireHumanAuthorization`); missing files (`ONE_FILE_OS.js`, `test.js`), unprobed optional services, and unpushed local changes stay explicitly visible (`NO git push` unless commanded `drop + push`).
 
 ## 3. Verification Checksum Token
 

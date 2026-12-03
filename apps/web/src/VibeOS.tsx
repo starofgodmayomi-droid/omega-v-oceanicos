@@ -564,6 +564,10 @@ type ContinuumAuditInfo = {
   observedSurfacesTotal: number;
   composioMode: string;
   unifiedBlocks: ContinuumUnifiedBlock[];
+  authorityHierarchy: string;
+  organChain: string;
+  cyberSimulationBoundary: string;
+  nonCollapseDistinctions: string[];
   organs: ContinuumAuditOrgan[];
   nonCollapseBoundary: string;
 };
@@ -603,6 +607,10 @@ function parseContinuumAuditObservation(payload: any): {
   const observedSurfacesPresent = typeof obsSurfaces?.presentCount === 'number' ? obsSurfaces.presentCount : 0;
   const observedSurfacesTotal = typeof obsSurfaces?.totalCount === 'number' ? obsSurfaces.totalCount : 0;
   const gates = um?.runtimeGates && typeof um.runtimeGates === 'object' ? um.runtimeGates : null;
+  const hrc = um?.humanRootContinuity && typeof um.humanRootContinuity === 'object' ? um.humanRootContinuity : null;
+  const nonCollapseDistinctions: string[] = Array.isArray(hrc?.nonCollapseDistinctions)
+    ? hrc.nonCollapseDistinctions.map(String)
+    : ['Raw thought != verified fact', 'Symbol != evidence', 'Code != runtime reality'];
   const unifiedBlocks: ContinuumUnifiedBlock[] = Array.isArray(um?.unifiedBlocks)
     ? um.unifiedBlocks.map((b: any) => ({
         symbol: String(b?.symbol ?? '·'),
@@ -642,6 +650,16 @@ function parseContinuumAuditObservation(payload: any): {
       observedSurfacesTotal,
       composioMode: String(gates?.composioMode ?? 'STUB_OPTIONAL'),
       unifiedBlocks,
+      authorityHierarchy: String(
+        hrc?.authorityHierarchy ?? 'REALITY > OBSERVATION > VERIFIED EVIDENCE > ATTESTATION > CODE/CI > DOCUMENTATION/MEMORY > AI INTERPRETATION'
+      ),
+      organChain: String(
+        hrc?.organChain ?? 'MY OWN FROM ALL -> AI SOUL -> MIRRIO -> KAI -> ƆREADE -> TRUTHOS -> ECHOFRAME -> OCEANICOS -> ΩIR -> Ω∞v'
+      ),
+      cyberSimulationBoundary: String(
+        hrc?.cyberSimulationBoundary ?? 'SIMULATE -> DISCLOSE -> AUTHORIZE -> BOUND -> OBSERVE -> TEACH -> VERIFY -> ATTEST'
+      ),
+      nonCollapseDistinctions,
       organs,
       nonCollapseBoundary: String(
         syn?.nonCollapseBoundary ??
@@ -4979,6 +4997,15 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
                       </li>
                     ))}
                   </ul>
+                  <p className="vibe-equation-roundtrip">
+                    <strong>AUTHORITY:</strong> <code>{continuumAuditInfo.authorityHierarchy}</code>
+                  </p>
+                  <p className="vibe-equation-roundtrip">
+                    <strong>ORGAN CHAIN:</strong> <code>{continuumAuditInfo.organChain}</code>
+                  </p>
+                  <p className="vibe-equation-roundtrip">
+                    <strong>CYBER BOUNDARY:</strong> <code>{continuumAuditInfo.cyberSimulationBoundary}</code>
+                  </p>
                   <p className="vibe-equation-roundtrip">
                     <strong>BOUNDARY:</strong> <span>{continuumAuditInfo.nonCollapseBoundary}</span>
                   </p>

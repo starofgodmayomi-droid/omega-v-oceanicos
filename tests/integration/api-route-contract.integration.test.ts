@@ -230,6 +230,22 @@ test('continuum activation endpoint reports live 5-layer SAOS telemetry and DAV 
     assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.unifiedBlocks.length, 4);
     assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.runtimeGates.flipSwitchDefault, false);
     assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.runtimeGates.daemonAutoWrite, false);
+    assert.match(
+      auditBody.wholeConversationSynthesis.unifiedMeaning.humanRootContinuity.authorityHierarchy,
+      /REALITY > OBSERVATION > VERIFIED EVIDENCE/i
+    );
+    assert.equal(
+      auditBody.wholeConversationSynthesis.unifiedMeaning.humanRootContinuity.fourLayerReadingModel.length,
+      4
+    );
+    assert.equal(
+      auditBody.wholeConversationSynthesis.unifiedMeaning.humanRootContinuity.nonCollapseDistinctions.length,
+      10
+    );
+    assert.match(
+      auditBody.wholeConversationSynthesis.unifiedMeaning.humanRootContinuity.cyberSimulationBoundary,
+      /SIMULATE -> DISCLOSE -> AUTHORIZE/i
+    );
   } finally {
     await app.close();
     rmSync(directory, { recursive: true, force: true });

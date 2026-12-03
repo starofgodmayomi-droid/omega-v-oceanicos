@@ -2976,6 +2976,8 @@ describe('Vibe OS surface', () => {
     const panel = await screen.findByRole('region', { name: /Meta-OS Continuum live panel/i });
     expect(panel).toHaveTextContent(/P2 META-OS CONTINUUM · CONVERGED/i);
     expect(panel).toHaveTextContent(/CORE THESIS \(Seed 6\):/i);
+    expect(panel).toHaveTextContent(/AUTHORITY:/i);
+    expect(panel).toHaveTextContent(/CYBER BOUNDARY:/i);
     expect(panel).toHaveTextContent(/18\/18 surfaces · Spine: STUB_OPTIONAL/i);
     expect(panel).toHaveTextContent(/FLIP_SWITCH=false/i);
     expect(panel).toHaveTextContent(/Human Root & Safety Boundary/i);
