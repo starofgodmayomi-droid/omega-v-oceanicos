@@ -225,8 +225,8 @@ test('continuum activation endpoint reports live 5-layer SAOS telemetry and DAV 
     assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.belvilleSeed, 6);
     assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.globerEntryHref, '/Glober/index.html');
     assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.observedSurfaces.allPresent, true);
-    assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.observedSurfaces.presentCount, 18);
-    assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.observedSurfaces.totalCount, 18);
+    assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.observedSurfaces.presentCount, 28);
+    assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.observedSurfaces.totalCount, 28);
     assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.unifiedBlocks.length, 4);
     assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.runtimeGates.flipSwitchDefault, false);
     assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.runtimeGates.daemonAutoWrite, false);

@@ -42,7 +42,7 @@ and what remains only a proposal or local evidence state.
 ## At a glance
 
 - 📋 **[Manifest](MANIFEST.md)** — Project mission, principles, and architecture
-- 💧 **[Handoff Prompt Drop](HANDOFF_PROMPT.md)** — Compressed Δ→Σ→Θ→Ψ→Ω→flesh drop, hero map ([Glober](public/Glober/index.html)), and `FLIP_SWITCH = false` safety default
+- 💧 **[Handoff Prompt Drop](HANDOFF_PROMPT.md)** — Compressed Δ→Σ→Θ→Ψ→Ω→flesh drop, converged [Entity Root](public/index.html) & [Glober](public/Glober/index.html) interfaces ([final-sync](public/final-sync.jpg), [entity-os](public/Glober/entity-os.jpg), [Belville Garage](public/Belville/garage.jpg)), [FULL_STACK_SELF](src/FULL_STACK_SELF.ts), [ONE_FILE_OS](ONE_FILE_OS.js), and `FLIP_SWITCH = false` safety default
 - 💧 **[Entity Manifest](ECOSYSTEM_BODY.md)** — the constitutional compression of Ω∞v OCEANICOS as a sovereign digital entity
 - 💧 **[Therapeutic State Machine](docs/THERAPEUTIC-STATE-MACHINE.md)** — KAI / ELION / OMEGA operating prompt for bounded human-centered execution
 - 💧 **[Mirror-Water Universal Body](docs/MIRROR-WATER-UNIVERSAL-BODY.md)** — one body, one current, bounded transitions, and evidence-bound truth
