@@ -18,7 +18,8 @@ Implemented in [`apps/api/src/belville-route.ts`](../apps/api/src/belville-route
 - `POST /v1/belville/artifacts/:slug/inspect` — Inspects/decrypts *Foiled Magazine (Issue 329)*, *Sub-Bed Meteorite*, or *Desk Collectible Card (#006 / 140)*.
 - `POST /v1/belville/decode-six` — Tunes/decodes Frequency `6` (`6`, `1536`, `J+L`) to unlock Subject J & L identity verification.
 - `POST /v1/belville/reset` — Triggers an Ocean Boundary Reset restoring stability to `88%`.
-- `GET /v1/belville/stream` — Live Server-Sent Events stream pushing periodic Leonida World Engine telemetry ticks (`BELVILLE_TELEMETRY`) and reality glitch events (`BELVILLE_GLITCH`).
+- `GET /v1/belville/stream` — Live Server-Sent Events stream pushing periodic Leonida World Engine telemetry ticks (`BELVILLE_TELEMETRY`) and reality glitch events (`BELVILLE_GLITCH`). Each frame has a monotonic numeric `id:` field plus JSON `id`, `event`, `emittedAt`, and `simulation: true` metadata.
+- The stream retains a bounded 128-event in-memory replay ring. Clients may reconnect with `Last-Event-ID` to receive events emitted after that cursor; first connections and expired cursors receive a fresh bounded current-state snapshot. The browser terminal suppresses duplicate IDs with a bounded 256-entry window. Belville remains a local fictional simulation, not verified real-world telemetry.
 
 ## 3. Frontend Components
 
