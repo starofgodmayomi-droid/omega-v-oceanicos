@@ -1,5 +1,5 @@
 import { describe, expect, it, jest } from '@jest/globals';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ProjectBelvilleTerminal } from '../../components/ProjectBelvilleTerminal';
 import { json } from './harness';
@@ -248,5 +248,48 @@ describe('ProjectBelvilleTerminal', () => {
     expect(await screen.findByText(/37\/37 surfaces · 10 organs/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Attest Discovery -> KAI Memory/i }));
     expect(await screen.findByText(/0ca63ddb01a2/i)).toBeInTheDocument();
+  });
+
+  it('ignores duplicate SSE event IDs instead of regressing the terminal state', async () => {
+    class MockEventSource {
+      static instances: MockEventSource[] = [];
+      onopen: (() => void) | null = null;
+      onmessage: ((event: MessageEvent) => void) | null = null;
+      onerror: (() => void) | null = null;
+      close = jest.fn();
+
+      constructor(public readonly url: string) {
+        MockEventSource.instances.push(this);
+      }
+
+      emit(payload: Record<string, unknown>, id: number): void {
+        this.onmessage?.({ data: JSON.stringify({ ...payload, id }), lastEventId: String(id) } as MessageEvent);
+      }
+    }
+
+    const originalEventSource = window.EventSource;
+    Object.defineProperty(window, 'EventSource', { configurable: true, writable: true, value: MockEventSource });
+    globalThis.fetch = jest.fn(async () => json(BASE_STATE)) as unknown as typeof fetch;
+
+    try {
+      render(<ProjectBelvilleTerminal />);
+      expect(await screen.findByText(/PROJECT BELVILLE: SIMULANT TERMINAL/i)).toBeInTheDocument();
+      const source = MockEventSource.instances[0];
+      expect(source.url).toContain('/v1/belville/stream');
+
+      await act(async () => {
+        source.emit({ ...BASE_STATE, event: 'BELVILLE_STATE', session: { ...BASE_STATE.session, stabilityScore: 72 } }, 9);
+      });
+      await waitFor(() => expect(screen.getByText('72%')).toBeInTheDocument());
+
+      await act(async () => {
+        source.emit({ ...BASE_STATE, event: 'BELVILLE_STATE', session: { ...BASE_STATE.session, stabilityScore: 44 } }, 9);
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(screen.getByText('72%')).toBeInTheDocument();
+      expect(screen.queryByText('44%')).not.toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, 'EventSource', { configurable: true, writable: true, value: originalEventSource });
+    }
   });
 });

@@ -2,16 +2,49 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { BelvilleStore } from './belville-store.js';
 
 const MAX_BELVILLE_STREAM_CLIENTS = 128;
+const MAX_BELVILLE_REPLAY_EVENTS = 128;
+
+type BelvilleStreamEvent = {
+  id: number;
+  event: string;
+  emittedAt: string;
+  simulation: true;
+  payload: unknown;
+};
+
+function parseLastEventId(value: string | string[] | undefined): number | null {
+  const candidate = Array.isArray(value) ? value[0] : value;
+  if (!candidate || !/^\d+$/.test(candidate)) return null;
+  const parsed = Number(candidate);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
 
 export function registerBelvilleRoutes(fastify: FastifyInstance, dbPath: string): BelvilleStore {
   const basePath = dbPath === ':memory:' ? ':memory:' : `${dbPath}.belville.db`;
   const store = new BelvilleStore(basePath);
-  const clients = new Set<(event: string, payload: unknown) => void>();
+  const clients = new Set<(event: BelvilleStreamEvent) => void>();
+  const replayHistory: BelvilleStreamEvent[] = [];
+  let nextEventId = 1;
 
-  const broadcast = (event: string, payload: unknown): void => {
-    for (const send of clients) {
-      send(event, payload);
+  const createEvent = (event: string, payload: unknown): BelvilleStreamEvent => ({
+    id: nextEventId++,
+    event,
+    emittedAt: new Date().toISOString(),
+    simulation: true,
+    payload,
+  });
+
+  const remember = (envelope: BelvilleStreamEvent): void => {
+    replayHistory.push(envelope);
+    if (replayHistory.length > MAX_BELVILLE_REPLAY_EVENTS) {
+      replayHistory.splice(0, replayHistory.length - MAX_BELVILLE_REPLAY_EVENTS);
     }
+  };
+
+  const publish = (event: string, payload: unknown): void => {
+    const envelope = createEvent(event, payload);
+    remember(envelope);
+    for (const send of clients) send(envelope);
   };
 
   fastify.get('/v1/belville/state', async () => ({
@@ -32,7 +65,7 @@ export function registerBelvilleRoutes(fastify: FastifyInstance, dbPath: string)
     if (!nextState) {
       return reply.status(404).send({ success: false, error: 'CLUE_NOT_FOUND' });
     }
-    broadcast('BELVILLE_STATE', nextState);
+    publish('BELVILLE_STATE', nextState);
     return { success: true, ...nextState };
   });
 
@@ -45,12 +78,12 @@ export function registerBelvilleRoutes(fastify: FastifyInstance, dbPath: string)
     if (!result) {
       return reply.status(404).send({ success: false, error: 'CLUE_NOT_FOUND' });
     }
-    broadcast('BELVILLE_GLITCH', {
+    publish('BELVILLE_GLITCH', {
       reason: `CLUE_DECRYPTED:${result.clue.slug}`,
       stabilityScore: result.state.session.stabilityScore,
       glitchPulse: true,
     });
-    broadcast('BELVILLE_STATE', result.state);
+    publish('BELVILLE_STATE', result.state);
     return { success: true, newlyDecrypted: result.newlyDecrypted, clue: result.clue, ...result.state };
   });
 
@@ -65,7 +98,7 @@ export function registerBelvilleRoutes(fastify: FastifyInstance, dbPath: string)
     if (!result) {
       return reply.status(404).send({ success: false, error: 'CLUE_NOT_FOUND' });
     }
-    broadcast('BELVILLE_STATE', result.state);
+    publish('BELVILLE_STATE', result.state);
     return { success: true, created: result.created, ...result.state };
   });
 
@@ -80,12 +113,12 @@ export function registerBelvilleRoutes(fastify: FastifyInstance, dbPath: string)
     if (!result) {
       return reply.status(404).send({ success: false, error: 'ARTIFACT_NOT_FOUND' });
     }
-    broadcast('BELVILLE_GLITCH', {
+    publish('BELVILLE_GLITCH', {
       reason: `ARTIFACT_${action.toUpperCase()}:${result.artifact.slug}`,
       stabilityScore: result.state.session.stabilityScore,
       glitchPulse: true,
     });
-    broadcast('BELVILLE_STATE', result.state);
+    publish('BELVILLE_STATE', result.state);
     return { success: true, artifact: result.artifact, ...result.state };
   });
 
@@ -94,19 +127,19 @@ export function registerBelvilleRoutes(fastify: FastifyInstance, dbPath: string)
     const frequency = body.frequency === undefined ? '' : (body.frequency as string | number);
     const result = store.decodeFrequencySix(frequency);
     if (result.accepted) {
-      broadcast('BELVILLE_GLITCH', {
+      publish('BELVILLE_GLITCH', {
         reason: 'FREQUENCY_6_DECODED',
         stabilityScore: result.state.session.stabilityScore,
         glitchPulse: true,
       });
-      broadcast('BELVILLE_STATE', result.state);
+      publish('BELVILLE_STATE', result.state);
     }
     return { success: true, accepted: result.accepted, message: result.message, ...result.state };
   });
 
   fastify.post('/v1/belville/reset', async () => {
     const nextState = store.triggerOceanReset();
-    broadcast('BELVILLE_STATE', nextState);
+    publish('BELVILLE_STATE', nextState);
     return { success: true, ...nextState };
   });
 
@@ -124,26 +157,50 @@ export function registerBelvilleRoutes(fastify: FastifyInstance, dbPath: string)
     }
     reply.raw.flushHeaders();
 
-    const writeEvent = (event: string, data: unknown): void => {
+    const writeEvent = (envelope: BelvilleStreamEvent): void => {
       if (reply.raw.destroyed || reply.raw.writableEnded) return;
-      reply.raw.write(`data: ${JSON.stringify({ event, ...(typeof data === 'object' && data ? data : { data }) })}\n\n`);
+      const payload = typeof envelope.payload === 'object' && envelope.payload !== null
+        ? envelope.payload as Record<string, unknown>
+        : { data: envelope.payload };
+      reply.raw.write(
+        `id: ${envelope.id}\ndata: ${JSON.stringify({
+          ...payload,
+          id: envelope.id,
+          event: envelope.event,
+          emittedAt: envelope.emittedAt,
+          simulation: envelope.simulation,
+        })}\n\n`,
+      );
     };
 
+    let ticker: ReturnType<typeof setInterval> | undefined;
     const cleanup = () => {
       clients.delete(writeEvent);
-      clearInterval(ticker);
+      if (ticker) clearInterval(ticker);
     };
 
-    clients.add(writeEvent);
-    writeEvent('BELVILLE_STATE', store.getState());
+    const lastEventId = parseLastEventId(request.headers['last-event-id']);
+    const oldestAvailableId = replayHistory[0]?.id ?? nextEventId;
+    const canReplay = lastEventId !== null && lastEventId >= oldestAvailableId - 1;
 
-    const ticker = setInterval(() => {
+    clients.add(writeEvent);
+    if (lastEventId !== null && canReplay) {
+      for (const event of replayHistory) {
+        if (event.id > lastEventId) writeEvent(event);
+      }
+    } else {
+      // A first connection or an expired cursor receives a bounded current snapshot.
+      // The snapshot gets an ID but is intentionally not added to the replay ring.
+      writeEvent(createEvent('BELVILLE_STATE', store.getState()));
+    }
+
+    ticker = setInterval(() => {
       if (reply.raw.destroyed || reply.raw.writableEnded) {
         cleanup();
         return;
       }
       const tick = store.emitTelemetryTick();
-      writeEvent('BELVILLE_TELEMETRY', tick);
+      publish('BELVILLE_TELEMETRY', tick);
     }, 3500);
 
     request.raw.once('close', cleanup);

@@ -67,6 +67,7 @@ export function ProjectBelvilleTerminal({ onExit }: ProjectBelvilleTerminalProps
   const [glitchBurst, setGlitchBurst] = useState(false);
   const [ghostCursor, setGhostCursor] = useState<{ x: number; y: number } | null>(null);
   const audioRef = useRef<BelvilleAudioEngine | null>(null);
+  const seenEventIdsRef = useRef<Set<number>>(new Set());
 
   const triggerGlitchPulse = (freq = 760) => {
     audioRef.current?.playGlitchBurst(freq, 0.08);
@@ -136,6 +137,15 @@ export function ProjectBelvilleTerminal({ onExit }: ProjectBelvilleTerminalProps
         if (!active) return;
         try {
           const parsed = JSON.parse(evt.data);
+          const eventId = Number(parsed?.id ?? evt.lastEventId);
+          if (Number.isSafeInteger(eventId) && eventId >= 0) {
+            if (seenEventIdsRef.current.has(eventId)) return;
+            seenEventIdsRef.current.add(eventId);
+            if (seenEventIdsRef.current.size > 256) {
+              const oldest = seenEventIdsRef.current.values().next().value;
+              if (typeof oldest === 'number') seenEventIdsRef.current.delete(oldest);
+            }
+          }
           if (parsed?.event === 'BELVILLE_STATE' && parsed.clues) {
             setState(parsed);
             setStreamStatus('LIVE');
