@@ -289,6 +289,7 @@ export function composeLocalElionResponse(intent: string, authorityLevel: Author
 export type ElionResult = {
   output: string;
   engine: string;
+  provenance: 'LOCAL_DETERMINISTIC' | 'LOCAL_OLLAMA' | 'EXTERNAL_MODEL';
   error: string | null;
 };
 
@@ -325,6 +326,7 @@ export async function executeElion(
     return {
       output: composeLocalElionResponse(intent, authorityLevel),
       engine: 'local-deterministic',
+      provenance: 'LOCAL_DETERMINISTIC',
       error: null,
     };
   }
@@ -355,17 +357,28 @@ export async function executeElion(
       signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
     });
     if (!response.ok) {
-      return { output: '', engine: `llm:${model}`, error: `MODEL_HTTP_${response.status}` };
+      return {
+        output: '',
+        engine: `llm:${model}`,
+        provenance: isLocalOllama ? 'LOCAL_OLLAMA' : 'EXTERNAL_MODEL',
+        error: `MODEL_HTTP_${response.status}`,
+      };
     }
     const payload: any = await response.json();
     const output = typeof payload?.choices?.[0]?.message?.content === 'string'
       ? payload.choices[0].message.content
       : '';
-    return { output, engine: `llm:${model}`, error: output ? null : 'MODEL_EMPTY_RESPONSE' };
+    return {
+      output,
+      engine: `llm:${model}`,
+      provenance: isLocalOllama ? 'LOCAL_OLLAMA' : 'EXTERNAL_MODEL',
+      error: output ? null : 'MODEL_EMPTY_RESPONSE',
+    };
   } catch (error) {
     return {
       output: '',
       engine: `llm:${model}`,
+      provenance: isLocalOllama ? 'LOCAL_OLLAMA' : 'EXTERNAL_MODEL',
       error: error instanceof Error ? error.message : 'MODEL_UNAVAILABLE',
     };
   }

@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { MAX_PROOF_OF_WORK_ATTEMPTS, RememberEngine } from '@oceanicos/remember';
-import { FileConnectorObservationStore, FileValueNavigatorStore, MiniKernel, buildOmegaWaterFlow, compressRepoEquation, compressRepoTowardUpgrade, compressSingleBody, evaluateEcosystemFixpoint, executeAuthorizedTransition, expandRepoEquation, expandSingleBody, ECOSYSTEM_BODY_EQUATION_ID, ECOSYSTEM_BODY_EQUATION_SOURCE, ECOSYSTEM_BODY_REALITY, EQUATION_LAW_OBSERVATION, EQUATION_TEXT, REPO_OUTWARD_RING, resolveChangeAdmission, verifyExecutedReality, trainBPE, mergesToArray, OCEANIC_LIVING_CHARTER_CORE_TEXT } from '@oceanicos/mini';
+import { FileConnectorObservationStore, FileValueNavigatorStore, MiniKernel, buildOmegaWaterFlow, compressRepoEquation, compressRepoTowardUpgrade, compressSingleBody, evaluateEcosystemFixpoint, executeAuthorizedTransition, expandRepoEquation, expandSingleBody, ECOSYSTEM_BODY_EQUATION_ID, ECOSYSTEM_BODY_EQUATION_SOURCE, ECOSYSTEM_BODY_REALITY, EQUATION_LAW_OBSERVATION, EQUATION_TEXT, REPO_OUTWARD_RING, listOmegaWorkers, resolveChangeAdmission, verifyExecutedReality, trainBPE, mergesToArray, OCEANIC_LIVING_CHARTER_CORE_TEXT } from '@oceanicos/mini';
 import type { SingleBodyEntry } from '@oceanicos/mini';
 import { AsymmetricValidationGuard, DeclarativeVerificationEngine, MultiRegionMeshConvergence } from '@oceanicos/verification';
 import { ObserverEngine } from '@oceanicos/observer';
@@ -44,6 +44,8 @@ import { registerSaosFlowRoutes } from './saos-flow-route.js';
 import { registerStudioRoutes } from './studio-route.js';
 import { registerRealityToolsRoutes } from './reality-tools-route.js';
 import { registerNotionUnificationRoutes } from './notion-route.js';
+import { registerBelvilleRoutes } from './belville-route.js';
+import { API_ROUTE_INVENTORY } from './route-contract.js';
 import { scanIntent } from './invisible-computer.js';
 import {
   ENCRYPTION_ALGORITHM,
@@ -304,6 +306,7 @@ export function createApp(
   registerStudioRoutes(fastify);
   registerRealityToolsRoutes(fastify);
   registerNotionUnificationRoutes(fastify, connectorObservationStore);
+  registerBelvilleRoutes(fastify, dbPath);
   fastify.register(async (scope) => {
     await scope.register(rateLimit, { global: false });
     registerPipelineRoute(scope, jsonError, options.pipelineAdmissionEvidence);
@@ -391,7 +394,38 @@ export function createApp(
     return reply.status(ready ? 200 : 503).send(body);
   });
 
-  fastify.get('/v1/kernel/capabilities', async () => ({ success: true, capability: platformKernel.getCapabilitySnapshot(), evaluatedAt: new Date().toISOString() }));
+  fastify.get('/v1/kernel/capabilities', async () => {
+    const workers = listOmegaWorkers();
+    const readOnlyWorkersCount = workers.filter((w) => w.risk === 'read-only').length;
+    const humanGatedMutatingCount = workers.length - readOnlyWorkersCount;
+    const readOnlyRoutesCount = API_ROUTE_INVENTORY.filter((entry) => entry.startsWith('GET ')).length;
+    const mutatingRoutesCount = API_ROUTE_INVENTORY.length - readOnlyRoutesCount;
+    return {
+      success: true,
+      capability: platformKernel.getCapabilitySnapshot(),
+      catalogue: {
+        authMode,
+        routesCount: API_ROUTE_INVENTORY.length,
+        readOnlyRoutesCount,
+        mutatingRoutesCount,
+        readOnlyWorkersCount,
+        humanGatedMutatingCount,
+        workers: workers.map((w) => ({
+          id: w.id,
+          role: w.role,
+          risk: w.risk,
+          humanApprovalRequired: w.humanApprovalRequired,
+          enabled: w.enabled,
+        })),
+        unsupportedCapabilities: [
+          'external-autonomous-spend',
+          'unapproved-merge-or-deploy',
+          'live-cloud-production-health-claim',
+        ],
+      },
+      evaluatedAt: new Date().toISOString(),
+    };
+  });
   fastify.get('/v1/kernel/stats', async () => ({ success: true, stats: platformKernel.getStats(), evaluatedAt: new Date().toISOString() }));
   fastify.get('/v1/ecosystem/body', async () => {
     const evaluatedAt = new Date().toISOString();
