@@ -1,6 +1,6 @@
 # Oceanicos Python Companion
 
-This is the first Python companion integration slice for the Omega OS platform. It is a **stdlib-only, execution-free evidence adapter**.
+This directory contains two bounded Python surfaces. `oceanicos_companion.py` is the **stdlib-only, execution-free evidence adapter** described below. `main.py` is an optional standalone tensor/voice HTTP observer; it is not required by the direct TypeScript DAV route and must not be treated as running merely because the file exists.
 
 ## Contract
 
@@ -43,6 +43,12 @@ python3 -m unittest discover -s companion/python -p 'test_*.py'
 ```
 
 This local companion slice does not claim deployment, external execution, provider authentication, or physical-world observation.
+
+## Optional tensor observer (`main.py`)
+
+When explicitly started, `main.py` exposes an ASGI-compatible `app` and a zero-dependency `http.server` fallback for `/health`, `/tensor/{size}`, and `/api/tensor/{size}` on port `8088`. It computes `T[i,j,k,l] = i + j + k + l` for sizes `4`, `6`, and `8`, using NumPy when available and a stdlib implementation otherwise. Its digest is SHA-256 over canonical JSON; it is not an HMAC signature or external attestation.
+
+The Fastify `/tensor/:size` and `/api/tensor/:size` routes do not fetch this observer under Option A. Separate `/companion/tensor/:n` routes are optional proxy surfaces and fail closed with `503 UNKNOWN` when `:8088` is unavailable or `422 DIVERGENT` when the received matrix does not match the deterministic invariants. Unsupported observer input currently returns `400 UNKNOWN`. A future required-service integration must be reviewed as a separate architecture change.
 
 ---
 
