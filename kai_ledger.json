@@ -2571,6 +2571,19 @@
       "status": "VERIFIED",
       "tests_passed": true,
       "timestamp": "2026-12-03T18:28:12.869Z"
+    },
+    {
+      "agent_id": "agent/manus",
+      "branch": "agent/manus/hermetic-smoke-secret-scope",
+      "evidence_hash": "fac853150ecadf31b69f3b85084c69efc0ed84f9879e23d5b500648c79804102",
+      "files_touched": [
+        "scripts/smoke-api.cjs",
+        "kai_ledger.json"
+      ],
+      "next_delta": "Review and publish the bounded smoke secret-scope change only after explicit human authorization.",
+      "status": "VERIFIED",
+      "tests_passed": true,
+      "timestamp": "2026-12-05T03:53:30.000Z"
     }
   ]
 }

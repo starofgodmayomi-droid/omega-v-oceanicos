@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 const { spawn } = require('node:child_process');
+const { randomBytes } = require('node:crypto');
 const http = require('node:http');
 const net = require('node:net');
 const { resolve } = require('node:path');
@@ -7,6 +8,8 @@ const { resolve } = require('node:path');
 const root = resolve(__dirname, '..');
 const apiRoot = resolve(root, 'apps/api');
 const requestedPort = Number(process.env.SMOKE_API_PORT || 0);
+// Hermetic smoke only: never inherit or commit a reusable production signing secret.
+const smokeSigningKey = randomBytes(32).toString('hex');
 
 const reservePort = (preferred) => new Promise((resolvePort, rejectPort) => {
   const probe = net.createServer();
@@ -46,7 +49,7 @@ const wait = (milliseconds) => new Promise((resolveWait) => setTimeout(resolveWa
         OMEGA_DB_PATH: ':memory:',
         OMEGA_AUTH_MODE: 'local',
         OMEGA_ALLOW_UNSIGNED_CYCLE: 'true',
-        OMEGA_SIGNING_KEY: process.env.OMEGA_SIGNING_KEY || 'local-smoke-signing-key-2026-strong',
+        OMEGA_SIGNING_KEY: smokeSigningKey,
         OMEGA_PERSISTENCE: 'off',
       },
       stdio: ['ignore', 'pipe', 'pipe'],
