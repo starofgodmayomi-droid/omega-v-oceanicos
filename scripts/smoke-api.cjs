@@ -43,6 +43,7 @@ const wait = (milliseconds) => new Promise((resolveWait) => setTimeout(resolveWa
         NODE_ENV: 'development',
         PORT: String(port),
         API_PORT: String(port),
+        OMEGA_DB_PATH: ':memory:',
         OMEGA_AUTH_MODE: 'local',
         OMEGA_ALLOW_UNSIGNED_CYCLE: 'true',
         OMEGA_SIGNING_KEY: process.env.OMEGA_SIGNING_KEY || 'local-smoke-signing-key-2026-strong',
