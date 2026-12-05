@@ -33,6 +33,7 @@ type ExecutionResult = {
   contract: { id: string; authority_level: string; expected_outcome: string } | null;
   memory: { id: string; timestamp: string } | null;
   engine: string | null;
+  provenance: 'LOCAL_DETERMINISTIC' | 'LOCAL_OLLAMA' | 'EXTERNAL_MODEL' | null;
   upgrade?: {
     execution: 'NOT_EXECUTED';
     selected: { id: string } | null;

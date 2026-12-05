@@ -19,6 +19,7 @@ test('POST /api/execute runs KAI → ELION → OMEGA → KAI and returns the evi
     assert.equal(response.statusCode, 200);
     assert.equal(body.status, 'VERIFIED');
     assert.equal(body.engine, 'local-deterministic');
+    assert.equal(body.provenance, 'LOCAL_DETERMINISTIC');
     assert.match(body.evidence_hash, /^[0-9a-f]{64}$/);
     assert.equal(body.evidence_hash, sha256(body.response));
     assert.ok(body.response.includes('Explain how evidence-bound verification works'));
@@ -96,6 +97,7 @@ test('external model execution requires explicit request opt-in and KAI screenin
       payload: { intent: 'Explain a safe local test' },
     });
     assert.equal(local.json().engine, 'local-deterministic');
+    assert.equal(local.json().provenance, 'LOCAL_DETERMINISTIC');
     assert.equal(providerCalls.length, 0, 'configured credentials alone must not trigger egress');
 
     const optedIn = await app.inject({
@@ -104,6 +106,7 @@ test('external model execution requires explicit request opt-in and KAI screenin
       payload: { intent: 'Explain a safe external test', useExternalModel: true },
     });
     assert.equal(optedIn.json().engine, 'llm:gpt-4o-mini');
+    assert.equal(optedIn.json().provenance, 'EXTERNAL_MODEL');
     assert.equal(providerCalls.length, 1);
     assert.equal(providerCalls[0].url, 'https://provider.invalid/v1/chat/completions');
     assert.equal(providerCalls[0].authorization, 'Bearer test-only-key');
@@ -545,6 +548,7 @@ test('ELION connects to local Ollama on port 11434 when configured without requi
     const body = response.json();
     assert.equal(body.status, 'VERIFIED');
     assert.equal(body.engine, 'llm:qwen2.5:0.5b');
+    assert.equal(body.provenance, 'LOCAL_OLLAMA');
     assert.equal(providerCalls.length, 1);
     assert.equal(providerCalls[0].url, 'http://localhost:11434/v1/chat/completions');
     assert.equal(providerCalls[0].authorization, 'Bearer ollama');
