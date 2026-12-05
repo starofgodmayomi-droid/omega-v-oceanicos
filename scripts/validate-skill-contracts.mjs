@@ -24,6 +24,7 @@ const skills = [
   'omega-sovereign',
   'unified-entity-dav',
   'omega-repository-continuation',
+  'oceanicos-unified',
 ];
 const required = [
   'POSSIBLE',
