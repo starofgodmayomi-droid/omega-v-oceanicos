@@ -5,6 +5,7 @@
  */
 
 export type Verdict = 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN' | 'NOT_EXECUTED';
+export type ResponseProvenance = 'LOCAL_DETERMINISTIC' | 'LOCAL_OLLAMA' | 'EXTERNAL_MODEL';
 
 export type IntentReceipt = {
   status: Verdict;
@@ -13,6 +14,7 @@ export type IntentReceipt = {
   hash: string | null;
   reason: string | null;
   engine?: string | null;
+  provenance?: ResponseProvenance | null;
 };
 
 /** The chat endpoint suffix, served under /api by default or an API origin override. */
@@ -23,11 +25,15 @@ const OFFLINE = 'Local Brain Offline';
 const SHA256_HEX = /^[0-9a-f]{64}$/i;
 
 function offlineReceipt(reason: string): IntentReceipt {
-  return { status: 'UNKNOWN', verified: false, output: null, hash: null, reason: `${OFFLINE} · ${reason}`, engine: null };
+  return { status: 'UNKNOWN', verified: false, output: null, hash: null, reason: `${OFFLINE} · ${reason}`, engine: null, provenance: null };
 }
 
 function isVerdict(value: unknown): value is Verdict {
   return value === 'VERIFIED' || value === 'DIVERGENT' || value === 'UNKNOWN' || value === 'NOT_EXECUTED';
+}
+
+function isProvenance(value: unknown): value is ResponseProvenance {
+  return value === 'LOCAL_DETERMINISTIC' || value === 'LOCAL_OLLAMA' || value === 'EXTERNAL_MODEL';
 }
 
 function failureReceipt(payload: any, httpStatus: number): IntentReceipt {
@@ -52,6 +58,7 @@ function failureReceipt(payload: any, httpStatus: number): IntentReceipt {
     hash: null,
     reason,
     engine: typeof payload?.engine === 'string' ? payload.engine : null,
+    provenance: isProvenance(payload?.provenance) ? payload.provenance : null,
   };
 }
 
@@ -99,6 +106,7 @@ export async function submitIntent(intent: string, signal?: AbortSignal, useExte
       : null;
 
   const engine = typeof payload?.engine === 'string' ? payload.engine : null;
+  const provenance = isProvenance(payload?.provenance) ? payload.provenance : null;
 
   if (status !== 'VERIFIED') {
     return {
@@ -108,6 +116,7 @@ export async function submitIntent(intent: string, signal?: AbortSignal, useExte
       hash: null,
       reason: typeof payload?.reason === 'string' ? payload.reason : null,
       engine,
+      provenance,
     };
   }
 
@@ -119,6 +128,7 @@ export async function submitIntent(intent: string, signal?: AbortSignal, useExte
       hash: null,
       reason: 'The VERIFIED API receipt did not include a response body.',
       engine,
+      provenance,
     };
   }
   if (!hash) {
@@ -129,6 +139,7 @@ export async function submitIntent(intent: string, signal?: AbortSignal, useExte
       hash: null,
       reason: 'The VERIFIED API receipt did not include a SHA-256 digest.',
       engine,
+      provenance,
     };
   }
   if (!SHA256_HEX.test(hash)) {
@@ -139,6 +150,7 @@ export async function submitIntent(intent: string, signal?: AbortSignal, useExte
       hash: null,
       reason: 'The API supplied a malformed SHA-256 digest.',
       engine,
+      provenance,
     };
   }
 
@@ -153,6 +165,7 @@ export async function submitIntent(intent: string, signal?: AbortSignal, useExte
       hash: null,
       reason: 'SHA-256 verification is unavailable in this browser.',
       engine,
+      provenance,
     };
   }
   if (observedHash !== hash.toLowerCase()) {
@@ -163,6 +176,7 @@ export async function submitIntent(intent: string, signal?: AbortSignal, useExte
       hash: null,
       reason: 'The response body does not match the supplied SHA-256 digest.',
       engine,
+      provenance,
     };
   }
 
@@ -173,5 +187,6 @@ export async function submitIntent(intent: string, signal?: AbortSignal, useExte
     hash: observedHash,
     reason: typeof payload?.reason === 'string' ? payload.reason : null,
     engine,
+    provenance,
   };
 }
