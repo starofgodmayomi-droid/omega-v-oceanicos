@@ -135,6 +135,7 @@ test('Project Belville SSE stream assigns IDs and replays events after Last-Even
     const initialFrame = await readFrame(firstReader);
     const initialId = Number(initialFrame.match(/^id: (\d+)$/m)?.[1]);
     assert.ok(Number.isSafeInteger(initialId));
+    assert.match(initialFrame, /^retry: 3000$/m);
     assert.match(initialFrame, /"event":"BELVILLE_STATE"/);
     assert.match(initialFrame, /"simulation":true/);
 

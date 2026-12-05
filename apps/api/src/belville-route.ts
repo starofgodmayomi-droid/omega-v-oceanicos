@@ -3,6 +3,8 @@ import { BelvilleStore } from './belville-store.js';
 
 const MAX_BELVILLE_STREAM_CLIENTS = 128;
 const MAX_BELVILLE_REPLAY_EVENTS = 128;
+const BELVILLE_SSE_RETRY_MS = 3000;
+const BELVILLE_SSE_HEARTBEAT_MS = 15000;
 
 type BelvilleStreamEvent = {
   id: number;
@@ -157,13 +159,16 @@ export function registerBelvilleRoutes(fastify: FastifyInstance, dbPath: string)
     }
     reply.raw.flushHeaders();
 
+    let retrySent = false;
     const writeEvent = (envelope: BelvilleStreamEvent): void => {
       if (reply.raw.destroyed || reply.raw.writableEnded) return;
       const payload = typeof envelope.payload === 'object' && envelope.payload !== null
         ? envelope.payload as Record<string, unknown>
         : { data: envelope.payload };
+      const retry = retrySent ? '' : `retry: ${BELVILLE_SSE_RETRY_MS}\n`;
+      retrySent = true;
       reply.raw.write(
-        `id: ${envelope.id}\ndata: ${JSON.stringify({
+        `${retry}id: ${envelope.id}\ndata: ${JSON.stringify({
           ...payload,
           id: envelope.id,
           event: envelope.event,
@@ -174,9 +179,11 @@ export function registerBelvilleRoutes(fastify: FastifyInstance, dbPath: string)
     };
 
     let ticker: ReturnType<typeof setInterval> | undefined;
+    let heartbeatTicker: ReturnType<typeof setInterval> | undefined;
     const cleanup = () => {
       clients.delete(writeEvent);
       if (ticker) clearInterval(ticker);
+      if (heartbeatTicker) clearInterval(heartbeatTicker);
     };
 
     const lastEventId = parseLastEventId(request.headers['last-event-id']);
@@ -202,6 +209,13 @@ export function registerBelvilleRoutes(fastify: FastifyInstance, dbPath: string)
       const tick = store.emitTelemetryTick();
       publish('BELVILLE_TELEMETRY', tick);
     }, 3500);
+    heartbeatTicker = setInterval(() => {
+      if (reply.raw.destroyed || reply.raw.writableEnded) {
+        cleanup();
+        return;
+      }
+      reply.raw.write(`: belville-heartbeat ${new Date().toISOString()}\n\n`);
+    }, BELVILLE_SSE_HEARTBEAT_MS);
 
     request.raw.once('close', cleanup);
     request.raw.once('aborted', cleanup);
