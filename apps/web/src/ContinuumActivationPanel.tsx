@@ -43,6 +43,9 @@ async function fetchContinuumActivation(): Promise<ContinuumActivationPayload> {
   if (!response.ok || !Array.isArray(payload.layers)) {
     throw new Error(`HTTP ${response.status}`);
   }
+  if (payload.status === 'VERIFIED' && payload.ledger?.integrity !== 'verified-receipt-schema') {
+    throw new Error('VERIFIED continuum telemetry lacks verified ledger integrity');
+  }
   return payload;
 }
 
@@ -63,6 +66,7 @@ export function ContinuumActivationPanel() {
       setData(payload);
       setError(null);
     } catch (cause) {
+      setData(null);
       setError(cause instanceof Error ? cause.message : 'continuum telemetry unavailable');
     } finally {
       setLoading(false);
@@ -79,6 +83,7 @@ export function ContinuumActivationPanel() {
       })
       .catch((cause) => {
         if (cancelled) return;
+        setData(null);
         setError(cause instanceof Error ? cause.message : 'continuum telemetry unavailable');
       });
     return () => {
