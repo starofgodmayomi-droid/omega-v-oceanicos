@@ -8,6 +8,13 @@ const BASE_STATE = {
   success: true,
   station: 'PROJECT_BELVILLE_SIMULANT_TERMINAL',
   location: 'Belville, South Leonard County, Leonida',
+  simulation: true,
+  provenance: {
+    mode: 'FICTIONAL_SIMULATION',
+    source: 'LOCAL_SQLITE_STORE',
+    verifiedRealWorld: false,
+    generatedAt: '2026-12-03T12:00:00.000Z',
+  },
   session: {
     id: 'default',
     stabilityScore: 88,
@@ -222,6 +229,9 @@ describe('ProjectBelvilleTerminal', () => {
     render(<ProjectBelvilleTerminal />);
 
     expect(await screen.findByText(/PROJECT BELVILLE: SIMULANT TERMINAL/i)).toBeInTheDocument();
+    expect(await screen.findByRole('note', { name: 'Simulation boundary' })).toHaveTextContent(
+      /SIMULATION ONLY.*LOCAL SQLITE STORE.*NOT VERIFIED REAL-WORLD TELEMETRY/i,
+    );
     expect(await screen.findByTestId('clue-card-its-a-simulation')).toHaveTextContent(/IT'S A SIMULATION/i);
 
     const card = screen.getByTestId('clue-card-its-a-simulation');

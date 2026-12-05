@@ -11,7 +11,7 @@ Interactive full-stack conspiracy corkboard, **Subject J & L** Free-Will anomaly
 
 Implemented in [`apps/api/src/belville-route.ts`](../apps/api/src/belville-route.ts) and registered in [`apps/api/src/route-contract.ts`](../apps/api/src/route-contract.ts):
 
-- `GET /v1/belville/state` — Hydrated terminal snapshot, Subjects J & L status, clues, edges, artifacts, and evidence digest.
+- `GET /v1/belville/state` — Hydrated terminal snapshot, Subjects J & L status, clues, edges, artifacts, and evidence digest. The response includes typed `simulation: true` provenance (`FICTIONAL_SIMULATION`, `LOCAL_SQLITE_STORE`, `verifiedRealWorld: false`, and `generatedAt`), which the terminal renders as a persistent simulation-only boundary.
 - `POST /v1/belville/clues/:id/position` — Persists dragged `(posX, posY)` coordinates and pin state.
 - `POST /v1/belville/clues/:id/decrypt` — Unlocks marginalia cipher, updates awakening/stability, and emits glitch pulses.
 - `POST /v1/belville/edges` — Connects any two corkboard clues with red yarn (`ClueEdge`).

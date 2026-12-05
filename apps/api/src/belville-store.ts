@@ -82,6 +82,13 @@ export type BelvilleSubjectTelemetry = {
 export type BelvilleStateSnapshot = {
   station: 'PROJECT_BELVILLE_SIMULANT_TERMINAL';
   location: 'Belville, South Leonard County, Leonida';
+  simulation: true;
+  provenance: {
+    mode: 'FICTIONAL_SIMULATION';
+    source: 'LOCAL_SQLITE_STORE';
+    verifiedRealWorld: false;
+    generatedAt: string;
+  };
   session: BelvilleSessionState;
   clues: BelvilleClue[];
   edges: BelvilleEdge[];
@@ -644,6 +651,13 @@ export class BelvilleStore {
     return {
       station: 'PROJECT_BELVILLE_SIMULANT_TERMINAL',
       location: 'Belville, South Leonard County, Leonida',
+      simulation: true,
+      provenance: {
+        mode: 'FICTIONAL_SIMULATION',
+        source: 'LOCAL_SQLITE_STORE',
+        verifiedRealWorld: false,
+        generatedAt: new Date().toISOString(),
+      },
       session,
       clues,
       edges,

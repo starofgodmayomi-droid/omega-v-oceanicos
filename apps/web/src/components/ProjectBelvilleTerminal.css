@@ -88,6 +88,25 @@
   color: #94a3b8;
 }
 
+.belville-simulation-banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 0 0 14px;
+  padding: 7px 10px;
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  border-radius: 6px;
+  background: rgba(120, 53, 15, 0.24);
+  color: #fde68a;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+
+.belville-simulation-banner strong {
+  color: #fbbf24;
+}
+
 .belville-metrics-row {
   display: flex;
   flex-wrap: wrap;

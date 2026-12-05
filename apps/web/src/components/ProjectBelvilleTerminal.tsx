@@ -8,6 +8,13 @@ import './ProjectBelvilleTerminal.css';
 interface BelvilleStatePayload {
   station: string;
   location: string;
+  simulation: true;
+  provenance: {
+    mode: 'FICTIONAL_SIMULATION';
+    source: 'LOCAL_SQLITE_STORE';
+    verifiedRealWorld: false;
+    generatedAt: string;
+  };
   session: {
     id: string;
     stabilityScore: number;
@@ -401,6 +408,13 @@ export function ProjectBelvilleTerminal({ onExit }: ProjectBelvilleTerminalProps
           )}
         </div>
       </header>
+
+      {state?.simulation && (
+        <div className="belville-simulation-banner" role="note" aria-label="Simulation boundary">
+          <strong>SIMULATION ONLY</strong>
+          <span>· {state.provenance.source.split('_').join(' ')} · NOT VERIFIED REAL-WORLD TELEMETRY</span>
+        </div>
+      )}
 
       <nav className="belville-tabs" aria-label="Belville Terminal Sections">
         <button

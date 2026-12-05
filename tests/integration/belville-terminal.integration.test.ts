@@ -11,6 +11,13 @@ test('Project Belville Simulant Terminal API persists corkboard, artifacts, freq
     assert.equal(initialRes.statusCode, 200);
     const initial = initialRes.json();
     assert.equal(initial.success, true);
+    assert.equal(initial.simulation, true);
+    assert.deepEqual(initial.provenance, {
+      mode: 'FICTIONAL_SIMULATION',
+      source: 'LOCAL_SQLITE_STORE',
+      verifiedRealWorld: false,
+      generatedAt: initial.provenance.generatedAt,
+    });
     assert.equal(initial.station, 'PROJECT_BELVILLE_SIMULANT_TERMINAL');
     assert.equal(initial.clues.length, 6);
     assert.equal(initial.edges.length, 5);
