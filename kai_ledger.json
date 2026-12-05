@@ -2342,6 +2342,20 @@
       "timestamp": "2026-12-02T11:44:30.531Z"
     },
     {
+      "agent_id": "agent/manus/continuum-client-fail-closed",
+      "branch": "agent/manus/continuum-client-fail-closed",
+      "evidence_hash": "5cf2ed650d73af7cb39318a10db563c15fa9d1d8111d1e353f7bf0bdfede2f8e",
+      "files_touched": [
+        "apps/web/src/ContinuumActivationPanel.tsx",
+        "apps/web/src/__tests__/dom/CurrentAppShell.test.tsx",
+        "kai_ledger.json"
+      ],
+      "next_delta": "Open the bounded client fail-closed guard for hosted review; do not merge or deploy without separate authorization.",
+      "status": "VERIFIED",
+      "tests_passed": true,
+      "timestamp": "2026-12-02T11:50:03.322Z"
+    },
+    {
       "agent_id": "agent/gemini/p2-meaning-continuum-synthesis",
       "branch": "agent/gemini/p2-meaning-continuum-synthesis",
       "evidence_hash": "516b832c32f1fdf4579921219653785ee61c27ac01e700743d76da31938ef7e3",

@@ -138,5 +138,12 @@ describe('legacy OceanicOS dashboard', () => {
     activationPayload.ledger = { count: 122, status: 'UNKNOWN', integrity: 'unknown', reason: 'receipt-order-invalid' };
     await user.click(within(continuumPanel).getByRole('button', { name: /refresh continuum/i }));
     expect(await within(continuumPanel).findByText('integrity unknown · receipt-order-invalid')).toBeInTheDocument();
+
+    activationPayload.status = 'VERIFIED';
+    activationPayload.overallStatus = 'VERIFIED';
+    activationPayload.ledger = { count: 122, status: 'VERIFIED', integrity: 'unknown', reason: 'receipt-schema-invalid' };
+    await user.click(within(continuumPanel).getByRole('button', { name: /refresh continuum/i }));
+    expect(await within(continuumPanel).findByText('UNKNOWN · VERIFIED continuum telemetry lacks verified ledger integrity')).toBeInTheDocument();
+    expect(within(continuumPanel).queryByText('122 receipts (VERIFIED)')).not.toBeInTheDocument();
   });
 });
