@@ -205,6 +205,7 @@ export {
   FULL_STACK_WATER,
   MAX_EQUATION_SURFACES,
   REPO_OUTWARD_RING,
+  SYMBOLIC_LAW_TEXT,
   compressFullStackWater,
   compressRepoEquation,
   compressRepoTowardUpgrade,

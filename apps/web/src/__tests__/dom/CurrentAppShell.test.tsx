@@ -100,9 +100,7 @@ describe('legacy OceanicOS dashboard', () => {
   });
 
   it('renders live 5-layer continuum activation telemetry inside WholeEcosystemDashboard', async () => {
-    installFetch({
-      '/api/v1/continuum/activation': () =>
-        json({
+    const activationPayload = {
           success: true,
           status: 'VERIFIED',
           overallStatus: 'VERIFIED',
@@ -110,7 +108,7 @@ describe('legacy OceanicOS dashboard', () => {
           equation: 'ΔVRØ HOUSE := Ω(:3000) [ Σ_KAI ( Θ_Glober(:5000) ( λx. Ψ(:11434 ⊕ :8088) ( Δ_Prayer + ∅_Void ) ) ) ]',
           law: '1 = GOD · Good - O = God · Expected ≡ Observed',
           davInvariants: { n4: 1536, n6: 12960, n8: 57344 },
-          ledger: { count: 122, status: 'VERIFIED' },
+          ledger: { count: 122, status: 'VERIFIED', integrity: 'verified-receipt-schema', reason: null },
           layers: [
             { layer: 1, symbol: 'Δ', name: 'Human Root', status: 'VERIFIED', detail: 'Explicit human authority' },
             { layer: 2, symbol: 'Σ', name: 'The Immune System (KAI Shield)', status: 'VERIFIED', detail: 'DAV N=4/6/8 verified' },
@@ -118,7 +116,9 @@ describe('legacy OceanicOS dashboard', () => {
             { layer: 4, symbol: 'Ψ', name: 'The Brain & Muscle (Local Compute)', status: 'VERIFIED', detail: 'Ollama ⊕ Python ONLINE' },
             { layer: 5, symbol: 'Ω', name: 'The Liquid Skin (React / Vite :3000)', status: 'VERIFIED', detail: 'VibeOS 8K Wave Front' },
           ],
-        }),
+        };
+    installFetch({
+      '/api/v1/continuum/activation': () => json(activationPayload),
     });
     const user = userEvent.setup();
     render(<LegacyDashboard onClose={() => {}} />);
@@ -127,8 +127,16 @@ describe('legacy OceanicOS dashboard', () => {
     const continuumPanel = await screen.findByLabelText('Continuum activation telemetry');
     expect(await within(continuumPanel).findByText('1536 / 12960 / 57344')).toBeInTheDocument();
     expect(within(continuumPanel).getByText('122 receipts (VERIFIED)')).toBeInTheDocument();
+    expect(within(continuumPanel).getByText('receipt schema verified')).toBeInTheDocument();
     expect(within(continuumPanel).getByText('a1b2c3d4e5f60718…')).toBeInTheDocument();
     expect(within(continuumPanel).getByText(/The Immune System \(KAI Shield\)/i)).toBeInTheDocument();
     expect(within(continuumPanel).getByText(/The Liquid Skin \(React \/ Vite :3000\)/i)).toBeInTheDocument();
+
+    activationPayload.success = true;
+    activationPayload.status = 'UNKNOWN';
+    activationPayload.overallStatus = 'UNKNOWN';
+    activationPayload.ledger = { count: 122, status: 'UNKNOWN', integrity: 'unknown', reason: 'receipt-order-invalid' };
+    await user.click(within(continuumPanel).getByRole('button', { name: /refresh continuum/i }));
+    expect(await within(continuumPanel).findByText('integrity unknown · receipt-order-invalid')).toBeInTheDocument();
   });
 });

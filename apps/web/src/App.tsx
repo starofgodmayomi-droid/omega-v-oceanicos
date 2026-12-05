@@ -4,6 +4,11 @@ import { VibeOS } from './VibeOS';
 const LazyLegacyDashboard = lazy(() =>
   import('./LegacyDashboard').then(({ LegacyDashboard }) => ({ default: LegacyDashboard }))
 );
+const LazyProjectBelvilleTerminal = lazy(() =>
+  import('./components/ProjectBelvilleTerminal').then(({ ProjectBelvilleTerminal }) => ({
+    default: ProjectBelvilleTerminal,
+  }))
+);
 
 function DashboardLoading() {
   return (
@@ -23,6 +28,10 @@ function DashboardLoading() {
  */
 export function App() {
   const [dashboardOpen, setDashboardOpen] = useState(false);
+  const [belvilleOpen, setBelvilleOpen] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('terminal') === 'belville';
+  });
   const hasNavigated = useRef(false);
 
   useEffect(() => {
@@ -41,12 +50,21 @@ export function App() {
 
   return (
     <>
-      <div hidden={dashboardOpen} aria-hidden={dashboardOpen}>
-        <VibeOS active={!dashboardOpen} onOpenDashboard={() => setDashboardOpen(true)} />
+      <div hidden={dashboardOpen || belvilleOpen} aria-hidden={dashboardOpen || belvilleOpen}>
+        <VibeOS
+          active={!dashboardOpen && !belvilleOpen}
+          onOpenDashboard={() => setDashboardOpen(true)}
+          onOpenBelville={() => setBelvilleOpen(true)}
+        />
       </div>
-      {dashboardOpen && (
+      {dashboardOpen && !belvilleOpen && (
         <Suspense fallback={<DashboardLoading />}>
           <LazyLegacyDashboard onClose={() => setDashboardOpen(false)} />
+        </Suspense>
+      )}
+      {belvilleOpen && (
+        <Suspense fallback={<DashboardLoading />}>
+          <LazyProjectBelvilleTerminal onExit={() => setBelvilleOpen(false)} />
         </Suspense>
       )}
     </>

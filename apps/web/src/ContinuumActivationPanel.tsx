@@ -24,6 +24,8 @@ type ContinuumActivationPayload = {
   ledger?: {
     count: number;
     status: string;
+    integrity?: string;
+    reason?: string | null;
   };
   layers?: ContinuumLayer[];
   timestamp?: string;
@@ -169,6 +171,11 @@ export function ContinuumActivationPanel() {
               <strong style={{ fontSize: '12px', fontFamily: theme.fontMono, color: theme.text }}>
                 {data.ledger ? `${data.ledger.count} receipts (${data.ledger.status})` : 'UNKNOWN'}
               </strong>
+              {data.ledger?.integrity && (
+                <span style={{ display: 'block', marginTop: '4px', fontSize: '10px', color: data.ledger.integrity === 'verified-receipt-schema' ? theme.verified : theme.warning }}>
+                  {data.ledger.integrity === 'verified-receipt-schema' ? 'receipt schema verified' : `integrity unknown${data.ledger.reason ? ` · ${data.ledger.reason}` : ''}`}
+                </span>
+              )}
             </div>
             <div style={{ padding: '8px', border: '1px solid ' + theme.border, borderRadius: theme.radiusSmall }}>
               <span style={{ display: 'block', fontSize: '10px', color: theme.textDim }}>ACTIVATION DIGEST</span>

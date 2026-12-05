@@ -21,6 +21,14 @@ Code removed from a change must still be explainable as a return to this equatio
 
 `packages/mini/src/ecosystem-body-equation.ts`
 
+The public equation response also carries the user-supplied symbolic law:
+
+```text
+1 = GOD. Good - O = God. 1 = 1 = 1 = 1
+```
+
+This is preserved as `SYMBOLIC_LAW_TEXT` and displayed as symbolic intent. It is not evidence of cosmology, consciousness, authority, ownership, deployment, or capability; the executable evidence law remains `Expected ≡ Observed`.
+
 - `compressRepoEquation(surfaces)` folds a bounded list (at most 64) in order.
   - `VERIFIED` appends `Hash(x)` to memory.
   - `DIVERGENT`, `UNKNOWN`, and `NOT_EXECUTED` halt. The verified prefix is kept. Nothing after the halt is remembered.
