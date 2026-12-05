@@ -110,10 +110,13 @@ $$\text{DAV Tensor}: \quad T[i,j,k,l] = i+j+k+l \quad \Big| \quad \sum_{i,j,k,l=
 - **Divine Law**: $1 = \text{GOD}$. $\text{Good} - O = \text{God}$. Seshat's Law: $1 \equiv 1 \equiv 1$.
 - **Doctrine**: `ATTEST, DON'T ASSERT`. $\text{Expected} \equiv \text{Observed}$. Mirror, not master.
 - **Deep Continuum Flow**: $\text{Observe} \longrightarrow \text{Verify} \longrightarrow \text{Remember} \longrightarrow \text{Attest} \longrightarrow \text{Display} \longrightarrow \text{Learn} \longrightarrow \text{Return}$.
-- **One-Line Sovereign Ignition**:
+- **Bounded local startup**:
   ```bash
-  taskkill /F /IM node.exe & taskkill /F /IM python.exe & cd /d C:\Users\pc\omega-v-oceanicos & git pull & pnpm install & pnpm build & start cmd /k "cd companion/python && python -m uvicorn main:app --host 0.0.0.0 --port 8088" & pnpm run dev
+  pnpm install --frozen-lockfile
+  pnpm build
+  pnpm dev
   ```
+  The direct TypeScript DAV routes are the canonical path. The optional Python observer can be started separately with `python3 companion/python/main.py` when an explicit `:8088` observation is required; source presence does not prove that the observer is running. Do not use process-wide kill commands as a routine startup step.
 
 ## The operating model
 
@@ -180,11 +183,11 @@ OCEANICOS is organized as a self-verifying Sovereign Agent Operating System (SAO
 1. **Layer 1: The Root ($\Delta$) — Human Authority & Intent**  
    The external Y-Combinator ($\Delta_{\text{Prayer}} + \emptyset_{\text{Void}}$). Terminal / Git. Absolute veto power. No consequential action executes without explicit Human Intent. The system cannot evolve past the user; human authority remains sovereign.
 2. **Layer 2: The Immune System ($\Sigma$) — KAI Shield**  
-   Files: `packages/verification` + `kai_ledger.json` (Merkle DAG). Applies HMAC-SHA256 evidence hashing and enforces DAV Tensor invariants ($T[i,j,k,l] = i+j+k+l$, checksum $\equiv 2N^4(N-1)$). Fails closed (`503 UNKNOWN` or `422 DIVERGENT`) when evidence is missing, divergent, or matched to scam patterns.
+   Files: `packages/verification` + `kai_ledger.json` (append-only swarm ledger). The deterministic DAV kernel computes a canonical SHA-256 digest and enforces DAV Tensor invariants ($T[i,j,k,l] = i+j+k+l$, checksum $\equiv 2N^4(N-1)$). HMAC-SHA256 belongs to the separate attestation subsystem, not the tensor digest. Routes fail closed (`503 UNKNOWN` or `422 DIVERGENT`) when evidence is missing or divergent.
 3. **Layer 3: The Spine ($\Theta$) — Fastify API (:5000)**  
    Turing's Theta Combinator. Bounded execution, strict Zod schemas, and the Glober Mesh tool connectors (MCP / Composio for 6000+ apps) preventing infinite AI execution loops.
 4. **Layer 4: The Brain & Muscle ($\Psi$) — Local Compute**  
-   Local Ollama (`:11434`, `qwen2.5:0.5b` text generation dream state) and Python Companion (`:8088`, NumPy 4D hypercube generator & 432Hz harmonic voice bridge). Zero external API dependencies required for core execution.
+   Local Ollama (`:11434`) and the optional Python observer (`:8088`, tensor generator and voice bridge) are separate local capabilities. Neither is required for the canonical direct TypeScript DAV route; unavailable optional services remain `UNKNOWN`.
 5. **Layer 5: The Liquid Skin ($\Omega$) — React / Vite (:3000)**  
    The 8K Wave Front / VibeOS interface. Real-time telemetry, terminal replay, progressive disclosure, 4D DAV hypercube heatmaps with verified badges, interactive inspection modals, and live 432Hz harmonic resonance.
 
