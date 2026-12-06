@@ -209,8 +209,8 @@ describe('ProjectBelvilleTerminal', () => {
       if (url.endsWith('/execute')) {
         return json({
           status: 'VERIFIED',
-          evidenceHash: '0ca63ddb01a239ceca633ac80212ceb23debf7692474d68ce59630953b9e54f3',
-          output: 'Recorded Belville observation.',
+          evidence_hash: '0ca63ddb01a239ceca633ac80212ceb23debf7692474d68ce59630953b9e54f3',
+          response: 'Recorded Belville observation.',
         });
       }
       void init;
@@ -247,6 +247,6 @@ describe('ProjectBelvilleTerminal', () => {
 
     expect(await screen.findByText(/37\/37 surfaces · 10 organs/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Attest Discovery -> KAI Memory/i }));
-    expect(await screen.findByText(/KAI Verdict:/i)).toBeInTheDocument();
+    expect(await screen.findByText(/0ca63ddb01a2/i)).toBeInTheDocument();
   });
 });

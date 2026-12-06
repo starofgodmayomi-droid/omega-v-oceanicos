@@ -274,10 +274,11 @@ export function ProjectBelvilleTerminal({ onExit }: ProjectBelvilleTerminalProps
         body: JSON.stringify({ intent, authorityLevel: 'READ' }),
       });
       const payload = await res.json();
+      const rawHash = payload?.evidence_hash ?? payload?.evidenceHash;
       setKaiReceipt({
         status: String(payload?.status ?? (res.ok ? 'OBSERVED' : 'UNKNOWN')),
-        evidenceHash: typeof payload?.evidenceHash === 'string' ? payload.evidenceHash : null,
-        detail: String(payload?.output ?? payload?.reason ?? 'KAI loop completed.'),
+        evidenceHash: typeof rawHash === 'string' ? rawHash : null,
+        detail: String(payload?.response ?? payload?.output ?? payload?.reason ?? 'KAI loop completed.'),
       });
     } catch {
       setKaiReceipt({
