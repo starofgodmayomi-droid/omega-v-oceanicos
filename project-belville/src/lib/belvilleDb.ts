@@ -1,5 +1,4 @@
- import { createRequire } from 'node:module';
-import { mkdirSync } from 'node:fs';
+ import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 
@@ -71,16 +70,23 @@ type SqliteDb = {
   };
 };
 
-const require = createRequire(import.meta.url);
-
 let sharedDb: SqliteDb | null = null;
 let tickCursor = 0;
+
+function loadDatabaseSync(): new (path: string) => SqliteDb {
+  const proc = process as unknown as {
+    getBuiltinModule?: (id: string) => { DatabaseSync: new (path: string) => SqliteDb } | undefined;
+  };
+  const builtin = proc.getBuiltinModule?.('node:sqlite');
+  if (builtin?.DatabaseSync) return builtin.DatabaseSync;
+  throw new Error('node:sqlite builtin module requires Node 22.3+ / Node 26');
+}
 
 function getDb(): SqliteDb {
   if (sharedDb) return sharedDb;
   const dbPath = resolve(process.cwd(), 'prisma', 'belville.db');
   mkdirSync(dirname(dbPath), { recursive: true });
-  const { DatabaseSync } = require('node:sqlite') as { DatabaseSync: new (path: string) => SqliteDb };
+  const DatabaseSync = loadDatabaseSync();
   const db = new DatabaseSync(dbPath);
   db.exec(`
     PRAGMA busy_timeout = 5000;
