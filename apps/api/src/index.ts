@@ -299,14 +299,14 @@ export function createApp(
   registerLocalActionsStatusRoutes(fastify);
   registerEvalsStatusRoutes(fastify);
   registerEdgeFinopsRoutes(fastify);
-  registerContinuumAuditRoutes(fastify);
+  const belvilleStore = registerBelvilleRoutes(fastify, dbPath);
+  registerContinuumAuditRoutes(fastify, belvilleStore);
   registerContinuumActivationRoutes(fastify);
   registerEcosystemReleaseRoutes(fastify);
   registerSaosFlowRoutes(fastify);
   registerStudioRoutes(fastify);
   registerRealityToolsRoutes(fastify);
   registerNotionUnificationRoutes(fastify, connectorObservationStore);
-  registerBelvilleRoutes(fastify, dbPath);
   fastify.register(async (scope) => {
     await scope.register(rateLimit, { global: false });
     registerPipelineRoute(scope, jsonError, options.pipelineAdmissionEvidence);

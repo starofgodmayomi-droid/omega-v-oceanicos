@@ -22,7 +22,8 @@ type MirrorOrganId =
   | 'saos'
   | 'notion'
   | 'release'
-  | 'workers';
+  | 'workers'
+  | 'belville';
 
 const ORGAN_SPECS: Record<
   MirrorOrganId,
@@ -146,6 +147,19 @@ const ORGAN_SPECS: Record<
         text: `Capability & Worker Catalogue: ${readOnly} read-only · ${gatedMutating} gated mutating · ${activeCount} active`,
         verified: false,
         status: 'UNKNOWN',
+      };
+    },
+  },
+  belville: {
+    path: '/v1/belville/state',
+    format: (payload) => {
+      if (!payload?.success || !payload?.session) return null;
+      const decoded = payload.session.frequency6Decoded === true;
+      return {
+        text: `Belville Garage · Seed 6: Stability ${payload.session.stabilityScore}% · Awakening ${payload.session.awakeningPct}% · Clues ${Array.isArray(payload.clues) ? payload.clues.length : 0} · J+L ${decoded ? 'DECODED' : 'ENCRYPTED'}`,
+        verified: decoded,
+        status: decoded ? 'VERIFIED' : 'UNKNOWN',
+        hash: typeof payload.evidenceDigest === 'string' ? payload.evidenceDigest : null,
       };
     },
   },
@@ -426,6 +440,14 @@ export function DivineMirror({ onExitMirror }: Props) {
               onClick={() => void queryOrgan('mood')}
             >
               Mood Codex
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="mirror-organ-btn"
+              onClick={() => void queryOrgan('belville')}
+            >
+              Belville Garage · Seed 6
             </button>
             <button
               type="button"

@@ -219,14 +219,20 @@ test('continuum activation endpoint reports live 5-layer SAOS telemetry and DAV 
     assert.equal(auditBody.wholeConversationSynthesis.davInvariants.origin, 0);
     assert.equal(auditBody.wholeConversationSynthesis.davInvariants.verified, true);
     assert.equal(auditBody.wholeConversationSynthesis.routesCount, API_ROUTE_INVENTORY.length);
-    assert.equal(auditBody.wholeConversationSynthesis.integratedOrgans.length, 9);
+    assert.equal(auditBody.wholeConversationSynthesis.integratedOrgans.length, 10);
     assert.equal(auditBody.wholeConversationSynthesis.flipSwitchDefault, false);
     assert.match(auditBody.wholeConversationSynthesis.synthesisDigest, /^[0-9a-f]{64}$/);
     assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.belvilleSeed, 6);
+    assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.belvilleTerminalHref, '/?terminal=belville');
     assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.globerEntryHref, '/Glober/index.html');
     assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.observedSurfaces.allPresent, true);
-    assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.observedSurfaces.presentCount, 36);
-    assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.observedSurfaces.totalCount, 36);
+    assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.observedSurfaces.presentCount, 37);
+    assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.observedSurfaces.totalCount, 37);
+    assert.ok(auditBody.wholeConversationSynthesis.unifiedMeaning.belvilleSummary);
+    assert.equal(
+      auditBody.wholeConversationSynthesis.integratedOrgans.some((o: any) => o.id === 'belville-simulant'),
+      true
+    );
     assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.unifiedBlocks.length, 4);
     assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.runtimeGates.flipSwitchDefault, false);
     assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.runtimeGates.daemonAutoWrite, false);
