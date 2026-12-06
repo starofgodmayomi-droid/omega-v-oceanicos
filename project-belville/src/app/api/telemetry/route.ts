@@ -2,8 +2,8 @@ import { NextRequest } from 'next/server';
 import { nextSimulatedTelemetryEvent } from '@/lib/belvilleDb';
 
 export async function GET(request: NextRequest) {
-  const rawCadence = Number(request.nextUrl.searchParams.get('intervalMs') ?? 3500);
-  const cadenceMs = Number.isFinite(rawCadence) ? Math.max(500, Math.min(10000, Math.round(rawCadence))) : 3500;
+  const mode = request.nextUrl.searchParams.get('mode');
+  const cadenceMs = mode === 'fast' ? 1500 : mode === 'slow' ? 7000 : 3500;
   const encoder = new TextEncoder();
 
   let timer: ReturnType<typeof setInterval> | null = null;
