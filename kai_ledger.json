@@ -2655,6 +2655,34 @@
       "status": "VERIFIED",
       "tests_passed": true,
       "timestamp": "2026-12-06T06:31:41.496Z"
+    },
+    {
+      "agent_id": "agent/gemini/p8-belville-nextjs-skill-flow",
+      "branch": "agent/gemini/p8-belville-nextjs-skill-flow",
+      "evidence_hash": "4841f30b8b3fc1897078d4d4f424318df4d4406b9090139f7fa8569c6a877552",
+      "files_touched": [
+        "\"\\316\\251V\\303\\230\\303\\230S/ASSIGNMENTS/101-alpha-omega-full-stack-max-belville-nextjs.md\"",
+        "kai_ledger.json",
+        "project-belville/.gitignore",
+        "project-belville/prisma/schema.prisma",
+        "project-belville/public/belville-character-reference.png",
+        "project-belville/src/app/api/board/clues/[id]/route.ts",
+        "project-belville/src/app/api/board/route.ts",
+        "project-belville/src/app/api/telemetry/route.ts",
+        "project-belville/src/app/page.tsx",
+        "project-belville/src/components/ArtifactModal.tsx",
+        "project-belville/src/components/ConspiracyBoard.tsx",
+        "project-belville/src/components/belvilleSound.ts",
+        "project-belville/src/lib/belvilleDb.ts",
+        "skills/omega-full-stack-max/SKILL.md",
+        "skills/omega-full-stack-max/references/project-belville-app-contract.md",
+        "skills/omega-full-stack-max/references/project-belville-character-reference.png",
+        "tests/integration/project-belville-nextjs.integration.test.ts"
+      ],
+      "next_delta": "Confirm CodeQL passes on PR #768, merge to main, and verify live 5-port stack.",
+      "status": "VERIFIED",
+      "tests_passed": true,
+      "timestamp": "2026-12-06T06:38:08.214Z"
     }
   ]
 }
