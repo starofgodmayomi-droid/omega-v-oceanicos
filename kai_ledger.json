@@ -2613,6 +2613,20 @@
       "status": "VERIFIED",
       "tests_passed": true,
       "timestamp": "2026-12-06T05:18:26.704Z"
+    },
+    {
+      "agent_id": "agent/gemini/p7-belville-kai-field-sync",
+      "branch": "agent/gemini/p7-belville-kai-field-sync",
+      "evidence_hash": "cfe2dbeb576c91e27e5be8eac43f213e05d8470f2b16b22f129872a87a9eb9b7",
+      "files_touched": [
+        "apps/web/src/__tests__/dom/ProjectBelvilleTerminal.test.tsx",
+        "apps/web/src/components/ProjectBelvilleTerminal.tsx",
+        "kai_ledger.json"
+      ],
+      "next_delta": "Merge PR to main after CI passes.",
+      "status": "VERIFIED",
+      "tests_passed": true,
+      "timestamp": "2026-12-06T05:48:02.980Z"
     }
   ]
 }
