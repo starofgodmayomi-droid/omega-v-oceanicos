@@ -25,6 +25,7 @@ type StreamState = 'connecting' | 'live' | 'reconnecting' | 'offline';
 
 const WEB_URL = process.env.NEXT_PUBLIC_WEB_URL || 'http://127.0.0.1:3000';
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5000';
+const MAX_SEEN_TELEMETRY_IDS = 256;
 
 export default function Home() {
   const [board, setBoard] = useState<BoardResponse | null>(null);
@@ -96,6 +97,10 @@ export default function Home() {
           const evt = JSON.parse(e.data) as TelemetryEventRecord;
           if (!evt?.id || seenIds.current.has(evt.id)) return;
           seenIds.current.add(evt.id);
+          if (seenIds.current.size > MAX_SEEN_TELEMETRY_IDS) {
+            const oldest = seenIds.current.values().next().value;
+            if (typeof oldest === 'string') seenIds.current.delete(oldest);
+          }
           setTelemetry((prev) => [evt, ...prev].slice(0, 24));
         } catch {
           // Ignore malformed event chunks
@@ -109,9 +114,12 @@ export default function Home() {
 
       source.onerror = () => {
         source?.close();
-        if (!active) return;
+        if (!active || retryTimer) return;
         setStreamState('reconnecting');
-        retryTimer = setTimeout(connect, backoffMs);
+        retryTimer = setTimeout(() => {
+          retryTimer = null;
+          connect();
+        }, backoffMs);
         backoffMs = Math.min(12000, backoffMs * 2);
       };
     };

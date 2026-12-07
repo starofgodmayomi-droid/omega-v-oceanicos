@@ -16,6 +16,10 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+## Telemetry boundaries
+
+The `/api/telemetry` stream is explicitly simulated, sends proxy-safe heartbeats, and is consumed with bounded client deduplication (256 event IDs). The browser closes a failed stream and reconnects with bounded exponential backoff (1.5s to 12s); this is local UI resilience, not proof of hosted runtime health or live sensor data.
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
