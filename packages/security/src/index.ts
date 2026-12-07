@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import {
+import type {
   IdentitySubject,
   SecurityPermission,
   SecurityToken,
@@ -105,9 +105,13 @@ export class SecurityEngine {
 
   /** Sanitize input strings against potential script/command injection */
   public sanitizeInput(input: string): string {
-    return input
-      .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-      .replace(/[;&|`$]/g, '');
+    let stripped = input;
+    let previous = '';
+    while (stripped !== previous) {
+      previous = stripped;
+      stripped = stripped.replace(/<[^>]*>/g, '');
+    }
+    return stripped.replace(/[<>;&|`$]/g, '');
   }
 
   /** Get audit trail of authorization checks */
