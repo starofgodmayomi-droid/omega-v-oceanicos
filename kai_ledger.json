@@ -2697,6 +2697,21 @@
       "status": "VERIFIED",
       "tests_passed": true,
       "timestamp": "2026-12-06T06:50:44.180Z"
+    },
+    {
+      "agent_id": "manus",
+      "branch": "agent/manus/oneness-flow-current-main",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/src/VibeOS.tsx",
+        "apps/web/src/__tests__/dom/VibeOS.test.tsx",
+        "skills/omega-entity-full-stack/SKILL.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "76d9b1669702632e7120ab971ca95f7f34865b57bf0cf699e427a7bdef42cfdb",
+      "next_delta": "Obtain explicit publication authorization, then commit and push this current-main replay for hosted review.",
+      "timestamp": "2026-12-07T22:18:07.690Z"
     }
   ]
 }
