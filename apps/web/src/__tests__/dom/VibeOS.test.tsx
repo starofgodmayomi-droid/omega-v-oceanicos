@@ -672,11 +672,12 @@ describe('Vibe OS surface', () => {
     expect(ecoBtn).toBeInTheDocument();
 
     await user.click(ecoBtn);
-    expect(await screen.findByText(/Ecosystem Composite Status observed: Stage ECOSYSTEM \(omega-v-oceanicos v1\.0\.0\)/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Ω∞v OCEANICOS — global-frontier AI architecture observed: Stage ECOSYSTEM \(omega-v-oceanicos v1\.0\.0\)/i)).toBeInTheDocument();
     expect(screen.getByText(/Layers \(4\): 2 SUPPORTED · 1 UNVERIFIED · 1 UNKNOWN/i)).toBeInTheDocument();
     expect(screen.getByText(/Governance: SUPPORTED \(Human Gate: YES\)/i)).toBeInTheDocument();
     expect(screen.getByText(/Value Assessment: SUPPORTED/i)).toBeInTheDocument();
     expect(screen.getByText(/Growth Law: "0 → MINI → FULL STACK → ECOSYSTEM → REALITY ↺ ∞"/i)).toBeInTheDocument();
+    expect(screen.getByText(/Mood: ambitious, auditable, and still bounded by evidence—not a claim of universal access, consciousness, or superiority beyond humanity\./i)).toBeInTheDocument();
   });
 
   it('observes ΔVRØ House 10-Layer Ecosystem and displays full-stack equation telemetry', async () => {
