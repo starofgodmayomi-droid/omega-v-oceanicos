@@ -16,7 +16,7 @@ test('RuleCompiler parses logical & comparison rules without polynomial regex ba
   assert.ok(elapsed < 500, `expected linear compile time, got ${elapsed}ms`);
 });
 
-test('SecurityEngine.sanitizeInput recursively removes nested tags and stray angle brackets', () => {
+test('SecurityEngine.sanitizeInput recursively removes nested tags and stray angle brackets in linear time', () => {
   const engine = new SecurityEngine('test-security-key-32-chars-minimum');
   const malicious = '<scr<script>ipt>alert(1)</script>;<img src=x onerror=alert(1)>valid-claim$';
   const clean = engine.sanitizeInput(malicious);
@@ -26,6 +26,13 @@ test('SecurityEngine.sanitizeInput recursively removes nested tags and stray ang
   assert.equal(clean.includes(';'), false);
   assert.equal(clean.includes('$'), false);
   assert.equal(clean.includes('valid-claim'), true);
+
+  const start = Date.now();
+  const redosProbe = `${'<'.repeat(25000)}safe`;
+  const probeClean = engine.sanitizeInput(redosProbe);
+  const elapsed = Date.now() - start;
+  assert.equal(probeClean, 'safe');
+  assert.ok(elapsed < 200, `expected linear sanitizeInput time, got ${elapsed}ms`);
 });
 
 test('VaaSGate authenticates tenant keys using scrypt KDF hashing', () => {

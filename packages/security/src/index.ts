@@ -105,13 +105,33 @@ export class SecurityEngine {
 
   /** Sanitize input strings against potential script/command injection */
   public sanitizeInput(input: string): string {
-    let stripped = input;
-    let previous = '';
-    while (stripped !== previous) {
-      previous = stripped;
-      stripped = stripped.replace(/<[^>]*>/g, '');
+    // Strip nested/complete <...> tags in O(n) without backtracking regexes.
+    const out: string[] = [];
+    const tagStarts: number[] = [];
+    for (let i = 0; i < input.length; i += 1) {
+      const ch = input[i];
+      if (ch === '<') {
+        tagStarts.push(out.length);
+        out.push(ch);
+      } else if (ch === '>' && tagStarts.length > 0) {
+        out.length = tagStarts.pop()!;
+      } else if (
+        ch !== '>' &&
+        ch !== ';' &&
+        ch !== '&' &&
+        ch !== '|' &&
+        ch !== '`' &&
+        ch !== '$'
+      ) {
+        out.push(ch);
+      }
     }
-    return stripped.replace(/[<>;&|`$]/g, '');
+
+    if (tagStarts.length === 0) {
+      return out.join('');
+    }
+    const unclosed = new Set(tagStarts);
+    return out.filter((_, idx) => !unclosed.has(idx)).join('');
   }
 
   /** Get audit trail of authorization checks */
