@@ -1,4 +1,4 @@
-import { OceanicosClient, FullLoopResult } from '@omega-v/sdk';
+import type { OceanicosClient, FullLoopResult } from '@omega-v/sdk';
 import * as crypto from 'crypto';
 
 export type TenantTier = 'FREE' | 'PRO' | 'ENTERPRISE';
@@ -183,7 +183,7 @@ export class VaaSGate {
   }
 
   private hashKey(key: string): string {
-    return crypto.createHash('sha256').update(key).digest('hex');
+    return crypto.scryptSync(key, 'omega-vaas-api-key-salt-v1', 32).toString('hex');
   }
 }
 
