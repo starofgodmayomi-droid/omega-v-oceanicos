@@ -1,6 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { VibeOS } from './VibeOS';
-import { LegacyDashboard } from './LegacyDashboard';
+
+const LazyLegacyDashboard = lazy(() =>
+  import('./LegacyDashboard').then(({ LegacyDashboard }) => ({ default: LegacyDashboard }))
+);
+const LazyProjectBelvilleTerminal = lazy(() =>
+  import('./components/ProjectBelvilleTerminal').then(({ ProjectBelvilleTerminal }) => ({
+    default: ProjectBelvilleTerminal,
+  }))
+);
+
+function DashboardLoading() {
+  return (
+    <div role="status" aria-live="polite" style={{ padding: '24px', textAlign: 'center' }}>
+      Loading full system dashboard…
+    </div>
+  );
+}
 
 /*
  * Two levels, one door each.
@@ -12,6 +28,10 @@ import { LegacyDashboard } from './LegacyDashboard';
  */
 export function App() {
   const [dashboardOpen, setDashboardOpen] = useState(false);
+  const [belvilleOpen, setBelvilleOpen] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('terminal') === 'belville';
+  });
   const hasNavigated = useRef(false);
 
   useEffect(() => {
@@ -30,10 +50,23 @@ export function App() {
 
   return (
     <>
-      <div hidden={dashboardOpen} aria-hidden={dashboardOpen}>
-        <VibeOS active={!dashboardOpen} onOpenDashboard={() => setDashboardOpen(true)} />
+      <div hidden={dashboardOpen || belvilleOpen} aria-hidden={dashboardOpen || belvilleOpen}>
+        <VibeOS
+          active={!dashboardOpen && !belvilleOpen}
+          onOpenDashboard={() => setDashboardOpen(true)}
+          onOpenBelville={() => setBelvilleOpen(true)}
+        />
       </div>
-      {dashboardOpen && <LegacyDashboard onClose={() => setDashboardOpen(false)} />}
+      {dashboardOpen && !belvilleOpen && (
+        <Suspense fallback={<DashboardLoading />}>
+          <LazyLegacyDashboard onClose={() => setDashboardOpen(false)} />
+        </Suspense>
+      )}
+      {belvilleOpen && (
+        <Suspense fallback={<DashboardLoading />}>
+          <LazyProjectBelvilleTerminal onExit={() => setBelvilleOpen(false)} />
+        </Suspense>
+      )}
     </>
   );
 }

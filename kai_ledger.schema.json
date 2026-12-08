@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Bounded drop-witness entry schema (Project Belville / Drop Sync). Note: swarm protocol receipts in kai_ledger.json use the ΩVØØS-SWARM/1 schema enforced by scripts/validate-swarm-ledger.mjs.",
+  "title": "KaiLedgerEntry",
+  "type": "object",
+  "required": ["entryId", "timestamp", "authorizedBy", "flipSwitch", "n", "dimension", "t0", "sha256"],
+  "additionalProperties": false,
+  "properties": {
+    "entryId": { "type": "string", "minLength": 8 },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "authorizedBy": { "const": "AVRO_HOUSE_HUMAN" },
+    "flipSwitch": { "const": false },
+    "n": { "type": "integer", "enum": [4, 6, 8] },
+    "dimension": { "type": "integer", "enum": [1536, 12960, 57344] },
+    "t0": { "const": 0 },
+    "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+  }
+}

@@ -4,23 +4,31 @@ import { ConnectorPanel } from '../../ConnectorPanel';
 import { installFetch, json } from './harness';
 
 describe('connector observation panel', () => {
-  it('renders the count from the API entries envelope', async () => {
+  it('renders verified provenance from the API journal envelope', async () => {
     installFetch({
       '/api/v1/omega/connectors/observations': () =>
         json({
           success: true,
           entries: [
             {
-              id: 'connector-observation-dom-test',
-              status: 'NOT_EXECUTED',
-              authorized: false,
-              executed: false,
-              observed: false,
-              expectedObservation: 'read-only repository metadata',
-              evidence: 'No connector execution was performed.',
-              issues: [],
-              observedAt: '2026-10-15T00:00:00.000Z',
-              admission: { decision: 'REVIEW', admitted: false },
+              kind: 'OMEGA_CONNECTOR_OBSERVATION',
+              connectorId: 'github.read-repository',
+              system: 'github',
+              observation: {
+                status: 'NOT_EXECUTED',
+                authorized: false,
+                executed: false,
+                observed: false,
+                expectedObservation: 'read-only repository metadata',
+                evidence: 'No connector execution was performed.',
+                issues: [],
+                observedAt: '2026-10-15T00:00:00.000Z',
+                admission: { decision: 'REVIEW', admitted: false },
+              },
+              sequence: 1,
+              previousHash: 'omega-connector-observation-genesis-v1',
+              hash: 'a'.repeat(64),
+              limitation: 'local-hash-chain-is-not-deployment-health-or-live-github',
             },
           ],
           total: 1,
@@ -31,8 +39,7 @@ describe('connector observation panel', () => {
     });
     render(<ConnectorPanel />);
 
-    expect(
-      await screen.findByText('memory 1 · in-process only · not deployment · not revenue')
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/provenance verified · 1 recent journal entry/)).toBeInTheDocument();
+    expect(await screen.findByText(/#1 · github\.read-repository · github/)).toBeInTheDocument();
   });
 });

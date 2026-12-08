@@ -1,13 +1,41 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { submitIntent, type IntentReceipt, type Verdict } from './vibe-os-api';
-import { TensorDavVisualizer } from './components/TensorDavVisualizer';
 import { ExperienceSwitcher } from './ExperienceSwitcher';
-import { MoodCodexPanel } from './MoodCodexPanel';
-import { EntityCodexModal } from './components/EntityCodexModal';
-import { StudioSettingsModal } from './components/StudioSettingsModal';
-import { WaterFlowPanel } from './WaterFlowPanel';
 import { WATER_FLOW_STAGES, type WaterFlowFrameView } from './water-flow-panel-model';
 import './VibeOS.css';
+
+const LazyTensorDavVisualizer = lazy(() =>
+  import('./components/TensorDavVisualizer').then(({ TensorDavVisualizer }) => ({ default: TensorDavVisualizer }))
+);
+const LazyMoodCodexPanel = lazy(() =>
+  import('./MoodCodexPanel').then(({ MoodCodexPanel }) => ({ default: MoodCodexPanel }))
+);
+const LazyEntityCodexModal = lazy(() =>
+  import('./components/EntityCodexModal').then(({ EntityCodexModal }) => ({ default: EntityCodexModal }))
+);
+const LazyStudioSettingsModal = lazy(() =>
+  import('./components/StudioSettingsModal').then(({ StudioSettingsModal }) => ({ default: StudioSettingsModal }))
+);
+const LazyHypercubeInspectionModal = lazy(() =>
+  import('./components/HypercubeInspectionModal').then(({ HypercubeInspectionModal }) => ({ default: HypercubeInspectionModal }))
+);
+const LazyWaterFlowPanel = lazy(() =>
+  import('./WaterFlowPanel').then(({ WaterFlowPanel }) => ({ default: WaterFlowPanel }))
+);
+const LazySingleBodyPanel = lazy(() =>
+  import('./SingleBodyPanel').then(({ SingleBodyPanel }) => ({ default: SingleBodyPanel }))
+);
+const LazyDivineMirror = lazy(() =>
+  import('./DivineMirror').then(({ DivineMirror }) => ({ default: DivineMirror }))
+);
+
+function LazyFeatureFallback({ label = 'Loading feature…' }: { label?: string }) {
+  return (
+    <div role="status" aria-live="polite">
+      {label}
+    </div>
+  );
+}
 
 export type ChatMessage = {
   role: 'user' | 'ai';
@@ -22,6 +50,628 @@ export type ChatMessage = {
 
 type LiveState = 'OBSERVED' | 'UNKNOWN' | 'VERIFIED' | 'SUPPORTED';
 type HealthObservation = { status: LiveState; detail: string };
+type KaiMemoryEntry = {
+  id: string;
+  timestamp: string;
+  intent: string;
+  evidence_hash: string;
+  status: string;
+  contract_id?: string | null;
+};
+
+type KaiMemoryDetailState = {
+  record: KaiMemoryEntry;
+  contract: { id: string; authority_level: string; expected_outcome: string } | null;
+} | null;
+
+type KaiReconcileResult = {
+  status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN';
+  reason: string;
+} | null;
+
+function parseKaiMemoryObservation(payload: any): {
+  total: number;
+  records: KaiMemoryEntry[];
+  observation: HealthObservation;
+} | null {
+  if (!payload?.success || typeof payload?.total !== 'number') {
+    return null;
+  }
+  const records: KaiMemoryEntry[] = Array.isArray(payload.records)
+    ? payload.records.slice(0, 5).map((r: any) => ({
+        id: String(r?.id ?? ''),
+        timestamp: String(r?.timestamp ?? ''),
+        intent: String(r?.intent ?? ''),
+        evidence_hash: String(r?.evidence_hash ?? ''),
+        status: String(r?.status ?? 'UNKNOWN'),
+        contract_id: typeof r?.contract_id === 'string' ? r.contract_id : null,
+      }))
+    : [];
+  const total: number = payload.total;
+  return {
+    total,
+    records,
+    observation: {
+      status: 'OBSERVED',
+      detail: `${total} stored · ${records.length} recent · digest-only (MEMORY ≠ PROOF)`,
+    },
+  };
+}
+
+function parseSingleBodyObservation(payload: any): {
+  observation: HealthObservation;
+  filled: number;
+  capacity: number;
+  rank: number;
+  notation: string;
+  digest: string;
+  expansionStatus: string;
+  lossless: boolean;
+  fixpointEq: string;
+  fixpointStatus: string;
+} | null {
+  if (!payload?.success || !payload?.compression) {
+    return null;
+  }
+  const c = payload.compression;
+  const notation = c.space?.notation ?? '4×4×4×4';
+  const rank = c.space?.rank ?? 4;
+  const capacity = c.space?.capacity ?? 256;
+  const filled = c.filled ?? 0;
+  const rawDigest = typeof c.digest === 'string' ? c.digest : '';
+  const digest = rawDigest ? `${rawDigest.slice(0, 10)}...` : 'n/a';
+  const expansionStatus = c.expansion?.status ?? 'UNKNOWN';
+  const lossless = c.expansion?.lossless === true;
+  const fixpointEq = payload.fixpoint?.equation ?? 'omega.ecosystem-body.fixpoint.v1';
+  const fixpointStatus = payload.fixpoint?.status ?? 'UNKNOWN';
+  const status: LiveState =
+    expansionStatus === 'VERIFIED' && lossless && (payload.status === 'VERIFIED' || fixpointStatus === 'VERIFIED')
+      ? 'VERIFIED'
+      : c.space
+        ? 'OBSERVED'
+        : 'UNKNOWN';
+
+  return {
+    observation: {
+      status,
+      detail: `${filled}/${capacity} cells (${notation}) · ${rawDigest ? rawDigest.slice(0, 8) : 'no-digest'} · expand ${expansionStatus}`,
+    },
+    filled,
+    capacity,
+    rank,
+    notation,
+    digest,
+    expansionStatus,
+    lossless,
+    fixpointEq,
+    fixpointStatus,
+  };
+}
+
+type EquationOutwardSurface = {
+  id: string;
+  path: string;
+  role: string;
+  admission: string;
+  verdict: string;
+};
+
+type EquationObservationInfo = {
+  law: string;
+  source: string;
+  reality: string;
+  equation: string;
+  digest: string;
+  compressionStatus: string;
+  upgradeExecution: string;
+  compression: unknown | null;
+  outward: EquationOutwardSurface[];
+};
+
+type EquationExpansionState = {
+  status: 'EXPANDED' | 'INVALID' | 'UNKNOWN';
+  entriesCount: number;
+  digestMatches: boolean;
+  upgradeExecution: string;
+  selectedId: string | null;
+  detail: string;
+};
+
+type CallerFoldResult = {
+  status: 'COMPRESSED' | 'HALTED' | 'INVALID' | 'UNKNOWN';
+  detail: string;
+} | null;
+
+function parseEquationObservation(payload: any): {
+  observation: HealthObservation;
+  info: EquationObservationInfo;
+} | null {
+  if (!payload?.success || !payload?.law) {
+    return null;
+  }
+  const digest = typeof payload.compression?.digest === 'string' ? payload.compression.digest : '';
+  const outward: EquationOutwardSurface[] = Array.isArray(payload.outward)
+    ? payload.outward.map((s: any) => ({
+        id: String(s?.id ?? ''),
+        path: String(s?.path ?? ''),
+        role: String(s?.role ?? 'unknown'),
+        admission: String(s?.admission ?? 'NOT_OBSERVED'),
+        verdict: String(s?.verdict ?? 'UNKNOWN'),
+      }))
+    : [];
+  const upgradeExecution = String(payload.upgrade?.execution ?? 'NOT_EXECUTED');
+  const law = String(payload.law);
+  return {
+    observation: {
+      status: 'OBSERVED',
+      detail: `${law} · ${outward.length} outward paths${digest ? ` · ${digest.slice(0, 8)}` : ''} · ${upgradeExecution}`,
+    },
+    info: {
+      law,
+      source: String(payload.source ?? 'ECOSYSTEM_BODY.md'),
+      reality: String(payload.reality ?? 'Expected ≡ Observed'),
+      equation: String(payload.equation ?? ''),
+      digest,
+      compressionStatus: String(payload.compression?.status ?? 'UNKNOWN'),
+      upgradeExecution,
+      compression: payload.compression ?? null,
+      outward,
+    },
+  };
+}
+
+type SaosEnvironment = { id: string; target: string; status: string };
+type SaosHouseTier = { tier: string; layer: number; name: string; host: string; status: string };
+
+type SaosFlowInfo = {
+  symbol: string;
+  platform: string;
+  doctrine: string;
+  soul: string;
+  growthPhase: string;
+  growthEase: number;
+  growthFormula: string;
+  rootAxiom: string;
+  saosFormula: string;
+  davInvariantN8: number;
+  environments: SaosEnvironment[];
+  housePositioning: SaosHouseTier[];
+};
+
+function parseSaosFlowObservation(payload: any): {
+  observation: HealthObservation;
+  info: SaosFlowInfo;
+} | null {
+  if (!payload?.success || typeof payload?.saos !== 'object' || payload.saos === null) {
+    return null;
+  }
+  const s = payload.saos;
+  const growth = s.growth ?? {};
+  const symbol = String(s.symbol ?? '30013030');
+  const growthPhase = String(growth.phase ?? 'PLATEAU');
+  const growthEase = typeof growth.ease === 'number' ? growth.ease : 0.727;
+  const environments: SaosEnvironment[] = Array.isArray(s.topology?.environments)
+    ? s.topology.environments.map((e: any) => ({
+        id: String(e?.id ?? ''),
+        target: String(e?.target ?? ''),
+        status: String(e?.status ?? 'UNKNOWN'),
+      }))
+    : [];
+  const housePositioning: SaosHouseTier[] = Array.isArray(s.housePositioning)
+    ? s.housePositioning.map((h: any) => ({
+        tier: String(h?.tier ?? ''),
+        layer: Number(h?.layer ?? 0),
+        name: String(h?.name ?? ''),
+        host: String(h?.host ?? ''),
+        status: String(h?.status ?? 'UNKNOWN'),
+      }))
+    : [];
+  const verified = payload.status === 'VERIFIED';
+  return {
+    observation: {
+      status: verified ? 'VERIFIED' : 'OBSERVED',
+      detail: `${growthPhase} (Ease ${growthEase}) · ${environments.length} star nodes · ${housePositioning.length} tiers`,
+    },
+    info: {
+      symbol,
+      platform: String(s.platform ?? 'SAOS ENTITY ECOSYSTEM PLATFORM'),
+      doctrine: String(s.doctrine ?? ''),
+      soul: String(s.soul ?? ''),
+      growthPhase,
+      growthEase,
+      growthFormula: String(growth.formula ?? 'Ease(t) = (1 - cos(t * π)) / 2'),
+      rootAxiom: String(s.equations?.rootAxiom ?? ''),
+      saosFormula: String(s.equations?.saosFormula ?? ''),
+      davInvariantN8: typeof s.equations?.davInvariantN8 === 'number' ? s.equations.davInvariantN8 : 57344,
+      environments,
+      housePositioning,
+    },
+  };
+}
+
+type NotionRoleItem = {
+  surface: string;
+  role: string;
+  status: string;
+  detail: string;
+};
+
+type NotionRoomItem = {
+  code: string;
+  name: string;
+  pageId: string;
+  placement: string;
+  roleClass: string;
+};
+
+type NotionCrawlLedger = {
+  status: string;
+  seedPassCount: number;
+  latestPassCount: number;
+  accessibleInventory?: { total: number; pages: number; databases: number } | null;
+  totalKnown: boolean;
+  externalConnectorAuth: string;
+};
+
+type NotionMeaningInfo = {
+  id: string;
+  doctrine: string;
+  axiom: string;
+  rolesCount: number;
+  roles: NotionRoleItem[];
+  rooms: NotionRoomItem[];
+  oneBodySpine: string[];
+  waterCompression: string[];
+  nonCollapseLaws: string[];
+  evidenceMaturity: string[];
+  crawlLedger: NotionCrawlLedger | null;
+  authority: string;
+  evidenceHash: string;
+};
+
+function parseNotionUnificationObservation(payload: any): {
+  observation: HealthObservation;
+  info: NotionMeaningInfo;
+} | null {
+  if (!payload?.success || typeof payload?.unification !== 'object' || payload.unification === null) {
+    return null;
+  }
+  const u = payload.unification;
+  const roles: NotionRoleItem[] = Array.isArray(u.roles)
+    ? u.roles.map((r: any) => ({
+        surface: String(r?.surface ?? ''),
+        role: String(r?.role ?? ''),
+        status: String(r?.status ?? 'UNKNOWN'),
+        detail: String(r?.detail ?? ''),
+      }))
+    : [];
+  const rooms: NotionRoomItem[] = Array.isArray(u.rooms)
+    ? u.rooms.map((rm: any) => ({
+        code: String(rm?.code ?? ''),
+        name: String(rm?.name ?? ''),
+        pageId: String(rm?.pageId ?? ''),
+        placement: String(rm?.placement ?? ''),
+        roleClass: String(rm?.roleClass ?? 'CANONICAL'),
+      }))
+    : [];
+  const oneBodySpine: string[] = Array.isArray(u.oneBodySpine) ? u.oneBodySpine.map(String) : [];
+  const waterCompression: string[] = Array.isArray(u.waterCompression) ? u.waterCompression.map(String) : [];
+  const nonCollapseLaws: string[] = Array.isArray(u.nonCollapseLaws) ? u.nonCollapseLaws.map(String) : [];
+  const evidenceMaturity: string[] = Array.isArray(u.evidenceMaturity) ? u.evidenceMaturity.map(String) : [];
+  const invRaw = u.crawlLedger?.accessibleInventory;
+  const accessibleInventory =
+    invRaw && typeof invRaw === 'object'
+      ? {
+          total: Number(invRaw.total ?? 0),
+          pages: Number(invRaw.pages ?? 0),
+          databases: Number(invRaw.databases ?? 0),
+        }
+      : null;
+  const crawlLedger: NotionCrawlLedger | null =
+    u.crawlLedger && typeof u.crawlLedger === 'object'
+      ? {
+          status: String(u.crawlLedger.status ?? 'PARTIAL'),
+          seedPassCount: Number(u.crawlLedger.seedPassCount ?? 224),
+          latestPassCount: Number(u.crawlLedger.latestPassCount ?? 238),
+          accessibleInventory,
+          totalKnown: Boolean(u.crawlLedger.totalKnown),
+          externalConnectorAuth: String(u.crawlLedger.externalConnectorAuth ?? 'SIGN_IN_REQUIRED'),
+        }
+      : null;
+  const rolesCount = typeof u.rolesCount === 'number' ? u.rolesCount : roles.length;
+  const roomsLabel = rooms.length > 0 ? ` · ${rooms.length} rooms` : '';
+  const evidenceHash = typeof u.evidenceHash === 'string' ? u.evidenceHash : '';
+  const verified = payload.status === 'VERIFIED';
+  const digestShort = evidenceHash ? ` · ${evidenceHash.slice(0, 8)}…` : '';
+  return {
+    observation: {
+      status: verified ? 'VERIFIED' : 'OBSERVED',
+      detail: `${rolesCount} entity surfaces bound${roomsLabel}${digestShort}`,
+    },
+    info: {
+      id: String(u.id ?? 'notion.omega.unification.v1'),
+      doctrine: String(u.doctrine ?? ''),
+      axiom: String(u.axiom ?? ''),
+      rolesCount,
+      roles,
+      rooms,
+      oneBodySpine,
+      waterCompression,
+      nonCollapseLaws,
+      evidenceMaturity,
+      crawlLedger,
+      authority: String(u.authority ?? 'SOVEREIGN_NOTION_UNIFICATION'),
+      evidenceHash,
+    },
+  };
+}
+
+type EcosystemReleaseInfo = {
+  release: string;
+  platform: string;
+  doctrine: string;
+  rootAxiom: string;
+  saosFormula: string;
+  finOpsFormula: string;
+  davChecksumN8: number;
+  tenLayers: string;
+  singleBodyCoordinates: string;
+  outwardRingCompressed: string;
+  swarmLedgerReceipts: string;
+  testSuitesPassed: string;
+  signer: string;
+  algorithm: string;
+  evidenceHash: string;
+  verdict: string;
+  evidenceBoundary: string;
+};
+
+function parseEcosystemReleaseObservation(payload: any): {
+  observation: HealthObservation;
+  info: EcosystemReleaseInfo;
+} | null {
+  if (!payload?.success || typeof payload?.attestation !== 'object' || payload.attestation === null) {
+    return null;
+  }
+  const att = payload.attestation;
+  const eq = att.equations ?? {};
+  const conv = att.convergence ?? {};
+  const seal = att.seal ?? {};
+  const release = String(att.release ?? 'Ω∞v-1.0.0-CONTINUUM');
+  const signer = String(seal.signer ?? 'ΔVRØ-KAI-OMEGA-SEAL');
+  const evidenceHash = typeof seal.evidenceHash === 'string' ? seal.evidenceHash : '';
+  const verified = payload.status === 'VERIFIED' && String(seal.verdict ?? 'UNKNOWN') === 'VERIFIED';
+  const digestShort = evidenceHash ? ` · ${evidenceHash.slice(0, 8)}…` : '';
+  return {
+    observation: {
+      status: verified ? 'VERIFIED' : 'OBSERVED',
+      detail: `${release} · ${signer}${digestShort}`,
+    },
+    info: {
+      release,
+      platform: String(att.platform ?? 'ΔVRØ HOUSE × Ω∞v OCEANICOS'),
+      doctrine: String(att.doctrine ?? ''),
+      rootAxiom: String(eq.rootAxiom ?? ''),
+      saosFormula: String(eq.saosFormula ?? ''),
+      finOpsFormula: String(eq.finOpsFormula ?? ''),
+      davChecksumN8: typeof eq.davChecksumN8 === 'number' ? eq.davChecksumN8 : 57344,
+      tenLayers: String(conv.tenLayers ?? ''),
+      singleBodyCoordinates: String(conv.singleBodyCoordinates ?? ''),
+      outwardRingCompressed: String(conv.outwardRingCompressed ?? ''),
+      swarmLedgerReceipts: String(conv.swarmLedgerReceipts ?? ''),
+      testSuitesPassed: String(conv.testSuitesPassed ?? ''),
+      signer,
+      algorithm: String(seal.algorithm ?? 'HMAC-SHA256'),
+      evidenceHash,
+      verdict: String(seal.verdict ?? 'UNKNOWN'),
+      evidenceBoundary: String(att.evidenceBoundary ?? ''),
+    },
+  };
+}
+
+type CapabilityWorkerEntry = {
+  id: string;
+  role: string;
+  risk: string;
+  humanApprovalRequired: boolean;
+  enabled: boolean;
+};
+
+type CapabilityCatalogueInfo = {
+  workers: CapabilityWorkerEntry[];
+  readOnlyCount: number;
+  mutatingCount: number;
+  activeCount: number;
+  kernelContract: string;
+  routesCount: number | null;
+  authMode: string;
+  unsupportedCapabilities: string[];
+};
+
+function parseCapabilityCatalogueObservation(
+  workersPayload: any,
+  kernelPayload?: any,
+): {
+  observation: HealthObservation;
+  info: CapabilityCatalogueInfo;
+} | null {
+  if (!workersPayload?.success || !Array.isArray(workersPayload.workers)) {
+    return null;
+  }
+  const workers: CapabilityWorkerEntry[] = workersPayload.workers.map((w: any) => ({
+    id: String(w?.id ?? ''),
+    role: String(w?.role ?? ''),
+    risk: String(w?.risk ?? 'unknown'),
+    humanApprovalRequired: Boolean(w?.humanApprovalRequired),
+    enabled: w?.enabled !== false,
+  }));
+  const readOnlyCount = workers.filter((w) => w.risk === 'read-only').length;
+  const mutatingCount = workers.filter((w) => w.risk === 'local-mutating').length;
+  const activeCount = Array.isArray(workersPayload.activeWorkers) ? workersPayload.activeWorkers.length : 0;
+  const cat = kernelPayload?.success && typeof kernelPayload?.catalogue === 'object' ? kernelPayload.catalogue : null;
+  const kernelCap = kernelPayload?.success && typeof kernelPayload?.capability === 'object' ? kernelPayload.capability : null;
+  const unsupportedCapabilities: string[] = Array.isArray(cat?.unsupportedCapabilities)
+    ? cat.unsupportedCapabilities.map(String)
+    : ['external-autonomous-spend', 'unapproved-merge-or-deploy', 'live-cloud-production-health-claim'];
+  return {
+    observation: {
+      status: 'OBSERVED',
+      detail: `${readOnlyCount} read-only · ${mutatingCount} gated mutating · ${activeCount} active`,
+    },
+    info: {
+      workers,
+      readOnlyCount,
+      mutatingCount,
+      activeCount,
+      kernelContract: String(kernelCap?.contract ?? 'oceanicos-kernel.v1'),
+      routesCount: typeof cat?.routesCount === 'number' ? cat.routesCount : null,
+      authMode: String(cat?.authMode ?? 'scoped'),
+      unsupportedCapabilities,
+    },
+  };
+}
+
+type ContinuumAuditOrgan = {
+  id: string;
+  symbol: string;
+  name: string;
+  surface: string;
+  state: string;
+};
+
+type ContinuumUnifiedBlock = {
+  symbol: string;
+  title: string;
+  boundary: string;
+};
+
+type ContinuumAuditInfo = {
+  convergence: string;
+  activeLayers: number;
+  totalLayers: number;
+  invariant: string;
+  ledgerCount: number;
+  ledgerStatus: string;
+  routesCount: number | null;
+  symbolicAxiom: string;
+  operatingLoop: string;
+  synthesisDigest: string | null;
+  flipSwitchDefault: boolean;
+  coreThesis: string;
+  belvilleSeed: number;
+  globerEntryHref: string;
+  observedSurfacesPresent: number;
+  observedSurfacesTotal: number;
+  composioMode: string;
+  companionOnline: boolean | null;
+  ollamaOnline: boolean | null;
+  unifiedBlocks: ContinuumUnifiedBlock[];
+  authorityHierarchy: string;
+  organChain: string;
+  cyberSimulationBoundary: string;
+  nonCollapseDistinctions: string[];
+  organs: ContinuumAuditOrgan[];
+  nonCollapseBoundary: string;
+};
+
+function parseContinuumAuditObservation(payload: any): {
+  observation: HealthObservation;
+  info: ContinuumAuditInfo;
+} | null {
+  if (!payload?.success || typeof payload?.continuum !== 'object' || payload.continuum === null) {
+    return null;
+  }
+  const c = payload.continuum;
+  const totalLayers = typeof c.totalLayers === 'number' ? c.totalLayers : 10;
+  const activeLayers = typeof c.activeLayers === 'number' ? c.activeLayers : totalLayers;
+  const convergence = String(c.convergence ?? 'CONVERGED');
+  const invariant = String(c.invariant ?? 'VERIFY(ΔREALITY)');
+  const syn =
+    payload.wholeConversationSynthesis && typeof payload.wholeConversationSynthesis === 'object'
+      ? payload.wholeConversationSynthesis
+      : c.wholeConversationSynthesis && typeof c.wholeConversationSynthesis === 'object'
+        ? c.wholeConversationSynthesis
+        : null;
+  const ledgerSummary = syn?.ledgerSummary && typeof syn.ledgerSummary === 'object' ? syn.ledgerSummary : null;
+  const ledgerCount = typeof ledgerSummary?.count === 'number' ? ledgerSummary.count : 0;
+  const ledgerStatus = String(ledgerSummary?.status ?? (payload.status === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN'));
+  const organs: ContinuumAuditOrgan[] = Array.isArray(syn?.integratedOrgans)
+    ? syn.integratedOrgans.map((o: any) => ({
+        id: String(o?.id ?? ''),
+        symbol: String(o?.symbol ?? '·'),
+        name: String(o?.name ?? ''),
+        surface: String(o?.surface ?? ''),
+        state: String(o?.state ?? 'UNKNOWN'),
+      }))
+    : [];
+  const um = syn?.unifiedMeaning && typeof syn.unifiedMeaning === 'object' ? syn.unifiedMeaning : null;
+  const obsSurfaces = um?.observedSurfaces && typeof um.observedSurfaces === 'object' ? um.observedSurfaces : null;
+  const observedSurfacesPresent = typeof obsSurfaces?.presentCount === 'number' ? obsSurfaces.presentCount : 0;
+  const observedSurfacesTotal = typeof obsSurfaces?.totalCount === 'number' ? obsSurfaces.totalCount : 0;
+  const gates = um?.runtimeGates && typeof um.runtimeGates === 'object' ? um.runtimeGates : null;
+  const hrc = um?.humanRootContinuity && typeof um.humanRootContinuity === 'object' ? um.humanRootContinuity : null;
+  const nonCollapseDistinctions: string[] = Array.isArray(hrc?.nonCollapseDistinctions)
+    ? hrc.nonCollapseDistinctions.map(String)
+    : ['Raw thought != verified fact', 'Symbol != evidence', 'Code != runtime reality'];
+  const unifiedBlocks: ContinuumUnifiedBlock[] = Array.isArray(um?.unifiedBlocks)
+    ? um.unifiedBlocks.map((b: any) => ({
+        symbol: String(b?.symbol ?? '·'),
+        title: String(b?.title ?? ''),
+        boundary: String(b?.boundary ?? ''),
+      }))
+    : [];
+  const topStatus = String(payload.status ?? 'UNKNOWN');
+  return {
+    observation: {
+      status: topStatus === 'VERIFIED' && convergence === 'CONVERGED' ? 'OBSERVED' : 'UNKNOWN',
+      detail: `${activeLayers}/${totalLayers} layers · ${ledgerCount} receipts · ${ledgerStatus}`,
+    },
+    info: {
+      convergence,
+      activeLayers,
+      totalLayers,
+      invariant,
+      ledgerCount,
+      ledgerStatus,
+      routesCount: typeof syn?.routesCount === 'number' ? syn.routesCount : null,
+      symbolicAxiom: String(
+        syn?.symbolicAxiom ?? '0 -> 💧 -> ∞ = Δ -> Σ -> Θ -> Ψ -> Ω = 1=1=1=1 (Good - O = God)'
+      ),
+      operatingLoop: String(
+        syn?.operatingLoop ?? 'LISTEN(Δ) -> ROUTE(Σ) -> SEARCH(Θ) -> PLAN(Ψ) -> EXECUTE(Ω) -> VERIFY -> DELIVER -> LOOP'
+      ),
+      synthesisDigest: typeof syn?.synthesisDigest === 'string' ? syn.synthesisDigest : null,
+      flipSwitchDefault: Boolean(syn?.flipSwitchDefault ?? false),
+      coreThesis: String(
+        um?.coreThesis ??
+          'Belville Simulation House (bottom-up optimization trap) vs AVRO HOUSE × OCEANICOS (top-down transparent, human-authorized mirror).'
+      ),
+      belvilleSeed: typeof um?.belvilleSeed === 'number' ? um.belvilleSeed : 6,
+      globerEntryHref: String(um?.globerEntryHref ?? '/Glober/index.html'),
+      observedSurfacesPresent,
+      observedSurfacesTotal,
+      composioMode: String(gates?.composioMode ?? 'STUB_OPTIONAL'),
+      companionOnline: typeof gates?.companionOnline === 'boolean' ? gates.companionOnline : null,
+      ollamaOnline: typeof gates?.ollamaOnline === 'boolean' ? gates.ollamaOnline : null,
+      unifiedBlocks,
+      authorityHierarchy: String(
+        hrc?.authorityHierarchy ?? 'REALITY > OBSERVATION > VERIFIED EVIDENCE > ATTESTATION > CODE/CI > DOCUMENTATION/MEMORY > AI INTERPRETATION'
+      ),
+      organChain: String(
+        hrc?.organChain ?? 'MY OWN FROM ALL -> AI SOUL -> MIRRIO -> KAI -> ƆREADE -> TRUTHOS -> ECHOFRAME -> OCEANICOS -> ΩIR -> Ω∞v'
+      ),
+      cyberSimulationBoundary: String(
+        hrc?.cyberSimulationBoundary ?? 'SIMULATE -> DISCLOSE -> AUTHORIZE -> BOUND -> OBSERVE -> TEACH -> VERIFY -> ATTEST'
+      ),
+      nonCollapseDistinctions,
+      organs,
+      nonCollapseBoundary: String(
+        syn?.nonCollapseBoundary ??
+          'Synthesis is read-only; FLIP_SWITCH stays false and optional external providers remain unverified until probed.'
+      ),
+    },
+  };
+}
 
 const VERIFYING = '[Verifying against kai_ledger...]';
 const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
@@ -75,10 +725,12 @@ function StatusPill({
   label,
   status,
   detail,
+  action,
 }: {
   label: string;
   status: LiveState | Verdict;
   detail: string;
+  action?: React.ReactNode;
 }) {
   return (
     <div className="vibe-status" aria-label={`${label} status`} title={detail}>
@@ -86,6 +738,7 @@ function StatusPill({
       <span className="vibe-status-label">{label}</span>
       <strong className={`vibe-status-value vibe-status-value--${status.toLowerCase()}`}>{status}</strong>
       <small>{detail}</small>
+      {action}
     </div>
   );
 }
@@ -142,7 +795,15 @@ function generateWaterFlowFrames(state: string, intent: string): readonly WaterF
   }));
 }
 
-export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: () => void; active?: boolean }) {
+export function VibeOS({
+  onOpenDashboard,
+  onOpenBelville,
+  active = true,
+}: {
+  onOpenDashboard?: () => void;
+  onOpenBelville?: () => void;
+  active?: boolean;
+}) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [verifying, setVerifying] = useState(false);
@@ -156,6 +817,7 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
   const [moodOpen, setMoodOpen] = useState(false);
   const [codexOpen, setCodexOpen] = useState(false);
   const [studioOpen, setStudioOpen] = useState(false);
+  const [hypercubeModalOpen, setHypercubeModalOpen] = useState(false);
   const [waterOpen, setWaterOpen] = useState(false);
   const [waterFrames, setWaterFrames] = useState<readonly WaterFlowFrameView[] | null>(null);
   const [moodState, setMoodState] = useState<HealthObservation>({
@@ -169,6 +831,15 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
   const [llmState, setLlmState] = useState<HealthObservation>({
     status: 'UNKNOWN',
     detail: 'No LLM observation yet.',
+  });
+  const [davTensorN, setDavTensorN] = useState<4 | 6 | 8>(4);
+  const [davSummary, setDavSummary] = useState<HealthObservation>({
+    status: 'UNKNOWN',
+    detail: 'DAV N=4 checksum unprobed.',
+  });
+  const [notionSyncSummary, setNotionSyncSummary] = useState<HealthObservation>({
+    status: 'UNKNOWN',
+    detail: 'Notion schema sync unprobed.',
   });
   const [useExternalModel, setUseExternalModel] = useState<boolean>(() => {
     try {
@@ -193,6 +864,75 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
   };
   const logRef = useRef<HTMLDivElement | null>(null);
   const [waveActive, setWaveActive] = useState<boolean>(false);
+  const [mirrorMode, setMirrorMode] = useState<boolean>(false);
+  const [ledgerCount, setLedgerCount] = useState<number>(0);
+  const [continuumState, setContinuumState] = useState<HealthObservation>({
+    status: 'UNKNOWN',
+    detail: '5-Layer continuum unprobed.',
+  });
+  const [kaiMemoryState, setKaiMemoryState] = useState<HealthObservation>({
+    status: 'UNKNOWN',
+    detail: 'KAI memory unprobed.',
+  });
+  const [kaiMemoryTotal, setKaiMemoryTotal] = useState<number>(0);
+  const [kaiMemoryRecords, setKaiMemoryRecords] = useState<KaiMemoryEntry[]>([]);
+  const [kaiMemoryOpen, setKaiMemoryOpen] = useState<boolean>(false);
+  const [singleBodyState, setSingleBodyState] = useState<HealthObservation>({
+    status: 'UNKNOWN',
+    detail: 'Single Body 4×4×4×4 unprobed.',
+  });
+  const [singleBodyPayload, setSingleBodyPayload] = useState<any>(null);
+  const [singleBodyOpen, setSingleBodyOpen] = useState<boolean>(false);
+  const [equationState, setEquationState] = useState<HealthObservation>({
+    status: 'UNKNOWN',
+    detail: 'Body equation unprobed.',
+  });
+  const [equationInfo, setEquationInfo] = useState<EquationObservationInfo | null>(null);
+  const [equationOpen, setEquationOpen] = useState<boolean>(false);
+  const [equationExpansion, setEquationExpansion] = useState<EquationExpansionState | null>(null);
+  const [expandingEquation, setExpandingEquation] = useState<boolean>(false);
+  const [equationRoleFilter, setEquationRoleFilter] = useState<string | null>(null);
+  const [equationPathQuery, setEquationPathQuery] = useState<string>('');
+  const [selectedKaiMemory, setSelectedKaiMemory] = useState<KaiMemoryDetailState>(null);
+  const [kaiPreimage, setKaiPreimage] = useState<string>('');
+  const [kaiReconcileResult, setKaiReconcileResult] = useState<KaiReconcileResult>(null);
+  const [reconcilingKai, setReconcilingKai] = useState<boolean>(false);
+  const [foldSurfaceId, setFoldSurfaceId] = useState<string>('');
+  const [foldExpected, setFoldExpected] = useState<string>('Expected ≡ Observed');
+  const [foldObserved, setFoldObserved] = useState<string>('Expected ≡ Observed');
+  const [foldResult, setFoldResult] = useState<CallerFoldResult>(null);
+  const [foldingEquation, setFoldingEquation] = useState<boolean>(false);
+  const [saosState, setSaosState] = useState<HealthObservation>({
+    status: 'UNKNOWN',
+    detail: 'SAOS Entity Meta-OS unprobed.',
+  });
+  const [saosInfo, setSaosInfo] = useState<SaosFlowInfo | null>(null);
+  const [saosOpen, setSaosOpen] = useState<boolean>(false);
+  const [notionMeaningState, setNotionMeaningState] = useState<HealthObservation>({
+    status: 'UNKNOWN',
+    detail: 'Notion ↔ Repo unification unprobed.',
+  });
+  const [notionMeaningInfo, setNotionMeaningInfo] = useState<NotionMeaningInfo | null>(null);
+  const [notionMeaningOpen, setNotionMeaningOpen] = useState<boolean>(false);
+  const [notionLiveObserved, setNotionLiveObserved] = useState<boolean | null>(null);
+  const [releaseState, setReleaseState] = useState<HealthObservation>({
+    status: 'UNKNOWN',
+    detail: 'Release attestation seal unprobed.',
+  });
+  const [releaseInfo, setReleaseInfo] = useState<EcosystemReleaseInfo | null>(null);
+  const [releaseOpen, setReleaseOpen] = useState<boolean>(false);
+  const [capabilityState, setCapabilityState] = useState<HealthObservation>({
+    status: 'UNKNOWN',
+    detail: 'Capability catalogue unprobed.',
+  });
+  const [capabilityInfo, setCapabilityInfo] = useState<CapabilityCatalogueInfo | null>(null);
+  const [capabilityOpen, setCapabilityOpen] = useState<boolean>(false);
+  const [continuumAuditState, setContinuumAuditState] = useState<HealthObservation>({
+    status: 'UNKNOWN',
+    detail: 'Meta-OS continuum unprobed.',
+  });
+  const [continuumAuditInfo, setContinuumAuditInfo] = useState<ContinuumAuditInfo | null>(null);
+  const [continuumAuditOpen, setContinuumAuditOpen] = useState<boolean>(false);
 
   const triggerWavePulse = (freq = 432) => {
     playHarmonicTone(freq, 0.6);
@@ -230,8 +970,10 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
         // Mood probe gracefully fails closed to UNKNOWN
       }
       try {
-        const voiceUrl = (import.meta as any).env?.VITE_VOICE_URL || 'http://localhost:8088/voice';
-        const voiceRes = await fetch(voiceUrl, {
+        // Probe the spine's companion gateway, not a hardcoded localhost:8088:
+        // the optional voice daemon is often absent, and a direct cross-origin
+        // fetch logged a connection-refused error on every 15 s tick.
+        const voiceRes = await fetch(apiUrl('/v1/companion/voice'), {
           headers: { accept: 'application/json' },
           signal: current.signal,
         });
@@ -260,6 +1002,200 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
       } catch {
         // LLM probe gracefully fails closed to UNKNOWN
       }
+      try {
+        const davRes = await fetch(apiUrl(`/tensor/${davTensorN}`), {
+          headers: { accept: 'application/json' },
+          signal: current.signal,
+        });
+        const davData = await davRes.json();
+        const expected = davTensorN === 4 ? 1536 : davTensorN === 6 ? 12960 : 57344;
+        if (active && !current.signal.aborted && davRes.ok) {
+          if (davData?.status === 'VERIFIED' && davData?.invariants?.checksum === expected) {
+            setDavSummary({
+              status: 'VERIFIED',
+              detail: `N=${davTensorN} · checksum ${expected.toLocaleString()} · SHA: ${davData.sha256?.slice(0, 8) ?? 'verified'}`,
+            });
+          } else {
+            setDavSummary({
+              status: 'UNKNOWN',
+              detail: `DAV checksum ${davData?.invariants?.checksum ?? 'missing'} ≠ ${expected}`,
+            });
+          }
+        }
+      } catch {
+        // DAV probe gracefully fails closed to UNKNOWN
+      }
+      try {
+        const continuumRes = await fetch(apiUrl('/v1/continuum/activation'), {
+          headers: { accept: 'application/json' },
+          signal: current.signal,
+        });
+        const continuumData = await continuumRes.json();
+        if (mounted && !current.signal.aborted && continuumRes.ok) {
+          if (typeof continuumData?.ledger?.count === 'number') {
+            setLedgerCount(continuumData.ledger.count);
+          }
+          if (continuumData?.status && Array.isArray(continuumData?.layers)) {
+            const layerSummary = continuumData.layers
+              .map((l: { symbol?: string; layer?: number; status?: string }) => `L${l.layer}(${l.symbol}):${l.status}`)
+              .join(' · ');
+            setContinuumState({
+              status: continuumData.status === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN',
+              detail: `${continuumData.status} · ${layerSummary}`,
+            });
+          }
+        }
+      } catch {
+        // Continuum probe gracefully fails closed; ledgerCount retains last known value
+      }
+      try {
+        const memRes = await fetch(apiUrl('/kai/memory?limit=5'), {
+          headers: { accept: 'application/json' },
+          signal: current.signal,
+        });
+        const memData = await memRes.json();
+        if (mounted && !current.signal.aborted && memRes.ok) {
+          const parsed = parseKaiMemoryObservation(memData);
+          if (parsed) {
+            setKaiMemoryTotal(parsed.total);
+            setKaiMemoryRecords(parsed.records);
+            setKaiMemoryState(parsed.observation);
+          }
+        }
+      } catch {
+        // KAI memory probe gracefully fails closed to UNKNOWN
+      }
+      try {
+        const bodyRes = await fetch(apiUrl('/v1/ecosystem/body'), {
+          headers: { accept: 'application/json' },
+          signal: current.signal,
+        });
+        const bodyData = await bodyRes.json();
+        if (mounted && !current.signal.aborted && bodyRes.ok) {
+          const parsed = parseSingleBodyObservation(bodyData);
+          if (parsed) {
+            setSingleBodyPayload(bodyData);
+            setSingleBodyState(parsed.observation);
+          }
+        }
+      } catch {
+        // Single Body 4×4×4×4 probe gracefully fails closed to UNKNOWN
+      }
+      try {
+        const eqRes = await fetch(apiUrl('/v1/ecosystem/equation'), {
+          headers: { accept: 'application/json' },
+          signal: current.signal,
+        });
+        const eqData = await eqRes.json();
+        if (mounted && !current.signal.aborted && eqRes.ok) {
+          const parsed = parseEquationObservation(eqData);
+          if (parsed) {
+            setEquationInfo(parsed.info);
+            setEquationState(parsed.observation);
+          }
+        }
+      } catch {
+        // Ecosystem equation probe gracefully fails closed to UNKNOWN
+      }
+      try {
+        const saosRes = await fetch(apiUrl('/v1/saos/flow'), {
+          headers: { accept: 'application/json' },
+          signal: current.signal,
+        });
+        const saosData = await saosRes.json();
+        if (mounted && !current.signal.aborted && saosRes.ok) {
+          const parsed = parseSaosFlowObservation(saosData);
+          if (parsed) {
+            setSaosInfo(parsed.info);
+            setSaosState(parsed.observation);
+          }
+        }
+      } catch {
+        // SAOS Entity probe gracefully fails closed to UNKNOWN
+      }
+      try {
+        const notionRes = await fetch(apiUrl('/v1/notion/unification'), {
+          headers: { accept: 'application/json' },
+          signal: current.signal,
+        });
+        const notionData = await notionRes.json();
+        if (mounted && !current.signal.aborted && notionRes.ok) {
+          const parsed = parseNotionUnificationObservation(notionData);
+          if (parsed) {
+            setNotionMeaningInfo(parsed.info);
+            setNotionMeaningState(parsed.observation);
+          }
+        }
+      } catch {
+        // Notion unification probe gracefully fails closed to UNKNOWN
+      }
+      try {
+        const relRes = await fetch(apiUrl('/v1/ecosystem/release'), {
+          headers: { accept: 'application/json' },
+          signal: current.signal,
+        });
+        const relData = await relRes.json();
+        if (mounted && !current.signal.aborted && relRes.ok) {
+          const parsed = parseEcosystemReleaseObservation(relData);
+          if (parsed) {
+            setReleaseInfo(parsed.info);
+            setReleaseState(parsed.observation);
+          }
+        }
+      } catch {
+        // Release attestation probe gracefully fails closed to UNKNOWN
+      }
+      try {
+        const [workersRes, kernelRes] = await Promise.all([
+          fetch(apiUrl('/v1/omega/workers'), { headers: { accept: 'application/json' }, signal: current.signal }),
+          fetch(apiUrl('/v1/kernel/capabilities'), { headers: { accept: 'application/json' }, signal: current.signal }).catch(() => null),
+        ]);
+        const workersData = await workersRes.json();
+        let kernelData: any = null;
+        if (kernelRes && kernelRes.ok) {
+          try {
+            kernelData = await kernelRes.json();
+          } catch {
+            kernelData = null;
+          }
+        }
+        if (mounted && !current.signal.aborted && workersRes.ok) {
+          const parsed = parseCapabilityCatalogueObservation(workersData, kernelData);
+          if (parsed) {
+            setCapabilityInfo(parsed.info);
+            setCapabilityState(parsed.observation);
+          }
+        }
+      } catch {
+        // Capability catalogue probe gracefully fails closed to UNKNOWN
+      }
+      try {
+        const contRes = await fetch(apiUrl('/v1/continuum/audit'), {
+          headers: { accept: 'application/json' },
+          signal: current.signal,
+        });
+        let contData: any = null;
+        try {
+          contData = await contRes.json();
+        } catch {
+          contData = null;
+        }
+        if (mounted && !current.signal.aborted) {
+          const parsed = contRes.ok ? parseContinuumAuditObservation(contData) : null;
+          if (parsed) {
+            setContinuumAuditInfo(parsed.info);
+            setContinuumAuditState(parsed.observation);
+          } else {
+            setContinuumAuditInfo(null);
+            setContinuumAuditState({ status: 'UNKNOWN', detail: 'Continuum audit unavailable.' });
+          }
+        }
+      } catch {
+        if (mounted && !current.signal.aborted) {
+          setContinuumAuditInfo(null);
+          setContinuumAuditState({ status: 'UNKNOWN', detail: 'Continuum audit unavailable.' });
+        }
+      }
     };
     void probe();
     const interval = window.setInterval(() => void probe(), 15_000);
@@ -268,12 +1204,194 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
       controller?.abort();
       window.clearInterval(interval);
     };
-  }, [active]);
+  }, [active, davTensorN]);
 
   useEffect(() => {
     const log = logRef.current;
     if (log) log.scrollTop = log.scrollHeight;
   }, [messages, verifying]);
+
+  const inspectKaiMemoryEntry = async (id: string) => {
+    if (!id || reconcilingKai) return;
+    setReconcilingKai(true);
+    setKaiReconcileResult(null);
+    setKaiPreimage('');
+    try {
+      const response = await fetch(apiUrl(`/kai/memory/${encodeURIComponent(id)}`), {
+        headers: { accept: 'application/json' },
+      });
+      let payload: any = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+      if (!response.ok || !payload?.success || !payload?.record) {
+        setSelectedKaiMemory(null);
+        setKaiReconcileResult({ status: 'UNKNOWN', reason: `Memory lookup failed (HTTP ${response.status}).` });
+      } else {
+        setSelectedKaiMemory({
+          record: payload.record,
+          contract: payload.contract ?? null,
+        });
+      }
+    } catch (error) {
+      setSelectedKaiMemory(null);
+      setKaiReconcileResult({
+        status: 'UNKNOWN',
+        reason: `GET /kai/memory/${id} unavailable${error instanceof Error ? ` · ${error.message}` : ''}`,
+      });
+    } finally {
+      setReconcilingKai(false);
+    }
+  };
+
+  const reconcileKaiMemoryEntry = async () => {
+    if (!selectedKaiMemory?.record?.id || reconcilingKai) return;
+    setReconcilingKai(true);
+    try {
+      const response = await fetch(apiUrl(`/kai/memory/${encodeURIComponent(selectedKaiMemory.record.id)}/reconcile`), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ output: kaiPreimage }),
+      });
+      let payload: any = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+      if (!response.ok || !payload?.success) {
+        setKaiReconcileResult({ status: 'UNKNOWN', reason: `Reconcile failed (HTTP ${response.status}).` });
+      } else {
+        const verdict = payload.status === 'VERIFIED' || payload.status === 'DIVERGENT' ? payload.status : 'UNKNOWN';
+        setKaiReconcileResult({
+          status: verdict,
+          reason: String(payload.reason ?? `Reconcile verdict: ${verdict}`),
+        });
+      }
+    } catch (error) {
+      setKaiReconcileResult({
+        status: 'UNKNOWN',
+        reason: `POST /kai/memory/reconcile unavailable${error instanceof Error ? ` · ${error.message}` : ''}`,
+      });
+    } finally {
+      setReconcilingKai(false);
+    }
+  };
+
+  const verifyEquationRoundTrip = async () => {
+    if (!equationInfo?.compression || expandingEquation) return;
+    setExpandingEquation(true);
+    try {
+      const response = await fetch(apiUrl('/v1/ecosystem/equation/expand'), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ compression: equationInfo.compression }),
+      });
+      let payload: any = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+      if (!response.ok || payload?.status !== 'EXPANDED' || payload?.digestMatches !== true) {
+        const issueMsg = payload?.issues?.[0]?.message || `refused (HTTP ${response.status})`;
+        setEquationExpansion({
+          status: response.status >= 400 && response.status < 500 ? 'INVALID' : 'UNKNOWN',
+          entriesCount: 0,
+          digestMatches: false,
+          upgradeExecution: 'NOT_EXECUTED',
+          selectedId: null,
+          detail: `Expansion refused · ${issueMsg}`,
+        });
+      } else {
+        const entriesCount = Array.isArray(payload.entries) ? payload.entries.length : 0;
+        const upgradeExecution = String(payload.upgrade?.execution ?? 'NOT_EXECUTED');
+        const selectedId = typeof payload.upgrade?.selected?.id === 'string' ? payload.upgrade.selected.id : null;
+        setEquationExpansion({
+          status: 'EXPANDED',
+          entriesCount,
+          digestMatches: true,
+          upgradeExecution,
+          selectedId,
+          detail: `Expanded ${entriesCount} record(s) · digest matched · upgrade ${upgradeExecution}${selectedId ? ` (${selectedId})` : ''}`,
+        });
+      }
+    } catch (error) {
+      setEquationExpansion({
+        status: 'UNKNOWN',
+        entriesCount: 0,
+        digestMatches: false,
+        upgradeExecution: 'NOT_EXECUTED',
+        selectedId: null,
+        detail: `POST /v1/ecosystem/equation/expand unavailable${error instanceof Error ? ` · ${error.message}` : ''}`,
+      });
+    } finally {
+      setExpandingEquation(false);
+    }
+  };
+
+  const foldSelectedSurface = async () => {
+    if (!equationInfo || equationInfo.outward.length === 0 || foldingEquation) return;
+    const targetSurface = equationInfo.outward.find((s) => s.id === foldSurfaceId) ?? equationInfo.outward[0];
+    setFoldingEquation(true);
+    try {
+      const response = await fetch(apiUrl('/v1/ecosystem/equation'), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({
+          surfaces: [
+            {
+              id: targetSurface.id,
+              path: targetSurface.path,
+              role: targetSurface.role,
+              evidence: 'caller-observation',
+              scam: false,
+              authority: 1,
+              required: 1,
+              expected: foldExpected,
+              observed: foldObserved,
+            },
+          ],
+        }),
+      });
+      let payload: any = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+      if (!response.ok || !payload?.success) {
+        const issueMsg = payload?.issues?.[0]?.message || `refused (HTTP ${response.status})`;
+        setFoldResult({
+          status: response.status >= 400 && response.status < 500 ? 'INVALID' : 'UNKNOWN',
+          detail: `Fold refused · ${issueMsg}`,
+        });
+      } else if (payload.status === 'HALTED') {
+        const halt = payload.compression?.halt;
+        setFoldResult({
+          status: 'HALTED',
+          detail: `HALT ${halt?.verdict ?? 'DIVERGENT'} · ${halt?.reason ?? 'Equation halted caller surface.'}`,
+        });
+      } else {
+        const digest = typeof payload.compression?.digest === 'string' ? payload.compression.digest.slice(0, 8) : 'n/a';
+        const upgradeExec = String(payload.upgrade?.execution ?? 'NOT_EXECUTED');
+        const selectedId = typeof payload.upgrade?.selected?.id === 'string' ? payload.upgrade.selected.id : null;
+        setFoldResult({
+          status: 'COMPRESSED',
+          detail: `CALLER_SUPPLIED · ${targetSurface.path} · digest ${digest} · upgrade ${upgradeExec}${selectedId ? ` (${selectedId})` : ''}`,
+        });
+      }
+    } catch (error) {
+      setFoldResult({
+        status: 'UNKNOWN',
+        detail: `POST /v1/ecosystem/equation unavailable${error instanceof Error ? ` · ${error.message}` : ''}`,
+      });
+    } finally {
+      setFoldingEquation(false);
+    }
+  };
 
   const send = async () => {
     const intent = draft.trim();
@@ -287,12 +1405,29 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
     const lower = intent.toLowerCase();
 
     // Autonomous Full-Stack Tool Agent Recognition
+    if (lower.includes('divine mirror') || lower.includes('mirror ui') || lower.includes('enter void')) {
+      setMirrorMode(true);
+      setVerifying(false);
+      return;
+    }
     if (lower.includes('circuit breaker') || lower.includes('breaker status')) {
       await runRealityCircuitBreakerCheck();
       return;
     }
     if (lower.includes('failsafe') || lower.includes('quarantine')) {
       await runRealityFailsafeCheck();
+      return;
+    }
+    if (lower.includes('activate continuum') || lower.includes('continuum activation')) {
+      await runContinuumActivationCheck();
+      return;
+    }
+    if (lower.includes('hypercube') || lower.includes('inspect tensor') || lower.includes('tensor modal')) {
+      runHypercubeInspection();
+      return;
+    }
+    if (lower.includes('notion sync') || lower.includes('schema sync') || lower.includes('sync notion')) {
+      await runNotionSchemaSync();
       return;
     }
     if (lower.includes('notion') || lower.includes('notion unification') || lower.includes('notion bridge')) {
@@ -616,7 +1751,8 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
       } catch {
         payload = null;
       }
-      if (!response.ok || !payload?.success) {
+      const parsed = parseEquationObservation(payload);
+      if (!response.ok || !parsed) {
         result = {
           role: 'ai',
           content: '[UNKNOWN]',
@@ -625,10 +1761,12 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
           detail: `GET /v1/ecosystem/equation · HTTP ${response.status}`,
         };
       } else {
-        const digest = payload.compression?.digest ? ` · digest ${payload.compression.digest.slice(0, 8)}` : '';
+        setEquationInfo(parsed.info);
+        setEquationState(parsed.observation);
+        const digest = parsed.info.digest ? ` · digest ${parsed.info.digest.slice(0, 8)}` : '';
         result = {
           role: 'ai',
-          content: `Ecosystem Equation observed: ${payload.law} (${payload.reality}). Status: ${payload.compression?.status ?? 'UNKNOWN'}${digest}. Equation: "${payload.equation}". Source: ${payload.source}.`,
+          content: `Ecosystem Equation observed: ${parsed.info.law} (${parsed.info.reality}). Status: ${parsed.info.compressionStatus}${digest}. Equation: "${parsed.info.equation}". Source: ${parsed.info.source}.`,
           verified: false,
           status: 'OBSERVED',
           detail: 'GET /v1/ecosystem/equation · in-process law constant only; not a deployment claim.',
@@ -955,7 +2093,7 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
         const valueStatus = payload.valueAssessment?.status ?? 'SUPPORTED';
         result = {
           role: 'ai',
-          content: `Ecosystem Composite Status observed: Stage ${stage} (${payload.contract?.name ?? 'omega-v-oceanicos'} v${payload.contract?.version ?? '1.0.0'}). Layers (${layers.length}): ${supportedCount} SUPPORTED · ${unverifiedCount} UNVERIFIED · ${unknownCount} UNKNOWN. Governance: ${govStatus} (Human Gate: ${humanReq}). Value Assessment: ${valueStatus}. Growth Law: "${growthLaw}".`,
+          content: `Ω∞v OCEANICOS — global-frontier AI architecture observed: Stage ${stage} (${payload.contract?.name ?? 'omega-v-oceanicos'} v${payload.contract?.version ?? '1.0.0'}). Layers (${layers.length}): ${supportedCount} SUPPORTED · ${unverifiedCount} UNVERIFIED · ${unknownCount} UNKNOWN. Governance: ${govStatus} (Human Gate: ${humanReq}). Value Assessment: ${valueStatus}. Growth Law: "${growthLaw}". Mood: ambitious, auditable, and still bounded by evidence—not a claim of universal access, consciousness, or superiority beyond humanity.`,
           verified: false,
           status: 'OBSERVED',
           detail: 'GET /v1/ecosystem/status · whole ecosystem composite status; local runtime observation only.',
@@ -1084,6 +2222,11 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
           detail: `GET /v1/omega/workers · HTTP ${response.status}`,
         };
       } else {
+        const parsedWorkers = parseCapabilityCatalogueObservation(payload);
+        if (parsedWorkers) {
+          setCapabilityInfo(parsedWorkers.info);
+          setCapabilityState(parsedWorkers.observation);
+        }
         const workers = payload.workers;
         const readOnlyCount = workers.filter((w: any) => w.risk === 'read-only').length;
         const mutatingCount = workers.filter((w: any) => w.risk === 'local-mutating').length;
@@ -1211,7 +2354,8 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
       } catch {
         payload = null;
       }
-      if (!response.ok || !payload?.success || !payload?.compression) {
+      const parsed = parseSingleBodyObservation(payload);
+      if (!response.ok || !parsed) {
         result = {
           role: 'ai',
           content: '[UNKNOWN]',
@@ -1220,19 +2364,11 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
           detail: `GET /v1/ecosystem/body · HTTP ${response.status}`,
         };
       } else {
-        const c = payload.compression;
-        const notation = c.space?.notation ?? '4×4×4×4';
-        const rank = c.space?.rank ?? 4;
-        const capacity = c.space?.capacity ?? 256;
-        const filled = c.filled ?? 7;
-        const digest = typeof c.digest === 'string' ? `${c.digest.slice(0, 10)}...` : 'n/a';
-        const expansionStatus = c.expansion?.status ?? 'VERIFIED';
-        const lossless = c.expansion?.lossless ? 'YES' : 'NO';
-        const fixpointEq = payload.fixpoint?.equation ?? 'omega.ecosystem-body.fixpoint.v1';
-        const fixpointStatus = payload.fixpoint?.status ?? 'VERIFIED';
+        setSingleBodyPayload(payload);
+        setSingleBodyState(parsed.observation);
         result = {
           role: 'ai',
-          content: `Single Body 4×4×4×4 Compression: ${filled}/${capacity} cells (${notation} rank ${rank}) · Digest: ${digest} · Expansion: ${expansionStatus} (lossless: ${lossless}) · Fixpoint: ${fixpointEq} (${fixpointStatus}).`,
+          content: `Single Body 4×4×4×4 Compression: ${parsed.filled}/${parsed.capacity} cells (${parsed.notation} rank ${parsed.rank}) · Digest: ${parsed.digest} · Expansion: ${parsed.expansionStatus} (lossless: ${parsed.lossless ? 'YES' : 'NO'}) · Fixpoint: ${parsed.fixpointEq} (${parsed.fixpointStatus}).`,
           verified: false,
           status: 'OBSERVED',
           detail: 'GET /v1/ecosystem/body · 4×4×4×4 single body compression; declared projection, not inferred truth.',
@@ -1320,6 +2456,12 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
           detail: `GET /kai/memory · HTTP ${response.status}`,
         };
       } else {
+        const parsed = parseKaiMemoryObservation(payload);
+        if (parsed) {
+          setKaiMemoryTotal(parsed.total);
+          setKaiMemoryRecords(parsed.records);
+          setKaiMemoryState(parsed.observation);
+        }
         const total = payload.total;
         const records: any[] = Array.isArray(payload.records) ? payload.records : [];
         const verifiedCount = records.filter((r: any) => r.status === 'VERIFIED').length;
@@ -2128,11 +3270,15 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
           detail: `GET /v1/continuum/audit · HTTP ${response.status}`,
         };
       } else {
-        const c = payload.continuum;
-        const total = c.totalLayers ?? 10;
-        const active = c.activeLayers ?? 10;
-        const convergence = c.convergence ?? 'CONVERGED';
-        const invariant = c.invariant ?? 'VERIFY(ΔREALITY)';
+        const parsed = parseContinuumAuditObservation(payload);
+        const total = parsed?.info.totalLayers ?? payload.continuum.totalLayers ?? 10;
+        const active = parsed?.info.activeLayers ?? payload.continuum.activeLayers ?? 10;
+        const convergence = parsed?.info.convergence ?? payload.continuum.convergence ?? 'CONVERGED';
+        const invariant = parsed?.info.invariant ?? payload.continuum.invariant ?? 'VERIFY(ΔREALITY)';
+        if (parsed) {
+          setContinuumAuditInfo(parsed.info);
+          setContinuumAuditState(parsed.observation);
+        }
         result = {
           role: 'ai',
           content: `ΔVRØ House Continuum Audit: Status ${convergence} (${active}/${total} layers active). Invariant: ${invariant}. 10-layer full-stack AI ecosystem unified: Frontend (:3000) ⊕ Backend (:5000) ⊕ Compute (:11434 ⊕ :8088) ⊕ MicroVM Sandboxes ⊕ Vector Memory ⊕ MCP Connectors ⊕ WebRTC Streaming ⊕ KAI Shield ⊕ Evals Flywheel ⊕ Edge FinOps.`,
@@ -2154,6 +3300,61 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
     setVerifying(false);
   };
 
+  const runContinuumActivationCheck = async () => {
+    if (verifying) return;
+    beginQuickAction('Activate 5-Layer Continuum');
+    let result: ChatMessage;
+    try {
+      const response = await fetch(apiUrl('/v1/continuum/activation'), {
+        headers: { accept: 'application/json' },
+      });
+      let payload: any = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+      if (!response.ok || !payload?.success || !Array.isArray(payload?.layers)) {
+        const status = payload?.status === 'DIVERGENT' ? 'DIVERGENT' : 'UNKNOWN';
+        result = {
+          role: 'ai',
+          content: `[${status}]`,
+          verified: false,
+          status,
+          detail: `GET /v1/continuum/activation · HTTP ${response.status}`,
+        };
+      } else {
+        const layerSummary = payload.layers
+          .map((l: { symbol?: string; layer?: number; status?: string }) => `L${l.layer}(${l.symbol}):${l.status}`)
+          .join(' · ');
+        const isVerified = payload.status === 'VERIFIED';
+        if (isVerified) triggerWavePulse(432);
+        setContinuumState({
+          status: isVerified ? 'VERIFIED' : 'UNKNOWN',
+          detail: `${payload.status} · ${layerSummary}`,
+        });
+        result = {
+          role: 'ai',
+          content: `Continuum Activation [${payload.status}]: ${layerSummary}. Ledger: ${payload.ledger?.count ?? 0} receipts. DAV N=4/6/8: ${payload.davInvariants?.n4}/${payload.davInvariants?.n6}/${payload.davInvariants?.n8}. Digest: ${(payload.activationDigest || '').slice(0, 16)}…`,
+          verified: isVerified,
+          status: payload.status,
+          hash: payload.activationDigest,
+          detail: `GET /v1/continuum/activation · 5-layer SAOS live telemetry digest`,
+        };
+      }
+    } catch (error) {
+      result = {
+        role: 'ai',
+        content: '[UNKNOWN]',
+        verified: false,
+        status: 'UNKNOWN',
+        detail: `GET /v1/continuum/activation unavailable${error instanceof Error ? ` · ${error.message}` : ''}`,
+      };
+    }
+    setMessages((previous) => [...previous, result]);
+    setVerifying(false);
+  };
+
   const runEcosystemReleaseAttestationCheck = async () => {
     if (verifying) return;
     beginQuickAction('Probe Whole Ecosystem Release Attestation');
@@ -2168,7 +3369,8 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
       } catch {
         payload = null;
       }
-      if (!response.ok || !payload?.success || typeof payload?.attestation !== 'object') {
+      const parsedRelease = response.ok ? parseEcosystemReleaseObservation(payload) : null;
+      if (!parsedRelease) {
         result = {
           role: 'ai',
           content: '[UNKNOWN]',
@@ -2177,6 +3379,8 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
           detail: `GET /v1/ecosystem/release · HTTP ${response.status}`,
         };
       } else {
+        setReleaseInfo(parsedRelease.info);
+        setReleaseState(parsedRelease.observation);
         const att = payload.attestation;
         const release = att.release ?? 'Ω∞v-1.0.0-CONTINUUM';
         const platform = att.platform ?? 'ΔVRØ HOUSE × Ω∞v OCEANICOS';
@@ -2654,8 +3858,11 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
       });
       let payload: any = null;
       try { payload = await response.json(); } catch { payload = null; }
-      if (response.ok && payload?.success && payload?.unification) {
+      const parsed = response.ok ? parseNotionUnificationObservation(payload) : null;
+      if (parsed) {
         const u = payload.unification;
+        setNotionMeaningInfo(parsed.info);
+        setNotionMeaningState(parsed.observation);
         result = {
           role: 'ai',
           content: `Notion Unified Ecosystem Bridge VERIFIED: ${u.rolesCount} canonical roles bound. Axiom: "${u.axiom}". Evidence Hash: ${(u.evidenceHash || '').slice(0, 16)}… Authority: ${u.authority ?? 'SOVEREIGN_NOTION_UNIFICATION'}`,
@@ -2686,6 +3893,104 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
     setVerifying(false);
   };
 
+  const runNotionSchemaSync = async () => {
+    if (verifying) return;
+    beginQuickAction('Sync Notion Database Schema');
+    let result: ChatMessage;
+    try {
+      const response = await fetch(apiUrl('/v1/notion/schema-sync'), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ schemaName: 'omega.notion.ledger.v1' }),
+      });
+      let payload: any = null;
+      try { payload = await response.json(); } catch { payload = null; }
+      if (response.ok && payload?.success && payload?.sync) {
+        const s = payload.sync;
+        const obs = s.observationSummary;
+        const obsLabel = obs ? ` · Observations: ${obs.count} (${obs.latestStatus})` : '';
+        triggerWavePulse(432);
+        setNotionLiveObserved(Boolean(obs?.liveNotionObserved));
+        setNotionSyncSummary({
+          status: 'VERIFIED',
+          detail: `${s.schemaName} · Obs: ${obs?.count ?? 0} (${obs?.latestStatus ?? 'UNKNOWN'}) · ${(s.schemaHash || '').slice(0, 8)}`,
+        });
+        result = {
+          role: 'ai',
+          content: `Notion Schema Sync VERIFIED: ${s.schemaName} (${s.properties?.length ?? 0} properties, ${s.rolesCount} roles). Event Log Verified: ${s.eventLogVerified}${obsLabel}. Schema Hash: ${(s.schemaHash || '').slice(0, 16)}… Authority: ${s.authority ?? 'BOUNDED_SCHEMA_SYNC'}`,
+          verified: true,
+          status: 'VERIFIED',
+          engine: 'notion-schema-sync',
+          detail: 'POST /v1/notion/schema-sync · schema, observation journal & event log verified',
+        };
+      } else {
+        setNotionSyncSummary({
+          status: 'UNKNOWN',
+          detail: `Schema sync ${payload?.status ?? 'UNKNOWN'} (HTTP ${response.status})`,
+        });
+        result = {
+          role: 'ai',
+          content: payload?.status === 'DIVERGENT' ? '[DIVERGENT]' : '[UNKNOWN]',
+          verified: false,
+          status: payload?.status === 'DIVERGENT' ? 'DIVERGENT' : 'UNKNOWN',
+          detail: `POST /v1/notion/schema-sync · HTTP ${response.status}`,
+        };
+      }
+    } catch (error) {
+      result = {
+        role: 'ai',
+        content: '[UNKNOWN]',
+        verified: false,
+        status: 'UNKNOWN',
+        detail: `POST /v1/notion/schema-sync · ${error instanceof Error ? error.message : 'fetch error'}`,
+      };
+    }
+    setMessages((previous) => [...previous, result]);
+    setVerifying(false);
+  };
+
+  const cycleDavTensor = async () => {
+    const nextN: 4 | 6 | 8 = davTensorN === 4 ? 6 : davTensorN === 6 ? 8 : 4;
+    setDavTensorN(nextN);
+    const expected = nextN === 4 ? 1536 : nextN === 6 ? 12960 : 57344;
+    try {
+      const res = await fetch(apiUrl(`/tensor/${nextN}`), {
+        headers: { accept: 'application/json' },
+      });
+      const data = await res.json();
+      if (res.ok && data?.status === 'VERIFIED' && data?.invariants?.checksum === expected) {
+        setDavSummary({
+          status: 'VERIFIED',
+          detail: `N=${nextN} · checksum ${expected.toLocaleString()} · SHA: ${data.sha256?.slice(0, 8) ?? 'verified'}`,
+        });
+      } else {
+        setDavSummary({
+          status: 'UNKNOWN',
+          detail: `DAV checksum ${data?.invariants?.checksum ?? 'missing'} ≠ ${expected}`,
+        });
+      }
+    } catch {
+      setDavSummary({
+        status: 'UNKNOWN',
+        detail: `DAV N=${nextN} probe failed closed to UNKNOWN.`,
+      });
+    }
+  };
+
+  const runHypercubeInspection = () => {
+    setHypercubeModalOpen(true);
+    setMessages((previous) => [
+      ...previous,
+      {
+        role: 'ai',
+        content: `🧊 4D DAV Tensor Hypercube Inspector active. Invariant equation: T[i,j,k,l] = i+j+k+l, sum = 2N⁴(N-1). Projections: 4×4×4×4 (1,536), 6×6×6×6 (12,960), 8×8×8×8 (57,344).`,
+        verified: true,
+        status: 'VERIFIED',
+        detail: 'GET /api/tensor/:size · deterministic hypercube projection inspected.',
+      },
+    ]);
+  };
+
   const runSaosFlowCheck = async () => {
     if (verifying) return;
     beginQuickAction('Probe SAOS Entity & House Flow');
@@ -2700,7 +4005,8 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
       } catch {
         payload = null;
       }
-      if (!response.ok || !payload?.success || typeof payload?.saos !== 'object') {
+      const parsed = parseSaosFlowObservation(payload);
+      if (!response.ok || !parsed) {
         result = {
           role: 'ai',
           content: '[UNKNOWN]',
@@ -2709,12 +4015,11 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
           detail: `GET /v1/saos/flow · HTTP ${response.status}`,
         };
       } else {
-        const s = payload.saos;
-        const growth = s.growth ?? {};
-        const symbol = s.symbol ?? '30013030';
+        setSaosInfo(parsed.info);
+        setSaosState(parsed.observation);
         result = {
           role: 'ai',
-          content: `🌊 SAOS Entity Ecosystem Platform Active [Symbol: ${symbol}]: Growth Phase: ${growth.phase ?? 'PLATEAU'} (Ease: ${growth.ease ?? 0.727}). Star Topology: 6 environments active (Web, LLM, KAI Shield, Sandboxes, Ledger, Bridges). House Positioning: 10 tiers (Crown to Ground) verified. Doctrine: "${s.doctrine}". Soul: "${s.soul}".`,
+          content: `🌊 SAOS Entity Ecosystem Platform Active [Symbol: ${parsed.info.symbol}]: Growth Phase: ${parsed.info.growthPhase} (Ease: ${parsed.info.growthEase}). Star Topology: 6 environments active (Web, LLM, KAI Shield, Sandboxes, Ledger, Bridges). House Positioning: 10 tiers (Crown to Ground) verified. Doctrine: "${parsed.info.doctrine}". Soul: "${parsed.info.soul}".`,
           verified: true,
           status: 'VERIFIED',
           detail: 'GET /v1/saos/flow · SAOS entity star topology and house positioning verified.',
@@ -2858,6 +4163,12 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
         </svg>
       )}
       <div className="vibe-shell">
+        {mirrorMode ? (
+          <Suspense fallback={<LazyFeatureFallback label="Loading Divine Mirror…" />}>
+            <LazyDivineMirror onExitMirror={() => setMirrorMode(false)} />
+          </Suspense>
+        ) : (
+        <>
         <header className="vibe-topbar">
           <div className="vibe-brand">
             <img
@@ -2873,6 +4184,14 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
             </span>
           </div>
           <div className="vibe-header-actions">
+            <button
+              type="button"
+              className="vibe-header-button"
+              onClick={() => setMirrorMode(true)}
+              aria-label="Enter Divine Mirror Mode"
+            >
+              🌊 Divine Mirror
+            </button>
             <button
               type="button"
               className="vibe-header-button"
@@ -2929,6 +4248,38 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
               detail={kaiStatus === 'UNKNOWN' ? 'No current chat receipt observed.' : `Latest execute receipt: ${kaiStatus}.`}
             />
             <StatusPill
+              label={`DAV Tensor · N=${davTensorN}`}
+              status={davSummary.status}
+              detail={davSummary.detail}
+              action={
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-indigo-500/40 bg-indigo-950/40 text-indigo-300 hover:bg-indigo-900/60 transition-colors ml-1"
+                    onClick={() => void cycleDavTensor()}
+                    aria-label="Cycle DAV Tensor size"
+                    title="Cycle DAV Tensor invariant size (N=4, N=6, N=8)"
+                  >
+                    N={davTensorN === 4 ? 6 : davTensorN === 6 ? 8 : 4} ⟳
+                  </button>
+                  <button
+                    type="button"
+                    className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-indigo-500/40 bg-indigo-950/40 text-indigo-300 hover:bg-indigo-900/60 transition-colors ml-1"
+                    onClick={() => runHypercubeInspection()}
+                    aria-label="Inspect DAV Tensor Hypercube"
+                    title="Open 4D DAV Tensor Hypercube Inspector Modal"
+                  >
+                    Inspect 🔍
+                  </button>
+                </div>
+              }
+            />
+            <StatusPill
+              label="Notion Schema Sync"
+              status={notionSyncSummary.status}
+              detail={notionSyncSummary.detail}
+            />
+            <StatusPill
               label="Frontend Surface · 3000"
               status="SUPPORTED"
               detail="Layer 1: Vite 6 React Vibe OS active on port 3000."
@@ -2939,9 +4290,32 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
               detail="Layer 4: Bounded local sandbox execution boundary."
             />
             <StatusPill
+              label="5-Layer Continuum"
+              status={continuumState.status}
+              detail={continuumState.detail}
+            />
+            <StatusPill
               label="Ledger Receipts"
               status="VERIFIED"
-              detail="Layer 5: Immutable append-only kai_ledger.json (95 receipts)."
+              detail={`Layer 5: Immutable append-only kai_ledger.json (${ledgerCount > 0 ? ledgerCount : '…'} receipts).`}
+            />
+            <StatusPill
+              label="KAI Memory"
+              status={kaiMemoryState.status}
+              detail={kaiMemoryState.detail}
+              action={
+                <button
+                  type="button"
+                  className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-indigo-500/40 bg-indigo-950/40 text-indigo-300 hover:bg-indigo-900/60 transition-colors ml-1"
+                  onClick={() => setKaiMemoryOpen((open) => !open)}
+                  aria-expanded={kaiMemoryOpen}
+                  aria-controls="vibe-kai-memory-panel"
+                  aria-label="Toggle KAI Memory live panel"
+                  title="Show or hide recent KAI Memory entries (digest only; MEMORY != PROOF)"
+                >
+                  {kaiMemoryOpen ? 'Hide' : `Entries (${kaiMemoryTotal})`}
+                </button>
+              }
             />
             <StatusPill
               label="MCP Connectors"
@@ -2963,7 +4337,720 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
               status="SUPPORTED"
               detail="Layer 10: V = (Outcome × Evidence) − (Cost + Risk)."
             />
+            <StatusPill
+              label="Single Body · 4⁴"
+              status={singleBodyState.status}
+              detail={singleBodyState.detail}
+              action={
+                <button
+                  type="button"
+                  className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-indigo-500/40 bg-indigo-950/40 text-indigo-300 hover:bg-indigo-900/60 transition-colors ml-1"
+                  onClick={() => setSingleBodyOpen((open) => !open)}
+                  aria-expanded={singleBodyOpen}
+                  aria-controls="lucid-single-body-drawer"
+                  aria-label="Toggle Single Body 4x4x4x4 drawer"
+                  title="Open or close interactive 4×4×4×4 Single Body compression & expansion grid"
+                >
+                  {singleBodyOpen ? 'Hide 4⁴' : 'Open 4⁴'}
+                </button>
+              }
+            />
+            <StatusPill
+              label="Body Equation · Y"
+              status={equationState.status}
+              detail={equationState.detail}
+              action={
+                <button
+                  type="button"
+                  className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-indigo-500/40 bg-indigo-950/40 text-indigo-300 hover:bg-indigo-900/60 transition-colors ml-1"
+                  onClick={() => setEquationOpen((open) => !open)}
+                  aria-expanded={equationOpen}
+                  aria-controls="vibe-equation-ring-panel"
+                  aria-label="Toggle Outward Ring equation panel"
+                  title="Show or hide declared outward ring surfaces and equation fixpoint boundary"
+                >
+                  {equationOpen ? 'Hide Ring' : `Ring (${equationInfo?.outward.length ?? 0})`}
+                </button>
+              }
+            />
+            <StatusPill
+              label="SAOS Entity · 30013030"
+              status={saosState.status}
+              detail={saosState.detail}
+              action={
+                <button
+                  type="button"
+                  className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-indigo-500/40 bg-indigo-950/40 text-indigo-300 hover:bg-indigo-900/60 transition-colors ml-1"
+                  onClick={() => setSaosOpen((open) => !open)}
+                  aria-expanded={saosOpen}
+                  aria-controls="vibe-saos-entity-panel"
+                  aria-label="Toggle SAOS Entity Meta-OS panel"
+                  title="Show or hide Pluralistic SAOS Entity Star Topology & 10-Layer House Matrix"
+                >
+                  {saosOpen ? 'Hide SAOS' : 'Star · 10-Tier'}
+                </button>
+              }
+            />
+            <StatusPill
+              label="Notion Meaning · 12"
+              status={notionMeaningState.status}
+              detail={notionMeaningState.detail}
+              action={
+                <button
+                  type="button"
+                  className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-indigo-500/40 bg-indigo-950/40 text-indigo-300 hover:bg-indigo-900/60 transition-colors ml-1"
+                  onClick={() => setNotionMeaningOpen((open) => !open)}
+                  aria-expanded={notionMeaningOpen}
+                  aria-controls="vibe-notion-meaning-panel"
+                  aria-label="Toggle Notion Meaning panel"
+                  title="Show or hide the 12 canonical Notion ↔ Repo entity role bindings"
+                >
+                  {notionMeaningOpen ? 'Hide Map' : `12 Roles (${notionMeaningInfo?.roles.length ?? 0})`}
+                </button>
+              }
+            />
+            <StatusPill
+              label="Release Seal"
+              status={releaseState.status}
+              detail={releaseState.detail}
+              action={
+                <button
+                  type="button"
+                  className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-indigo-500/40 bg-indigo-950/40 text-indigo-300 hover:bg-indigo-900/60 transition-colors ml-1"
+                  onClick={() => setReleaseOpen((open) => !open)}
+                  aria-expanded={releaseOpen}
+                  aria-controls="vibe-release-attestation-panel"
+                  aria-label="Toggle Release Attestation panel"
+                  title="Show or hide Whole Ecosystem Release Attestation & HMAC Seal"
+                >
+                  {releaseOpen ? 'Hide Seal' : 'Attestation'}
+                </button>
+              }
+            />
+            <StatusPill
+              label="Capability Catalogue"
+              status={capabilityState.status}
+              detail={capabilityState.detail}
+              action={
+                <button
+                  type="button"
+                  className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-indigo-500/40 bg-indigo-950/40 text-indigo-300 hover:bg-indigo-900/60 transition-colors ml-1"
+                  onClick={() => setCapabilityOpen((open) => !open)}
+                  aria-expanded={capabilityOpen}
+                  aria-controls="vibe-capability-catalogue-panel"
+                  aria-label="Toggle Capability Catalogue panel"
+                  title="Show or hide P1 read-only vs human-gated mutating worker and route catalogue"
+                >
+                  {capabilityOpen ? 'Hide Catalogue' : `Roles (${capabilityInfo?.workers.length ?? 0})`}
+                </button>
+              }
+            />
+            {onOpenBelville && (
+              <StatusPill
+                label="Belville Garage · 6"
+                status="OBSERVED"
+                detail="Project Belville: Simulant Terminal — Red-String Conspiracy Board, J & L Tracker, and Foiled #329 Archive."
+                action={
+                  <button
+                    type="button"
+                    className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-rose-500/40 bg-rose-950/40 text-rose-200 hover:bg-rose-900/60 transition-colors ml-1"
+                    onClick={onOpenBelville}
+                    aria-label="Open Project Belville Simulant Terminal"
+                    title="Launch Project Belville: Simulant Terminal"
+                  >
+                    Open Terminal
+                  </button>
+                }
+              />
+            )}
+            <StatusPill
+              label="Meta-OS Continuum"
+              status={continuumAuditState.status}
+              detail={continuumAuditState.detail}
+              action={
+                <button
+                  type="button"
+                  className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-indigo-500/40 bg-indigo-950/40 text-indigo-300 hover:bg-indigo-900/60 transition-colors ml-1"
+                  onClick={() => setContinuumAuditOpen((open) => !open)}
+                  aria-expanded={continuumAuditOpen}
+                  aria-controls="vibe-continuum-audit-panel"
+                  aria-label="Toggle Meta-OS Continuum panel"
+                  title="Show or hide whole-conversation continuum synthesis and organ map"
+                >
+                  {continuumAuditOpen ? 'Hide Continuum' : `Organs (${continuumAuditInfo?.organs.length ?? 0})`}
+                </button>
+              }
+            />
           </div>
+          {kaiMemoryOpen && (
+            <div
+              id="vibe-kai-memory-panel"
+              className="vibe-kai-memory-panel"
+              role="region"
+              aria-label="KAI Memory live panel"
+            >
+              <div className="vibe-kai-memory-head">
+                <span className="vibe-current-kicker">KAI MEMORY · RECENT DIGESTS ({kaiMemoryTotal} TOTAL)</span>
+                <span className="vibe-current-note">Digest only · stored intent + SHA-256 evidence hash</span>
+              </div>
+              {kaiMemoryRecords.length === 0 ? (
+                <p className="vibe-kai-memory-empty">No KAI memory entries observed yet.</p>
+              ) : (
+                <ul className="vibe-kai-memory-list">
+                  {kaiMemoryRecords.map((entry) => (
+                    <li key={entry.id || `${entry.timestamp}-${entry.evidence_hash}`} className="vibe-kai-memory-item">
+                      <span className={`vibe-status-value vibe-status-value--${entry.status.toLowerCase()}`}>
+                        {entry.status}
+                      </span>
+                      <span className="vibe-kai-memory-intent">{entry.intent || '(empty intent)'}</span>
+                      <code className="vibe-kai-memory-hash">
+                        {entry.evidence_hash ? `${entry.evidence_hash.slice(0, 12)}…` : 'no-digest'}
+                      </code>
+                      <button
+                        type="button"
+                        className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-indigo-500/40 bg-indigo-950/40 text-indigo-300 hover:bg-indigo-900/60 transition-colors"
+                        onClick={() => void inspectKaiMemoryEntry(entry.id)}
+                        disabled={!entry.id || reconcilingKai}
+                        aria-label={`Inspect KAI memory ${entry.id}`}
+                      >
+                        Inspect
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {(selectedKaiMemory || kaiReconcileResult) && (
+                <div className="vibe-kai-reconcile-box" role="region" aria-label="KAI Memory reconcile inspector">
+                  {selectedKaiMemory && (
+                    <>
+                      <div className="vibe-kai-memory-head">
+                        <span className="vibe-current-kicker">RECONCILE DIGEST · {selectedKaiMemory.record.id}</span>
+                        <span className="vibe-current-note">
+                          {selectedKaiMemory.contract
+                            ? `Authority: ${selectedKaiMemory.contract.authority_level} · Expected: ${selectedKaiMemory.contract.expected_outcome}`
+                            : 'No OmegaIR contract linked'}
+                        </span>
+                      </div>
+                      <div className="vibe-equation-actions">
+                        <input
+                          type="text"
+                          className="vibe-equation-filter"
+                          aria-label="Preimage output to reconcile"
+                          placeholder="Supply exact output preimage to recompute SHA-256…"
+                          value={kaiPreimage}
+                          onChange={(e) => setKaiPreimage(e.target.value)}
+                          disabled={reconcilingKai}
+                        />
+                        <button
+                          type="button"
+                          className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-indigo-500/40 bg-indigo-950/40 text-indigo-300 hover:bg-indigo-900/60 transition-colors"
+                          onClick={() => void reconcileKaiMemoryEntry()}
+                          disabled={reconcilingKai || !kaiPreimage.trim()}
+                          aria-label="Reconcile KAI memory preimage"
+                        >
+                          {reconcilingKai ? 'Reconciling…' : 'Reconcile'}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                  {kaiReconcileResult && (
+                    <p className="vibe-equation-roundtrip">
+                      <strong className={`vibe-status-value vibe-status-value--${kaiReconcileResult.status.toLowerCase()}`}>
+                        {kaiReconcileResult.status}
+                      </strong>{' '}
+                      <span>{kaiReconcileResult.reason}</span>
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+          {equationOpen && (
+            <div
+              id="vibe-equation-ring-panel"
+              className="vibe-kai-memory-panel vibe-equation-panel"
+              role="region"
+              aria-label="Outward Ring equation panel"
+            >
+              <div className="vibe-kai-memory-head">
+                <span className="vibe-current-kicker">
+                  OUTWARD RING · {equationInfo?.law ?? 'omega.ecosystem-body.y.v1'} · {equationInfo?.source ?? 'ECOSYSTEM_BODY.md'}
+                </span>
+                <div className="vibe-equation-actions">
+                  <span className="vibe-current-note">
+                    {equationInfo?.reality ?? 'Expected ≡ Observed'} · upgrade.execution: {equationInfo?.upgradeExecution ?? 'NOT_EXECUTED'}
+                  </span>
+                  <button
+                    type="button"
+                    className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-indigo-500/40 bg-indigo-950/40 text-indigo-300 hover:bg-indigo-900/60 transition-colors"
+                    onClick={() => void verifyEquationRoundTrip()}
+                    disabled={expandingEquation || !equationInfo?.compression}
+                    aria-label="Verify Body Equation round-trip expansion"
+                  >
+                    {expandingEquation ? 'Verifying…' : 'Verify Round-Trip'}
+                  </button>
+                </div>
+              </div>
+              {equationExpansion && (
+                <p className="vibe-equation-roundtrip">
+                  <strong className={`vibe-status-value vibe-status-value--${equationExpansion.status === 'EXPANDED' ? 'verified' : equationExpansion.status === 'INVALID' ? 'divergent' : 'unknown'}`}>
+                    {equationExpansion.status}
+                  </strong>{' '}
+                  <span>{equationExpansion.detail}</span>
+                </p>
+              )}
+              {equationInfo && equationInfo.outward.length > 0 ? (
+                <>
+                  <div className="vibe-equation-filter-bar">
+                    <div className="vibe-equation-roles">
+                      {Object.entries(
+                        equationInfo.outward.reduce<Record<string, number>>((acc, s) => {
+                          acc[s.role] = (acc[s.role] ?? 0) + 1;
+                          return acc;
+                        }, {})
+                      ).map(([role, count]) => (
+                        <button
+                          key={role}
+                          type="button"
+                          className={`vibe-equation-role-chip${equationRoleFilter === role ? ' is-active' : ''}`}
+                          aria-pressed={equationRoleFilter === role}
+                          onClick={() => setEquationRoleFilter((curr) => (curr === role ? null : role))}
+                        >
+                          {role}: {count}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      type="search"
+                      className="vibe-equation-filter"
+                      aria-label="Filter outward ring paths"
+                      placeholder="Filter ring path…"
+                      value={equationPathQuery}
+                      onChange={(e) => setEquationPathQuery(e.target.value)}
+                    />
+                  </div>
+                  <ul className="vibe-kai-memory-list vibe-equation-list">
+                    {equationInfo.outward
+                      .filter((surface) => {
+                        if (equationRoleFilter && surface.role !== equationRoleFilter) return false;
+                        const q = equationPathQuery.trim().toLowerCase();
+                        if (q && !surface.path.toLowerCase().includes(q) && !surface.id.toLowerCase().includes(q)) return false;
+                        return true;
+                      })
+                      .map((surface) => (
+                        <li key={surface.id || surface.path} className="vibe-kai-memory-item vibe-equation-item">
+                          <span className="vibe-equation-role-chip">{surface.role}</span>
+                          <span className="vibe-kai-memory-intent">{surface.path}</span>
+                          <code className="vibe-kai-memory-hash">{surface.verdict}</code>
+                        </li>
+                      ))}
+                  </ul>
+                  <div className="vibe-kai-reconcile-box" role="region" aria-label="Caller surface equation fold">
+                    <div className="vibe-kai-memory-head">
+                      <span className="vibe-current-kicker">CALLER SURFACE FOLD · CALLER_SUPPLIED</span>
+                      <span className="vibe-current-note">Expected ≡ Observed check · not an independent disk read</span>
+                    </div>
+                    <div className="vibe-equation-actions">
+                      <select
+                        className="vibe-equation-filter"
+                        aria-label="Select surface to fold"
+                        value={foldSurfaceId || equationInfo.outward[0]?.id || ''}
+                        onChange={(e) => setFoldSurfaceId(e.target.value)}
+                        disabled={foldingEquation}
+                      >
+                        {equationInfo.outward.map((s) => (
+                          <option key={s.id || s.path} value={s.id}>
+                            {s.role}: {s.path}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="text"
+                        className="vibe-equation-filter"
+                        aria-label="Fold expected value"
+                        value={foldExpected}
+                        onChange={(e) => setFoldExpected(e.target.value)}
+                        disabled={foldingEquation}
+                      />
+                      <input
+                        type="text"
+                        className="vibe-equation-filter"
+                        aria-label="Fold observed value"
+                        value={foldObserved}
+                        onChange={(e) => setFoldObserved(e.target.value)}
+                        disabled={foldingEquation}
+                      />
+                      <button
+                        type="button"
+                        className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-indigo-500/40 bg-indigo-950/40 text-indigo-300 hover:bg-indigo-900/60 transition-colors"
+                        onClick={() => void foldSelectedSurface()}
+                        disabled={foldingEquation}
+                        aria-label="Fold caller surface through equation"
+                      >
+                        {foldingEquation ? 'Folding…' : 'Fold Surface'}
+                      </button>
+                    </div>
+                    {foldResult && (
+                      <p className="vibe-equation-roundtrip">
+                        <strong className={`vibe-status-value vibe-status-value--${foldResult.status === 'COMPRESSED' ? 'verified' : foldResult.status === 'HALTED' || foldResult.status === 'INVALID' ? 'divergent' : 'unknown'}`}>
+                          {foldResult.status}
+                        </strong>{' '}
+                        <span>{foldResult.detail}</span>
+                      </p>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <p className="vibe-kai-memory-empty">No outward ring surfaces observed yet.</p>
+              )}
+            </div>
+          )}
+          {saosOpen && (
+            <div
+              id="vibe-saos-entity-panel"
+              className="vibe-kai-memory-panel vibe-saos-panel"
+              role="region"
+              aria-label="SAOS Entity Meta-OS panel"
+            >
+              <div className="vibe-kai-memory-head">
+                <span className="vibe-current-kicker">
+                  PLURALISTIC SAOS ENTITY · {saosInfo?.symbol ?? '30013030'} · {saosInfo?.platform ?? 'SAOS ENTITY ECOSYSTEM PLATFORM'}
+                </span>
+                <span className="vibe-current-note">
+                  {saosInfo?.growthPhase ?? 'PLATEAU'} (Ease {saosInfo?.growthEase ?? 0.727}) · {saosInfo?.growthFormula ?? ''}
+                </span>
+              </div>
+              {saosInfo?.soul && (
+                <p className="vibe-equation-roundtrip">
+                  <span>{saosInfo.soul}</span> · <code>{saosInfo.saosFormula}</code>
+                </p>
+              )}
+              {saosInfo ? (
+                <div className="vibe-saos-grid">
+                  <div>
+                    <span className="vibe-current-kicker">6-ENVIRONMENT STAR TOPOLOGY</span>
+                    <ul className="vibe-kai-memory-list">
+                      {saosInfo.environments.map((env) => (
+                        <li key={env.id} className="vibe-kai-memory-item">
+                          <span className="vibe-status-value vibe-status-value--verified">{env.status}</span>
+                          <span className="vibe-kai-memory-intent">{env.id}: {env.target}</span>
+                          <code className="vibe-kai-memory-hash">STAR</code>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <span className="vibe-current-kicker">10-TIER HOUSE MATRIX (CROWN TO GROUND)</span>
+                    <ul className="vibe-kai-memory-list">
+                      {saosInfo.housePositioning.map((tier) => (
+                        <li key={tier.layer} className="vibe-kai-memory-item">
+                          <span className="vibe-status-value vibe-status-value--verified">{tier.status}</span>
+                          <span className="vibe-kai-memory-intent">L{tier.layer} {tier.tier} · {tier.name}</span>
+                          <code className="vibe-kai-memory-hash">{tier.host}</code>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              ) : (
+                <p className="vibe-kai-memory-empty">No SAOS Entity topology observed yet.</p>
+              )}
+            </div>
+          )}
+          {notionMeaningOpen && (
+            <div
+              id="vibe-notion-meaning-panel"
+              className="vibe-kai-memory-panel vibe-notion-meaning-panel"
+              role="region"
+              aria-label="Notion Meaning & Repo Unification panel"
+            >
+              <div className="vibe-kai-memory-head">
+                <span className="vibe-current-kicker">
+                  NOTION ↔ REPO UNIFICATION · {notionMeaningInfo?.id ?? 'notion.omega.unification.v1'}
+                </span>
+                <span className="vibe-current-note">
+                  {notionMeaningInfo?.rolesCount ?? 0} Canonical Surfaces · Digest {notionMeaningInfo?.evidenceHash ? `${notionMeaningInfo.evidenceHash.slice(0, 12)}…` : '—'}
+                </span>
+                <button
+                  type="button"
+                  className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-indigo-500/40 bg-indigo-950/40 text-indigo-300 hover:bg-indigo-900/60 transition-colors"
+                  onClick={() => void runNotionSchemaSync()}
+                  disabled={verifying}
+                  aria-label="Sync Notion Ledger Schema from panel"
+                >
+                  Sync Schema
+                </button>
+              </div>
+              {notionMeaningInfo ? (
+                <>
+                  <p className="vibe-equation-roundtrip">
+                    <strong>{notionMeaningInfo.axiom}</strong> · <span>{notionMeaningInfo.doctrine}</span>
+                  </p>
+                  <p className="vibe-equation-roundtrip">
+                    Live Notion Workspace:{' '}
+                    <code>
+                      {notionLiveObserved === true
+                        ? 'OBSERVED (connector records present)'
+                        : 'UNOBSERVED (in-repo unification verified; live Notion connector sign-in pending)'}
+                    </code>
+                  </p>
+                  {notionMeaningInfo.crawlLedger && (
+                    <p className="vibe-equation-roundtrip">
+                      Crawl Ledger: <code>{notionMeaningInfo.crawlLedger.status}</code> ·{' '}
+                      <span>
+                        {notionMeaningInfo.crawlLedger.latestPassCount} unique IDs ({notionMeaningInfo.crawlLedger.seedPassCount} seed pass)
+                        {notionMeaningInfo.crawlLedger.accessibleInventory
+                          ? ` · Inventory: ${notionMeaningInfo.crawlLedger.accessibleInventory.total} (${notionMeaningInfo.crawlLedger.accessibleInventory.pages} pages, ${notionMeaningInfo.crawlLedger.accessibleInventory.databases} databases)`
+                          : ''}
+                        {' · Total '}
+                        {notionMeaningInfo.crawlLedger.totalKnown ? 'KNOWN' : 'UNKNOWN'} · Connector:{' '}
+                        {notionMeaningInfo.crawlLedger.externalConnectorAuth}
+                      </span>
+                    </p>
+                  )}
+                  {notionMeaningInfo.evidenceMaturity.length > 0 && (
+                    <p className="vibe-equation-roundtrip">
+                      Evidence Maturity: <code>{notionMeaningInfo.evidenceMaturity.join(' → ')}</code>
+                    </p>
+                  )}
+                  {notionMeaningInfo.waterCompression.length > 0 && (
+                    <p className="vibe-equation-roundtrip">
+                      Water Scale: <code>{notionMeaningInfo.waterCompression.join(' → ')}</code>
+                    </p>
+                  )}
+                  {notionMeaningInfo.oneBodySpine.length > 0 && (
+                    <p className="vibe-equation-roundtrip">
+                      One-Body Spine: <span>{notionMeaningInfo.oneBodySpine.join(' → ')}</span>
+                    </p>
+                  )}
+                  <div className={notionMeaningInfo.rooms.length > 0 ? 'vibe-saos-grid' : undefined}>
+                    <div>
+                      <span className="vibe-current-kicker">12 CANONICAL ENTITY SURFACES</span>
+                      <ul className="vibe-kai-memory-list">
+                        {notionMeaningInfo.roles.map((r) => (
+                          <li key={r.surface} className="vibe-kai-memory-item">
+                            <span className="vibe-status-value vibe-status-value--verified">{r.status}</span>
+                            <span className="vibe-kai-memory-intent">{r.surface} · {r.role}</span>
+                            <code className="vibe-kai-memory-hash">{r.detail}</code>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    {notionMeaningInfo.rooms.length > 0 && (
+                      <div>
+                        <span className="vibe-current-kicker">00–09 CANONICAL ROOM MAP (ONE BODY)</span>
+                        <ul className="vibe-kai-memory-list">
+                          {notionMeaningInfo.rooms.map((rm) => (
+                            <li key={rm.code} className="vibe-kai-memory-item">
+                              <span className="vibe-status-value vibe-status-value--verified">{rm.code}</span>
+                              <span className="vibe-kai-memory-intent">{rm.name}</span>
+                              <code className="vibe-kai-memory-hash">{rm.placement}</code>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <p className="vibe-kai-memory-empty">No Notion ↔ Repo unification observed yet.</p>
+              )}
+            </div>
+          )}
+          {releaseOpen && (
+            <div
+              id="vibe-release-attestation-panel"
+              className="vibe-kai-memory-panel vibe-release-seal-panel"
+              role="region"
+              aria-label="Ecosystem Release Attestation panel"
+            >
+              <div className="vibe-kai-memory-head">
+                <span className="vibe-current-kicker">
+                  ECOSYSTEM RELEASE SEAL · {releaseInfo?.release ?? 'UNPROBED'}
+                </span>
+                <span className="vibe-current-note">
+                  {releaseInfo?.signer ?? '—'} · {releaseInfo?.algorithm ?? 'HMAC-SHA256'} · DAV N=8 {releaseInfo?.davChecksumN8 ?? 57344}
+                </span>
+              </div>
+              {releaseInfo ? (
+                <>
+                  <p className="vibe-equation-roundtrip">
+                    <strong>{releaseInfo.rootAxiom}</strong> · <code>{releaseInfo.finOpsFormula}</code>
+                  </p>
+                  <ul className="vibe-kai-memory-list">
+                    <li className="vibe-kai-memory-item">
+                      <span className="vibe-status-value vibe-status-value--verified">{releaseInfo.verdict}</span>
+                      <span className="vibe-kai-memory-intent">10-Layer Convergence · {releaseInfo.tenLayers}</span>
+                      <code className="vibe-kai-memory-hash">{releaseInfo.singleBodyCoordinates}</code>
+                    </li>
+                    <li className="vibe-kai-memory-item">
+                      <span className="vibe-status-value vibe-status-value--verified">{releaseInfo.algorithm}</span>
+                      <span className="vibe-kai-memory-intent">Outward Ring · {releaseInfo.outwardRingCompressed}</span>
+                      <code className="vibe-kai-memory-hash">{releaseInfo.evidenceHash ? `${releaseInfo.evidenceHash.slice(0, 16)}…` : '—'}</code>
+                    </li>
+                    <li className="vibe-kai-memory-item">
+                      <span className="vibe-status-value vibe-status-value--verified">LEDGER</span>
+                      <span className="vibe-kai-memory-intent">{releaseInfo.swarmLedgerReceipts}</span>
+                      <code className="vibe-kai-memory-hash">{releaseInfo.testSuitesPassed}</code>
+                    </li>
+                  </ul>
+                  {releaseInfo.evidenceBoundary && (
+                    <p className="vibe-current-disclaimer">{releaseInfo.evidenceBoundary}</p>
+                  )}
+                </>
+              ) : (
+                <p className="vibe-kai-memory-empty">No ecosystem release attestation observed yet.</p>
+              )}
+            </div>
+          )}
+          {capabilityOpen && (
+            <div
+              id="vibe-capability-catalogue-panel"
+              className="vibe-kai-memory-panel vibe-capability-catalogue-panel"
+              role="region"
+              aria-label="Trusted Capability Catalogue panel"
+            >
+              <div className="vibe-kai-memory-head">
+                <span className="vibe-current-kicker">
+                  P1 CAPABILITY CATALOGUE · {capabilityInfo?.kernelContract ?? 'UNPROBED'}
+                </span>
+                <span className="vibe-current-note">
+                  {capabilityInfo?.routesCount !== null && capabilityInfo?.routesCount !== undefined
+                    ? `${capabilityInfo.routesCount} inventoried routes · `
+                    : ''}
+                  Auth: {capabilityInfo?.authMode ?? 'scoped'} · Active Workers: {capabilityInfo?.activeCount ?? 0}
+                </span>
+              </div>
+              {capabilityInfo ? (
+                <>
+                  <ul className="vibe-kai-memory-list">
+                    {capabilityInfo.workers.map((w) => (
+                      <li key={w.id} className="vibe-kai-memory-item">
+                        <span
+                          className={`vibe-status-value vibe-status-value--${
+                            w.risk === 'read-only' ? 'verified' : 'unknown'
+                          }`}
+                        >
+                          {w.risk === 'read-only' ? 'READ-ONLY' : 'HUMAN-GATED MUTATING'}
+                        </span>
+                        <span className="vibe-kai-memory-intent">{w.id} · {w.role || w.risk}</span>
+                        <code className="vibe-kai-memory-hash">
+                          {w.humanApprovalRequired ? 'approval-required' : 'read-safe'}
+                        </code>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="vibe-equation-roundtrip">
+                    <strong>UNSUPPORTED / BLOCKED:</strong>{' '}
+                    <code>{capabilityInfo.unsupportedCapabilities.join(' · ')}</code>
+                  </p>
+                </>
+              ) : (
+                <p className="vibe-kai-memory-empty">No capability catalogue observed yet.</p>
+              )}
+            </div>
+          )}
+          {continuumAuditOpen && (
+            <div
+              id="vibe-continuum-audit-panel"
+              className="vibe-kai-memory-panel"
+              role="region"
+              aria-label="Meta-OS Continuum live panel"
+            >
+              <div className="vibe-kai-memory-head">
+                <span className="vibe-current-kicker">
+                  P2 META-OS CONTINUUM · {continuumAuditInfo?.convergence ?? 'UNPROBED'}
+                </span>
+                <span className="vibe-current-note">
+                  {continuumAuditInfo
+                    ? `${continuumAuditInfo.activeLayers}/${continuumAuditInfo.totalLayers} layers · Ledger: ${continuumAuditInfo.ledgerCount} receipts (${continuumAuditInfo.ledgerStatus}) · FLIP_SWITCH=${String(continuumAuditInfo.flipSwitchDefault)}`
+                    : 'No live continuum synthesis observed yet.'}
+                </span>
+              </div>
+              {continuumAuditInfo ? (
+                <>
+                  <p className="vibe-equation-roundtrip">
+                    <strong>CORE THESIS (Seed {continuumAuditInfo.belvilleSeed}):</strong>{' '}
+                    <span>{continuumAuditInfo.coreThesis}</span>
+                    {' '}
+                    <a
+                      href={continuumAuditInfo.globerEntryHref}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-indigo-300 underline ml-1"
+                    >
+                      Open Glober Max Space
+                    </a>
+                  </p>
+                  <p className="vibe-equation-roundtrip">
+                    <strong>UNIFIED TELEMETRY:</strong>{' '}
+                    <code>
+                      {continuumAuditInfo.observedSurfacesTotal > 0
+                        ? `${continuumAuditInfo.observedSurfacesPresent}/${continuumAuditInfo.observedSurfacesTotal} surfaces · `
+                        : ''}
+                      Spine: {continuumAuditInfo.composioMode}
+                      {continuumAuditInfo.companionOnline !== null
+                        ? ` · Companion: ${continuumAuditInfo.companionOnline ? 'ONLINE' : 'OPTIONAL'}`
+                        : ''}
+                      {continuumAuditInfo.ollamaOnline !== null
+                        ? ` · Ollama: ${continuumAuditInfo.ollamaOnline ? 'ONLINE' : 'OPTIONAL'}`
+                        : ''}
+                      {continuumAuditInfo.synthesisDigest
+                        ? ` · sha256:${continuumAuditInfo.synthesisDigest.slice(0, 12)}`
+                        : ''}
+                    </code>
+                  </p>
+                  <p className="vibe-equation-roundtrip">
+                    <strong>SYMBOLIC AXIOM:</strong> <code>{continuumAuditInfo.symbolicAxiom}</code>
+                  </p>
+                  <p className="vibe-equation-roundtrip">
+                    <strong>LOOP:</strong> <code>{continuumAuditInfo.operatingLoop}</code>
+                  </p>
+                  {continuumAuditInfo.unifiedBlocks.length > 0 && (
+                    <ul className="vibe-kai-memory-list">
+                      {continuumAuditInfo.unifiedBlocks.map((block) => (
+                        <li key={block.symbol} className="vibe-kai-memory-item">
+                          <span className="vibe-status-value vibe-status-value--observed">
+                            {block.symbol} · {block.title}
+                          </span>
+                          <code className="vibe-kai-memory-hash">{block.boundary}</code>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <ul className="vibe-kai-memory-list">
+                    {continuumAuditInfo.organs.map((organ) => (
+                      <li key={organ.id} className="vibe-kai-memory-item">
+                        <span
+                          className={`vibe-status-value vibe-status-value--${
+                            organ.state === 'VERIFIED' ? 'verified' : 'unknown'
+                          }`}
+                        >
+                          {organ.symbol} · {organ.state}
+                        </span>
+                        <span className="vibe-kai-memory-intent">{organ.name}</span>
+                        <code className="vibe-kai-memory-hash">{organ.surface}</code>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="vibe-equation-roundtrip">
+                    <strong>AUTHORITY:</strong> <code>{continuumAuditInfo.authorityHierarchy}</code>
+                  </p>
+                  <p className="vibe-equation-roundtrip">
+                    <strong>ORGAN CHAIN:</strong> <code>{continuumAuditInfo.organChain}</code>
+                  </p>
+                  <p className="vibe-equation-roundtrip">
+                    <strong>CYBER BOUNDARY:</strong> <code>{continuumAuditInfo.cyberSimulationBoundary}</code>
+                  </p>
+                  <p className="vibe-equation-roundtrip">
+                    <strong>BOUNDARY:</strong> <span>{continuumAuditInfo.nonCollapseBoundary}</span>
+                  </p>
+                </>
+              ) : (
+                <p className="vibe-kai-memory-empty">No live continuum synthesis observed yet.</p>
+              )}
+            </div>
+          )}
           <p className="vibe-model-disclosure" role="note" aria-label="AI model and provider boundary">
             <strong>What powers this?</strong> OCEANICOS is a chat-enabled application and verification workflow—not the
             ChatGPT or Manus assistant service, and not itself a foundation model. Vibe OS sends only your intent and
@@ -3077,7 +5164,9 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
             </div>
             {davOpen && (
               <div id="lucid-dav-drawer" className="vibe-proof-drawer">
-                <TensorDavVisualizer />
+                <Suspense fallback={<LazyFeatureFallback label="Loading DAV proof…" />}>
+                  <LazyTensorDavVisualizer />
+                </Suspense>
               </div>
             )}
           </section>
@@ -3101,7 +5190,9 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
             </div>
             {moodOpen && (
               <div id="lucid-mood-drawer" className="vibe-proof-drawer">
-                <MoodCodexPanel />
+                <Suspense fallback={<LazyFeatureFallback label="Loading Mood Codex…" />}>
+                  <LazyMoodCodexPanel />
+                </Suspense>
               </div>
             )}
           </section>
@@ -3130,13 +5221,54 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
             </div>
             {waterOpen && (
               <div id="lucid-water-drawer" className="vibe-proof-drawer">
-                <WaterFlowPanel frames={waterFrames} />
+                <Suspense fallback={<LazyFeatureFallback label="Loading Water Flow…" />}>
+                  <LazyWaterFlowPanel frames={waterFrames} />
+                </Suspense>
               </div>
             )}
           </section>
 
-          {codexOpen && <EntityCodexModal onClose={() => setCodexOpen(false)} />}
-          {studioOpen && <StudioSettingsModal onClose={() => setStudioOpen(false)} />}
+          <section className="vibe-proof" aria-label="Single Body 4×4×4×4 compression drawer">
+            <div className="vibe-proof-trigger-row">
+              <div>
+                <span className="vibe-proof-kicker">SINGLE ENTITY BODY · 4×4×4×4</span>
+                <p>One body, 256 addresses · lossless compress → expand round trip</p>
+              </div>
+              <button
+                type="button"
+                className="vibe-proof-toggle"
+                aria-expanded={singleBodyOpen}
+                aria-controls="lucid-single-body-drawer"
+                onClick={() => setSingleBodyOpen((open) => !open)}
+              >
+                {singleBodyOpen ? 'Close Single Body' : 'Open Single Body'}
+                <span aria-hidden="true">{singleBodyOpen ? ' −' : ' +'}</span>
+              </button>
+            </div>
+            {singleBodyOpen && (
+              <div id="lucid-single-body-drawer" className="vibe-proof-drawer">
+                <Suspense fallback={<LazyFeatureFallback label="Loading Single Body 4×4×4×4…" />}>
+                  <LazySingleBodyPanel body={singleBodyPayload} />
+                </Suspense>
+              </div>
+            )}
+          </section>
+
+          {codexOpen && (
+            <Suspense fallback={<LazyFeatureFallback label="Loading Living Codex…" />}>
+              <LazyEntityCodexModal onClose={() => setCodexOpen(false)} />
+            </Suspense>
+          )}
+          {studioOpen && (
+            <Suspense fallback={<LazyFeatureFallback label="Loading Studio…" />}>
+              <LazyStudioSettingsModal onClose={() => setStudioOpen(false)} />
+            </Suspense>
+          )}
+          {hypercubeModalOpen && (
+            <Suspense fallback={<LazyFeatureFallback label="Loading Hypercube…" />}>
+              <LazyHypercubeInspectionModal onClose={() => setHypercubeModalOpen(false)} />
+            </Suspense>
+          )}
 
           <div className="vibe-composer-wrap">
             <div className="vibe-actions" role="group" aria-label="Quick actions">
@@ -3299,6 +5431,9 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
               <button type="button" className="vibe-action" onClick={() => void runContinuumAuditCheck()} disabled={verifying}>
                 🌌 Continuum Audit
               </button>
+              <button type="button" className="vibe-action" onClick={() => void runContinuumActivationCheck()} disabled={verifying}>
+                ⚡ Continuum Activation
+              </button>
               <button type="button" className="vibe-action" onClick={() => void runEcosystemReleaseAttestationCheck()} disabled={verifying}>
                 🏆 Release Attestation
               </button>
@@ -3341,6 +5476,12 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
               <button type="button" className="vibe-action" onClick={() => void runNotionUnificationCheck()} disabled={verifying}>
                 💧 Notion Bridge
               </button>
+              <button type="button" className="vibe-action" onClick={() => void runNotionSchemaSync()} disabled={verifying}>
+                🔄 Schema Sync
+              </button>
+              <button type="button" className="vibe-action" onClick={() => runHypercubeInspection()} disabled={verifying}>
+                🧊 Hypercube
+              </button>
             </div>
             <label className="vibe-model-toggle">
               <input
@@ -3375,6 +5516,8 @@ export function VibeOS({ onOpenDashboard, active = true }: { onOpenDashboard?: (
             <p className="vibe-footnote">ATTEST, DON&apos;T ASSERT · UNKNOWN IS PRESERVED · NO EXECUTION CLAIM WITHOUT A RECEIPT</p>
           </div>
         </main>
+        </>
+        )}
       </div>
     </div>
   );

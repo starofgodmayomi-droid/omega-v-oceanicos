@@ -903,6 +903,45 @@ export function installFetch(overrides: RouteOverrides = {}): jest.Mock {
         },
         timestamp: '2026-11-23T00:00:00.000Z',
       }),
+    '/api/v1/continuum/activation': () =>
+      json({
+        success: true,
+        status: 'VERIFIED',
+        layers: [
+          { layer: 1, symbol: 'Ω', status: 'VERIFIED' },
+          { layer: 2, symbol: 'Θ', status: 'VERIFIED' },
+          { layer: 3, symbol: 'Ψ', status: 'VERIFIED' },
+          { layer: 4, symbol: 'Σ', status: 'VERIFIED' },
+          { layer: 5, symbol: 'Δ', status: 'VERIFIED' },
+        ],
+        ledger: { count: 126 },
+        davInvariants: { n4: 1536, n6: 12960, n8: 57344 },
+        activationDigest: 'abc123def456abc1',
+        timestamp: '2026-11-29T00:00:00.000Z',
+      }),
+    '/api/kai/memory?limit=5': () =>
+      json({
+        success: true,
+        total: 2,
+        records: [
+          {
+            id: 'mem-default-1',
+            timestamp: '2026-11-29T00:00:00.000Z',
+            intent: 'Verify local ecosystem readiness',
+            evidence_hash: 'a6997d4d668b24bb87c7d0de72d6cb6bec7586015f32a9ac42486733fd682416',
+            status: 'VERIFIED',
+            contract_id: '86e7f278-7cea-48e6-a913-82e5d44ba417',
+          },
+          {
+            id: 'mem-default-2',
+            timestamp: '2026-11-28T23:55:00.000Z',
+            intent: 'Inspect DAV invariant checksum',
+            evidence_hash: 'c8894ceba04beaeb31ac95c63c8e4b9ffbf18a02368f0f8870dc24a9dd6991b0',
+            status: 'VERIFIED',
+            contract_id: 'f7a9f840-a82a-4165-9401-3b3a49505a63',
+          },
+        ],
+      }),
   };
 
   const routes = { ...defaults, ...overrides };

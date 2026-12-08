@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { closeSync, constants, mkdirSync, openSync, readFileSync, writeSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { ConnectorObservationResult, ConnectorRealityStatus } from './connector-observation.js';
 
@@ -26,6 +26,40 @@ export interface ConnectorObservationStore {
 
 const hashEntry = (entry: Omit<ConnectorObservationJournalEntry, 'hash'>): string =>
   createHash('sha256').update(JSON.stringify(entry)).digest('hex');
+
+const sanitizeScalar = (value: string, maxLength = 512): string =>
+  value.replace(/[\r\n\x00-\x1f\x7f]/g, ' ').trim().slice(0, maxLength);
+
+const normalizeObservation = (observation: ConnectorObservationResult): ConnectorObservationResult => {
+  const decision = observation.admission?.decision === 'ADMIT' ? 'ADMIT' : 'DENY';
+  const admitted = Boolean(observation.admission?.admitted);
+  const issues = Array.isArray(observation.issues)
+    ? observation.issues.slice(0, 32).map((issue) => sanitizeScalar(String(issue), 256))
+    : [];
+  const admissionIssues = Array.isArray(observation.admission?.issues)
+    ? observation.admission.issues.slice(0, 32).map((issue) => sanitizeScalar(String(issue), 256))
+    : [];
+  const actual = typeof observation.actualObservation === 'string'
+    ? sanitizeScalar(observation.actualObservation, 1024)
+    : undefined;
+  return {
+    admission: {
+      decision,
+      admitted,
+      issues: admissionIssues,
+    },
+    status: observation.status,
+    authorized: Boolean(observation.authorized),
+    executed: Boolean(observation.executed),
+    observed: Boolean(observation.observed),
+    expectedObservation: sanitizeScalar(String(observation.expectedObservation ?? ''), 512),
+    ...(actual ? { actualObservation: actual } : {}),
+    evidence: sanitizeScalar(String(observation.evidence ?? ''), 128),
+    issues,
+    observedAt: sanitizeScalar(String(observation.observedAt ?? ''), 64),
+    verificationScope: 'admitted-connector-observation-only',
+  };
+};
 
 /**
  * Local append-only JSONL journal for admitted-connector observations.
@@ -57,12 +91,15 @@ export class FileConnectorObservationStore implements ConnectorObservationStore 
       throw new Error('connector observation journal capacity exhausted');
     }
 
+    const normalizedConnectorId = sanitizeScalar(connectorId, 256);
+    const normalizedSystem = sanitizeScalar(system, 256);
+    const normalizedObservation = normalizeObservation(observation);
     const previousHash = this.entries.at(-1)?.hash ?? CONNECTOR_OBSERVATION_GENESIS;
     const unsigned: Omit<ConnectorObservationJournalEntry, 'hash'> = {
       kind: 'OMEGA_CONNECTOR_OBSERVATION',
-      connectorId: connectorId.trim(),
-      system: system.trim(),
-      observation,
+      connectorId: normalizedConnectorId,
+      system: normalizedSystem,
+      observation: normalizedObservation,
       sequence: this.entries.length + 1,
       previousHash,
       limitation: 'local-hash-chain-is-not-deployment-health-or-live-github',
@@ -70,7 +107,12 @@ export class FileConnectorObservationStore implements ConnectorObservationStore 
     const entry: ConnectorObservationJournalEntry = { ...unsigned, hash: hashEntry(unsigned) };
     if (this.persist) {
       mkdirSync(dirname(this.path), { recursive: true, mode: 0o700 });
-      appendFileSync(this.path, `${JSON.stringify(entry)}\n`, { encoding: 'utf8', flag: 'a', mode: 0o600 });
+      const fd = openSync(this.path, constants.O_WRONLY | constants.O_CREAT | constants.O_APPEND, 0o600);
+      try {
+        writeSync(fd, Buffer.from(`${JSON.stringify(entry)}\n`, 'utf8'));
+      } finally {
+        closeSync(fd);
+      }
     }
     this.entries.push(entry);
     return entry;
