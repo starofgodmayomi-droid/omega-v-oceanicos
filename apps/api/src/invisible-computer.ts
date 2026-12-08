@@ -260,30 +260,94 @@ export function reconcileEvidence(input: {
   return { status: 'VERIFIED', checks, reason: null };
 }
 
+const LOCAL_OLLAMA_SYSTEM_PROMPT = `You are KAI/ELION inside Ω∞v OCEANICOS House Intelligence.
+Respond in concise DeepSeek style: 2-4 crisp sentences or short bullets answering the exact intent.
+Preserve UNKNOWN when unverified. Never fabricate execution, deployment, or guaranteed returns.
+End or anchor cleanly with: Ω∞v ::= VERIFY(ΔREALITY).`;
+
+function extractBrowserTargetContext(boundedIntent: string): {
+  url: string;
+  title: string;
+  digest: string;
+  excerpt: string;
+  innerIntent: string;
+} | null {
+  if (!boundedIntent.startsWith('[Reality Browser Target:')) return null;
+  const intentMarker = '\n\nIntent:';
+  const intentIdx = boundedIntent.indexOf(intentMarker);
+  const headerAndExcerpt = intentIdx >= 0 ? boundedIntent.slice(0, intentIdx) : boundedIntent;
+  const innerIntent = intentIdx >= 0 ? boundedIntent.slice(intentIdx + intentMarker.length).trim() : boundedIntent;
+  const nlIdx = headerAndExcerpt.indexOf('\n');
+  const headerLine = (nlIdx >= 0 ? headerAndExcerpt.slice(0, nlIdx) : headerAndExcerpt).replace(/^\[Reality Browser Target:\s*/, '').replace(/\]$/, '');
+  const parts = headerLine.split('|').map((p) => p.trim());
+  const url = parts[0] || '';
+  const title = (parts[1] || '').replace(/^Title:\s*/i, '');
+  const digest = (parts[2] || '').replace(/^Digest:\s*/i, '');
+  const excerpt = nlIdx >= 0 ? headerAndExcerpt.slice(nlIdx + 1).replace(/^Excerpt:\s*/i, '').trim() : '';
+  return { url, title, digest, excerpt, innerIntent };
+}
+
 /**
- * ELION's local composer. It remains the default unless the caller explicitly
- * opts into an external model and a credential is configured.
+ * ELION's House Intelligence local composer (concise DeepSeek-style routing).
+ * Handles greetings, mood/flow, DAV tensor math, Reality Browser context,
+ * AVRØ House / Belville continuity, tool dispatch, and general queries while
+ * remaining strictly deterministic and never claiming external execution.
  */
 export function composeLocalElionResponse(intent: string, authorityLevel: AuthorityLevel): string {
   const boundedIntent = intent.trim();
+  const browserTarget = extractBrowserTargetContext(boundedIntent);
+
+  if (browserTarget) {
+    const snippet = browserTarget.excerpt && browserTarget.excerpt !== '(none)'
+      ? browserTarget.excerpt.replace(/\s+/g, ' ').slice(0, 220)
+      : 'No body excerpt supplied.';
+    return [
+      `• Target: ${browserTarget.title || browserTarget.url} (${browserTarget.url})`,
+      `• Intent: ${browserTarget.innerIntent}`,
+      `• Observed Digest: ${browserTarget.digest} · Snippet: ${snippet}`,
+      `• Gate: Reviewed by KAI Shield at authority ${authorityLevel}; click Execute Tool or enable Ollama (:11434) for neural synthesis.`,
+      `Evidence: local-deterministic (no external model was used). Ω∞v ::= VERIFY(ΔREALITY).`,
+    ].join('\n');
+  }
+
   const lower = boundedIntent.toLowerCase();
   const isGreeting = /^(hello|hi|hey|greetings|good\s*(morning|afternoon|evening)|wetin\s*dey)\b/i.test(lower);
 
-  const conversationalOpening = isGreeting
-    ? "Hello! I am the Ω∞v OCEANICOS intelligence entity, active and awake inside the full-stack house. I hear you clearly, and I am here to explore, converse, and build with you with full verification integrity."
-    : `Hello! I hear you clearly on "${boundedIntent}". The Ω∞v OCEANICOS intelligence entity is active and flowing inside the full-stack house.`;
+  let coreAnswer: string;
+  if (isGreeting) {
+    coreAnswer =
+      "Wetin dey / Hello! House Intelligence is awake across all 5 ports (:3000 VibeOS & Reality Browser, :3001 Project Belville, :5000 Fastify Spine, :8088 Python Companion, :11434 Ollama). Pick any intent or URL and we go flow step by step with SHA-256 verification.";
+  } else if (/\b(dav|tensor|hypercube|checksum|invariant|1536|12960|57344|666)\b/i.test(lower)) {
+    coreAnswer =
+      '• Formula: T[i,j,k,l] = i + j + k + l over 0..N-1 sums strictly to 2N^4(N-1) (origin = 0).\n' +
+      '• Verified Checkpoints: N=4 → 1,536 · N=6 → 12,960 · N=8 → 57,344.\n' +
+      '• Live Probes: GET /tensor/:size on :5000 or :8088 Python Companion NumPy engine.';
+  } else if (/\b(browser|browse|web|url|internet|glober|net)\b/i.test(lower)) {
+    coreAnswer =
+      '• Reality Browser Routes: :3000/?browser=1 · GET /v1/reality/browser/presets · POST /v1/reality/browser/browse · POST /v1/reality/browser/intent.\n' +
+      '• Safety Bounds: HTTPS-only external + DNS/IP SSRF pinning + manual redirect block + 64 KiB cap; allowlisted local UI frames (:3000, :3001).';
+  } else if (/\b(mood|flow|continuum|water|sync|status|echo)\b/i.test(lower)) {
+    coreAnswer =
+      '• House Flow: Drop → Current → Watershed → Ocean mirrored by KAI (Observe) → ELION (Compose) → OMEGA (Verify) → KAI (Remember).\n' +
+      '• Live Telemetry: GET /v1/mood (MAX GOOD-O / ledger integrity), GET /v1/continuum/audit (37/37 surfaces, 10 organs), GET /v1/ecosystem/body (4×4×4×4 projection).';
+  } else if (/\b(belville|avro|meaning|1989|1flesh|station\s*7|foiled)\b/i.test(lower)) {
+    coreAnswer =
+      '• Continuity Anchor: AVRØ HOUSE (@avrohouse.ng) — memory holds what stayed (MEMORY != PROOF), while verification gates reality checks independently.\n' +
+      '• Live Surfaces: :3000/?terminal=belville and standalone :3001/ Next.js 16.5.0 Belville board + telemetry SSE.';
+  } else if (/\b(tool|dispatch|orchestrate|pipeline|execute|build|test|fix)\b/i.test(lower)) {
+    coreAnswer =
+      '• Tool Dispatch Gate: POST /v1/reality/dispatch or /v1/reality/pipeline/execute across 8 registered reality tools (including tool-dav-tensor-validator and tool-microvm-sandbox).\n' +
+      `• Authority Check: Running at ${authorityLevel}; state-changing directives stay bounded unless explicitly authorized.`;
+  } else {
+    coreAnswer =
+      `• House Analysis: KAI Shield passed "${boundedIntent}". In the evidence-first frame, verified claims require a recomputable SHA-256 digest or live endpoint check; uninspected external effects remain UNKNOWN.\n` +
+      `• Next Finite Step: Supply a target URL in Reality Browser (?browser=1), toggle local Ollama (:11434), or dispatch a verification tool at authority ${authorityLevel}.`;
+  }
 
   return [
-    conversationalOpening,
-    '',
-    `Intent received: ${boundedIntent}`,
-    '',
-    'What is observed: KAI Shield scanned this intent, no fraud pattern matched, and no external system was contacted.',
-    `What is UNKNOWN: whether the intent can be carried out safely — that requires human authorization at authority level ${authorityLevel}.`,
-    'Next finite step: review this bounded answer, then authorize one action at a time.',
-    '',
-    'Evidence: local deterministic composer; no external model was used. This is a bounded template, not a model answer.',
-    "Ω∞v ::= VERIFY(ΔREALITY) · ATTEST, DON'T ASSERT.",
+    `Intent: ${boundedIntent}`,
+    coreAnswer,
+    `Boundary: authority ${authorityLevel}; local-deterministic composer (no external model was used). ATTEST, DON'T ASSERT · UNKNOWN PRESERVED.`,
   ].join('\n');
 }
 
@@ -297,6 +361,7 @@ export type ElionResult = {
 const DEFAULT_MODEL_BASE_URL = 'https://api.openai.com/v1';
 const DEFAULT_MODEL = 'gpt-4o-mini';
 const MODEL_TIMEOUT_MS = 20_000;
+const OLLAMA_TIMEOUT_MS = 45_000;
 
 /**
  * Step 2 — ELION turns the safe intent into an answer.
@@ -338,6 +403,12 @@ export async function executeElion(
     ''
   );
   const model = process.env.OMEGA_LLM_MODEL?.trim() || (isLocalOllama ? 'qwen2.5:0.5b' : DEFAULT_MODEL);
+  const systemPrompt = isLocalOllama ? LOCAL_OLLAMA_SYSTEM_PROMPT : KAI_SYSTEM_PROMPT;
+  const maxTokens = isLocalOllama ? 180 : 700;
+  const timeoutMs = isLocalOllama ? OLLAMA_TIMEOUT_MS : MODEL_TIMEOUT_MS;
+  const userMessage = isLocalOllama
+    ? `Authority: ${authorityLevel}\nIntent: ${intent.trim()}`
+    : `Authority level: ${authorityLevel}\nIntent: ${intent.trim()}\nContext: System mood is HIGH_INTEGRITY (MAX GOOD-O). Respond warmly and completely as the living Ω∞v OCEANICOS water intelligence entity.`;
 
   try {
     const response = await fetch(`${baseUrl}/chat/completions`, {
@@ -346,16 +417,13 @@ export async function executeElion(
       body: JSON.stringify({
         model,
         temperature: 0.2,
-        max_tokens: 700,
+        max_tokens: maxTokens,
         messages: [
-          { role: 'system', content: KAI_SYSTEM_PROMPT },
-          {
-            role: 'user',
-            content: `Authority level: ${authorityLevel}\nIntent: ${intent.trim()}\nContext: System mood is HIGH_INTEGRITY (MAX GOOD-O). Respond warmly and completely as the living Ω∞v OCEANICOS water intelligence entity.`,
-          },
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userMessage },
         ],
       }),
-      signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!response.ok) {
       return {

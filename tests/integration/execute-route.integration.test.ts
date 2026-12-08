@@ -608,3 +608,35 @@ test('Spine API gateways LLM health probe on port 11434', async () => {
     await app.close();
   }
 });
+
+test('House Intelligence routes greetings, mood/flow, DAV math, browser, Belville, and page context concisely', async () => {
+  const app = createApp(':memory:', false);
+  try {
+    const cases = [
+      { intent: 'Hello House, wetin dey?', expected: /House Intelligence is awake across all 5 ports/i },
+      { intent: 'Check mood and water flow sync status', expected: /Drop → Current → Watershed → Ocean/i },
+      { intent: 'Verify DAV tensor hypercube invariant 57344', expected: /2N\^4\(N-1\).*57,344/is },
+      { intent: 'How do I browse web net URLs safely?', expected: /SSRF pinning/i },
+      { intent: 'Explain Belville and AVRØ HOUSE meaning', expected: /@avrohouse\.ng/i },
+      {
+        intent: '[Reality Browser Target: https://example.com/ | Title: Example | Digest: none]\nExcerpt: Example Domain body.\n\nIntent: Summarize target',
+        expected: /Target: Example \(https:\/\/example\.com\/\).*Intent: Summarize target/s,
+      },
+    ];
+
+    for (const item of cases) {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/execute',
+        payload: { intent: item.intent },
+      });
+      assert.equal(response.statusCode, 200);
+      const body = response.json();
+      assert.equal(body.status, 'VERIFIED');
+      assert.equal(body.engine, 'local-deterministic');
+      assert.match(body.response, item.expected);
+    }
+  } finally {
+    await app.close();
+  }
+});
