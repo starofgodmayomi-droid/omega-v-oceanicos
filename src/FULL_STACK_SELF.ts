@@ -9,6 +9,7 @@ import { CELL_ORIGIN, verifyInvariantLaw } from "./Σ/kai.ts";
 import { spineState } from "./Θ/spine.ts";
 import { speakPidgin } from "./Ψ/pidgin.ts";
 import { SPIRAL_LAW, syncWaterFlow } from "./Ω/water.ts";
+import { synchronizeHouse } from "./Δ/house/synchronization.ts";
 
 export interface EntityLayerSpec {
   readonly layer: string;
@@ -64,5 +65,6 @@ export function observeFullStackSelf(env: NodeJS.ProcessEnv = process.env) {
     spine: spineState(false),
     pidgin: speakPidgin(4),
     water: syncWaterFlow(),
+    houseSync: synchronizeHouse({ house: ENTITY.house, mark: ENTITY.mark, status: ENTITY.status }, env),
   };
 }

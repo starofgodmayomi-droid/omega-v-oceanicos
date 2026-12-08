@@ -8,6 +8,7 @@ import { spineState } from "../../src/Θ/spine.ts";
 import { speakPidgin } from "../../src/Ψ/pidgin.ts";
 import { SPIRAL_LAW, syncWaterFlow } from "../../src/Ω/water.ts";
 import { ENTITY, observeFullStackSelf } from "../../src/FULL_STACK_SELF.ts";
+import { synchronizeHouse } from "../../src/Δ/house/synchronization.ts";
 
 test("FULL_STACK_SELF enforces FLIP_SWITCH=false, 2·N^4·(N-1), T0=0, and STUB labels", () => {
   assert.equal(FLIP_SWITCH, false);
@@ -60,9 +61,21 @@ test("FULL_STACK_SELF enforces FLIP_SWITCH=false, 2·N^4·(N-1), T0=0, and STUB 
 
   const snapshot = observeFullStackSelf({});
   assert.equal(snapshot.status, "VERIFIED");
+  assert.equal(snapshot.houseSync.status, "VERIFIED");
+  assert.equal(snapshot.houseSync.ports, "NOT_EXECUTED");
   assert.equal(ENTITY.status, "PARTIAL_SYNC");
   assert.equal(ENTITY.mark, "ΩΔVRØ");
   assert.equal(ENTITY.house, "ΩΔVRØ House of Intelligence");
+  const sync = synchronizeHouse({ house: ENTITY.house, mark: ENTITY.mark, status: ENTITY.status }, {});
+  assert.equal(sync.boundary, "+11:11");
+  assert.equal(sync.scope, "name");
+  assert.equal(sync.status, "VERIFIED");
+  assert.equal(sync.ports, "NOT_EXECUTED");
+  assert.equal(sync.cognition, "NOT_EXECUTED");
+  assert.equal(
+    synchronizeHouse({ house: "other", mark: ENTITY.mark, status: ENTITY.status }, {}).status,
+    "DIVERGENT",
+  );
   assert.equal(ENTITY.layers.length, 9);
 
   const root = process.cwd();
