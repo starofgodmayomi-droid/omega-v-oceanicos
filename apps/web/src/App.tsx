@@ -9,6 +9,11 @@ const LazyProjectBelvilleTerminal = lazy(() =>
     default: ProjectBelvilleTerminal,
   }))
 );
+const LazyRealityBrowserModal = lazy(() =>
+  import('./components/RealityBrowserModal').then(({ RealityBrowserModal }) => ({
+    default: RealityBrowserModal,
+  }))
+);
 
 function DashboardLoading() {
   return (
@@ -32,6 +37,14 @@ export function App() {
     if (typeof window === 'undefined') return false;
     return new URLSearchParams(window.location.search).get('terminal') === 'belville';
   });
+  const [browserOpen, setBrowserOpen] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('browser') === '1';
+  });
+  const [browserInitialUrl, setBrowserInitialUrl] = useState<string>(
+    'http://127.0.0.1:5000/v1/continuum/audit',
+  );
+  const [browserInitialIntent, setBrowserInitialIntent] = useState<string>('');
   const hasNavigated = useRef(false);
 
   useEffect(() => {
@@ -50,21 +63,35 @@ export function App() {
 
   return (
     <>
-      <div hidden={dashboardOpen || belvilleOpen} aria-hidden={dashboardOpen || belvilleOpen}>
+      <div hidden={dashboardOpen || belvilleOpen || browserOpen} aria-hidden={dashboardOpen || belvilleOpen || browserOpen}>
         <VibeOS
-          active={!dashboardOpen && !belvilleOpen}
+          active={!dashboardOpen && !belvilleOpen && !browserOpen}
           onOpenDashboard={() => setDashboardOpen(true)}
           onOpenBelville={() => setBelvilleOpen(true)}
+          onOpenBrowser={(initialUrl, initialIntent) => {
+            if (initialUrl) setBrowserInitialUrl(initialUrl);
+            if (initialIntent !== undefined) setBrowserInitialIntent(initialIntent);
+            setBrowserOpen(true);
+          }}
         />
       </div>
-      {dashboardOpen && !belvilleOpen && (
+      {dashboardOpen && !belvilleOpen && !browserOpen && (
         <Suspense fallback={<DashboardLoading />}>
           <LazyLegacyDashboard onClose={() => setDashboardOpen(false)} />
         </Suspense>
       )}
-      {belvilleOpen && (
+      {belvilleOpen && !browserOpen && (
         <Suspense fallback={<DashboardLoading />}>
           <LazyProjectBelvilleTerminal onExit={() => setBelvilleOpen(false)} />
+        </Suspense>
+      )}
+      {browserOpen && (
+        <Suspense fallback={<DashboardLoading />}>
+          <LazyRealityBrowserModal
+            initialUrl={browserInitialUrl}
+            initialIntent={browserInitialIntent}
+            onClose={() => setBrowserOpen(false)}
+          />
         </Suspense>
       )}
     </>

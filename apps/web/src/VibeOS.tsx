@@ -798,10 +798,12 @@ function generateWaterFlowFrames(state: string, intent: string): readonly WaterF
 export function VibeOS({
   onOpenDashboard,
   onOpenBelville,
+  onOpenBrowser,
   active = true,
 }: {
   onOpenDashboard?: () => void;
   onOpenBelville?: () => void;
+  onOpenBrowser?: (initialUrl?: string, initialIntent?: string) => void;
   active?: boolean;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -1407,6 +1409,30 @@ export function VibeOS({
     // Autonomous Full-Stack Tool Agent Recognition
     if (lower.includes('divine mirror') || lower.includes('mirror ui') || lower.includes('enter void')) {
       setMirrorMode(true);
+      setVerifying(false);
+      return;
+    }
+    if (
+      onOpenBrowser &&
+      (lower.includes('open browser') ||
+        lower.includes('reality browser') ||
+        lower.startsWith('browse '))
+    ) {
+      const urlMatch = intent.match(/https?:\/\/[^\s]+/i);
+      onOpenBrowser(
+        urlMatch ? urlMatch[0] : 'http://127.0.0.1:5000/v1/continuum/audit',
+        intent,
+      );
+      setMessages((previous) => [
+        ...previous,
+        {
+          role: 'ai',
+          content: `🌐 Opening Ω∞v Real-Time Reality Browser${urlMatch ? ` at ${urlMatch[0]}` : ''} with KAI → ELION → OMEGA execution dock active.`,
+          verified: false,
+          status: 'OBSERVED',
+          detail: 'Local Reality Browser launched from Entity chat routing.',
+        },
+      ]);
       setVerifying(false);
       return;
     }
@@ -4184,6 +4210,16 @@ export function VibeOS({
             </span>
           </div>
           <div className="vibe-header-actions">
+            {onOpenBrowser && (
+              <button
+                type="button"
+                className="vibe-header-button"
+                onClick={() => onOpenBrowser()}
+                aria-label="Open Real-Time Reality Browser"
+              >
+                🌐 Reality Browser
+              </button>
+            )}
             <button
               type="button"
               className="vibe-header-button"

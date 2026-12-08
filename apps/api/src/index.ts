@@ -43,6 +43,7 @@ import { registerEcosystemReleaseRoutes } from './ecosystem-release-route.js';
 import { registerSaosFlowRoutes } from './saos-flow-route.js';
 import { registerStudioRoutes } from './studio-route.js';
 import { registerRealityToolsRoutes } from './reality-tools-route.js';
+import { registerRealityBrowserRoutes } from './reality-browser-route.js';
 import { registerNotionUnificationRoutes } from './notion-route.js';
 import { registerBelvilleRoutes } from './belville-route.js';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
@@ -84,6 +85,7 @@ export type CreateAppOptions = {
   omegaCommandAdmissionEvidence?: OmegaCommandAdmissionEvidenceResolver;
   composioGatewayConfig?: ComposioGatewayConfig | null;
   composioFetch?: typeof fetch;
+  browserFetch?: typeof fetch;
 };
 
 type AuthMode = 'local' | 'required';
@@ -306,6 +308,10 @@ export function createApp(
   registerSaosFlowRoutes(fastify);
   registerStudioRoutes(fastify);
   registerRealityToolsRoutes(fastify);
+  registerRealityBrowserRoutes(fastify, jsonError, {
+    browserFetch: options.browserFetch,
+    kaiMemory,
+  });
   registerNotionUnificationRoutes(fastify, connectorObservationStore);
   fastify.register(async (scope) => {
     await scope.register(rateLimit, { global: false });
