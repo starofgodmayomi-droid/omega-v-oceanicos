@@ -31,6 +31,21 @@ interface BelvilleStatePayload {
   evidenceDigest: string;
 }
 
+interface ContinuumSummary {
+  status: string;
+  surfacesPresent: number;
+  surfacesTotal: number;
+  organsCount: number;
+  companionOnline: boolean;
+  ollamaOnline: boolean;
+}
+
+interface KaiAttestationReceipt {
+  status: string;
+  evidenceHash: string | null;
+  detail: string;
+}
+
 interface ProjectBelvilleTerminalProps {
   onExit?: () => void;
 }
@@ -39,6 +54,9 @@ const API_BASE = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
 
 export function ProjectBelvilleTerminal({ onExit }: ProjectBelvilleTerminalProps) {
   const [state, setState] = useState<BelvilleStatePayload | null>(null);
+  const [continuum, setContinuum] = useState<ContinuumSummary | null>(null);
+  const [kaiReceipt, setKaiReceipt] = useState<KaiAttestationReceipt | null>(null);
+  const [attesting, setAttesting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'corkboard' | 'tracker' | 'inventory'>('corkboard');
@@ -82,6 +100,28 @@ export function ProjectBelvilleTerminal({ onExit }: ProjectBelvilleTerminalProps
           setError(err instanceof Error ? err.message : 'Unable to reach Belville Local Server.');
           setLoading(false);
         }
+      }
+
+      try {
+        const auditRes = await fetch(`${API_BASE}/v1/continuum/audit`);
+        if (auditRes.ok) {
+          const audit = await auditRes.json();
+          const um = audit?.wholeConversationSynthesis?.unifiedMeaning;
+          if (active && audit?.status && um) {
+            setContinuum({
+              status: String(audit.status),
+              surfacesPresent: Number(um.observedSurfaces?.presentCount ?? 0),
+              surfacesTotal: Number(um.observedSurfaces?.totalCount ?? 0),
+              organsCount: Array.isArray(audit.wholeConversationSynthesis?.integratedOrgans)
+                ? audit.wholeConversationSynthesis.integratedOrgans.length
+                : 0,
+              companionOnline: Boolean(um.runtimeGates?.companionOnline),
+              ollamaOnline: Boolean(um.runtimeGates?.ollamaOnline),
+            });
+          }
+        }
+      } catch {
+        // Optional continuum probe; Belville terminal operates standalone
       }
     };
     void load();
@@ -223,6 +263,34 @@ export function ProjectBelvilleTerminal({ onExit }: ProjectBelvilleTerminalProps
     }
   };
 
+  const handleAttestToKai = async () => {
+    if (!state) return;
+    setAttesting(true);
+    try {
+      const intent = `Record Belville observation: stability ${state.session.stabilityScore}% awakening ${state.session.awakeningPct}% freq6 ${state.frequency6Transmission.locked ? 'LOCKED' : 'DECODED'} digest ${state.evidenceDigest.slice(0, 12)}`;
+      const res = await fetch(`${API_BASE}/execute`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ intent, authorityLevel: 'READ' }),
+      });
+      const payload = await res.json();
+      const rawHash = payload?.evidence_hash ?? payload?.evidenceHash;
+      setKaiReceipt({
+        status: String(payload?.status ?? (res.ok ? 'OBSERVED' : 'UNKNOWN')),
+        evidenceHash: typeof rawHash === 'string' ? rawHash : null,
+        detail: String(payload?.response ?? payload?.output ?? payload?.reason ?? 'KAI loop completed.'),
+      });
+    } catch {
+      setKaiReceipt({
+        status: 'UNKNOWN',
+        evidenceHash: null,
+        detail: 'Unable to reach /api/execute KAI Spine.',
+      });
+    } finally {
+      setAttesting(false);
+    }
+  };
+
   const stability = state?.session.stabilityScore ?? 88;
   const awakening = state?.session.awakeningPct ?? 14;
   const lowStabilityGlitch = !reduceGlitch && (glitchBurst || stability < 65);
@@ -310,6 +378,12 @@ export function ProjectBelvilleTerminal({ onExit }: ProjectBelvilleTerminalProps
           <button type="button" className="belville-btn belville-btn-danger" onClick={() => void handleOceanReset()}>
             Ocean Boundary Reset
           </button>
+          <a href="/" className="belville-btn" style={{ textDecoration: 'none' }}>
+            Vibe OS
+          </a>
+          <a href="/Glober/index.html" className="belville-btn" style={{ textDecoration: 'none' }}>
+            Glober Map
+          </a>
           {onExit && (
             <button type="button" className="belville-btn" onClick={onExit}>
               Exit Belville
@@ -436,6 +510,40 @@ export function ProjectBelvilleTerminal({ onExit }: ProjectBelvilleTerminalProps
                   <span style={{ color: '#fca5a5' }}>[{ev.subject}]</span> {ev.payload}
                 </div>
               ))}
+            </div>
+
+            <div className="belville-panel">
+              <h3>ECOSYSTEM CONTINUUM &amp; KAI BRIDGE</h3>
+              {continuum ? (
+                <div style={{ fontSize: 10, color: '#cbd5e1', lineHeight: 1.5, marginBottom: 8 }}>
+                  <div>
+                    Continuum: <strong style={{ color: '#5eead4' }}>{continuum.status}</strong> ·{' '}
+                    {continuum.surfacesPresent}/{continuum.surfacesTotal} surfaces · {continuum.organsCount} organs
+                  </div>
+                  <div style={{ color: '#94a3b8' }}>
+                    Companion :8088: {continuum.companionOnline ? 'ONLINE' : 'STANDBY'} · Ollama :11434:{' '}
+                    {continuum.ollamaOnline ? 'ONLINE' : 'STANDBY'}
+                  </div>
+                </div>
+              ) : (
+                <div style={{ fontSize: 10, color: '#94a3b8', marginBottom: 8 }}>
+                  Continuum probe optional · standalone Belville mode active
+                </div>
+              )}
+              <button
+                type="button"
+                className="belville-btn"
+                disabled={attesting}
+                onClick={() => void handleAttestToKai()}
+              >
+                {attesting ? 'Attesting to KAI…' : 'Attest Discovery -> KAI Memory'}
+              </button>
+              {kaiReceipt && (
+                <div style={{ marginTop: 8, fontSize: 10, color: '#99f6e4' }}>
+                  KAI Verdict: <strong>{kaiReceipt.status}</strong>
+                  {kaiReceipt.evidenceHash ? ` · ${kaiReceipt.evidenceHash.slice(0, 12)}` : ''}
+                </div>
+              )}
             </div>
           </aside>
         </div>

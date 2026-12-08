@@ -9,6 +9,7 @@ import {
 import type { ConnectorAdmissionEvidenceResolver } from './connector-observation-route.js';
 import {
   ComposioGateway,
+  canonicalComposioToolSlug,
   composioToolkitForTool,
   validateComposioArguments,
   type ComposioGatewayConfig,
@@ -40,9 +41,10 @@ export function registerComposioGatewayRoute(
     if (!body || Object.keys(body).some((key) => !['toolSlug', 'arguments'].includes(key))) {
       return jsonError(reply, 400, 'INVALID_COMPOSIO_READ_REQUEST');
     }
-    const toolSlug = typeof body.toolSlug === 'string' ? body.toolSlug.trim() : '';
-    const toolkit = composioToolkitForTool(toolSlug);
-    if (!toolkit) return jsonError(reply, 400, 'COMPOSIO_TOOL_NOT_ALLOWLISTED');
+    const requestedSlug = typeof body.toolSlug === 'string' ? body.toolSlug.trim() : '';
+    const toolSlug = canonicalComposioToolSlug(requestedSlug);
+    const toolkit = toolSlug ? composioToolkitForTool(toolSlug) : null;
+    if (!toolSlug || !toolkit) return jsonError(reply, 400, 'COMPOSIO_TOOL_NOT_ALLOWLISTED');
     let args: Record<string, unknown>;
     try { args = validateComposioArguments(toolSlug, body.arguments); } catch (error) {
       return jsonError(reply, 400, 'INVALID_COMPOSIO_ARGUMENTS', {

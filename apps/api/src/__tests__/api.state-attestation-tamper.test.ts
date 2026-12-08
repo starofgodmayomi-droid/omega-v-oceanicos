@@ -28,6 +28,7 @@ describe('GET /state attestation validity on a tampered latest run', () => {
   let storePath: string;
   let logPath: string;
   let memoryPath: string;
+  let tamperedAttestation: Record<string, unknown> & { signature: string };
 
   const boot = async (): Promise<{ server: Server; baseUrl: string }> => {
     jest.resetModules();
@@ -79,7 +80,7 @@ describe('GET /state attestation validity on a tampered latest run', () => {
     expect(loopResponse.status).toBe(201);
     const loopBody = (await loopResponse.json()) as ApiResponse<{
       verification: { summary: { passed: boolean } };
-      attestation: { verified: boolean };
+      attestation: Record<string, unknown> & { verified: boolean; signature: string };
     }>;
     expect(loopBody.data.verification.summary.passed).toBe(true);
     expect(loopBody.data.attestation.verified).toBe(true);
@@ -88,15 +89,18 @@ describe('GET /state attestation validity on a tampered latest run', () => {
     // Flip one hex digit of the persisted signature -- same length, same
     // shape, genuinely wrong. Everything else about the run (observation,
     // verification, keyVersion, algorithm, status) is untouched.
-    const persisted = JSON.parse(readFileSync(storePath, 'utf8')) as {
-      runs: Array<{ attestation: { signature: string } }>;
-    };
-    expect(persisted.runs).toHaveLength(1);
-    const original = persisted.runs[0].attestation.signature;
+    const original = loopBody.data.attestation.signature;
     const hexStart = original.startsWith('0x') ? 2 : 0;
     const flippedDigit = original[hexStart] === '0' ? '1' : '0';
     const tampered = original.slice(0, hexStart) + flippedDigit + original.slice(hexStart + 1);
     expect(tampered).not.toBe(original);
+    tamperedAttestation = { ...loopBody.data.attestation, signature: tampered };
+
+    const persisted = JSON.parse(readFileSync(storePath, 'utf8')) as {
+      runs: Array<{ attestation: { signature: string } }>;
+    };
+    expect(persisted.runs).toHaveLength(1);
+    expect(persisted.runs[0].attestation.signature).toBe(original);
     persisted.runs[0].attestation.signature = tampered;
     writeFileSync(storePath, JSON.stringify(persisted, null, 2));
   });
@@ -135,13 +139,10 @@ describe('GET /state attestation validity on a tampered latest run', () => {
       // Cross-check against /attest/verify directly with the same tampered
       // attestation, confirming /state's 0 reflects a real verification
       // failure rather than a bug local to the /state handler.
-      const persisted = JSON.parse(readFileSync(storePath, 'utf8')) as {
-        runs: Array<{ attestation: unknown }>;
-      };
       const verifyResponse = await fetch(`${second.baseUrl}/attest/verify`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ attestation: persisted.runs[0].attestation }),
+        body: JSON.stringify({ attestation: tamperedAttestation }),
       });
       const verification = (await verifyResponse.json()) as ApiResponse<{ valid: boolean }>;
       expect(verification.data.valid).toBe(false);

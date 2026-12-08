@@ -194,6 +194,25 @@ describe('ProjectBelvilleTerminal', () => {
         );
         return json({ ...BASE_STATE, artifacts: inspected, artifact: inspected[0] });
       }
+      if (url.endsWith('/v1/continuum/audit')) {
+        return json({
+          status: 'VERIFIED',
+          wholeConversationSynthesis: {
+            unifiedMeaning: {
+              observedSurfaces: { presentCount: 37, totalCount: 37 },
+              runtimeGates: { companionOnline: true, ollamaOnline: true },
+            },
+            integratedOrgans: new Array(10).fill({}),
+          },
+        });
+      }
+      if (url.endsWith('/execute')) {
+        return json({
+          status: 'VERIFIED',
+          evidence_hash: '0ca63ddb01a239ceca633ac80212ceb23debf7692474d68ce59630953b9e54f3',
+          response: 'Recorded Belville observation.',
+        });
+      }
       void init;
       return json(BASE_STATE);
     });
@@ -224,5 +243,10 @@ describe('ProjectBelvilleTerminal', () => {
     expect(within(modal).getByText(/COVER \/\/ ISSUE 329/i)).toBeInTheDocument();
     await user.click(within(modal).getByRole('button', { name: 'Next Page' }));
     expect(within(modal).getByText(/CHILIAD EYE/i)).toBeInTheDocument();
+    await user.click(within(modal).getByRole('button', { name: 'Close Artifact' }));
+
+    expect(await screen.findByText(/37\/37 surfaces · 10 organs/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Attest Discovery -> KAI Memory/i }));
+    expect(await screen.findByText(/0ca63ddb01a2/i)).toBeInTheDocument();
   });
 });

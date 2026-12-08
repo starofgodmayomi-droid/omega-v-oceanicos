@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { createTensorDav } from '@oceanicos/verification';
+import type { BelvilleStore } from './belville-store.js';
 import { probeRuntimeEndpoints, readLiveLedgerSummary } from './continuum-activation-route.js';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
 
@@ -42,6 +43,7 @@ const UNIFIED_DROP_SURFACES = [
   'apps/web/src/components/BelvilleCorkboard.tsx',
   'apps/web/src/components/FreeWillTracker.tsx',
   'apps/web/src/components/BelvilleInventoryModals.tsx',
+  'apps/web/src/WebGLWaterBlanket.tsx',
   'docs/PROJECT-BELVILLE.md',
 ] as const;
 
@@ -63,12 +65,13 @@ function resolveCheckoutRoot(): string | null {
  *   MCP/Search ⊕ WebRTC_Streaming ⊕ Guardrails/Eval_Flywheel
  * ) | Σ_KAI[DAV T[i,j,k,l] = i+j+k+l] → Attested_Reality
  */
-export function registerContinuumAuditRoutes(fastify: FastifyInstance): void {
+export function registerContinuumAuditRoutes(fastify: FastifyInstance, belvilleStore?: BelvilleStore): void {
   fastify.get('/v1/continuum/audit', async () => {
     const [ledgerSummary, runtimeProbes] = await Promise.all([
       Promise.resolve(readLiveLedgerSummary()),
       probeRuntimeEndpoints(),
     ]);
+    const belvilleState = belvilleStore ? belvilleStore.getState() : null;
     const dav4 = createTensorDav(4);
     const dav6 = createTensorDav(6);
     const dav8 = createTensorDav(8);
@@ -180,8 +183,20 @@ export function registerContinuumAuditRoutes(fastify: FastifyInstance): void {
           coreThesis:
             'Belville Simulation House (bottom-up optimization trap) vs AVRO HOUSE × OCEANICOS (top-down transparent, mathematically verified, human-authorized mirror).',
           belvilleSeed: 6,
+          belvilleTerminalHref: '/?terminal=belville',
           globerEntryHref: '/Glober/index.html',
           heroAssetHref: '/Glober/hero.jpg',
+          belvilleSummary: belvilleState
+            ? {
+                station: belvilleState.station,
+                stabilityScore: belvilleState.session.stabilityScore,
+                awakeningPct: belvilleState.session.awakeningPct,
+                frequency6Decoded: belvilleState.session.frequency6Decoded,
+                cluesCount: belvilleState.clues.length,
+                artifactsCount: belvilleState.artifacts.length,
+                evidenceDigest: belvilleState.evidenceDigest,
+              }
+            : null,
           observedSurfaces: {
             rootResolved: checkoutRoot !== null,
             presentCount,
@@ -260,6 +275,13 @@ export function registerContinuumAuditRoutes(fastify: FastifyInstance): void {
           { id: 'single-body', symbol: 'B', name: '4x4x4x4 Single-Body Projection', surface: 'GET /v1/ecosystem/body', state: 'VERIFIED' },
           { id: 'capability-catalogue', symbol: 'P1', name: 'Read-Only vs Human-Gated Workers', surface: 'GET /v1/kernel/capabilities', state: 'VERIFIED' },
           { id: 'glober-max-space', symbol: '∞', name: 'Glober Max Space Drop Surface', surface: 'public/Glober/index.html + HANDOFF_PROMPT.md', state: allSurfacesPresent ? 'VERIFIED' : 'UNKNOWN' },
+          {
+            id: 'belville-simulant',
+            symbol: '6',
+            name: 'Belville Garage Simulant Terminal',
+            surface: '/?terminal=belville + /v1/belville/{state,stream}',
+            state: belvilleState?.session.frequency6Decoded ? 'VERIFIED' : 'OBSERVED',
+          },
         ],
         nonCollapseBoundary:
           'Compression and synthesis are read-only reflections. FLIP_SWITCH stays false; external LLM/Ollama/:8088/Composio integrations remain OPTIONAL / UNVERIFIED unless independently probed.',

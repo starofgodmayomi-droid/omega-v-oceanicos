@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, realpathSync, statSync } from 'node:fs';
+import { closeSync, constants, fstatSync, openSync, readSync, realpathSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 
 /**
@@ -631,14 +631,28 @@ const readInside = (root: string, relPath: string): Buffer | null => {
   }
   const relReal = relative(rootReal, real);
   if (relReal.startsWith(`..${sep}`) || relReal === '..' || isAbsolute(relReal)) return null;
-  let info: ReturnType<typeof statSync>;
+  let fd: number;
   try {
-    info = statSync(real);
+    fd = openSync(real, constants.O_RDONLY);
   } catch {
     return null;
   }
-  if (!info.isFile() || info.size < 1 || info.size > MAX_OBSERVED_FILE_BYTES) return null;
-  return readFileSync(real);
+  try {
+    const info = fstatSync(fd);
+    if (!info.isFile() || info.size < 1 || info.size > MAX_OBSERVED_FILE_BYTES) return null;
+    const buf = Buffer.allocUnsafe(info.size);
+    let offset = 0;
+    while (offset < info.size) {
+      const read = readSync(fd, buf, offset, info.size - offset, offset);
+      if (read === 0) break;
+      offset += read;
+    }
+    return offset > 0 ? buf.subarray(0, offset) : null;
+  } catch {
+    return null;
+  } finally {
+    closeSync(fd);
+  }
 };
 
 /**

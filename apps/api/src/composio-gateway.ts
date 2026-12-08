@@ -34,8 +34,13 @@ export interface ComposioGatewayResult {
   readonly evidenceHash?: string;
   readonly error?: string;
 }
+export function canonicalComposioToolSlug(toolSlug: string): string | null {
+  return Object.prototype.hasOwnProperty.call(TOOLKIT_BY_SLUG, toolSlug)
+    ? Object.keys(TOOLKIT_BY_SLUG).find((key) => key === toolSlug) ?? null
+    : null;
+}
 export function composioToolkitForTool(toolSlug: string): ComposioToolkit | null {
-  return TOOLKIT_BY_SLUG[toolSlug] ?? null;
+  return Object.prototype.hasOwnProperty.call(TOOLKIT_BY_SLUG, toolSlug) ? TOOLKIT_BY_SLUG[toolSlug] : null;
 }
 export function loadComposioGatewayConfig(env: Record<string, string | undefined>): ComposioGatewayConfig | null {
   const apiKey = env.COMPOSIO_API_KEY?.trim() ?? '';
