@@ -1,9 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { RuleCompiler } from '../../packages/compiler/dist/index.js';
 import { SecurityEngine } from '../../packages/security/src/index.ts';
 import { VaaSGate } from '../../packages/vaas/src/index.ts';
+import { OceanicosSandboxEngine } from '../../packages/sandbox/src/index.ts';
 import { observeOutwardFiles } from '../../packages/mini/dist/ecosystem-body-equation.js';
+import { FileConnectorObservationStore } from '../../packages/mini/dist/connector-observation-journal.js';
 
 test('RuleCompiler parses logical & comparison rules without polynomial regex backtracking', () => {
   const compiler = new RuleCompiler();
@@ -51,4 +56,52 @@ test('observeOutwardFiles reads declared files cleanly via fd without TOCTOU rac
   assert.equal(result.surfaces.length, 1);
   assert.match(String(result.surfaces[0].evidence ?? ''), /^filesystem:\d+$/);
   assert.match(String(result.surfaces[0].observed ?? ''), /^[0-9a-f]{64}$/);
+});
+
+test('OceanicosSandboxEngine evaluates arithmetic/boolean rules safely without dynamic code execution', () => {
+  const sandbox = new OceanicosSandboxEngine();
+  const ok = sandbox.executeExpression('(responseTime * 2) <= 100 && status === "ok" ? true : false', {
+    responseTime: 40,
+    status: 'ok',
+  });
+  assert.equal(ok.success, true);
+  assert.equal(ok.result, true);
+
+  const fnAttempt = sandbox.executeExpression('(() => 1)()', {});
+  assert.equal(fnAttempt.success, false);
+  assert.equal(fnAttempt.violation, 'EXECUTION_ERROR');
+
+  const malformed = sandbox.executeExpression('responseTime <<< 100', { responseTime: 10 });
+  assert.equal(malformed.success, false);
+  assert.equal(malformed.violation, 'EXECUTION_ERROR');
+});
+
+test('FileConnectorObservationStore sanitizes scalar fields and persists valid JSONL hash chains via fd', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'omega-obs-journal-test-'));
+  try {
+    const journalPath = join(dir, 'observations.jsonl');
+    const store = new FileConnectorObservationStore(journalPath);
+    const entry = store.append("conn\n1", "github\r\n", {
+      admission: { decision: 'ADMIT', admitted: true, issues: [] },
+      status: 'VERIFIED',
+      authorized: true,
+      executed: true,
+      observed: true,
+      expectedObservation: "repo\nreachable",
+      actualObservation: "ok\x00line",
+      evidence: 'sha256:0000',
+      issues: [],
+      observedAt: '2026-12-08T00:00:00.000Z',
+      verificationScope: 'admitted-connector-observation-only',
+    });
+    assert.equal(entry.connectorId, 'conn 1');
+    assert.equal(entry.system, 'github');
+    assert.equal(entry.observation.actualObservation, 'ok line');
+    const lines = readFileSync(journalPath, 'utf8').trim().split('\n');
+    assert.equal(lines.length, 1);
+    const reloaded = new FileConnectorObservationStore(journalPath);
+    assert.equal(reloaded.verifyIntegrity(), true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
