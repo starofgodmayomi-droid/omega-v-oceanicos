@@ -2894,6 +2894,18 @@
       "status": "VERIFIED",
       "tests_passed": true,
       "timestamp": "2026-12-08T14:52:18.566Z"
+    },
+    {
+      "agent_id": "manus",
+      "branch": "agent/manus/oneness-flow-current-main-reconciled",
+      "status": "UNKNOWN",
+      "files_touched": [
+        "kai_ledger.json"
+      ],
+      "tests_passed": null,
+      "evidence_hash": null,
+      "next_delta": "Run full verification on the current-main reconciliation; preserve PR #770 receipt 76d9b1669702632e7120ab971ca95f7f34865b57bf0cf699e427a7bdef42cfdb as historical provenance.",
+      "timestamp": "2026-12-08T15:47:39.397Z"
     }
   ]
 }
