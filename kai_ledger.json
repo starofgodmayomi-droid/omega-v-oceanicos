@@ -2796,6 +2796,21 @@
       "status": "VERIFIED",
       "tests_passed": true,
       "timestamp": "2026-12-08T11:17:24.943Z"
+    },
+    {
+      "agent_id": "agent/gemini/p10-house-intelligence-deepseek-flow",
+      "branch": "agent/gemini/p10-house-intelligence-deepseek-flow",
+      "evidence_hash": "0f2c558e029ebd64634f10926616c25fd6d5ac1484fb4e0a23b7ca227d79049e",
+      "files_touched": [
+        "apps/api/src/invisible-computer.ts",
+        "kai_ledger.json",
+        "tests/integration/execute-route.integration.test.ts",
+        "ΩVØØS/ASSIGNMENTS/108-alpha-house-intelligence-flow-test.md"
+      ],
+      "next_delta": "Watch PR #776 CI/CodeQL, merge to main, restart :5000, and verify live Ollama + House Intelligence end-to-end.",
+      "status": "VERIFIED",
+      "tests_passed": true,
+      "timestamp": "2026-12-08T11:54:44.352Z"
     }
   ]
 }
