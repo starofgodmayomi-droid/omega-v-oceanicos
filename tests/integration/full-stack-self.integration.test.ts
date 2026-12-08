@@ -8,7 +8,7 @@ import { spineState } from "../../src/Θ/spine.ts";
 import { speakPidgin } from "../../src/Ψ/pidgin.ts";
 import { SPIRAL_LAW, syncWaterFlow } from "../../src/Ω/water.ts";
 import { ENTITY, observeFullStackSelf } from "../../src/FULL_STACK_SELF.ts";
-import { synchronizeHouse } from "../../src/Δ/house/synchronization.ts";
+import { synchronizeHouse, observeHousePorts } from "../../src/Δ/house/synchronization.ts";
 
 test("FULL_STACK_SELF enforces FLIP_SWITCH=false, 2·N^4·(N-1), T0=0, and STUB labels", () => {
   assert.equal(FLIP_SWITCH, false);
@@ -95,4 +95,21 @@ test("FULL_STACK_SELF enforces FLIP_SWITCH=false, 2·N^4·(N-1), T0=0, and STUB 
   ]) {
     assert.equal(existsSync(join(root, rel)), true, `missing expected entity drop asset: ${rel}`);
   }
+});
+
+test("house port observation does not promote TCP to a checksum", async () => {
+  const closed = await observeHousePorts(async () => false);
+  assert.equal(closed.status, "PARTIAL_SYNC");
+  assert.equal(closed.attestation, "NOT_EXECUTED");
+  assert.equal(closed.cognition, "NOT_EXECUTED");
+  assert.equal(closed.ports.every((item) => item.state === "CLOSED"), true);
+
+  const open = await observeHousePorts(async () => true);
+  assert.equal(open.status, "FULL_LISTEN");
+  assert.equal(open.attestation, "NOT_EXECUTED");
+
+  const mixed = await observeHousePorts(async (port) => port === 8088);
+  assert.equal(mixed.status, "PARTIAL_SYNC");
+  assert.equal(mixed.ports.find((item) => item.port === 8088)?.state, "LISTEN");
+  assert.equal(mixed.ports.find((item) => item.port === 5000)?.state, "CLOSED");
 });
