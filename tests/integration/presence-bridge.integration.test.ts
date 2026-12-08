@@ -165,6 +165,35 @@ test('Presence AI routes expose 5-port state, voice bridge synthesis, bounded ac
     assert.equal(creativeBody.actionId, 'creative-house-expression');
     assert.equal(creativeBody.organ.frequencyHz, 639);
     assert.ok(creativeBody.output.includes('Where possibility takes form'));
+
+    // 9. Single house body: one entity, offline limb stays UNKNOWN, no ledger write
+    const houseRes = await app.inject({ method: 'GET', url: '/v1/house/body' });
+    assert.equal(houseRes.statusCode, 200);
+    const houseBody = houseRes.json();
+    assert.equal(houseBody.identity.house, 'ΔVRØ HOUSE');
+    assert.equal(houseBody.entityCount, 1);
+    assert.equal(houseBody.ledgerMutation, false);
+    assert.equal(houseBody.execution, 'NOT_EXECUTED');
+    assert.equal(houseBody.davInvariants.n8, 57344);
+    assert.match(houseBody.bodyDigest, /^[0-9a-f]{64}$/);
+    assert.ok(houseBody.synchronization.unknownLimbs.includes('belville'));
+
+    const houseAlias = await app.inject({ method: 'GET', url: '/api/v1/house/body' });
+    assert.equal(houseAlias.statusCode, 200);
+    assert.equal(houseAlias.json().entityCount, 1);
+
+    const syncRes = await app.inject({
+      method: 'POST',
+      url: '/v1/presence/bridge',
+      payload: { intent: 'Treat this whole repo as one house body' },
+    });
+    assert.equal(syncRes.statusCode, 200);
+    const syncBody = syncRes.json();
+    assert.equal(syncBody.actionId, 'single-house-body');
+    assert.equal(syncBody.status, 'VERIFIED');
+    assert.equal(syncBody.houseBody.ledgerMutation, false);
+    assert.equal(syncBody.houseBody.entityCount, 1);
+    assert.ok(syncBody.output.includes('entityCount=1'));
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });

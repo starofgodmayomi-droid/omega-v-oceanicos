@@ -360,7 +360,7 @@ export function PresenceBridgeModal({
         <div className="presence-brand">
           <span>⚡ ΔVRØ HOUSE PRESENCE AI · VOICE BRIDGE · ACTION SPINE</span>
           <span className="presence-meta-line">
-            Where possibility takes form · Where reality meets creativity
+            One repo · one house · one body · where reality meets creativity
           </span>
           <span
             className={`presence-badge ${
@@ -557,6 +557,19 @@ export function PresenceBridgeModal({
               disabled={submitting}
               onClick={() =>
                 void runPresenceAction(
+                  'Synchronize the repo as one ΔVRØ HOUSE body',
+                  'single-house-body',
+                )
+              }
+            >
+              🏛️ One House Body
+            </button>
+            <button
+              type="button"
+              className="presence-btn presence-btn--primary"
+              disabled={submitting}
+              onClick={() =>
+                void runPresenceAction(
                   'ΔVRØ HOUSE Creative Expression: reality meets creativity',
                   'creative-house-expression',
                 )
@@ -615,6 +628,7 @@ export function PresenceBridgeModal({
             <pre className="presence-cli-box" aria-label="10-Minute Antigravity CLI Quickstart">
 {`pnpm dev:house                      # Start 5-port House (:3000 :3001 :5000 :8088 :11434)
 node bin/oceanicos.mjs dav 8         # Verify 4D DAV hypercube (57,344) offline
+node bin/oceanicos.mjs house --body  # Read the single ΔVRØ house body (no ledger write)
 node bin/oceanicos.mjs house         # Run 5-phase Continuum verification via CLI
 node bin/oceanicos.mjs house --ollama "Verify House sync"
 node bin/oceanicos.mjs house --browse https://example.com/ "Summarize safely"`}
