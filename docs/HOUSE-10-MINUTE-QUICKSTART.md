@@ -4,13 +4,13 @@
 
 ---
 
-## 1. Whole-Stack Compressed Meaning (Orders 103–110)
+## 1. Whole-Stack Compressed Meaning (Orders 103–113)
 
 Every interactive organ inside the House is wired around one reversible verification spine:
 
 1. **Identity & Skill Root (`Δ`):** `AVRØ HOUSE` (`avro-house/{MEANING,OCEANIC_OS}.md`), `skills/delta-vro-house/`, and `skills/omega-entity-full-stack/` preserve human authority (`READ_ONLY` vs explicit `AUTONOMOUS`) and Non-Collapse Rules (`MEMORY != PROOF`, `CAPABILITY != AUTHORITY`, `PLAN != EXECUTION`).
 2. **KAI Immune Shield & DAV Math (`Σ`):** Scam/injection filters block malicious intents (`DIVERGENT`); 4D hypercube `T[i,j,k,l] = i + j + k + l` verifies exact sums (`N=4 -> 1,536`, `N=6 -> 12,960`, `N=8 -> 57,344`).
-3. **Fastify Verification Spine (`Θ` · `:5000`):** Runs `POST /api/execute` (`KAI -> ELION -> OMEGA -> KAI`), **House Intelligence** routing (`invisible-computer.ts` with compact Ollama prompt), **Real-Time Reality Browser** (`/v1/reality/browser/*`, SSRF-pinned HTTPS + allowlisted ecosystem ports), **Presence AI + Voice Bridge + Bounded Actions** (`/v1/presence/{state,voice-synth,bridge,continuum-run}`), and unified live **SSE `/v1/stream`**.
+3. **Fastify Verification Spine (`Θ` · `:5000`):** Runs `POST /api/execute` (`KAI -> ELION -> OMEGA -> KAI`), **House Intelligence** routing (`invisible-computer.ts` with compact Ollama prompt), **Real-Time Reality Browser** (`/v1/reality/browser/*`, SSRF-pinned HTTPS + allowlisted ecosystem ports), **Presence AI + Voice Bridge + Bounded Actions** (`/v1/presence/{state,voice-synth,bridge,continuum-run}`), **Single House Body** (`GET /v1/house/body`, one entity, offline limbs stay `UNKNOWN`, no ledger write), and unified live **SSE `/v1/stream`**.
 4. **Voice Bridge & Local Brain (`Ψ` · `:8088` & `:11434`):** Python Companion generates pure harmonic PCM WAV (`432–741 Hz`) and NumPy DAV tensors; local Ollama (`qwen2.5:0.5b`) provides private on-device neural synthesis when opted in (`useExternalModel: true`).
 5. **Lucid Liquid Skin (`Ω` · `:3000` & `:3001`):** VibeOS exposes `⚡ Presence AI` (`?presence=1`), `🌐 Reality Browser` (`?browser=1`), `🎙️ Voice Bridge (432Hz)`, `🔍 DAV Inspector`, and Project Belville (`?terminal=belville` & standalone `:3001`).
 
@@ -53,6 +53,9 @@ node bin/oceanicos.mjs dav 8 --json
 
 # Run 5-phase House Continuum verification against running Spine (:5000)
 node bin/oceanicos.mjs house
+
+# Read the repo as one ΔVRØ house body (offline limbs stay UNKNOWN; no ledger write)
+node bin/oceanicos.mjs house --body
 
 # Run House Presence AI + Live Ollama (:11434) from terminal
 node bin/oceanicos.mjs house --ollama "Verify House sync status"

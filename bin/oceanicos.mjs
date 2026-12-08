@@ -346,13 +346,14 @@ async function handleDav(argsAfterCommand) {
 async function handleHouse(argsAfterCommand) {
   const jsonFlag = argsAfterCommand.includes('--json') || args.includes('--json');
   const useExternalModel = argsAfterCommand.includes('--ollama');
+  const bodyOnly = argsAfterCommand.includes('--body');
   let browseUrl = null;
   let organ = 'Soul AI';
   const promptParts = [];
 
   for (let i = 0; i < argsAfterCommand.length; i += 1) {
     const token = argsAfterCommand[i];
-    if (token === '--json' || token === '--ollama' || token === '--pidgin') continue;
+    if (token === '--json' || token === '--ollama' || token === '--pidgin' || token === '--body') continue;
     if (token === '--browse' && i + 1 < argsAfterCommand.length) {
       browseUrl = argsAfterCommand[i + 1];
       i += 1;
@@ -390,6 +391,9 @@ async function handleHouse(argsAfterCommand) {
         useExternalModel,
       });
       payload = { mode: 'bridge', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, bridge: bridgeRes };
+    } else if (bodyOnly) {
+      const houseBody = await omegaRequest('/v1/house/body', 'GET');
+      payload = { mode: 'body', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, houseBody };
     } else {
       const continuumRes = await omegaRequest('/v1/presence/continuum-run', 'POST', {
         intent: 'CLI 5-phase House continuum check',
@@ -418,6 +422,18 @@ async function handleHouse(argsAfterCommand) {
       console.log(`  Action   : ${b.actionId} · Status: ${b.status} · Engine: ${b.engine ?? 'none'} (${b.provenance ?? 'N/A'})`);
       console.log(`  Hash     : ${ANSI.dim}${b.hash ?? 'null'}${ANSI.reset}`);
       console.log(`\n${b.output ?? b.reason ?? 'NO_OUTPUT'}\n`);
+    } else if (payload.mode === 'body') {
+      const house = payload.houseBody;
+      console.log(`  Entity   : ${ANSI.cyan}${house.identity?.house ?? 'ΔVRØ HOUSE'}${ANSI.reset} · count ${house.entityCount}`);
+      console.log(`  Status   : ${house.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${house.status}${ANSI.reset} · Digest: ${ANSI.dim}${house.bodyDigest}${ANSI.reset}`);
+      console.log(`  Write    : ledgerMutation=${house.ledgerMutation} · execution=${house.execution}`);
+      for (const limb of house.limbs ?? []) {
+        console.log(`  [${limb.status}] ${limb.id}: ${limb.detail}`);
+      }
+      const unknown = house.synchronization?.unknownLimbs ?? [];
+      if (unknown.length > 0) {
+        console.log(`  UNKNOWN  : ${unknown.join(', ')} (not invented as online)`);
+      }
     } else {
       console.log(`  Browse   : ${payload.browse.title} (${payload.browse.entry?.httpStatus ?? 'UNKNOWN'})`);
       console.log(`  Hash     : ${ANSI.dim}${payload.browse.entry?.contentHash ?? 'none'}${ANSI.reset}`);
@@ -457,7 +473,7 @@ ${ANSI.bold}USAGE:${ANSI.reset}
   node bin/oceanicos.mjs <command> [options]
 
 ${ANSI.bold}COMMANDS:${ANSI.reset}
-  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit: probe 5 ports, run continuum, voice bridge, or browse HTTPS
+  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Add --body to read the single ΔVRØ house body (no ledger write)
   ${ANSI.green}dav${ANSI.reset}         Compute & verify local 4D hypercube DAV tensor invariants (N=4, 6, 8) offline
   ${ANSI.green}status${ANSI.reset}      Show system health, telemetry, genesis anchor, and live API status
   ${ANSI.green}cycle${ANSI.reset}       Execute and cryptographically commit a new consensus block (PoW)
