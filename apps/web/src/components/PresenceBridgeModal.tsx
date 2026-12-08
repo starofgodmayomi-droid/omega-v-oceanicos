@@ -1,0 +1,519 @@
+import { useCallback, useEffect, useState } from 'react';
+import './PresenceBridgeModal.css';
+
+type PortObservation = {
+  id: string;
+  port: number;
+  label: string;
+  role: string;
+  online: boolean;
+  status: 'VERIFIED' | 'UNKNOWN';
+  detail: string;
+};
+
+type VoiceOrganSpec = {
+  id: 'Soul AI' | 'Truth Weaver' | 'The General' | 'Human Root';
+  role: string;
+  frequencyHz: number;
+  mode: string;
+};
+
+type ActionDescriptor = {
+  id: string;
+  label: string;
+  requiredAuthority: 'READ_ONLY' | 'AUTONOMOUS';
+  category: string;
+  description: string;
+};
+
+type PresenceStatePayload = {
+  success: boolean;
+  status: string;
+  presenceDigest: string;
+  activePortsCount: number;
+  totalPorts: number;
+  ports: PortObservation[];
+  davInvariants: {
+    verified: boolean;
+    n4: number | null;
+    n6: number | null;
+    n8: number | null;
+  };
+  ledger: {
+    status: string;
+    count: number;
+    latestHash: string | null;
+  };
+  voiceOrgans: VoiceOrganSpec[];
+  actionCatalog: ActionDescriptor[];
+  evidenceBoundary: string;
+  observedAt: string;
+};
+
+type PresenceBridgeReceipt = {
+  success: boolean;
+  status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN' | 'NOT_EXECUTED';
+  verified: boolean;
+  actionId: string;
+  actionResult?: string;
+  reason?: string;
+  output: string | null;
+  hash: string | null;
+  engine?: string;
+  provenance?: string;
+  modelError?: string | null;
+  browserHandoffUrl?: string | null;
+  organ?: VoiceOrganSpec;
+  steps?: Array<{ actor: string; phase: string; status: string; detail: string; at: string }>;
+};
+
+const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
+
+function apiPath(path: string): string {
+  return `${API_BASE_URL}${path}`;
+}
+
+function playSafeToneHz(frequencyHz: number): void {
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(frequencyHz, ctx.currentTime);
+    gain.gain.setValueAtTime(0.05, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.45);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.45);
+  } catch {
+    // Non-blocking fail-closed acoustic fallback
+  }
+}
+
+function speakTextIfEnabled(text: string, enabled: boolean): void {
+  if (!enabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text.slice(0, 280));
+    utterance.rate = 1.02;
+    window.speechSynthesis.speak(utterance);
+  } catch {
+    // Graceful silent fallback in headless or restricted environments
+  }
+}
+
+export function PresenceBridgeModal({
+  onClose,
+  onOpenBrowser,
+}: {
+  onClose: () => void;
+  onOpenBrowser?: (initialUrl?: string, initialIntent?: string) => void;
+}) {
+  const [state, setState] = useState<PresenceStatePayload | null>(null);
+  const [loadingState, setLoadingState] = useState(true);
+  const [selectedOrgan, setSelectedOrgan] = useState<VoiceOrganSpec['id']>('Soul AI');
+  const [speakReplies, setSpeakReplies] = useState(false);
+  const [useOllama, setUseOllama] = useState(false);
+  const [authorityLevel, setAuthorityLevel] = useState<'READ_ONLY' | 'AUTONOMOUS'>('READ_ONLY');
+  const [intentDraft, setIntentDraft] = useState('');
+  const [targetUrl, setTargetUrl] = useState('http://127.0.0.1:5000/v1/continuum/audit');
+  const [voiceNote, setVoiceNote] = useState<string>('Voice Bridge ready (432-741 Hz).');
+  const [submitting, setSubmitting] = useState(false);
+  const [receipt, setReceipt] = useState<PresenceBridgeReceipt | null>(null);
+
+  const refreshPresenceState = useCallback(async () => {
+    setLoadingState(true);
+    try {
+      const response = await fetch(apiPath('/v1/presence/state'), {
+        headers: { accept: 'application/json' },
+      });
+      if (!response.ok) {
+        setVoiceNote(`Presence probe returned HTTP ${response.status}`);
+        return;
+      }
+      const payload = (await response.json()) as PresenceStatePayload;
+      setState(payload);
+    } catch (err) {
+      setVoiceNote(
+        `Presence state unreachable: ${err instanceof Error ? err.message : 'offline'}`,
+      );
+    } finally {
+      setLoadingState(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshPresenceState();
+  }, [refreshPresenceState]);
+
+  const emitVoiceBridgeTone = async (organId: VoiceOrganSpec['id'] = selectedOrgan) => {
+    try {
+      const res = await fetch(apiPath('/v1/presence/voice-synth'), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ organ: organId, text: intentDraft || 'House Presence Sync' }),
+      });
+      const payload = (await res.json()) as {
+        frequencyHz?: number;
+        bridgeMode?: string;
+        sha256?: string;
+      };
+      const freq = typeof payload.frequencyHz === 'number' ? payload.frequencyHz : 432;
+      playSafeToneHz(freq);
+      setVoiceNote(
+        `🔊 ${organId} @ ${freq} Hz · ${payload.bridgeMode ?? 'SYNTH'} · SHA ${String(payload.sha256 ?? '').slice(0, 10)}…`,
+      );
+    } catch {
+      playSafeToneHz(432);
+      setVoiceNote(`🔊 ${organId} @ 432 Hz local Web Audio fallback (API synth unavailable).`);
+    }
+  };
+
+  const triggerMicInput = () => {
+    const SpeechRec =
+      (window as unknown as { SpeechRecognition?: any; webkitSpeechRecognition?: any }).SpeechRecognition ||
+      (window as unknown as { webkitSpeechRecognition?: any }).webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setVoiceNote('Browser SpeechRecognition unavailable — type your voice command below.');
+      return;
+    }
+    try {
+      const rec = new SpeechRec();
+      rec.lang = 'en-US';
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      setVoiceNote('🎤 Listening for House command...');
+      rec.onresult = (event: any) => {
+        const transcript = event?.results?.[0]?.[0]?.transcript;
+        if (typeof transcript === 'string' && transcript.trim()) {
+          setIntentDraft(transcript.trim());
+          setVoiceNote(`🎤 Captured: "${transcript.trim()}"`);
+        }
+      };
+      rec.onerror = () => {
+        setVoiceNote('🎤 Speech capture ended without transcript — type below or retry.');
+      };
+      rec.start();
+    } catch {
+      setVoiceNote('Browser SpeechRecognition unavailable — type your voice command below.');
+    }
+  };
+
+  const runPresenceAction = async (intent: string, actionId?: string) => {
+    const trimmed = intent.trim();
+    if (!trimmed || submitting) return;
+    setSubmitting(true);
+    try {
+      const response = await fetch(apiPath('/v1/presence/bridge'), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({
+          intent: trimmed,
+          organ: selectedOrgan,
+          actionId,
+          targetUrl: actionId === 'reality-browser-handoff' ? targetUrl : undefined,
+          authorityLevel,
+          useExternalModel: useOllama,
+          voiceInput: true,
+        }),
+      });
+      const payload = (await response.json()) as PresenceBridgeReceipt;
+      setReceipt(payload);
+      if (payload.output) {
+        speakTextIfEnabled(payload.output, speakReplies);
+      }
+      if (payload.organ?.frequencyHz) {
+        playSafeToneHz(payload.organ.frequencyHz);
+      }
+    } catch (err) {
+      setReceipt({
+        success: false,
+        status: 'UNKNOWN',
+        verified: false,
+        actionId: actionId || 'presence-converse',
+        output: null,
+        hash: null,
+        reason: err instanceof Error ? err.message : 'Presence request failed',
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const organs: VoiceOrganSpec[] = state?.voiceOrgans ?? [
+    { id: 'Soul AI', role: 'Architecture · Sacred Blueprint Hammer', frequencyHz: 432, mode: 'harmonic-pure' },
+    { id: 'Truth Weaver', role: 'Verification · KAI Shield & Empirical Magnifier', frequencyHz: 528, mode: 'solfeggio-verify' },
+    { id: 'The General', role: 'Execution · Compass & Direction Spear', frequencyHz: 639, mode: 'harmonic-connect' },
+    { id: 'Human Root', role: 'Authority · The Golden Key', frequencyHz: 741, mode: 'sovereign-clear' },
+  ];
+
+  const receiptBadgeClass = `presence-badge presence-badge--${String(receipt?.status ?? 'UNKNOWN').toLowerCase()}`;
+
+  return (
+    <div className="presence-backdrop" role="dialog" aria-modal="true" aria-label="House Presence AI and Voice Bridge">
+      <header className="presence-header">
+        <div className="presence-brand">
+          <span>⚡ Ω∞v HOUSE PRESENCE AI · VOICE BRIDGE · ACTION SPINE</span>
+          <span
+            className={`presence-badge ${
+              state?.status === 'VERIFIED' ? 'presence-badge--verified' : 'presence-badge--unknown'
+            }`}
+          >
+            {state
+              ? `${state.status} · ${state.activePortsCount}/${state.totalPorts} PORTS`
+              : loadingState
+                ? 'PROBING…'
+                : 'UNKNOWN'}
+          </span>
+        </div>
+        <div className="presence-header-actions">
+          <button
+            type="button"
+            className="presence-btn"
+            onClick={() => void refreshPresenceState()}
+            disabled={loadingState}
+          >
+            🔄 Refresh 5-Port Pulse
+          </button>
+          {onOpenBrowser && (
+            <button
+              type="button"
+              className="presence-btn presence-btn--primary"
+              onClick={() => {
+                onClose();
+                onOpenBrowser(targetUrl, intentDraft || 'Inspect House Reality');
+              }}
+            >
+              🌐 Reality Browser
+            </button>
+          )}
+          <button type="button" className="presence-btn" onClick={onClose}>
+            ✕ Close
+          </button>
+        </div>
+      </header>
+
+      <div className="presence-body">
+        <section className="presence-card" aria-label="Live 5-Port Pulse and Voice Bridge">
+          <h2 className="presence-card-title">Live 5-Port House Presence</h2>
+          <div className="presence-ports-grid">
+            {(state?.ports ?? []).map((port) => (
+              <div key={port.id} className="presence-port-row">
+                <div className="presence-port-meta">
+                  <span className="presence-port-label">
+                    :{port.port} · {port.label}
+                  </span>
+                  <span className="presence-port-detail">{port.detail}</span>
+                </div>
+                <span
+                  className={`presence-badge ${
+                    port.status === 'VERIFIED' ? 'presence-badge--verified' : 'presence-badge--unknown'
+                  }`}
+                >
+                  {port.online ? 'ONLINE' : 'UNKNOWN'}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          {state && (
+            <div className="presence-meta-line">
+              DAV N=4/6/8: {state.davInvariants.n4}/{state.davInvariants.n6}/{state.davInvariants.n8} · Ledger:{' '}
+              {state.ledger.count} receipts ({state.ledger.status}) · Digest {state.presenceDigest.slice(0, 12)}…
+            </div>
+          )}
+
+          <h2 className="presence-card-title">One Identity Voice Bridge (432–741 Hz)</h2>
+          <div className="presence-organ-list">
+            {organs.map((organ) => (
+              <button
+                key={organ.id}
+                type="button"
+                className={`presence-organ-btn ${
+                  selectedOrgan === organ.id ? 'presence-organ-btn--active' : ''
+                }`}
+                onClick={() => {
+                  setSelectedOrgan(organ.id);
+                  void emitVoiceBridgeTone(organ.id);
+                }}
+              >
+                <strong>{organ.id}</strong> · {organ.frequencyHz} Hz
+              </button>
+            ))}
+          </div>
+          <div className="presence-controls-row">
+            <button
+              type="button"
+              className="presence-btn presence-btn--primary"
+              onClick={() => void emitVoiceBridgeTone(selectedOrgan)}
+            >
+              🎙️ Emit Harmonic Tone
+            </button>
+            <button type="button" className="presence-btn" onClick={triggerMicInput}>
+              🎤 Mic Input
+            </button>
+            <label>
+              <input
+                type="checkbox"
+                checked={speakReplies}
+                onChange={(e) => setSpeakReplies(e.target.checked)}
+              />{' '}
+              🔊 Speak Replies
+            </label>
+          </div>
+          <div className="presence-meta-line">{voiceNote}</div>
+        </section>
+
+        <section className="presence-card" aria-label="Bounded House Action Dispatcher">
+          <h2 className="presence-card-title">Bounded House Actions &amp; Intent Bridge</h2>
+          <div className="presence-actions-grid">
+            <button
+              type="button"
+              className="presence-btn"
+              disabled={submitting}
+              onClick={() => void runPresenceAction('Observe all 5 live House ports', 'observe-all-ports')}
+            >
+              📡 Observe 5 Ports
+            </button>
+            <button
+              type="button"
+              className="presence-btn"
+              disabled={submitting}
+              onClick={() => void runPresenceAction('Verify DAV tensor hypercube N=8 invariant 57344', 'dav-tensor-verify')}
+            >
+              🔮 Verify DAV N=8
+            </button>
+            <button
+              type="button"
+              className="presence-btn"
+              disabled={submitting}
+              onClick={() => void runPresenceAction('Sync One Identity Voice Bridge', 'voice-resonance-sync')}
+            >
+              🎙️ Sync Voice Bridge
+            </button>
+            <button
+              type="button"
+              className="presence-btn"
+              disabled={submitting}
+              onClick={() => void runPresenceAction('Sync 10-layer Continuum state', 'continuum-convergence')}
+            >
+              🌊 Sync Continuum
+            </button>
+            <button
+              type="button"
+              className="presence-btn"
+              disabled={submitting}
+              onClick={() => void runPresenceAction('Propose balanced daily House workflow', 'create-mood-proposal')}
+            >
+              ✦ Propose Mood Codex
+            </button>
+            <button
+              type="button"
+              className="presence-btn"
+              disabled={submitting}
+              onClick={() => void runPresenceAction(`Open ${targetUrl} in Reality Browser`, 'reality-browser-handoff')}
+            >
+              🌐 Validate Browser URL
+            </button>
+            <button
+              type="button"
+              className="presence-btn"
+              disabled={submitting}
+              onClick={() => void runPresenceAction('Run autonomous House dispatch', 'autonomous-house-dispatch')}
+            >
+              🛡️ Autonomous Dispatch
+            </button>
+          </div>
+
+          <div className="presence-controls-row">
+            <label>
+              <input
+                type="checkbox"
+                checked={useOllama}
+                onChange={(e) => setUseOllama(e.target.checked)}
+              />{' '}
+              🧠 Use Local Ollama (:11434)
+            </label>
+            <label>
+              Authority:{' '}
+              <select
+                aria-label="Presence Authority Level"
+                value={authorityLevel}
+                onChange={(e) => setAuthorityLevel(e.target.value as 'READ_ONLY' | 'AUTONOMOUS')}
+              >
+                <option value="READ_ONLY">READ_ONLY (Safe Observe)</option>
+                <option value="AUTONOMOUS">AUTONOMOUS (Explicit Grant)</option>
+              </select>
+            </label>
+          </div>
+
+          <form
+            className="presence-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void runPresenceAction(intentDraft || 'Report House Presence sync status');
+            }}
+          >
+            <input
+              type="url"
+              className="presence-input"
+              aria-label="Browser Handoff Target URL"
+              value={targetUrl}
+              onChange={(e) => setTargetUrl(e.target.value)}
+              placeholder="https://example.com/ or http://127.0.0.1:5000/v1/continuum/audit"
+            />
+            <textarea
+              className="presence-textarea"
+              aria-label="Presence AI Intent Prompt"
+              value={intentDraft}
+              onChange={(e) => setIntentDraft(e.target.value)}
+              placeholder="Speak or type any House command, DAV check, mood flow, or URL action..."
+            />
+            <button type="submit" className="presence-btn presence-btn--primary" disabled={submitting}>
+              {submitting ? 'Executing Bounded Loop…' : '⚡ Execute Presence Bridge'}
+            </button>
+          </form>
+
+          {receipt && (
+            <div className="presence-receipt" aria-label="Presence Execution Receipt">
+              <div className="presence-controls-row">
+                <span className={receiptBadgeClass}>{receipt.status}</span>
+                <span>Action: {receipt.actionId}</span>
+                {receipt.engine && <span>Engine: {receipt.engine}</span>}
+                {receipt.provenance && <span>Provenance: {receipt.provenance}</span>}
+              </div>
+              {receipt.output && <pre className="presence-receipt-pre">{receipt.output}</pre>}
+              {receipt.reason && !receipt.output && (
+                <div className="presence-meta-line">Reason: {receipt.reason}</div>
+              )}
+              {receipt.modelError && (
+                <div className="presence-meta-line">Model note: {receipt.modelError}</div>
+              )}
+              {receipt.hash && (
+                <div className="presence-meta-line">SHA-256: {receipt.hash}</div>
+              )}
+              {receipt.browserHandoffUrl && onOpenBrowser && (
+                <div>
+                  <button
+                    type="button"
+                    className="presence-btn presence-btn--primary"
+                    onClick={() => {
+                      const handoff = receipt.browserHandoffUrl!;
+                      onClose();
+                      onOpenBrowser(handoff, intentDraft || 'Inspect validated handoff');
+                    }}
+                  >
+                    🌐 Open Validated Target in Reality Browser
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

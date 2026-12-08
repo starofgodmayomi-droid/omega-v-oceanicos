@@ -44,6 +44,7 @@ import { registerSaosFlowRoutes } from './saos-flow-route.js';
 import { registerStudioRoutes } from './studio-route.js';
 import { registerRealityToolsRoutes } from './reality-tools-route.js';
 import { registerRealityBrowserRoutes } from './reality-browser-route.js';
+import { registerPresenceBridgeRoutes, type PresenceRouteOptions } from './presence-bridge-route.js';
 import { registerNotionUnificationRoutes } from './notion-route.js';
 import { registerBelvilleRoutes } from './belville-route.js';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
@@ -86,6 +87,7 @@ export type CreateAppOptions = {
   composioGatewayConfig?: ComposioGatewayConfig | null;
   composioFetch?: typeof fetch;
   browserFetch?: typeof fetch;
+  presenceOptions?: PresenceRouteOptions;
 };
 
 type AuthMode = 'local' | 'required';
@@ -340,6 +342,7 @@ export function createApp(
   });
   registerMeshValidationRoute(fastify, ledgerMemory, requireReadAccess, jsonError);
   registerExecuteRoute(fastify, kaiMemory, jsonError, attestationSigningKey);
+  registerPresenceBridgeRoutes(fastify, kaiMemory, jsonError, options.presenceOptions);
 
   fastify.get('/health', async (_request, reply) => {
     let ledgerIntegrity;

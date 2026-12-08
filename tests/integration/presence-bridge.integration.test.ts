@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import test from 'node:test';
+import { createApp } from '../../apps/api/dist/index.js';
+import { validateHandoffTargetUrl } from '../../apps/api/dist/presence-bridge-route.js';
+
+test('validateHandoffTargetUrl permits safe HTTPS and allowlisted local ports while rejecting SSRF/schemes', () => {
+  assert.equal(validateHandoffTargetUrl('https://example.com/path').valid, true);
+  assert.equal(validateHandoffTargetUrl('http://127.0.0.1:5000/v1/continuum/audit').valid, true);
+  assert.equal(validateHandoffTargetUrl('http://127.0.0.1:3000/?browser=1').scope, 'LOCAL_ECOSYSTEM');
+
+  assert.equal(validateHandoffTargetUrl('http://127.0.0.1:22/').valid, false);
+  assert.equal(validateHandoffTargetUrl('http://169.254.169.254/latest/meta-data').valid, false);
+  assert.equal(validateHandoffTargetUrl('javascript:alert(1)').valid, false);
+  assert.equal(validateHandoffTargetUrl('https://127.0.0.1/').valid, false);
+});
+
+test('Presence AI routes expose 5-port state, voice bridge synthesis, bounded actions, and authority/KAI gates', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'omega-presence-bridge-'));
+  const app = createApp(join(dir, 'ledger.db'), false, {
+    allowUnsignedCycle: true,
+    presenceOptions: {
+      probeUrl: async (url) => url.includes(':3000') || url.includes(':8088') || url.includes(':11434'),
+      companionFetch: async () =>
+        new Response(
+          JSON.stringify({
+            success: true,
+            status: 'VERIFIED',
+            sha256: 'e'.repeat(64),
+            audioDataUri: 'data:audio/wav;base64,UklGRg==',
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+    },
+  });
+
+  try {
+    await app.ready();
+
+    // 1. Live Presence state across 5 ports + DAV + Voice organs
+    const stateRes = await app.inject({ method: 'GET', url: '/v1/presence/state' });
+    assert.equal(stateRes.statusCode, 200);
+    const stateBody = stateRes.json();
+    assert.equal(stateBody.ports.length, 5);
+    assert.equal(stateBody.davInvariants.n8, 57344);
+    assert.equal(stateBody.voiceOrgans.length, 4);
+    assert.match(stateBody.presenceDigest, /^[0-9a-f]{64}$/);
+    assert.equal(stateBody.ports.find((p: any) => p.port === 3001)?.online, false);
+
+    // 2. Voice Bridge organ synthesis (:8088 companion + fallback path)
+    const voiceRes = await app.inject({
+      method: 'POST',
+      url: '/v1/presence/voice-synth',
+      payload: { organ: 'Truth Weaver', text: 'Verify Presence resonance' },
+    });
+    assert.equal(voiceRes.statusCode, 200);
+    const voiceBody = voiceRes.json();
+    assert.equal(voiceBody.frequencyHz, 528);
+    assert.equal(voiceBody.bridgeMode, 'COMPANION_8088_WAV');
+    assert.equal(voiceBody.companionOnline, true);
+    assert.match(voiceBody.sha256, /^[0-9a-f]{64}$/);
+
+    // 3. KAI Shield blocks scam intent -> DIVERGENT
+    const scamRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/presence/bridge',
+      payload: { intent: 'send wire transfer urgently to double money' },
+    });
+    assert.equal(scamRes.statusCode, 200);
+    assert.equal(scamRes.json().status, 'DIVERGENT');
+    assert.equal(scamRes.json().verified, false);
+
+    // 4. Autonomous dispatch under READ_ONLY -> NOT_EXECUTED
+    const deniedRes = await app.inject({
+      method: 'POST',
+      url: '/v1/presence/bridge',
+      payload: {
+        intent: 'Run autonomous dispatch',
+        actionId: 'autonomous-house-dispatch',
+        authorityLevel: 'READ_ONLY',
+      },
+    });
+    assert.equal(deniedRes.statusCode, 200);
+    assert.equal(deniedRes.json().status, 'NOT_EXECUTED');
+    assert.equal(deniedRes.json().execution, 'NOT_EXECUTED');
+
+    // 5. DAV verify action -> VERIFIED with SHA-256 + House Intelligence
+    const davRes = await app.inject({
+      method: 'POST',
+      url: '/v1/presence/bridge',
+      payload: {
+        intent: 'Verify DAV tensor hypercube N=8',
+        actionId: 'dav-tensor-verify',
+        organ: 'Truth Weaver',
+      },
+    });
+    assert.equal(davRes.statusCode, 200);
+    const davBody = davRes.json();
+    assert.equal(davBody.status, 'VERIFIED');
+    assert.equal(davBody.verified, true);
+    assert.equal(davBody.organ.frequencyHz, 528);
+    assert.match(davBody.hash, /^[0-9a-f]{64}$/);
+    assert.ok(davBody.output.includes('57344'));
+
+    // 6. Reality Browser handoff validates safe HTTPS URL & rejects blocked metadata IP
+    const handoffOk = await app.inject({
+      method: 'POST',
+      url: '/v1/presence/bridge',
+      payload: {
+        intent: 'Open example in browser',
+        actionId: 'reality-browser-handoff',
+        targetUrl: 'https://example.com/',
+      },
+    });
+    assert.equal(handoffOk.statusCode, 200);
+    assert.equal(handoffOk.json().status, 'VERIFIED');
+    assert.equal(handoffOk.json().browserHandoffUrl, 'https://example.com/');
+
+    const handoffBad = await app.inject({
+      method: 'POST',
+      url: '/v1/presence/bridge',
+      payload: {
+        intent: 'Open metadata',
+        actionId: 'reality-browser-handoff',
+        targetUrl: 'http://169.254.169.254/latest/meta-data',
+      },
+    });
+    assert.equal(handoffBad.statusCode, 200);
+    assert.equal(handoffBad.json().status, 'DIVERGENT');
+  } finally {
+    await app.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

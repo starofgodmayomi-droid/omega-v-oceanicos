@@ -2811,6 +2811,30 @@
       "status": "VERIFIED",
       "tests_passed": true,
       "timestamp": "2026-12-08T11:54:44.352Z"
+    },
+    {
+      "agent_id": "agent/gemini/p10-presence-voice-action-bridge",
+      "branch": "agent/gemini/p10-presence-voice-action-bridge",
+      "evidence_hash": "b586368a8ba56d94ad332051f2ceaad0ce2b52c2090d611f151e383fb7aabd23",
+      "files_touched": [
+        "\"\\316\\251V\\303\\230\\303\\230S/ASSIGNMENTS/109-alpha-presence-voice-action-bridge.md\"",
+        "apps/api/src/index.ts",
+        "apps/api/src/presence-bridge-route.ts",
+        "apps/api/src/route-contract.ts",
+        "apps/web/package.json",
+        "apps/web/src/App.tsx",
+        "apps/web/src/VibeOS.tsx",
+        "apps/web/src/__tests__/dom/PresenceBridgeModal.test.tsx",
+        "apps/web/src/components/PresenceBridgeModal.css",
+        "apps/web/src/components/PresenceBridgeModal.tsx",
+        "kai_ledger.json",
+        "package.json",
+        "tests/integration/presence-bridge.integration.test.ts"
+      ],
+      "next_delta": "Watch PR CI & CodeQL checks, merge to main, restart :5000, and verify live Presence AI + Voice Bridge across all 5 ports.",
+      "status": "VERIFIED",
+      "tests_passed": true,
+      "timestamp": "2026-12-08T12:54:36.081Z"
     }
   ]
 }

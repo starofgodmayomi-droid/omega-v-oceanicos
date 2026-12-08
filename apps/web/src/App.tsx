@@ -14,6 +14,11 @@ const LazyRealityBrowserModal = lazy(() =>
     default: RealityBrowserModal,
   }))
 );
+const LazyPresenceBridgeModal = lazy(() =>
+  import('./components/PresenceBridgeModal').then(({ PresenceBridgeModal }) => ({
+    default: PresenceBridgeModal,
+  }))
+);
 
 function DashboardLoading() {
   return (
@@ -41,6 +46,10 @@ export function App() {
     if (typeof window === 'undefined') return false;
     return new URLSearchParams(window.location.search).get('browser') === '1';
   });
+  const [presenceOpen, setPresenceOpen] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('presence') === '1';
+  });
   const [browserInitialUrl, setBrowserInitialUrl] = useState<string>(
     'http://127.0.0.1:5000/v1/continuum/audit',
   );
@@ -63,9 +72,9 @@ export function App() {
 
   return (
     <>
-      <div hidden={dashboardOpen || belvilleOpen || browserOpen} aria-hidden={dashboardOpen || belvilleOpen || browserOpen}>
+      <div hidden={dashboardOpen || belvilleOpen || browserOpen || presenceOpen} aria-hidden={dashboardOpen || belvilleOpen || browserOpen || presenceOpen}>
         <VibeOS
-          active={!dashboardOpen && !belvilleOpen && !browserOpen}
+          active={!dashboardOpen && !belvilleOpen && !browserOpen && !presenceOpen}
           onOpenDashboard={() => setDashboardOpen(true)}
           onOpenBelville={() => setBelvilleOpen(true)}
           onOpenBrowser={(initialUrl, initialIntent) => {
@@ -73,24 +82,38 @@ export function App() {
             if (initialIntent !== undefined) setBrowserInitialIntent(initialIntent);
             setBrowserOpen(true);
           }}
+          onOpenPresence={() => setPresenceOpen(true)}
         />
       </div>
-      {dashboardOpen && !belvilleOpen && !browserOpen && (
+      {dashboardOpen && !belvilleOpen && !browserOpen && !presenceOpen && (
         <Suspense fallback={<DashboardLoading />}>
           <LazyLegacyDashboard onClose={() => setDashboardOpen(false)} />
         </Suspense>
       )}
-      {belvilleOpen && !browserOpen && (
+      {belvilleOpen && !browserOpen && !presenceOpen && (
         <Suspense fallback={<DashboardLoading />}>
           <LazyProjectBelvilleTerminal onExit={() => setBelvilleOpen(false)} />
         </Suspense>
       )}
-      {browserOpen && (
+      {browserOpen && !presenceOpen && (
         <Suspense fallback={<DashboardLoading />}>
           <LazyRealityBrowserModal
             initialUrl={browserInitialUrl}
             initialIntent={browserInitialIntent}
             onClose={() => setBrowserOpen(false)}
+          />
+        </Suspense>
+      )}
+      {presenceOpen && (
+        <Suspense fallback={<DashboardLoading />}>
+          <LazyPresenceBridgeModal
+            onClose={() => setPresenceOpen(false)}
+            onOpenBrowser={(initialUrl, initialIntent) => {
+              if (initialUrl) setBrowserInitialUrl(initialUrl);
+              if (initialIntent !== undefined) setBrowserInitialIntent(initialIntent);
+              setPresenceOpen(false);
+              setBrowserOpen(true);
+            }}
           />
         </Suspense>
       )}

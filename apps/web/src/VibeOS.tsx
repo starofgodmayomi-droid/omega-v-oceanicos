@@ -799,11 +799,13 @@ export function VibeOS({
   onOpenDashboard,
   onOpenBelville,
   onOpenBrowser,
+  onOpenPresence,
   active = true,
 }: {
   onOpenDashboard?: () => void;
   onOpenBelville?: () => void;
   onOpenBrowser?: (initialUrl?: string, initialIntent?: string) => void;
+  onOpenPresence?: () => void;
   active?: boolean;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -1431,6 +1433,27 @@ export function VibeOS({
           verified: false,
           status: 'OBSERVED',
           detail: 'Local Reality Browser launched from Entity chat routing.',
+        },
+      ]);
+      setVerifying(false);
+      return;
+    }
+    if (
+      onOpenPresence &&
+      (lower.includes('open presence') ||
+        lower.includes('presence ai') ||
+        lower.includes('presence bridge') ||
+        lower.includes('voice action'))
+    ) {
+      onOpenPresence();
+      setMessages((previous) => [
+        ...previous,
+        {
+          role: 'ai',
+          content: '⚡ Opening Ω∞v House Presence AI & Voice Bridge (5-port pulse + 432–741 Hz organs + bounded action spine).',
+          verified: false,
+          status: 'OBSERVED',
+          detail: 'Local Presence AI & Voice Bridge launched from Entity chat routing.',
         },
       ]);
       setVerifying(false);
@@ -4210,6 +4233,16 @@ export function VibeOS({
             </span>
           </div>
           <div className="vibe-header-actions">
+            {onOpenPresence && (
+              <button
+                type="button"
+                className="vibe-header-button"
+                onClick={() => onOpenPresence()}
+                aria-label="Open House Presence AI and Voice Bridge"
+              >
+                ⚡ Presence AI
+              </button>
+            )}
             {onOpenBrowser && (
               <button
                 type="button"

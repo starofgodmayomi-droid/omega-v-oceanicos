@@ -1,0 +1,75 @@
+import { describe, expect, it, jest } from '@jest/globals';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { PresenceBridgeModal } from '../../components/PresenceBridgeModal';
+import { installFetch, json } from './harness';
+
+describe('PresenceBridgeModal', () => {
+  it('renders 5-port pulse, synthesizes organ tone, runs bounded actions, and hands off to Reality Browser', async () => {
+    const user = userEvent.setup();
+    const onClose = jest.fn();
+    const onOpenBrowser = jest.fn();
+
+    installFetch({
+      '/api/v1/presence/state': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          presenceDigest: 'a'.repeat(64),
+          activePortsCount: 5,
+          totalPorts: 5,
+          ports: [
+            { id: 'web', port: 3000, label: 'VibeOS', role: 'UI', online: true, status: 'VERIFIED', detail: 'OK' },
+            { id: 'belville', port: 3001, label: 'Project Belville', role: 'Board', online: true, status: 'VERIFIED', detail: 'OK' },
+            { id: 'api', port: 5000, label: 'Fastify API Spine', role: 'Spine', online: true, status: 'VERIFIED', detail: 'OK' },
+            { id: 'voice', port: 8088, label: 'Python Voice Bridge', role: 'Voice', online: true, status: 'VERIFIED', detail: 'OK' },
+            { id: 'ollama', port: 11434, label: 'Ollama Local Brain', role: 'LLM', online: true, status: 'VERIFIED', detail: 'OK' },
+          ],
+          davInvariants: { verified: true, n4: 1536, n6: 12960, n8: 57344 },
+          ledger: { status: 'VERIFIED', count: 166, latestHash: 'b'.repeat(64) },
+          voiceOrgans: [
+            { id: 'Soul AI', role: 'Architecture', frequencyHz: 432, mode: 'harmonic-pure' },
+            { id: 'Truth Weaver', role: 'Verification', frequencyHz: 528, mode: 'solfeggio-verify' },
+          ],
+          actionCatalog: [],
+          evidenceBoundary: 'Direct local probes only.',
+          observedAt: '2026-12-08T12:45:00.000Z',
+        }),
+      '/api/v1/presence/voice-synth': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          frequencyHz: 528,
+          bridgeMode: 'COMPANION_8088_WAV',
+          sha256: 'c'.repeat(64),
+        }),
+      '/api/v1/presence/bridge': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          verified: true,
+          actionId: 'reality-browser-handoff',
+          output: 'Reality Browser handoff validated: https://example.com/',
+          hash: 'd'.repeat(64),
+          engine: 'local-deterministic',
+          provenance: 'LOCAL_DETERMINISTIC',
+          browserHandoffUrl: 'https://example.com/',
+        }),
+    });
+
+    render(<PresenceBridgeModal onClose={onClose} onOpenBrowser={onOpenBrowser} />);
+
+    expect(await screen.findByText(/VERIFIED · 5\/5 PORTS/i)).toBeInTheDocument();
+    expect(screen.getByText(/:8088 · Python Voice Bridge/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Truth Weaver/i }));
+    await waitFor(() => expect(screen.getByText(/528 Hz · COMPANION_8088_WAV/i)).toBeInTheDocument());
+
+    await user.click(screen.getByRole('button', { name: /Validate Browser URL/i }));
+    expect(await screen.findByText(/Reality Browser handoff validated/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Open Validated Target in Reality Browser/i }));
+    expect(onClose).toHaveBeenCalled();
+    expect(onOpenBrowser).toHaveBeenCalledWith('https://example.com/', expect.any(String));
+  });
+});
