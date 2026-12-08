@@ -2875,6 +2875,25 @@
       "status": "VERIFIED",
       "tests_passed": true,
       "timestamp": "2026-12-08T14:29:32.317Z"
+    },
+    {
+      "agent_id": "agent/gemini/p11-avro-house-creative-quickstart",
+      "branch": "agent/gemini/p11-avro-house-creative-quickstart",
+      "evidence_hash": "3c52112c0930d7c0fd40a09f51bc24d35423a2e5f7ed0a0381efbded52987ed7",
+      "files_touched": [
+        "\"\\316\\251V\\303\\230\\303\\230S/ASSIGNMENTS/112-beta-avro-house-creative-quickstart.md\"",
+        "README.md",
+        "apps/api/src/presence-bridge-route.ts",
+        "apps/web/src/__tests__/dom/PresenceBridgeModal.test.tsx",
+        "apps/web/src/components/PresenceBridgeModal.css",
+        "apps/web/src/components/PresenceBridgeModal.tsx",
+        "kai_ledger.json",
+        "tests/integration/presence-bridge.integration.test.ts"
+      ],
+      "next_delta": "Watch PR #780 CI & CodeQL pass, merge to main, restart :5000, and verify Creative Expression + CLI cheatsheet live.",
+      "status": "VERIFIED",
+      "tests_passed": true,
+      "timestamp": "2026-12-08T14:52:18.566Z"
     }
   ]
 }
