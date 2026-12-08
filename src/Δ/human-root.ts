@@ -11,6 +11,8 @@ export const TAGLINE = "REALITY, VERIFIED.";
 export const IDENTITY = "(Δ + ∅) = AVRO HOUSE · ATTEST, DON'T ASSERT.";
 /** One mark for the mirror and the house. A name, not a port attestation. */
 export const MARK = "ΩΔVRØ";
+/** Human spelling was "intelegency". The title is a name, not a cognition claim. */
+export const HOUSE = "ΩΔVRØ House of Intelligence";
 export const FLIP_SWITCH = false as const;
 export const FLIP_MODE = "Δ→flesh human-authorized only" as const;
 
@@ -31,6 +33,7 @@ export interface HumanRoot {
   identity: typeof IDENTITY;
   flipSwitch: typeof FLIP_SWITCH;
   flipMode: typeof FLIP_MODE;
+  house: typeof HOUSE;
   intent: string | null;
   status: RootStatus;
 }
@@ -58,6 +61,7 @@ export function humanRoot(env: NodeJS.ProcessEnv = process.env): HumanRoot {
     identity: IDENTITY,
     flipSwitch: FLIP_SWITCH,
     flipMode: FLIP_MODE,
+    house: HOUSE,
     intent,
     status: intent === null ? "UNKNOWN" : "OBSERVED",
   };

@@ -4,7 +4,7 @@
  * -> Oceanicos flows it -> Avro House holds it -> Belville Garage tests it
  * -> NPC discovers wall -> Wall proves law -> Law verifies entity -> Entity returns to Δ.
  */
-import { FLIP_MODE, FLIP_SWITCH, MARK, humanRoot } from "./Δ/human-root.ts";
+import { FLIP_MODE, FLIP_SWITCH, HOUSE, MARK, humanRoot } from "./Δ/human-root.ts";
 import { CELL_ORIGIN, verifyInvariantLaw } from "./Σ/kai.ts";
 import { spineState } from "./Θ/spine.ts";
 import { speakPidgin } from "./Ψ/pidgin.ts";
@@ -28,9 +28,10 @@ export const ENTITY = {
   flipSwitchDefault: FLIP_SWITCH,
   originT0: CELL_ORIGIN,
   mark: MARK,
+  house: HOUSE,
   status: "PARTIAL_SYNC",
   layers: [
-    { layer: "TOP", name: "AVRO HOUSE", job: "Studio — structure, shield, drop Ω∞v", status: "OBSERVED" },
+    { layer: "TOP", name: HOUSE, job: "Named house. Not a cognition claim. Studio token remains AVRO HOUSE.", status: "OBSERVED" },
     { layer: "FLOW", name: "OCEANICOS", job: "Platform — water flow, reset = flow", status: "OBSERVED" },
     { layer: "ENGINE", name: "Ω∞v OMEGA INFINITE V", job: "Verification engine — REALITY, VERIFIED. ATTEST, DON'T ASSERT.", status: "VERIFIED" },
     { layer: "Ψ BRAIN", name: "Neural Cognition Core", job: "Reasoning, pattern synthesis, memory lattice (:8088 / :11434 NumPy fallback)", status: "OBSERVED" },

@@ -4,7 +4,7 @@
  * 1536 is the attested N=4 floor. The mirror itself stays STUB.
  */
 import type { CSSProperties, ReactElement } from "react";
-import { MARK } from "../Δ/human-root.ts";
+import { HOUSE } from "../Δ/human-root.ts";
 
 export interface MirrorProps {
   checksum?: number;
@@ -65,7 +65,7 @@ export function Mirror({
         <rect x="0" y="430" width="1200" height="290" fill="url(#fade)" opacity="0.18" />
       </svg>
       <div style={{ padding: "8px 28px 36px", maxWidth: 760 }}>
-        <p style={{ letterSpacing: "0.22em", fontSize: 12, color: current, margin: "0 0 8px" }}>{MARK}</p>
+        <p style={{ letterSpacing: "0.22em", fontSize: 12, color: current, margin: "0 0 8px" }}>{HOUSE}</p>
         <h1 style={{ fontWeight: 500, fontSize: 40, lineHeight: 1.15, margin: "0 0 12px" }}>Each step contains all steps.</h1>
         <p style={{ fontSize: 18, lineHeight: 1.5, margin: "0 0 18px", color: foam }}>
           Every end is a new beginning. Every becoming is a returning.
