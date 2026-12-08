@@ -87,8 +87,8 @@ const houseApiEnv = fullHouseMode
     }
   : {};
 
-console.log(`${ANSI.green}▸ Starting API server on http://127.0.0.1:5000${ANSI.reset}`);
-console.log(`${ANSI.magenta}▸ Starting Web OS on http://127.0.0.1:3000 (/?presence=1 · /?browser=1)${ANSI.reset}`);
+console.log(`${ANSI.green}▸ Starting API server on http://localhost:5000${ANSI.reset}`);
+console.log(`${ANSI.magenta}▸ Starting Web dev server on http://localhost:3000 (/?presence=1 · /?browser=1)${ANSI.reset}`);
 
 spawnProcess('API ', ANSI.green, pnpm, ['--filter', 'api', 'run', 'start'], root, houseApiEnv, process.platform === 'win32');
 spawnProcess('WEB ', ANSI.magenta, pnpm, ['--filter', 'web', 'run', 'dev'], root, {}, process.platform === 'win32');
