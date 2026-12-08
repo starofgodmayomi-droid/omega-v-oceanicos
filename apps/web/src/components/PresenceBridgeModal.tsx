@@ -67,6 +67,24 @@ type PresenceBridgeReceipt = {
   steps?: Array<{ actor: string; phase: string; status: string; detail: string; at: string }>;
 };
 
+type StreamEventEntry = {
+  id: string;
+  event: string;
+  summary: string;
+  at: string;
+};
+
+type ContinuumRunReceipt = {
+  success: boolean;
+  status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN';
+  verified: boolean;
+  runDigest: string | null;
+  phases: Array<{ order: number; name: string; status: string; detail: string }>;
+  modelSummary?: string | null;
+  nextDelta?: string;
+  observedAt?: string;
+};
+
 const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
 
 function apiPath(path: string): string {
@@ -122,7 +140,12 @@ export function PresenceBridgeModal({
   const [targetUrl, setTargetUrl] = useState('http://127.0.0.1:5000/v1/continuum/audit');
   const [voiceNote, setVoiceNote] = useState<string>('Voice Bridge ready (432-741 Hz).');
   const [submitting, setSubmitting] = useState(false);
+  const [runningContinuum, setRunningContinuum] = useState(false);
+  const [autoPulse, setAutoPulse] = useState(false);
+  const [streamStatus, setStreamStatus] = useState<'CONNECTED' | 'UNAVAILABLE'>('UNAVAILABLE');
+  const [streamEvents, setStreamEvents] = useState<StreamEventEntry[]>([]);
   const [receipt, setReceipt] = useState<PresenceBridgeReceipt | null>(null);
+  const [continuumReceipt, setContinuumReceipt] = useState<ContinuumRunReceipt | null>(null);
 
   const refreshPresenceState = useCallback(async () => {
     setLoadingState(true);
@@ -148,6 +171,52 @@ export function PresenceBridgeModal({
   useEffect(() => {
     void refreshPresenceState();
   }, [refreshPresenceState]);
+
+  useEffect(() => {
+    if (!autoPulse) return;
+    const timer = window.setInterval(() => {
+      void refreshPresenceState();
+    }, 10_000);
+    return () => window.clearInterval(timer);
+  }, [autoPulse, refreshPresenceState]);
+
+  useEffect(() => {
+    if (typeof EventSource === 'undefined') return;
+    const source = new EventSource(apiPath('/v1/stream'));
+    source.onopen = () => setStreamStatus('CONNECTED');
+    source.onerror = () => setStreamStatus('UNAVAILABLE');
+    source.onmessage = (evt) => {
+      try {
+        const parsed = JSON.parse(String(evt.data ?? '{}')) as {
+          event?: string;
+          block?: { index?: number; hash?: string };
+          data?: Record<string, unknown>;
+        };
+        const evName = typeof parsed.event === 'string' ? parsed.event : 'EVENT';
+        const d = parsed.data ?? {};
+        const detailParts = [
+          typeof d.actionId === 'string' ? d.actionId : null,
+          typeof d.organ === 'string' ? d.organ : null,
+          typeof d.status === 'string' ? d.status : null,
+          typeof parsed.block?.index === 'number' ? `blk#${parsed.block.index}` : null,
+          typeof d.hashPrefix === 'string' ? d.hashPrefix : null,
+        ].filter(Boolean);
+        const entry: StreamEventEntry = {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          event: evName,
+          summary: detailParts.join(' · ') || 'House stream pulse',
+          at: new Date().toLocaleTimeString(),
+        };
+        setStreamStatus('CONNECTED');
+        setStreamEvents((prev) => [entry, ...prev].slice(0, 12));
+      } catch {
+        // Ignore unparseable keep-alives
+      }
+    };
+    return () => {
+      source.close();
+    };
+  }, []);
 
   const emitVoiceBridgeTone = async (organId: VoiceOrganSpec['id'] = selectedOrgan) => {
     try {
@@ -243,6 +312,38 @@ export function PresenceBridgeModal({
     }
   };
 
+  const runContinuumPass = async () => {
+    if (runningContinuum) return;
+    setRunningContinuum(true);
+    try {
+      const response = await fetch(apiPath('/v1/presence/continuum-run'), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({
+          intent: intentDraft || 'Continuous 5-port House continuum verification pass',
+          organ: selectedOrgan,
+          useExternalModel: useOllama,
+        }),
+      });
+      const payload = (await response.json()) as ContinuumRunReceipt;
+      setContinuumReceipt(payload);
+      if (payload.modelSummary) {
+        speakTextIfEnabled(payload.modelSummary, speakReplies);
+      }
+      playSafeToneHz(528);
+    } catch {
+      setContinuumReceipt({
+        success: false,
+        status: 'UNKNOWN',
+        verified: false,
+        runDigest: null,
+        phases: [],
+      });
+    } finally {
+      setRunningContinuum(false);
+    }
+  };
+
   const organs: VoiceOrganSpec[] = state?.voiceOrgans ?? [
     { id: 'Soul AI', role: 'Architecture · Sacred Blueprint Hammer', frequencyHz: 432, mode: 'harmonic-pure' },
     { id: 'Truth Weaver', role: 'Verification · KAI Shield & Empirical Magnifier', frequencyHz: 528, mode: 'solfeggio-verify' },
@@ -270,6 +371,22 @@ export function PresenceBridgeModal({
           </span>
         </div>
         <div className="presence-header-actions">
+          <label className="presence-controls-row">
+            <input
+              type="checkbox"
+              checked={autoPulse}
+              onChange={(e) => setAutoPulse(e.target.checked)}
+            />{' '}
+            ⚡ Continuous Pulse (10s)
+          </label>
+          <button
+            type="button"
+            className="presence-btn presence-btn--primary"
+            onClick={() => void runContinuumPass()}
+            disabled={runningContinuum}
+          >
+            {runningContinuum ? 'Running Continuum…' : '🚀 Run Continuum Pass'}
+          </button>
           <button
             type="button"
             className="presence-btn"
@@ -365,6 +482,26 @@ export function PresenceBridgeModal({
             </label>
           </div>
           <div className="presence-meta-line">{voiceNote}</div>
+
+          <h2 className="presence-card-title">
+            Proactive House Stream ({streamStatus})
+          </h2>
+          <div className="presence-stream-list" aria-label="Live Proactive House Stream">
+            {streamEvents.length === 0 ? (
+              <div className="presence-stream-item">
+                <span>Waiting for live /v1/stream events (actions, voice synth, browser)…</span>
+              </div>
+            ) : (
+              streamEvents.map((ev) => (
+                <div key={ev.id} className="presence-stream-item">
+                  <span>
+                    <strong>{ev.event}</strong> · {ev.summary}
+                  </span>
+                  <span>{ev.at}</span>
+                </div>
+              ))
+            )}
+          </div>
         </section>
 
         <section className="presence-card" aria-label="Bounded House Action Dispatcher">
@@ -510,6 +647,32 @@ export function PresenceBridgeModal({
                   </button>
                 </div>
               )}
+            </div>
+          )}
+
+          {continuumReceipt && (
+            <div className="presence-receipt" aria-label="Finite Continuum Pass Receipt">
+              <div className="presence-controls-row">
+                <span className={`presence-badge presence-badge--${String(continuumReceipt.status).toLowerCase()}`}>
+                  {continuumReceipt.status}
+                </span>
+                <span>5-Phase Continuum Pass</span>
+                {continuumReceipt.runDigest && (
+                  <span>Digest {continuumReceipt.runDigest.slice(0, 12)}…</span>
+                )}
+              </div>
+              <div className="presence-phases-grid">
+                {continuumReceipt.phases.map((p) => (
+                  <div key={p.order} className="presence-phase-row">
+                    <span>
+                      {p.order}. <strong>{p.name}</strong> — {p.detail}
+                    </span>
+                    <span className={`presence-badge presence-badge--${p.status.toLowerCase()}`}>
+                      {p.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </section>

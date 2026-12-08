@@ -313,6 +313,7 @@ export async function collectHousePresenceSnapshot(probeFn: ProbeFetcher = defau
 export type PresenceRouteOptions = {
   probeUrl?: ProbeFetcher;
   companionFetch?: typeof fetch;
+  onEvent?: (event: string, data: Record<string, unknown>) => void;
 };
 
 export function registerPresenceBridgeRoutes(
@@ -323,6 +324,7 @@ export function registerPresenceBridgeRoutes(
 ): void {
   const probeFn = options.probeUrl ?? defaultProbeUrl;
   const companionFetch = options.companionFetch ?? fetch;
+  const onEvent = options.onEvent;
 
   const stateHandler = async () => collectHousePresenceSnapshot(probeFn);
 
@@ -373,6 +375,13 @@ export function registerPresenceBridgeRoutes(
         companionSha256,
       }),
     );
+
+    onEvent?.('VOICE_SYNTH', {
+      organ: organ.id,
+      frequencyHz: requestedFreq,
+      bridgeMode: companionOnline ? 'COMPANION_8088_WAV' : 'WEB_AUDIO_SYNTH_FALLBACK',
+      hashPrefix: digest.slice(0, 12),
+    });
 
     return reply.status(200).send({
       success: true,
@@ -582,6 +591,15 @@ export function registerPresenceBridgeRoutes(
       at: new Date().toISOString(),
     });
 
+    onEvent?.('PRESENCE_ACTION', {
+      actionId,
+      status: verified.status,
+      organ: organ.id,
+      frequencyHz: organ.frequencyHz,
+      engine: elion.engine,
+      hashPrefix: evidenceHash ? evidenceHash.slice(0, 12) : null,
+    });
+
     return reply.status(200).send({
       success: verified.status === 'VERIFIED',
       status: verified.status,
@@ -606,5 +624,158 @@ export function registerPresenceBridgeRoutes(
 
   for (const path of ['/v1/presence/bridge', '/api/v1/presence/bridge']) {
     fastify.post(path, bridgeHandler);
+  }
+
+  const continuumRunHandler = async (request: any, reply: any) => {
+    const body =
+      request.body && typeof request.body === 'object' && !Array.isArray(request.body)
+        ? (request.body as Record<string, unknown>)
+        : {};
+    const organ = resolveVoiceOrgan(body.organ);
+    const useExternalModel = body.useExternalModel === true;
+    const intent =
+      typeof body.intent === 'string' && body.intent.trim().length > 0
+        ? body.intent.trim().slice(0, 500)
+        : 'Continuous 5-port House continuum verification pass';
+
+    const shield = scanIntent(intent);
+    if (shield.blocked) {
+      return reply.status(200).send({
+        success: false,
+        status: 'DIVERGENT',
+        verified: false,
+        reason: 'KAI Shield blocked continuum run intent.',
+        phases: [],
+        runDigest: null,
+      });
+    }
+
+    const snapshot = await collectHousePresenceSnapshot(probeFn);
+
+    let companionVoiceVerified = false;
+    let companionMode: 'COMPANION_8088_WAV' | 'WEB_AUDIO_SYNTH_FALLBACK' = 'WEB_AUDIO_SYNTH_FALLBACK';
+    const companionBase = (process.env.OMEGA_COMPANION_URL || 'http://127.0.0.1:8088').replace(/\/$/, '');
+    try {
+      const voiceRes = await companionFetch(`${companionBase}/voice/synthesize`, {
+        headers: { accept: 'application/json' },
+        signal: AbortSignal.timeout(1200),
+      });
+      if (voiceRes.ok) {
+        const vp = (await voiceRes.json()) as Record<string, unknown>;
+        if (vp?.success === true && typeof vp?.sha256 === 'string') {
+          companionVoiceVerified = true;
+          companionMode = 'COMPANION_8088_WAV';
+        }
+      }
+    } catch {
+      companionVoiceVerified = false;
+    }
+
+    let modelSummary: string | null = null;
+    let modelStatus: 'VERIFIED' | 'SKIPPED' | 'UNKNOWN' = 'SKIPPED';
+    let modelEngine = 'local-deterministic';
+    if (useExternalModel) {
+      const elion = await executeElion(
+        `Continuum Pulse | ${snapshot.activePortsCount}/${snapshot.totalPorts} ports online | DAV N8=${snapshot.davInvariants.n8} | ${intent}`,
+        'READ_ONLY',
+        true,
+      );
+      modelEngine = elion.engine;
+      if (elion.output.trim()) {
+        modelSummary = elion.output.trim();
+        modelStatus = 'VERIFIED';
+      } else {
+        modelSummary = elion.error ?? 'Ollama returned empty response.';
+        modelStatus = 'UNKNOWN';
+      }
+    }
+
+    const phases = [
+      {
+        order: 1,
+        name: 'FIVE_PORT_PULSE',
+        status: snapshot.activePortsCount === snapshot.totalPorts ? 'VERIFIED' : 'UNKNOWN',
+        detail: `${snapshot.activePortsCount}/${snapshot.totalPorts} House ports online`,
+      },
+      {
+        order: 2,
+        name: 'DAV_HYPERCUBE_INVARIANTS',
+        status: snapshot.davInvariants.verified ? 'VERIFIED' : 'DIVERGENT',
+        detail: `N4=${snapshot.davInvariants.n4} · N6=${snapshot.davInvariants.n6} · N8=${snapshot.davInvariants.n8}`,
+      },
+      {
+        order: 3,
+        name: 'KAI_LEDGER_CHAIN',
+        status: snapshot.ledger.status,
+        detail: `${snapshot.ledger.count} append-only receipts (${snapshot.ledger.status})`,
+      },
+      {
+        order: 4,
+        name: 'VOICE_BRIDGE_SYNC',
+        status: companionVoiceVerified ? 'VERIFIED' : 'UNKNOWN',
+        detail: `${organ.id} @ ${organ.frequencyHz} Hz (${companionMode})`,
+      },
+      {
+        order: 5,
+        name: 'HOUSE_INTELLIGENCE_SYNC',
+        status: modelStatus,
+        detail: modelSummary ?? `Deterministic spine ready (${modelEngine})`,
+      },
+    ];
+
+    const overallStatus = !snapshot.davInvariants.verified
+      ? 'DIVERGENT'
+      : useExternalModel && modelStatus === 'UNKNOWN'
+        ? 'UNKNOWN'
+        : snapshot.status;
+
+    const runPayload = {
+      intent,
+      overallStatus,
+      organ: organ.id,
+      frequencyHz: organ.frequencyHz,
+      phases,
+      presenceDigest: snapshot.presenceDigest,
+    };
+    const runDigest = sha256Hex(JSON.stringify(runPayload));
+
+    if (overallStatus === 'VERIFIED') {
+      const contract = kaiMemory.createContract({
+        intent: `[CONTINUUM_RUN] ${intent}`,
+        authorityLevel: 'READ_ONLY',
+        expectedOutcome: 'Finite 5-phase House continuum check completed without hidden mutations.',
+      });
+      kaiMemory.remember({
+        intent: `[CONTINUUM_RUN] ${intent}`,
+        evidenceHash: runDigest,
+        status: 'VERIFIED',
+        contractId: contract.id,
+      });
+    }
+
+    onEvent?.('CONTINUUM_RUN', {
+      status: overallStatus,
+      activePortsCount: snapshot.activePortsCount,
+      totalPorts: snapshot.totalPorts,
+      organ: organ.id,
+      hashPrefix: runDigest.slice(0, 12),
+    });
+
+    return reply.status(200).send({
+      success: overallStatus !== 'DIVERGENT',
+      status: overallStatus,
+      verified: overallStatus === 'VERIFIED',
+      runDigest,
+      organ,
+      phases,
+      snapshot,
+      modelSummary,
+      nextDelta: 'Inspect any UNKNOWN port or run another finite Continuum pass when hardware changes.',
+      observedAt: new Date().toISOString(),
+    });
+  };
+
+  for (const path of ['/v1/presence/continuum-run', '/api/v1/presence/continuum-run']) {
+    fastify.post(path, continuumRunHandler);
   }
 }

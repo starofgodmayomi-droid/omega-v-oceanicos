@@ -52,6 +52,7 @@ export interface BrowserHistoryEntry {
 export interface RealityBrowserOptions {
   readonly browserFetch?: typeof fetch;
   readonly kaiMemory?: KaiMemoryStore;
+  readonly onEvent?: (event: string, data: Record<string, unknown>) => void;
 }
 
 const BROWSER_PRESETS: readonly RealityBrowserPreset[] = [
@@ -585,6 +586,12 @@ export function registerRealityBrowserRoutes(
       };
       history.unshift(entry);
       if (history.length > MAX_HISTORY_ENTRIES) history.length = MAX_HISTORY_ENTRIES;
+      options.onEvent?.('REALITY_BROWSE', {
+        scope: target.scope,
+        httpStatus: status,
+        bytes,
+        hashPrefix: contentHash.slice(0, 12),
+      });
 
       return {
         success: true,
@@ -788,6 +795,12 @@ export function registerRealityBrowserRoutes(
         at: new Date().toISOString(),
       });
     }
+
+    options.onEvent?.('REALITY_INTENT', {
+      status: omega.status,
+      engine: elion.engine,
+      hashPrefix: verifiedHash ? verifiedHash.slice(0, 12) : null,
+    });
 
     return {
       success: true,

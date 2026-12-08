@@ -234,6 +234,7 @@ export function createApp(
     for (const record of durableRevocationStore.listRevocations()) revocations.set(record.attestationId, record);
   }
   const streamClients = new Set<(block: any) => boolean>();
+  const houseEventClients = new Set<(frame: { event: string; data: Record<string, unknown> }) => boolean>();
   let minerInterval: NodeJS.Timeout | null = null;
   const minerStats = { active: false, intervalMs: 5000, totalMined: 0, lastBlockTime: '' };
 
@@ -243,6 +244,16 @@ export function createApp(
         if (!send(block)) streamClients.delete(send);
       } catch {
         streamClients.delete(send);
+      }
+    }
+  };
+  const broadcastHouseEvent = (event: string, data: Record<string, unknown>) => {
+    const frame = { event, data: { ...data, emittedAt: new Date().toISOString() } };
+    for (const send of houseEventClients) {
+      try {
+        if (!send(frame)) houseEventClients.delete(send);
+      } catch {
+        houseEventClients.delete(send);
       }
     }
   };
@@ -313,6 +324,7 @@ export function createApp(
   registerRealityBrowserRoutes(fastify, jsonError, {
     browserFetch: options.browserFetch,
     kaiMemory,
+    onEvent: broadcastHouseEvent,
   });
   registerNotionUnificationRoutes(fastify, connectorObservationStore);
   fastify.register(async (scope) => {
@@ -342,7 +354,10 @@ export function createApp(
   });
   registerMeshValidationRoute(fastify, ledgerMemory, requireReadAccess, jsonError);
   registerExecuteRoute(fastify, kaiMemory, jsonError, attestationSigningKey);
-  registerPresenceBridgeRoutes(fastify, kaiMemory, jsonError, options.presenceOptions);
+  registerPresenceBridgeRoutes(fastify, kaiMemory, jsonError, {
+    ...options.presenceOptions,
+    onEvent: options.presenceOptions?.onEvent ?? broadcastHouseEvent,
+  });
 
   fastify.get('/health', async (_request, reply) => {
     let ledgerIntegrity;
@@ -1004,16 +1019,27 @@ export function createApp(
     }
     reply.raw.flushHeaders();
     let listener: (block: any) => boolean;
-    const close = () => streamClients.delete(listener);
+    let houseListener: (frame: { event: string; data: Record<string, unknown> }) => boolean;
+    const close = () => {
+      streamClients.delete(listener);
+      houseEventClients.delete(houseListener);
+    };
     listener = (block) => {
       if (reply.raw.destroyed || reply.raw.writableEnded) return false;
       const writable = reply.raw.write(`data: ${JSON.stringify({ event: 'BLOCK_MINTED', block })}\n\n`);
       if (!writable) reply.raw.end();
       return writable;
     };
+    houseListener = (frame) => {
+      if (reply.raw.destroyed || reply.raw.writableEnded) return false;
+      const writable = reply.raw.write(`data: ${JSON.stringify(frame)}\n\n`);
+      if (!writable) reply.raw.end();
+      return writable;
+    };
     const tip = ledgerMemory.getTip();
     if (tip) reply.raw.write(`data: ${JSON.stringify({ event: 'TIP', block: tip })}\n\n`);
     streamClients.add(listener);
+    houseEventClients.add(houseListener);
     request.raw.once('close', close);
     request.raw.once('aborted', close);
     reply.raw.once('error', close);
