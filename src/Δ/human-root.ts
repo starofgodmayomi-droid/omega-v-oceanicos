@@ -9,6 +9,8 @@ export const PLATFORM = "OCEANICOS";
 export const ENGINE = "Ω∞v";
 export const TAGLINE = "REALITY, VERIFIED.";
 export const IDENTITY = "(Δ + ∅) = AVRO HOUSE · ATTEST, DON'T ASSERT.";
+/** One mark for the mirror and the house. A name, not a port attestation. */
+export const MARK = "ΩΔVRØ";
 export const FLIP_SWITCH = false as const;
 export const FLIP_MODE = "Δ→flesh human-authorized only" as const;
 

@@ -4,6 +4,7 @@
  * 1536 is the attested N=4 floor. The mirror itself stays STUB.
  */
 import type { CSSProperties, ReactElement } from "react";
+import { MARK } from "../Δ/human-root.ts";
 
 export interface MirrorProps {
   checksum?: number;
@@ -19,7 +20,7 @@ const raised = "#0b1d1a";
 export function Mirror({
   checksum = 1536,
   receipts = 52,
-  entity = "TOTAL_SYNC",
+  entity = "PARTIAL_SYNC",
 }: MirrorProps): ReactElement {
   const shell: CSSProperties = {
     minHeight: "100%",
@@ -64,14 +65,14 @@ export function Mirror({
         <rect x="0" y="430" width="1200" height="290" fill="url(#fade)" opacity="0.18" />
       </svg>
       <div style={{ padding: "8px 28px 36px", maxWidth: 760 }}>
-        <p style={{ letterSpacing: "0.22em", fontSize: 12, color: current, margin: "0 0 8px" }}>AVRO HOUSE · OCEANICOS · Ω∞v</p>
+        <p style={{ letterSpacing: "0.22em", fontSize: 12, color: current, margin: "0 0 8px" }}>{MARK}</p>
         <h1 style={{ fontWeight: 500, fontSize: 40, lineHeight: 1.15, margin: "0 0 12px" }}>Each step contains all steps.</h1>
         <p style={{ fontSize: 18, lineHeight: 1.5, margin: "0 0 18px", color: foam }}>
           Every end is a new beginning. Every becoming is a returning.
         </p>
         <p style={{ fontSize: 22, margin: "0 0 8px" }}>{checksum} VERIFIED</p>
         <p style={{ margin: 0, color: current }}>
-          {entity} → TOTAL_SYNC · {receipts} receipts · mirror 8K STUB
+          {entity} · {receipts} is a label, not a live recount · mirror 8K STUB
         </p>
         <p style={{ margin: "14px 0 0", fontSize: 14, letterSpacing: "0.08em" }}>REALITY, VERIFIED.</p>
       </div>

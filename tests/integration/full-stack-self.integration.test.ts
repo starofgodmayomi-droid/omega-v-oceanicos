@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { FLIP_MODE, FLIP_SWITCH, assertHumanAuthorized } from "../../src/Δ/human-root.ts";
+import { FLIP_MODE, FLIP_SWITCH, MARK, assertHumanAuthorized } from "../../src/Δ/human-root.ts";
 import { CELL_ORIGIN, expectedChecksum, validateLedgerEntry, verifyInvariantLaw } from "../../src/Σ/kai.ts";
 import { spineState } from "../../src/Θ/spine.ts";
 import { speakPidgin } from "../../src/Ψ/pidgin.ts";
@@ -11,6 +11,7 @@ import { ENTITY, observeFullStackSelf } from "../../src/FULL_STACK_SELF.ts";
 
 test("FULL_STACK_SELF enforces FLIP_SWITCH=false, 2·N^4·(N-1), T0=0, and STUB labels", () => {
   assert.equal(FLIP_SWITCH, false);
+  assert.equal(MARK, "ΩΔVRØ");
   assert.equal(FLIP_MODE, "Δ→flesh human-authorized only");
   assert.throws(
     () =>
@@ -58,6 +59,8 @@ test("FULL_STACK_SELF enforces FLIP_SWITCH=false, 2·N^4·(N-1), T0=0, and STUB 
 
   const snapshot = observeFullStackSelf({});
   assert.equal(snapshot.status, "VERIFIED");
+  assert.equal(ENTITY.status, "PARTIAL_SYNC");
+  assert.equal(ENTITY.mark, "ΩΔVRØ");
   assert.equal(ENTITY.layers.length, 9);
 
   const root = process.cwd();

@@ -4,7 +4,7 @@
  * -> Oceanicos flows it -> Avro House holds it -> Belville Garage tests it
  * -> NPC discovers wall -> Wall proves law -> Law verifies entity -> Entity returns to Δ.
  */
-import { FLIP_MODE, FLIP_SWITCH, humanRoot } from "./Δ/human-root.ts";
+import { FLIP_MODE, FLIP_SWITCH, MARK, humanRoot } from "./Δ/human-root.ts";
 import { CELL_ORIGIN, verifyInvariantLaw } from "./Σ/kai.ts";
 import { spineState } from "./Θ/spine.ts";
 import { speakPidgin } from "./Ψ/pidgin.ts";
@@ -27,7 +27,8 @@ export const ENTITY = {
   flipMode: FLIP_MODE,
   flipSwitchDefault: FLIP_SWITCH,
   originT0: CELL_ORIGIN,
-  status: "TOTAL SYNC — BOUNDED — VERSION 1.0 ∞",
+  mark: MARK,
+  status: "PARTIAL_SYNC",
   layers: [
     { layer: "TOP", name: "AVRO HOUSE", job: "Studio — structure, shield, drop Ω∞v", status: "OBSERVED" },
     { layer: "FLOW", name: "OCEANICOS", job: "Platform — water flow, reset = flow", status: "OBSERVED" },
