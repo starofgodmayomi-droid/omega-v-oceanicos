@@ -821,6 +821,12 @@ export function VibeOS({
   const [moodOpen, setMoodOpen] = useState(false);
   const [codexOpen, setCodexOpen] = useState(false);
   const [studioOpen, setStudioOpen] = useState(false);
+
+  useEffect(() => {
+    const onOpenStudio = () => setStudioOpen(true);
+    window.addEventListener('omega:open-studio', onOpenStudio);
+    return () => window.removeEventListener('omega:open-studio', onOpenStudio);
+  }, []);
   const [hypercubeModalOpen, setHypercubeModalOpen] = useState(false);
   const [waterOpen, setWaterOpen] = useState(false);
   const [waterFrames, setWaterFrames] = useState<readonly WaterFlowFrameView[] | null>(null);
@@ -5332,7 +5338,11 @@ export function VibeOS({
           )}
           {studioOpen && (
             <Suspense fallback={<LazyFeatureFallback label="Loading Studio…" />}>
-              <LazyStudioSettingsModal onClose={() => setStudioOpen(false)} />
+              <LazyStudioSettingsModal
+                onClose={() => setStudioOpen(false)}
+                onOpenPresence={onOpenPresence}
+                onOpenBrowser={onOpenBrowser}
+              />
             </Suspense>
           )}
           {hypercubeModalOpen && (

@@ -114,6 +114,10 @@ export function App() {
               setPresenceOpen(false);
               setBrowserOpen(true);
             }}
+            onOpenStudio={() => {
+              setPresenceOpen(false);
+              window.dispatchEvent(new CustomEvent('omega:open-studio'));
+            }}
           />
         </Suspense>
       )}
