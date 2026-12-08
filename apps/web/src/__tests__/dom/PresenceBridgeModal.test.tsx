@@ -55,6 +55,17 @@ describe('PresenceBridgeModal', () => {
           provenance: 'LOCAL_DETERMINISTIC',
           browserHandoffUrl: 'https://example.com/',
         }),
+      '/api/v1/presence/continuum-run': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          verified: true,
+          runDigest: 'f'.repeat(64),
+          phases: [
+            { order: 1, name: 'FIVE_PORT_PULSE', status: 'VERIFIED', detail: '5/5 House ports online' },
+            { order: 2, name: 'DAV_HYPERCUBE_INVARIANTS', status: 'VERIFIED', detail: 'N8=57344' },
+          ],
+        }),
     });
 
     render(<PresenceBridgeModal onClose={onClose} onOpenBrowser={onOpenBrowser} />);
@@ -64,6 +75,10 @@ describe('PresenceBridgeModal', () => {
 
     await user.click(screen.getByRole('button', { name: /Truth Weaver/i }));
     await waitFor(() => expect(screen.getByText(/528 Hz · COMPANION_8088_WAV/i)).toBeInTheDocument());
+
+    await user.click(screen.getByRole('button', { name: /Run Continuum Pass/i }));
+    expect(await screen.findByText(/FIVE_PORT_PULSE/i)).toBeInTheDocument();
+    expect(screen.getByText(/N8=57344/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Validate Browser URL/i }));
     expect(await screen.findByText(/Reality Browser handoff validated/i)).toBeInTheDocument();

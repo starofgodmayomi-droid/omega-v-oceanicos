@@ -19,6 +19,7 @@ test('validateHandoffTargetUrl permits safe HTTPS and allowlisted local ports wh
 
 test('Presence AI routes expose 5-port state, voice bridge synthesis, bounded actions, and authority/KAI gates', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'omega-presence-bridge-'));
+  const emittedEvents: string[] = [];
   const app = createApp(join(dir, 'ledger.db'), false, {
     allowUnsignedCycle: true,
     presenceOptions: {
@@ -33,6 +34,9 @@ test('Presence AI routes expose 5-port state, voice bridge synthesis, bounded ac
           }),
           { status: 200, headers: { 'content-type': 'application/json' } },
         ),
+      onEvent: (eventName) => {
+        emittedEvents.push(eventName);
+      },
     },
   });
 
@@ -129,6 +133,21 @@ test('Presence AI routes expose 5-port state, voice bridge synthesis, bounded ac
     });
     assert.equal(handoffBad.statusCode, 200);
     assert.equal(handoffBad.json().status, 'DIVERGENT');
+
+    // 7. Finite 5-phase Continuum Run + live SSE stream event emission
+    const continuumRes = await app.inject({
+      method: 'POST',
+      url: '/v1/presence/continuum-run',
+      payload: { intent: 'Verify all 5 House phases continuously', organ: 'Soul AI' },
+    });
+    assert.equal(continuumRes.statusCode, 200);
+    const continuumBody = continuumRes.json();
+    assert.equal(continuumBody.status, 'VERIFIED');
+    assert.equal(continuumBody.phases.length, 5);
+    assert.match(continuumBody.runDigest, /^[0-9a-f]{64}$/);
+    assert.ok(emittedEvents.includes('VOICE_SYNTH'));
+    assert.ok(emittedEvents.includes('PRESENCE_ACTION'));
+    assert.ok(emittedEvents.includes('CONTINUUM_RUN'));
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });

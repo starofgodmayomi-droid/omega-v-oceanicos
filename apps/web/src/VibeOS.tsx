@@ -1443,7 +1443,9 @@ export function VibeOS({
       (lower.includes('open presence') ||
         lower.includes('presence ai') ||
         lower.includes('presence bridge') ||
-        lower.includes('voice action'))
+        lower.includes('voice action') ||
+        lower.includes('continuum run') ||
+        lower.includes('full house sync'))
     ) {
       onOpenPresence();
       setMessages((previous) => [
@@ -5382,6 +5384,16 @@ export function VibeOS({
               >
                 🎙️ Voice Bridge (432Hz)
               </button>
+              {onOpenPresence && (
+                <button
+                  type="button"
+                  className="vibe-action"
+                  onClick={() => onOpenPresence()}
+                  disabled={verifying}
+                >
+                  ⚡ Presence AI
+                </button>
+              )}
               <button
                 type="button"
                 className="vibe-action"

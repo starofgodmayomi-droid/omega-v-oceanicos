@@ -44,6 +44,7 @@ export const API_ROUTE_INVENTORY = [
   'GET /v1/presence/state',
   'POST /v1/presence/voice-synth',
   'POST /v1/presence/bridge',
+  'POST /v1/presence/continuum-run',
   'GET /v1/notion/unification',
   'POST /v1/notion/schema-sync',
   'GET /v1/belville/state',
