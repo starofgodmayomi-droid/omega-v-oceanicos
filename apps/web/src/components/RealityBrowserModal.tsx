@@ -163,15 +163,29 @@ export function RealityBrowserModal({
   const historyIndexRef = useRef(historyIndex);
   historyIndexRef.current = historyIndex;
 
-  const isLocalEmbeddable = useMemo(() => {
-    try {
-      const parsed = new URL(activeUrl);
-      const isLoopback = parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost';
-      return parsed.protocol === 'http:' && isLoopback && (parsed.port === '3000' || parsed.port === '3001');
-    } catch {
-      return false;
+  const safeEmbedUrl = useMemo(() => {
+    const matchedPreset = presets.find(
+      (p) => p.mode === 'iframe-or-inspect' && p.url === activeUrl,
+    );
+    if (matchedPreset) return matchedPreset.url;
+    if (pageData && pageData.scope === 'LOCAL_ECOSYSTEM') {
+      try {
+        const parsed = new URL(pageData.url);
+        if (
+          parsed.protocol === 'http:' &&
+          parsed.hostname === '127.0.0.1' &&
+          (parsed.port === '3000' || parsed.port === '3001')
+        ) {
+          const baseOrigin =
+            parsed.port === '3000' ? 'http://127.0.0.1:3000' : 'http://127.0.0.1:3001';
+          return `${baseOrigin}${parsed.pathname}${parsed.search}`;
+        }
+      } catch {
+        return null;
+      }
     }
-  }, [activeUrl]);
+    return null;
+  }, [activeUrl, pageData, presets]);
 
   const navigate = useCallback(async (targetUrl: string, pushHistory = true) => {
     const trimmed = targetUrl.trim();
@@ -424,9 +438,9 @@ export function RealityBrowserModal({
                   viewMode === 'iframe' ? 'reality-browser-mode-tab--active' : ''
                 }`}
                 onClick={() => setViewMode('iframe')}
-                disabled={!isLocalEmbeddable}
+                disabled={!safeEmbedUrl}
                 title={
-                  isLocalEmbeddable
+                  safeEmbedUrl
                     ? 'Render live local ecosystem UI inside frame'
                     : 'Iframe embedding only enabled for allowlisted local UI ports (:3000, :3001)'
                 }
@@ -436,10 +450,10 @@ export function RealityBrowserModal({
             </div>
           </div>
 
-          {viewMode === 'iframe' && isLocalEmbeddable ? (
+          {viewMode === 'iframe' && safeEmbedUrl ? (
             <iframe
               className="reality-browser-iframe"
-              src={activeUrl}
+              src={safeEmbedUrl}
               title="Live Ecosystem UI Frame"
               sandbox="allow-scripts allow-same-origin allow-forms"
             />

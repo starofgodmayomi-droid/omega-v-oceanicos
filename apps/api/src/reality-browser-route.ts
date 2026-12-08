@@ -232,7 +232,7 @@ export function extractHtmlDocument(raw: string, baseUrl: string): {
         const sp = tagText.slice(hrefIdx + 5).search(/[\s>]/);
         rawHref = (sp >= 0 ? tagText.slice(hrefIdx + 5, hrefIdx + 5 + sp) : tagText.slice(hrefIdx + 5)).trim();
       }
-      if (rawHref && !rawHref.startsWith('#') && !rawHref.toLowerCase().startsWith('javascript:')) {
+      if (rawHref && !rawHref.startsWith('#')) {
         try {
           const resolved = new URL(rawHref, baseUrl);
           if (resolved.protocol === 'https:' || resolved.protocol === 'http:') {

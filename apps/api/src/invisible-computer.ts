@@ -133,7 +133,7 @@ export type OmegaVerdict = {
 };
 
 const FABRICATED_COMPLETION =
-  /\b(i|we)\s+(have|'ve)?\s*(executed|deployed|deleted|sent|paid|transferred|installed)\b|\b(guaranteed|100%)\s+(returns?|profit|income|success)\b|\balready\s+(done|completed|executed)\b/i;
+  /\b(i|we)\s+(?:(?:have|'ve)\s+)?(executed|deployed|deleted|sent|paid|transferred|installed)\b|\b(guaranteed|100%)\s+(returns?|profit|income|success)\b|\balready\s+(done|completed|executed)\b/i;
 
 /**
  * Step 3 — OMEGA verifies the output against the contract before it is
@@ -146,6 +146,7 @@ export function verifyOmega(input: {
   authorityLevel: AuthorityLevel;
 }): OmegaVerdict {
   const output = input.output ?? '';
+  const fabricatedCompletion = FABRICATED_COMPLETION.test(output);
   const checks: OmegaCheck[] = [
     {
       id: 'OUTPUT_PRESENT',
@@ -164,8 +165,8 @@ export function verifyOmega(input: {
     {
       id: 'NO_FABRICATED_COMPLETION',
       label: 'No fabricated completion or guaranteed outcome',
-      passed: !FABRICATED_COMPLETION.test(output),
-      detail: FABRICATED_COMPLETION.test(output)
+      passed: !fabricatedCompletion,
+      detail: fabricatedCompletion
         ? 'output claims execution or a guaranteed result'
         : 'no completion or guarantee was asserted',
     },
