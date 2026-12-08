@@ -2717,6 +2717,29 @@
       "status": "VERIFIED",
       "tests_passed": true,
       "timestamp": "2026-12-07T23:04:14.779Z"
+    },
+    {
+      "agent_id": "agent/gemini/p10-clear-codeql-alerts-and-skills",
+      "branch": "agent/gemini/p10-clear-codeql-alerts-and-skills",
+      "evidence_hash": "3a1f2f5b03fc2d2133a648c046c6e6dc90f2fb3d9e44a2d084c791e790e56a0d",
+      "files_touched": [
+        "apps/api/src/__tests__/api.state-attestation-tamper.test.ts",
+        "apps/api/src/__tests__/documentation.test.ts",
+        "apps/api/src/composio-gateway-route.ts",
+        "apps/api/src/composio-gateway.ts",
+        "jest.setup.ts",
+        "kai_ledger.json",
+        "packages/mini/src/connector-observation-journal.ts",
+        "packages/sandbox/src/index.ts",
+        "scripts/smoke-api.cjs",
+        "skills/delta-vro-house/SKILL.md",
+        "tests/integration/codeql-security-hardening.integration.test.ts",
+        "ΩVØØS/ASSIGNMENTS/104-alpha-clear-codeql-alerts.md"
+      ],
+      "next_delta": "Watch CodeQL and CI on PR #772 to confirm zero open CodeQL alerts on main.",
+      "status": "VERIFIED",
+      "tests_passed": true,
+      "timestamp": "2026-12-08T06:36:52.803Z"
     }
   ]
 }
