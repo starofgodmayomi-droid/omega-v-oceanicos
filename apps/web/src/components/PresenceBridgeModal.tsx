@@ -85,6 +85,14 @@ type ContinuumRunReceipt = {
   observedAt?: string;
 };
 
+type KaiMemoryRecord = {
+  id: string;
+  intent: string;
+  status: string;
+  evidence_hash: string;
+  timestamp: string;
+};
+
 const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
 
 function apiPath(path: string): string {
@@ -126,9 +134,11 @@ function speakTextIfEnabled(text: string, enabled: boolean): void {
 export function PresenceBridgeModal({
   onClose,
   onOpenBrowser,
+  onOpenStudio,
 }: {
   onClose: () => void;
   onOpenBrowser?: (initialUrl?: string, initialIntent?: string) => void;
+  onOpenStudio?: () => void;
 }) {
   const [state, setState] = useState<PresenceStatePayload | null>(null);
   const [loadingState, setLoadingState] = useState(true);
@@ -147,6 +157,22 @@ export function PresenceBridgeModal({
   const [streamEvents, setStreamEvents] = useState<StreamEventEntry[]>([]);
   const [receipt, setReceipt] = useState<PresenceBridgeReceipt | null>(null);
   const [continuumReceipt, setContinuumReceipt] = useState<ContinuumRunReceipt | null>(null);
+  const [kaiRecords, setKaiRecords] = useState<KaiMemoryRecord[]>([]);
+
+  const refreshKaiMemory = useCallback(async () => {
+    try {
+      const response = await fetch(apiPath('/kai/memory?limit=5'), {
+        headers: { accept: 'application/json' },
+      });
+      if (!response.ok) return;
+      const payload = (await response.json()) as { records?: KaiMemoryRecord[] };
+      if (Array.isArray(payload?.records)) {
+        setKaiRecords(payload.records.slice(0, 5));
+      }
+    } catch {
+      // Optional continuity strip fails silently when offline
+    }
+  }, []);
 
   const refreshPresenceState = useCallback(async () => {
     setLoadingState(true);
@@ -171,7 +197,8 @@ export function PresenceBridgeModal({
 
   useEffect(() => {
     void refreshPresenceState();
-  }, [refreshPresenceState]);
+    void refreshKaiMemory();
+  }, [refreshPresenceState, refreshKaiMemory]);
 
   useEffect(() => {
     if (!autoPulse) return;
@@ -298,6 +325,7 @@ export function PresenceBridgeModal({
       if (payload.organ?.frequencyHz) {
         playSafeToneHz(payload.organ.frequencyHz);
       }
+      void refreshKaiMemory();
     } catch (err) {
       setReceipt({
         success: false,
@@ -332,6 +360,7 @@ export function PresenceBridgeModal({
         speakTextIfEnabled(payload.modelSummary, speakReplies);
       }
       playSafeToneHz(528);
+      void refreshKaiMemory();
     } catch {
       setContinuumReceipt({
         success: false,
@@ -409,6 +438,18 @@ export function PresenceBridgeModal({
               }}
             >
               🌐 Reality Browser
+            </button>
+          )}
+          {onOpenStudio && (
+            <button
+              type="button"
+              className="presence-btn"
+              onClick={() => {
+                onClose();
+                onOpenStudio();
+              }}
+            >
+              🎨 Studio
             </button>
           )}
           <button type="button" className="presence-btn" onClick={onClose}>
@@ -723,6 +764,24 @@ node bin/oceanicos.mjs house --browse https://example.com/ "Summarize safely"`}
               </div>
             </div>
           )}
+
+          <h2 className="presence-card-title">KAI Continuity Memory ({kaiRecords.length})</h2>
+          <div className="presence-stream-list" aria-label="KAI Continuity Memory Ledger">
+            {kaiRecords.length === 0 ? (
+              <div className="presence-stream-item">
+                <span>No remembered verification digests loaded yet (MEMORY != PROOF).</span>
+              </div>
+            ) : (
+              kaiRecords.map((rec) => (
+                <div key={rec.id} className="presence-stream-item">
+                  <span>
+                    <strong>{rec.status}</strong> · {rec.intent.slice(0, 64)}
+                  </span>
+                  <span>{String(rec.evidence_hash || '').slice(0, 10)}…</span>
+                </div>
+              ))
+            )}
+          </div>
         </section>
       </div>
     </div>

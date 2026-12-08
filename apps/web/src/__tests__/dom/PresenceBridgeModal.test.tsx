@@ -9,6 +9,7 @@ describe('PresenceBridgeModal', () => {
     const user = userEvent.setup();
     const onClose = jest.fn();
     const onOpenBrowser = jest.fn();
+    const onOpenStudio = jest.fn();
 
     installFetch({
       '/api/v1/presence/state': () =>
@@ -66,12 +67,35 @@ describe('PresenceBridgeModal', () => {
             { order: 2, name: 'DAV_HYPERCUBE_INVARIANTS', status: 'VERIFIED', detail: 'N8=57344' },
           ],
         }),
+      '/api/kai/memory?limit=5': () =>
+        json({
+          records: [
+            {
+              id: 'kai-mem-1',
+              intent: 'Verify DAV N=8 invariant',
+              status: 'VERIFIED',
+              evidence_hash: 'e'.repeat(64),
+              timestamp: '2026-12-08T14:00:00.000Z',
+            },
+          ],
+        }),
     });
 
-    render(<PresenceBridgeModal onClose={onClose} onOpenBrowser={onOpenBrowser} />);
+    render(
+      <PresenceBridgeModal
+        onClose={onClose}
+        onOpenBrowser={onOpenBrowser}
+        onOpenStudio={onOpenStudio}
+      />,
+    );
 
     expect(await screen.findByText(/VERIFIED · 5\/5 PORTS/i)).toBeInTheDocument();
     expect(screen.getByText(/:8088 · Python Voice Bridge/i)).toBeInTheDocument();
+    expect(await screen.findByText(/KAI Continuity Memory \(1\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Verify DAV N=8 invariant/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /🎨 Studio/i }));
+    expect(onOpenStudio).toHaveBeenCalled();
 
     await user.click(screen.getByRole('button', { name: /Truth Weaver/i }));
     await waitFor(() => expect(screen.getByText(/528 Hz · COMPANION_8088_WAV/i)).toBeInTheDocument());
