@@ -142,6 +142,7 @@ export function PresenceBridgeModal({
   const [submitting, setSubmitting] = useState(false);
   const [runningContinuum, setRunningContinuum] = useState(false);
   const [autoPulse, setAutoPulse] = useState(false);
+  const [cliOpen, setCliOpen] = useState(false);
   const [streamStatus, setStreamStatus] = useState<'CONNECTED' | 'UNAVAILABLE'>('UNAVAILABLE');
   const [streamEvents, setStreamEvents] = useState<StreamEventEntry[]>([]);
   const [receipt, setReceipt] = useState<PresenceBridgeReceipt | null>(null);
@@ -357,7 +358,10 @@ export function PresenceBridgeModal({
     <div className="presence-backdrop" role="dialog" aria-modal="true" aria-label="House Presence AI and Voice Bridge">
       <header className="presence-header">
         <div className="presence-brand">
-          <span>⚡ Ω∞v HOUSE PRESENCE AI · VOICE BRIDGE · ACTION SPINE</span>
+          <span>⚡ ΔVRØ HOUSE PRESENCE AI · VOICE BRIDGE · ACTION SPINE</span>
+          <span className="presence-meta-line">
+            Where possibility takes form · Where reality meets creativity
+          </span>
           <span
             className={`presence-badge ${
               state?.status === 'VERIFIED' ? 'presence-badge--verified' : 'presence-badge--unknown'
@@ -549,6 +553,19 @@ export function PresenceBridgeModal({
             </button>
             <button
               type="button"
+              className="presence-btn presence-btn--primary"
+              disabled={submitting}
+              onClick={() =>
+                void runPresenceAction(
+                  'ΔVRØ HOUSE Creative Expression: reality meets creativity',
+                  'creative-house-expression',
+                )
+              }
+            >
+              ✨ Creative Expression
+            </button>
+            <button
+              type="button"
               className="presence-btn"
               disabled={submitting}
               onClick={() => void runPresenceAction(`Open ${targetUrl} in Reality Browser`, 'reality-browser-handoff')}
@@ -585,7 +602,24 @@ export function PresenceBridgeModal({
                 <option value="AUTONOMOUS">AUTONOMOUS (Explicit Grant)</option>
               </select>
             </label>
+            <button
+              type="button"
+              className="presence-btn"
+              onClick={() => setCliOpen((prev) => !prev)}
+            >
+              {cliOpen ? '⌨️ Hide 10-Min CLI' : '⌨️ 10-Min CLI'}
+            </button>
           </div>
+
+          {cliOpen && (
+            <pre className="presence-cli-box" aria-label="10-Minute Antigravity CLI Quickstart">
+{`pnpm dev:house                      # Start 5-port House (:3000 :3001 :5000 :8088 :11434)
+node bin/oceanicos.mjs dav 8         # Verify 4D DAV hypercube (57,344) offline
+node bin/oceanicos.mjs house         # Run 5-phase Continuum verification via CLI
+node bin/oceanicos.mjs house --ollama "Verify House sync"
+node bin/oceanicos.mjs house --browse https://example.com/ "Summarize safely"`}
+            </pre>
+          )}
 
           <form
             className="presence-form"

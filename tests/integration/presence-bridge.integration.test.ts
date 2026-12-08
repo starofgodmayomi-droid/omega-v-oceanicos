@@ -148,6 +148,23 @@ test('Presence AI routes expose 5-port state, voice bridge synthesis, bounded ac
     assert.ok(emittedEvents.includes('VOICE_SYNTH'));
     assert.ok(emittedEvents.includes('PRESENCE_ACTION'));
     assert.ok(emittedEvents.includes('CONTINUUM_RUN'));
+
+    // 8. Creative House Expression action pairs organ frequency & DAV N=8
+    const creativeRes = await app.inject({
+      method: 'POST',
+      url: '/v1/presence/bridge',
+      payload: {
+        intent: 'ΔVRØ HOUSE creative expression',
+        actionId: 'creative-house-expression',
+        organ: 'The General',
+      },
+    });
+    assert.equal(creativeRes.statusCode, 200);
+    const creativeBody = creativeRes.json();
+    assert.equal(creativeBody.status, 'VERIFIED');
+    assert.equal(creativeBody.actionId, 'creative-house-expression');
+    assert.equal(creativeBody.organ.frequencyHz, 639);
+    assert.ok(creativeBody.output.includes('Where possibility takes form'));
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });

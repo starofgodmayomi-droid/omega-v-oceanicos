@@ -38,6 +38,7 @@ export type PresenceActionId =
   | 'voice-resonance-sync'
   | 'continuum-convergence'
   | 'create-mood-proposal'
+  | 'creative-house-expression'
   | 'reality-browser-handoff'
   | 'autonomous-house-dispatch'
   | 'presence-converse';
@@ -46,7 +47,7 @@ export type PresenceActionDescriptor = {
   id: PresenceActionId;
   label: string;
   requiredAuthority: AuthorityLevel;
-  category: 'OBSERVE' | 'VOICE' | 'BROWSER' | 'PROPOSAL' | 'CONSEQUENTIAL';
+  category: 'OBSERVE' | 'VOICE' | 'BROWSER' | 'PROPOSAL' | 'CREATIVE' | 'CONSEQUENTIAL';
   description: string;
 };
 
@@ -85,6 +86,13 @@ export const PRESENCE_ACTION_CATALOG: readonly PresenceActionDescriptor[] = [
     requiredAuthority: 'READ_ONLY',
     category: 'PROPOSAL',
     description: 'Create a bounded, non-executing Mood Codex plan from the user intent.',
+  },
+  {
+    id: 'creative-house-expression',
+    label: 'Creative House Expression',
+    requiredAuthority: 'READ_ONLY',
+    category: 'CREATIVE',
+    description: 'Bind DAV symmetry, organ frequency (432-741 Hz), and ΔVRØ HOUSE creativity in one attested expression.',
   },
   {
     id: 'reality-browser-handoff',
@@ -192,6 +200,9 @@ export function inferPresenceAction(intent: string, explicitActionId?: unknown, 
   }
   if (lower.includes('mood') || lower.includes('codex') || lower.includes('proposal')) {
     return 'create-mood-proposal';
+  }
+  if (lower.includes('creative') || lower.includes('possibility') || lower.includes('expression') || lower.includes('studio')) {
+    return 'creative-house-expression';
   }
   if (lower.includes('continuum') || lower.includes('10-layer') || lower.includes('ledger')) {
     return 'continuum-convergence';
@@ -531,6 +542,8 @@ export function registerPresenceBridgeRoutes(
       actionOutcome = `Voice Bridge aligned to ${organ.id} (${organ.frequencyHz} Hz · ${organ.mode}); Companion :8088 ${voicePort?.online ? 'ONLINE' : 'OFFLINE (Web Audio synth fallback)'}.`;
     } else if (actionId === 'continuum-convergence') {
       actionOutcome = `10-Layer Continuum ${snapshot.status}: ${snapshot.activePortsCount}/${snapshot.totalPorts} ports online, ledger ${snapshot.ledger.count} receipts (${snapshot.ledger.status}).`;
+    } else if (actionId === 'creative-house-expression') {
+      actionOutcome = `ΔVRØ HOUSE Creative Expression ("Where possibility takes form, where reality meets creativity"): ${organ.id} @ ${organ.frequencyHz} Hz (${organ.mode}) · DAV N8=${snapshot.davInvariants.n8} · ${snapshot.activePortsCount}/${snapshot.totalPorts} ports active.`;
     } else if (actionId === 'autonomous-house-dispatch') {
       actionOutcome = `Bounded Autonomous dispatch verified under explicit AUTONOMOUS grant across ${snapshot.activePortsCount}/${snapshot.totalPorts} active ports.`;
     } else {
