@@ -11,7 +11,7 @@ const rootDir = path.resolve(__dirname, '..');
 
 // Dynamically import compiled workspace packages
 let ObserverEngine, observePlanetaryBase;
-let verifyPlanetarySovereignty, AsymmetricValidationGuard, MultiRegionMeshConvergence;
+let createTensorDav, verifyPlanetarySovereignty, AsymmetricValidationGuard, MultiRegionMeshConvergence;
 let PluralisticHashChain, RememberEngine;
 let executeOceanicosMaxExpansion, MiniKernel;
 let AttestationService;
@@ -22,6 +22,7 @@ try {
   observePlanetaryBase = observerPkg.observePlanetaryBase;
 
   const verifPkg = require(path.join(rootDir, 'packages/verification/dist/index.js'));
+  createTensorDav = verifPkg.createTensorDav;
   verifyPlanetarySovereignty = verifPkg.verifyPlanetarySovereignty;
   AsymmetricValidationGuard = verifPkg.AsymmetricValidationGuard;
   MultiRegionMeshConvergence = verifPkg.MultiRegionMeshConvergence;
@@ -315,6 +316,140 @@ async function handleAttest() {
   console.log(`  Attested At    : ${attestation.attestedAt}\n`);
 }
 
+async function handleDav(argsAfterCommand) {
+  const jsonFlag = argsAfterCommand.includes('--json') || args.includes('--json');
+  const numericArg = argsAfterCommand.find((item) => ['4', '6', '8'].includes(item));
+  const size = numericArg ? Number(numericArg) : 8;
+  const tensor = createTensorDav(size);
+  const output = {
+    success: tensor.status === 'VERIFIED',
+    status: tensor.status,
+    size,
+    expectedFormula: '2 * N^4 * (N - 1)',
+    invariants: tensor.payload?.invariants ?? null,
+    origin: tensor.payload?.values?.[0]?.[0] ?? null,
+    sha256: tensor.sha256 ?? null,
+  };
+  if (jsonFlag) {
+    console.log(JSON.stringify(output, null, 2));
+    return output.success ? 0 : 1;
+  }
+  printBanner();
+  console.log(`\n${ANSI.bold}=== ANTIGRAVITY DAV 4D HYPERCUBE (N=${size}) ===${ANSI.reset}\n`);
+  console.log(`  Status   : ${output.success ? `${ANSI.green}VERIFIED${ANSI.reset}` : `${ANSI.red}${output.status}${ANSI.reset}`}`);
+  console.log(`  Formula  : ${ANSI.cyan}T[i,j,k,l] = i + j + k + l -> sum = ${output.invariants?.checksum ?? 'UNKNOWN'}${ANSI.reset}`);
+  console.log(`  Origin   : ${output.origin}`);
+  console.log(`  SHA-256  : ${ANSI.dim}${output.sha256 ?? 'none'}${ANSI.reset}\n`);
+  return output.success ? 0 : 1;
+}
+
+async function handleHouse(argsAfterCommand) {
+  const jsonFlag = argsAfterCommand.includes('--json') || args.includes('--json');
+  const useExternalModel = argsAfterCommand.includes('--ollama');
+  let browseUrl = null;
+  let organ = 'Soul AI';
+  const promptParts = [];
+
+  for (let i = 0; i < argsAfterCommand.length; i += 1) {
+    const token = argsAfterCommand[i];
+    if (token === '--json' || token === '--ollama' || token === '--pidgin') continue;
+    if (token === '--browse' && i + 1 < argsAfterCommand.length) {
+      browseUrl = argsAfterCommand[i + 1];
+      i += 1;
+      continue;
+    }
+    if (token === '--organ' && i + 1 < argsAfterCommand.length) {
+      organ = argsAfterCommand[i + 1];
+      i += 1;
+      continue;
+    }
+    promptParts.push(token);
+  }
+  const intent = promptParts.join(' ').trim();
+  const dav8 = createTensorDav(8);
+
+  try {
+    let payload;
+    if (browseUrl) {
+      const browseRes = await omegaRequest('/v1/reality/browser/browse', 'POST', { url: browseUrl });
+      const intentRes = intent
+        ? await omegaRequest('/v1/reality/browser/intent', 'POST', {
+            intent,
+            url: browseRes.entry?.url ?? browseUrl,
+            pageTitle: browseRes.title ?? '',
+            pageDigest: browseRes.entry?.contentHash ?? null,
+            pageExcerpt: browseRes.excerpt ?? '',
+            useExternalModel,
+          })
+        : null;
+      payload = { mode: 'browse', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, browse: browseRes, execution: intentRes };
+    } else if (intent) {
+      const bridgeRes = await omegaRequest('/v1/presence/bridge', 'POST', {
+        intent,
+        organ,
+        useExternalModel,
+      });
+      payload = { mode: 'bridge', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, bridge: bridgeRes };
+    } else {
+      const continuumRes = await omegaRequest('/v1/presence/continuum-run', 'POST', {
+        intent: 'CLI 5-phase House continuum check',
+        organ,
+        useExternalModel,
+      });
+      payload = { mode: 'continuum', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, continuum: continuumRes };
+    }
+
+    if (jsonFlag) {
+      console.log(JSON.stringify(payload, null, 2));
+      return 0;
+    }
+
+    printBanner();
+    console.log(`\n${ANSI.bold}=== ANTIGRAVITY TERMINAL · HOUSE COCKPIT (${apiBase}) ===${ANSI.reset}\n`);
+    console.log(`  DAV N=8  : ${ANSI.green}${dav8.payload?.invariants?.checksum}${ANSI.reset} (verified=${dav8.status})`);
+    if (payload.mode === 'continuum') {
+      const c = payload.continuum;
+      console.log(`  Status   : ${c.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${c.status}${ANSI.reset} · Digest: ${ANSI.dim}${c.runDigest}${ANSI.reset}`);
+      for (const p of c.phases ?? []) {
+        console.log(`  [${p.order}] ${p.name}: ${p.status} — ${p.detail}`);
+      }
+    } else if (payload.mode === 'bridge') {
+      const b = payload.bridge;
+      console.log(`  Action   : ${b.actionId} · Status: ${b.status} · Engine: ${b.engine ?? 'none'} (${b.provenance ?? 'N/A'})`);
+      console.log(`  Hash     : ${ANSI.dim}${b.hash ?? 'null'}${ANSI.reset}`);
+      console.log(`\n${b.output ?? b.reason ?? 'NO_OUTPUT'}\n`);
+    } else {
+      console.log(`  Browse   : ${payload.browse.title} (${payload.browse.entry?.httpStatus ?? 'UNKNOWN'})`);
+      console.log(`  Hash     : ${ANSI.dim}${payload.browse.entry?.contentHash ?? 'none'}${ANSI.reset}`);
+      if (payload.execution) {
+        console.log(`  Intent   : ${payload.execution.status} · Engine: ${payload.execution.engine}`);
+        console.log(`\n${payload.execution.output ?? ''}\n`);
+      }
+    }
+    return 0;
+  } catch (err) {
+    const offlinePayload = {
+      status: 'UNKNOWN',
+      error: err instanceof Error ? err.message : 'HOUSE_API_UNREACHABLE',
+      apiBase,
+      dav8: {
+        status: dav8.status,
+        checksum: dav8.payload?.invariants?.checksum ?? null,
+        sha256: dav8.sha256 ?? null,
+      },
+      hint: 'Start all House ports with `pnpm dev:house`.',
+    };
+    if (jsonFlag) {
+      console.log(JSON.stringify(offlinePayload, null, 2));
+    } else {
+      console.error(`${ANSI.yellow}[UNKNOWN] House API unreachable at ${apiBase}: ${offlinePayload.error}${ANSI.reset}`);
+      console.log(`Offline DAV N=8 invariant verified locally: ${offlinePayload.dav8.checksum} (${offlinePayload.dav8.status}).`);
+      console.log('Start all ports with: pnpm dev:house');
+    }
+    return 1;
+  }
+}
+
 function handleHelp() {
   printBanner();
   console.log(`
@@ -322,6 +457,8 @@ ${ANSI.bold}USAGE:${ANSI.reset}
   node bin/oceanicos.mjs <command> [options]
 
 ${ANSI.bold}COMMANDS:${ANSI.reset}
+  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit: probe 5 ports, run continuum, voice bridge, or browse HTTPS
+  ${ANSI.green}dav${ANSI.reset}         Compute & verify local 4D hypercube DAV tensor invariants (N=4, 6, 8) offline
   ${ANSI.green}status${ANSI.reset}      Show system health, telemetry, genesis anchor, and live API status
   ${ANSI.green}cycle${ANSI.reset}       Execute and cryptographically commit a new consensus block (PoW)
   ${ANSI.green}offline${ANSI.reset}     Run a local MINI Observe → Verify → Remember cycle with network disabled
@@ -366,6 +503,12 @@ switch (command) {
     break;
   case 'omega':
     await handleOmega(args.slice(1));
+    break;
+  case 'dav':
+    process.exitCode = await handleDav(args.slice(1));
+    break;
+  case 'house':
+    process.exitCode = await handleHouse(args.slice(1));
     break;
   case 'help':
   case '--help':

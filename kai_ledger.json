@@ -2857,6 +2857,24 @@
       "status": "VERIFIED",
       "tests_passed": true,
       "timestamp": "2026-12-08T13:48:34.325Z"
+    },
+    {
+      "agent_id": "agent/gemini/p11-house-10min-terminal-compression",
+      "branch": "agent/gemini/p11-house-10min-terminal-compression",
+      "evidence_hash": "a8b6f6ae84571bd60b7529a4e5bbd579409bd4131b3991472894a27060eaffeb",
+      "files_touched": [
+        "\"\\316\\251V\\303\\230\\303\\230S/ASSIGNMENTS/111-alpha-house-10min-terminal-compression.md\"",
+        "bin/dev-server.mjs",
+        "bin/oceanicos.mjs",
+        "docs/HOUSE-10-MINUTE-QUICKSTART.md",
+        "kai_ledger.json",
+        "package.json",
+        "tests/integration/oceanicos-house-cli.integration.test.ts"
+      ],
+      "next_delta": "Watch PR CI & CodeQL checks, merge to main, and verify oceanicos house + dav CLI against live 5-port runtime.",
+      "status": "VERIFIED",
+      "tests_passed": true,
+      "timestamp": "2026-12-08T14:29:32.317Z"
     }
   ]
 }
