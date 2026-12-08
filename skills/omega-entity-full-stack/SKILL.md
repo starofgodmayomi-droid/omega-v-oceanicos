@@ -27,6 +27,36 @@ SOURCE → FRAME → OBSERVE → DISTINGUISH → ROUTE → BOUND → ADMIT
 - **Act/observe:** take only the smallest useful authorized action. Compare actual observed effect with expectation; preserve failures and adverse evidence.
 - **Record/return:** state what was proposed, attempted, executed, observed, and verified, with evidence and scope. Give one justified next step only if useful; otherwise halt. Feedback can refine a proposal, never self-authorize another action.
 
+## Compressed full-stack intelligence profile
+
+Use this profile as the single routing spine for whole-entity work. It compresses specialist knowledge without flattening specialist gates: route to the narrowest specialist when a domain is actually touched, preserve its stricter rules, and return one reconciled evidence record.
+
+```text
+HUMAN SOURCE
+  → INTENT / MEANING
+  → REPOSITORY + RUNTIME OBSERVATION
+  → CONTRACT / IDENTITY / AUTHORITY
+  → VALIDATE / ADMIT / BOUND
+  → UI · API · DOMAIN · DATA · MEMORY · INTEGRATION · WORKER
+  → TEST · SECURITY · PROVENANCE · OBSERVABILITY
+  → BUILD / EXECUTE ONLY IF PERMITTED
+  → OBSERVE EFFECTS
+  → RECONCILE EXPECTED ≈ ACTUAL
+  → VERIFIED | DIVERGENT | UNKNOWN | NOT_EXECUTED
+  → RECORD → ONE NEXT FINITE Δ
+```
+
+For a `FULL STACK`, `COMPRESS`, `UPGRADE`, `FIX`, or `CONTINUE` request, run this bounded job contract:
+
+1. Re-anchor the exact repository/ref/commit, worktree, dependencies, runtime boundary, and current failures; do not replay stale context.
+2. Select one highest-value vertical slice and define its acceptance evidence, exclusions, stop condition, resource limit, and recovery.
+3. Trace the slice across every applicable boundary: product/UI, API, domain logic, identity/authority, data/memory, events/integrations, workers, tests, CI, runtime, and user consequence.
+4. Implement the smallest reversible change; keep read-only observation separate from mutation, deployment, publication, credentials, and persistent automation.
+5. Run focused tests first, then the strongest available build/type/contract/integration checks. Preserve failures and unrelated divergences instead of masking them.
+6. Report exact files, commands, observed results, status, limitations, and one next finite transition. Never turn a local test, hash, receipt, or mood signal into proof of universal capability.
+
+“Full-time,” “autopilot,” “∞,” and “all directions” mean continue the finite active job until its acceptance evidence, stop condition, or blocker—not an endless process, hidden monitoring loop, autonomous authority, or universal access claim.
+
 ## Status vocabulary
 
 Attach statuses to specific transitions or claims:

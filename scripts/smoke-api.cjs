@@ -11,6 +11,10 @@ const requestedPort = Number(process.env.SMOKE_API_PORT || 0);
 // Hermetic smoke only: never inherit or commit a reusable production signing secret.
 const smokeSigningKey = randomBytes(32).toString('hex');
 const sanitizeLogText = (value) => String(value ?? '').replace(/[\r\n\x00-\x1f\x7f]/g, ' ');
+const streamErrorCode = (error) =>
+  error && typeof error.code === 'string' && /^[A-Z0-9_]+$/.test(error.code)
+    ? error.code
+    : 'STREAM_ERROR';
 
 const reservePort = (preferred) => new Promise((resolvePort, rejectPort) => {
   const probe = net.createServer();
@@ -126,16 +130,21 @@ const wait = (milliseconds) => new Promise((resolveWait) => setTimeout(resolveWa
             try {
               events.push(JSON.parse(line.slice(6)).event);
               finish();
-            } catch (error) {
+            } catch {
               clearTimeout(timer);
-              rejectStream(error);
+              rejectStream(new Error('Invalid SSE frame payload'));
             }
           }
         });
-        res.on('error', (error) => { clearTimeout(timer); rejectStream(error); });
+        res.on('error', (error) => {
+          clearTimeout(timer);
+          rejectStream(new Error(`SSE response error: ${streamErrorCode(error)}`));
+        });
       });
       req.on('error', (error) => {
-        if (error.code !== 'ECONNRESET') rejectStream(error);
+        if (error?.code !== 'ECONNRESET') {
+          rejectStream(new Error(`SSE request error: ${streamErrorCode(error)}`));
+        }
       });
       req.end();
     });
