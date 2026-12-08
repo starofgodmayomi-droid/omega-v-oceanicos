@@ -93,11 +93,23 @@ test('deployment summary preserves commit and environment as literal Markdown co
     );
   assert.equal(summaryLines.length, 2);
 
+  const resolveBashExecutable = (): string => {
+    if (process.platform === 'win32') {
+      for (const candidate of [
+        'C:\\Program Files\\Git\\bin\\bash.exe',
+        'C:\\Program Files\\Git\\usr\\bin\\bash.exe',
+      ]) {
+        if (fs.existsSync(candidate)) return candidate;
+      }
+    }
+    return 'bash';
+  };
+
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'omega-deploy-summary-test-'));
   const summaryPath = path.join(root, 'summary.md');
   try {
     execFileSync(
-      'bash',
+      resolveBashExecutable(),
       ['-e', '-c', `{\n${summaryLines.join('\n')}\n} >> "$GITHUB_STEP_SUMMARY"`],
       {
         cwd: repoRoot,
