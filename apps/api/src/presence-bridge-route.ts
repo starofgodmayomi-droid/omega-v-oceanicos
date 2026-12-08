@@ -5,6 +5,7 @@ import { createMoodContext, proposeMoodCodex } from '@omega-v/mood';
 import { readLiveLedgerSummary } from './continuum-activation-route.js';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
 import type { KaiMemoryStore } from './kai-memory.js';
+import { foldSingleHouseBody } from './single-house-body.js';
 import {
   authoritySatisfies,
   deriveAuthorityLevel,
@@ -38,6 +39,8 @@ export type PresenceActionId =
   | 'voice-resonance-sync'
   | 'continuum-convergence'
   | 'create-mood-proposal'
+  | 'creative-house-expression'
+  | 'single-house-body'
   | 'reality-browser-handoff'
   | 'autonomous-house-dispatch'
   | 'presence-converse';
@@ -46,7 +49,7 @@ export type PresenceActionDescriptor = {
   id: PresenceActionId;
   label: string;
   requiredAuthority: AuthorityLevel;
-  category: 'OBSERVE' | 'VOICE' | 'BROWSER' | 'PROPOSAL' | 'CONSEQUENTIAL';
+  category: 'OBSERVE' | 'VOICE' | 'BROWSER' | 'PROPOSAL' | 'CREATIVE' | 'HOUSE' | 'CONSEQUENTIAL';
   description: string;
 };
 
@@ -85,6 +88,21 @@ export const PRESENCE_ACTION_CATALOG: readonly PresenceActionDescriptor[] = [
     requiredAuthority: 'READ_ONLY',
     category: 'PROPOSAL',
     description: 'Create a bounded, non-executing Mood Codex plan from the user intent.',
+  },
+  {
+    id: 'creative-house-expression',
+    label: 'Creative House Expression',
+    requiredAuthority: 'READ_ONLY',
+    category: 'CREATIVE',
+    description: 'Bind DAV symmetry, organ frequency (432-741 Hz), and ΔVRØ HOUSE creativity in one attested expression.',
+  },
+  {
+    id: 'single-house-body',
+    label: 'Synchronize One House Body',
+    requiredAuthority: 'READ_ONLY',
+    category: 'HOUSE',
+    description:
+      'Fold the live repo into one ΔVRØ intelligence body. Offline limbs stay UNKNOWN. This read does not write the ledger.',
   },
   {
     id: 'reality-browser-handoff',
@@ -192,6 +210,19 @@ export function inferPresenceAction(intent: string, explicitActionId?: unknown, 
   }
   if (lower.includes('mood') || lower.includes('codex') || lower.includes('proposal')) {
     return 'create-mood-proposal';
+  }
+  if (
+    lower.includes('one house') ||
+    lower.includes('single house') ||
+    lower.includes('house body') ||
+    lower.includes('one body') ||
+    lower.includes('single entity') ||
+    lower.includes('whole repo')
+  ) {
+    return 'single-house-body';
+  }
+  if (lower.includes('creative') || lower.includes('possibility') || lower.includes('expression') || lower.includes('studio')) {
+    return 'creative-house-expression';
   }
   if (lower.includes('continuum') || lower.includes('10-layer') || lower.includes('ledger')) {
     return 'continuum-convergence';
@@ -480,6 +511,7 @@ export function registerPresenceBridgeRoutes(
     let actionOutcome = '';
     let browserHandoffUrl: string | null = null;
     let proposalSummary: Record<string, unknown> | null = null;
+    let houseBody: ReturnType<typeof foldSingleHouseBody> | null = null;
 
     if (actionId === 'reality-browser-handoff') {
       const candidateUrl =
@@ -531,6 +563,11 @@ export function registerPresenceBridgeRoutes(
       actionOutcome = `Voice Bridge aligned to ${organ.id} (${organ.frequencyHz} Hz · ${organ.mode}); Companion :8088 ${voicePort?.online ? 'ONLINE' : 'OFFLINE (Web Audio synth fallback)'}.`;
     } else if (actionId === 'continuum-convergence') {
       actionOutcome = `10-Layer Continuum ${snapshot.status}: ${snapshot.activePortsCount}/${snapshot.totalPorts} ports online, ledger ${snapshot.ledger.count} receipts (${snapshot.ledger.status}).`;
+    } else if (actionId === 'creative-house-expression') {
+      actionOutcome = `ΔVRØ HOUSE Creative Expression ("Where possibility takes form, where reality meets creativity"): ${organ.id} @ ${organ.frequencyHz} Hz (${organ.mode}) · DAV N8=${snapshot.davInvariants.n8} · ${snapshot.activePortsCount}/${snapshot.totalPorts} ports active.`;
+    } else if (actionId === 'single-house-body') {
+      houseBody = foldSingleHouseBody(snapshot);
+      actionOutcome = `ΔVRØ HOUSE is one intelligence body (${houseBody.status}): ${houseBody.synchronization.verifiedLimbs.length} verified / ${houseBody.synchronization.unknownLimbs.length} unknown limbs · DAV N8=${snapshot.davInvariants.n8} · entityCount=${houseBody.entityCount}.`;
     } else if (actionId === 'autonomous-house-dispatch') {
       actionOutcome = `Bounded Autonomous dispatch verified under explicit AUTONOMOUS grant across ${snapshot.activePortsCount}/${snapshot.totalPorts} active ports.`;
     } else {
@@ -617,6 +654,7 @@ export function registerPresenceBridgeRoutes(
       modelError: elion.error,
       browserHandoffUrl,
       proposalSummary,
+      houseBody,
       snapshot,
       steps,
     });
@@ -624,6 +662,18 @@ export function registerPresenceBridgeRoutes(
 
   for (const path of ['/v1/presence/bridge', '/api/v1/presence/bridge']) {
     fastify.post(path, bridgeHandler);
+  }
+
+  const houseBodyHandler = async () => {
+    const snapshot = await collectHousePresenceSnapshot(probeFn);
+    return {
+      ...foldSingleHouseBody(snapshot),
+      observedAt: new Date().toISOString(),
+    };
+  };
+
+  for (const path of ['/v1/house/body', '/api/v1/house/body']) {
+    fastify.get(path, houseBodyHandler);
   }
 
   const continuumRunHandler = async (request: any, reply: any) => {

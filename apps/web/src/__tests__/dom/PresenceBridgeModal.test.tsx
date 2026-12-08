@@ -83,6 +83,9 @@ describe('PresenceBridgeModal', () => {
     await user.click(screen.getByRole('button', { name: /Validate Browser URL/i }));
     expect(await screen.findByText(/Reality Browser handoff validated/i)).toBeInTheDocument();
 
+    await user.click(screen.getByRole('button', { name: /10-Min CLI/i }));
+    expect(await screen.findByText(/pnpm dev:house/i)).toBeInTheDocument();
+
     await user.click(screen.getByRole('button', { name: /Open Validated Target in Reality Browser/i }));
     expect(onClose).toHaveBeenCalled();
     expect(onOpenBrowser).toHaveBeenCalledWith('https://example.com/', expect.any(String));

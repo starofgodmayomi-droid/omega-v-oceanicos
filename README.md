@@ -6,6 +6,8 @@
 
 <p align="center"><strong>AVRØ HOUSE is the studio. OCEANICOS is the platform. Ω∞v is the verification engine.</strong></p>
 
+<p align="center"><em>Where possibility takes form. Where reality meets creativity. One House, infinite expressions.</em></p>
+
 <p align="center">REALITY, VERIFIED. · (Δ + Ø) = ΔVRØ HOUSE · ATTEST, DON&apos;T ASSERT.</p>
 
 <p align="center">
@@ -268,13 +270,14 @@ DROP → DISTINGUISH → VALIDATE → AUTHORIZE → ADMIT → BOUND
 git clone https://github.com/starofgodmayomi-droid/omega-v-oceanicos.git
 cd omega-v-oceanicos
 pnpm install --frozen-lockfile
-pnpm dev
+pnpm build
+pnpm dev:house
 ```
 
-The root development command builds the workspace and starts:
+See the **[10-Minute House Quickstart & Full-Stack Guide](docs/HOUSE-10-MINUTE-QUICKSTART.md)** for full-house startup across all local ports (`:5000` Fastify Spine, `:3000` VibeOS + `/?presence=1` Presence AI + `/?browser=1` Reality Browser, `:8088` Python Companion Voice Bridge, `:3001` Project Belville, and `:11434` Ollama). The repository is one house body: `GET http://localhost:5000/v1/house/body` or `node bin/oceanicos.mjs house --body` folds those limbs into a single ΔVRØ entity. Offline limbs stay `UNKNOWN`. That read does not write the ledger and is not a deployment claim. Use `pnpm dev` when running only the core API + Web pair:
 
 - API: `http://localhost:5000`
-- Web dashboard: `http://localhost:3000`
+- Web dashboard: `http://localhost:3000` (`/?presence=1`, `/?browser=1`, `/?terminal=belville`)
 
 The local dashboard is an inspection and verification surface. It is not proof of
 production availability, identity proofing, external custody, or deployment health.
@@ -314,7 +317,9 @@ pnpm smoke:api
 pnpm docker:up
 pnpm docker:down
 
-# Use the unified CLI
+# Use the unified CLI (including Antigravity DAV & House Cockpit)
+pnpm cli dav 8
+pnpm cli house
 pnpm cli status
 pnpm cli mood
 pnpm cli cycle --json
