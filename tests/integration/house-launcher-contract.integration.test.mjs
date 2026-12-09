@@ -5,6 +5,7 @@ import { test } from 'node:test';
 const read = (path) => readFileSync(path, 'utf8');
 const posix = read('ignite-water.sh');
 const windows = read('ignite-water.bat');
+const desktop = read('launch-oceanicos-desktop.bat');
 const compression = read('docs/AVRO-HOUSE-MAXIMUM-COMPRESSION.md');
 
 test('POSIX house launcher keeps optional services opt-in', () => {
@@ -25,6 +26,16 @@ test('Windows house launcher keeps optional services opt-in', () => {
   assert.match(windows, /Python Companion skipped/);
   assert.match(windows, /Ollama skipped/);
   assert.match(windows, /Startup is not a health or verification claim/);
+});
+
+test('Windows desktop launcher keeps optional services opt-in', () => {
+  assert.match(desktop, /--with-companion/);
+  assert.match(desktop, /--with-ollama/);
+  assert.match(desktop, /WITH_COMPANION=false/);
+  assert.match(desktop, /WITH_OLLAMA=false/);
+  assert.match(desktop, /Python Companion skipped/);
+  assert.match(desktop, /Ollama skipped/);
+  assert.match(desktop, /Startup is not a health or verification claim/);
 });
 
 test('maximum-compression documentation uses the current bounded boot contract', () => {

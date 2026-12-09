@@ -2958,6 +2958,20 @@
       "evidence_hash": "6725f2ea0d9859c3ea7c2a24ffeab9e4beb1834ea5c96366edef26e4a6e8f885",
       "next_delta": "Audit the remaining explicit House-mode launcher and runtime probes before any publication.",
       "timestamp": "2026-12-09T19:29:48.556Z"
+    },
+    {
+      "agent_id": "manus",
+      "branch": "agent/manus/reconcile-companion-contract-current-main",
+      "status": "VERIFIED",
+      "files_touched": [
+        "launch-oceanicos-desktop.bat",
+        "tests/integration/house-launcher-contract.integration.test.mjs",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "6245a56d75f939db6f105ce4f8ab5f34f62d28c5b5ec264acfa8f4ccafbd3dd4",
+      "next_delta": "Audit explicit House-mode runtime probes and CLI status claims before publication.",
+      "timestamp": "2026-12-09T19:33:27.589Z"
     }
   ]
 }
