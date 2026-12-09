@@ -4,6 +4,7 @@
  * Other ports are probed. They are not started and not called VERIFIED.
  */
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { connect } from 'node:net';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -52,18 +53,23 @@ export function attestCompanionTensor(body, n = 4) {
   return { status: 'VERIFIED', n, checksum: sum, origin: 0 };
 }
 
-export function houseReport(tensor, ports) {
+export function houseReport(tensor, ports, spine = 'NOT_EXECUTED') {
+  const spineNote = spine === 'NOT_EXECUTED'
+    ? 'Spine was not started.'
+    : spine.status === 'OBSERVED'
+      ? 'Spine /health returned 200 and is only OBSERVED.'
+      : `Spine is ${spine.status}.`;
   return {
     house: HOUSE_NAME,
     entity: tensor.status === 'VERIFIED' ? 'PARTIAL_SYNC' : 'UNKNOWN',
     tensor,
     ports,
-    spine: 'NOT_EXECUTED',
+    spine,
     mirror: 'NOT_EXECUTED',
     cognition: 'NOT_EXECUTED',
     totalSync: false,
     next: tensor.status === 'VERIFIED'
-      ? 'Companion floor holds. Spine, mirror, and Ollama were not started by this command.'
+      ? `Companion floor holds. ${spineNote} Mirror and Ollama were not started.`
       : 'Companion tensor did not verify. Do not treat the house as up.',
   };
 }
@@ -84,40 +90,99 @@ export function probeTcp(port, timeoutMs = 400) {
   });
 }
 
-async function waitForTensor(fetchImpl, url, attempts) {
-  let last = 'unreachable';
+async function pollHttp(fetchImpl, url, attempts, accept) {
+  let last = { ok: false, http: 0, body: null, detail: 'unreachable' };
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
       const response = await fetchImpl(url, { signal: AbortSignal.timeout(1000) });
-      if (response.ok) return { ok: true, body: await response.json() };
-      last = `HTTP_${response.status}`;
+      let body = null;
+      try {
+        body = await response.json();
+      } catch {
+        body = null;
+      }
+      last = {
+        ok: response.ok,
+        http: response.status,
+        body,
+        detail: response.ok ? null : `HTTP_${response.status}`,
+      };
+      if (accept(last)) return last;
     } catch (error) {
-      last = error instanceof Error ? error.message : 'fetch failed';
+      last = {
+        ok: false,
+        http: 0,
+        body: null,
+        detail: error instanceof Error ? error.message : 'fetch failed',
+      };
     }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  return { ok: false, detail: last };
+  return last;
+}
+
+export function classifySpine(result, attempted) {
+  if (!attempted) return 'NOT_EXECUTED';
+  if (result.http === 200) {
+    return {
+      status: 'OBSERVED',
+      http: 200,
+      readiness: result.body?.readiness ?? null,
+      detail: 'GET /health returned 200. This is not a full API attestation.',
+    };
+  }
+  if (result.http > 0) {
+    return {
+      status: 'DEGRADED',
+      http: result.http,
+      readiness: result.body?.readiness ?? null,
+      detail: 'The spine answered, but it was not ready.',
+    };
+  }
+  return { status: 'UNKNOWN', detail: result.detail };
 }
 
 export async function runHouse(options) {
   const fetchImpl = options.fetchImpl;
   const probe = options.probe;
-  const spawnCompanion = options.spawnCompanion;
+  const attempts = options.attempts ?? 20;
   let startedCompanion = false;
   if (!(await probe(8088))) {
     startedCompanion = true;
-    spawnCompanion();
+    options.spawnCompanion();
   }
-  const tensorFetch = await waitForTensor(fetchImpl, 'http://127.0.0.1:8088/tensor/4', options.attempts ?? 20);
+  const tensorFetch = await pollHttp(
+    fetchImpl,
+    'http://127.0.0.1:8088/tensor/4',
+    attempts,
+    (result) => result.ok && result.body,
+  );
   const tensor = tensorFetch.ok
     ? attestCompanionTensor(tensorFetch.body, 4)
     : { status: 'UNKNOWN', detail: tensorFetch.detail };
+  let startedSpine = false;
+  let spine = 'NOT_EXECUTED';
+  if (options.spineArtifact === true) {
+    const alreadyUp = await probe(5000);
+    if (!alreadyUp) {
+      startedSpine = options.spawnSpine() === true;
+    }
+    if (alreadyUp || startedSpine) {
+      const health = await pollHttp(
+        fetchImpl,
+        'http://127.0.0.1:5000/health',
+        attempts,
+        (result) => result.http === 200,
+      );
+      spine = classifySpine(health, true);
+    }
+  }
   const ports = [];
   for (const entry of HOUSE_PORTS) {
     const open = await probe(entry.port);
     ports.push({ name: entry.name, port: entry.port, state: open ? 'LISTEN' : 'CLOSED' });
   }
-  return { ...houseReport(tensor, ports), startedCompanion };
+  return { ...houseReport(tensor, ports, spine), startedCompanion, startedSpine };
 }
 
 async function main() {
@@ -125,7 +190,7 @@ async function main() {
   const report = await runHouse({
     fetchImpl: fetch,
     probe: probeTcp,
-    attempts: 20,
+    attempts: 40,
     spawnCompanion() {
       const python = process.env.PYTHON || 'python3';
       const child = spawn(python, ['main.py'], {
@@ -135,6 +200,23 @@ async function main() {
         env: { ...process.env, PORT: '8088' },
       });
       child.unref();
+    },
+    spineArtifact: existsSync(join(root, 'apps/api/dist/index.js')),
+    spawnSpine() {
+      const child = spawn(process.execPath, ['apps/api/dist/index.js'], {
+        cwd: root,
+        detached: true,
+        stdio: 'ignore',
+        env: {
+          ...process.env,
+          PORT: '5000',
+          OMEGA_AUTH_MODE: 'local',
+          OMEGA_PERSISTENCE: 'off',
+          NODE_ENV: 'development',
+        },
+      });
+      child.unref();
+      return true;
     },
   });
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);

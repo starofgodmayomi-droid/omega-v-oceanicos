@@ -37,6 +37,46 @@ test('house report stays partial when only the tensor floor is injected', async 
   assert.equal(report.totalSync, false);
   assert.equal(report.tensor.status, 'VERIFIED');
   assert.equal(report.cognition, 'NOT_EXECUTED');
+  assert.equal(report.spine, 'NOT_EXECUTED');
   assert.equal(report.ports.find((item) => item.port === 5000).state, 'CLOSED');
   assert.equal(houseReport({ status: 'UNKNOWN' }, []).entity, 'UNKNOWN');
+});
+
+test('a missing API build does not count as a spine, and a 200 health check is only OBSERVED', async () => {
+  const values = grid(4);
+  let spawned = 0;
+  const idle = await runHouse({
+    attempts: 1,
+    spineArtifact: false,
+    probe: async () => false,
+    spawnCompanion() {},
+    spawnSpine() {
+      spawned += 1;
+      return true;
+    },
+    fetchImpl: async () => new Response(JSON.stringify({ values, invariants: { checksum: 1536 } }), { status: 200 }),
+  });
+  assert.equal(spawned, 0);
+  assert.equal(idle.spine, 'NOT_EXECUTED');
+
+  const up = await runHouse({
+    attempts: 1,
+    spineArtifact: true,
+    probe: async (port) => port === 8088 || port === 5000,
+    spawnCompanion() {},
+    spawnSpine() {
+      spawned += 1;
+      return true;
+    },
+    fetchImpl: async (url) => {
+      if (String(url).endsWith('/health')) {
+        return new Response(JSON.stringify({ status: 'ok', readiness: 'ready' }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ values, invariants: { checksum: 1536 } }), { status: 200 });
+    },
+  });
+  assert.equal(spawned, 0);
+  assert.equal(up.spine.status, 'OBSERVED');
+  assert.equal(up.spine.http, 200);
+  assert.equal(up.totalSync, false);
 });
