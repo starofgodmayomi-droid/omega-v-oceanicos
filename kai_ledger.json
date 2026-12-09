@@ -2924,6 +2924,81 @@
       "status": "VERIFIED",
       "tests_passed": true,
       "timestamp": "2026-12-08T22:34:23.926Z"
+    },
+    {
+      "agent_id": "manus",
+      "branch": "agent/manus/reconcile-companion-contract-current-main",
+      "status": "VERIFIED",
+      "files_touched": [
+        "README.md",
+        "companion/python/README.md",
+        "companion/python/test_tensor_dav.py",
+        "docs/UNIFIED-ENTITY-ARCHITECTURE.md",
+        "start-all.bat",
+        "start-all.sh",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "08caceaf503f27024e6378987397347afcf6df4aa3f811428583b74b09473152",
+      "next_delta": "Human review of the current-main worker diff before any push or merge.",
+      "timestamp": "2026-12-09T19:23:01.438Z"
+    },
+    {
+      "agent_id": "manus",
+      "branch": "agent/manus/reconcile-companion-contract-current-main",
+      "status": "VERIFIED",
+      "files_touched": [
+        "ignite-water.sh",
+        "ignite-water.bat",
+        "docs/AVRO-HOUSE-MAXIMUM-COMPRESSION.md",
+        "tests/integration/house-launcher-contract.integration.test.mjs",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "6725f2ea0d9859c3ea7c2a24ffeab9e4beb1834ea5c96366edef26e4a6e8f885",
+      "next_delta": "Audit the remaining explicit House-mode launcher and runtime probes before any publication.",
+      "timestamp": "2026-12-09T19:29:48.556Z"
+    },
+    {
+      "agent_id": "manus",
+      "branch": "agent/manus/reconcile-companion-contract-current-main",
+      "status": "VERIFIED",
+      "files_touched": [
+        "launch-oceanicos-desktop.bat",
+        "tests/integration/house-launcher-contract.integration.test.mjs",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "6245a56d75f939db6f105ce4f8ab5f34f62d28c5b5ec264acfa8f4ccafbd3dd4",
+      "next_delta": "Audit explicit House-mode runtime probes and CLI status claims before publication.",
+      "timestamp": "2026-12-09T19:33:27.589Z"
+    },
+    {
+      "agent_id": "manus",
+      "branch": "agent/manus/reconcile-companion-contract-current-main",
+      "status": "VERIFIED",
+      "files_touched": [
+        "start-all.sh",
+        "start-all.bat",
+        "tests/integration/house-launcher-contract.integration.test.mjs",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "72ef046c66cb61d1be0d7fbaad7d48c674cbaf636522f97270628a2c48615ac4",
+      "next_delta": "Human review of the bounded core-launcher diff before any push, PR, merge, or deployment.",
+      "timestamp": "2026-12-09T19:38:25.565Z"
+    },
+    {
+      "agent_id": "manus",
+      "branch": "agent/manus/reconcile-companion-contract-current-main",
+      "status": "VERIFIED",
+      "files_touched": [
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "a01c85736ff84e71428d3c747597a04dc007e73962c7a2b3c270915a84e1cd03",
+      "next_delta": "Push the worker branch and open the authorized pull request against main for human review.",
+      "timestamp": "2026-12-09T19:47:46.363Z"
     }
   ]
 }

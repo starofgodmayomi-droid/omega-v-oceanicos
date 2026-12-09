@@ -8,6 +8,17 @@
 
 set -e
 
+WITH_COMPANION=false
+WITH_OLLAMA=false
+for arg in "$@"; do
+    case "$arg" in
+        --with-companion) WITH_COMPANION=true ;;
+        --with-ollama) WITH_OLLAMA=true ;;
+        --all) WITH_COMPANION=true; WITH_OLLAMA=true ;;
+        *) echo "Unknown option: $arg (use --with-companion, --with-ollama, or --all)"; exit 2 ;;
+    esac
+done
+
 CYAN='\033[0;36m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
@@ -47,8 +58,10 @@ else
     echo -e "${GREEN}✓ Workspace packages verified.${NC}"
 fi
 
-echo -e "${BLUE}🧠 [Step 2/5] Igniting Ollama Compute Brain (:11434)...${NC}"
-if curl -s -o /dev/null -w "%{http_code}" http://localhost:11434/ >/dev/null 2>&1; then
+echo -e "${BLUE}🧠 [Step 2/5] Checking optional Ollama Compute Brain (:11434)...${NC}"
+if [ "$WITH_OLLAMA" = false ]; then
+    echo -e "${YELLOW}⚠ Ollama skipped; pass --with-ollama to opt in. The deterministic API remains available.${NC}"
+elif curl -s -o /dev/null -w "%{http_code}" http://localhost:11434/ >/dev/null 2>&1; then
     echo -e "${GREEN}✓ Ollama Compute Brain active on :11434.${NC}"
 else
     if command -v ollama >/dev/null 2>&1; then
@@ -62,7 +75,7 @@ else
 fi
 
 # Ensure qwen2.5:0.5b model is ready if Ollama is available
-if curl -s -o /dev/null -w "%{http_code}" http://localhost:11434/ >/dev/null 2>&1; then
+if [ "$WITH_OLLAMA" = true ] && curl -s -o /dev/null -w "%{http_code}" http://localhost:11434/ >/dev/null 2>&1; then
     echo -e "${CYAN}Checking qwen2.5:0.5b model readiness...${NC}"
     curl -s http://localhost:11434/api/tags | grep -q "qwen2.5:0.5b" || {
         echo -e "${YELLOW}Pulling lightweight high-speed model qwen2.5:0.5b...${NC}"
@@ -80,8 +93,10 @@ else
     echo -e "${GREEN}✓ Fastify Spine API ignited on :5000.${NC}"
 fi
 
-echo -e "${BLUE}🎙️ [Step 4/5] Igniting Python Companion & 432 Hz Voice Bridge (:8088)...${NC}"
-if curl -s -o /dev/null -w "%{http_code}" http://localhost:8088/voice | grep -q "200"; then
+echo -e "${BLUE}🎙️ [Step 4/5] Checking optional Python Companion & Voice Bridge (:8088)...${NC}"
+if [ "$WITH_COMPANION" = false ]; then
+    echo -e "${YELLOW}⚠ Python Companion skipped; pass --with-companion to opt in. The TypeScript DAV path remains canonical.${NC}"
+elif curl -s -o /dev/null -w "%{http_code}" http://localhost:8088/voice | grep -q "200"; then
     echo -e "${GREEN}✓ Python Companion & 432 Hz Voice Bridge active on :8088.${NC}"
 else
     if command -v python >/dev/null 2>&1; then
@@ -113,11 +128,12 @@ fi
 
 echo ""
 echo -e "${PURPLE}===================================================================${NC}"
-echo -e "${GREEN}  ✨ ALL 4 CONTINUUM TIERS ARE ALIVE AND VERIFIED!${NC}"
+echo -e "${GREEN}  Core API and Web launch sequence completed.${NC}"
+echo -e "${YELLOW}  Startup is not a health or verification claim; probe each endpoint independently.${NC}"
 echo -e "${CYAN}  • Surface (VibeOS Web UI):        http://localhost:3000${NC}"
 echo -e "${CYAN}  • Spine Gateway (Fastify API):     http://localhost:5000${NC}"
-echo -e "${CYAN}  • Voice Bridge (432Hz Harmonic):   http://localhost:8088/voice${NC}"
-echo -e "${CYAN}  • Compute Brain (Ollama LLM):      http://localhost:11434${NC}"
+if [ "$WITH_COMPANION" = true ]; then echo -e "${CYAN}  • Voice Bridge (optional):         http://localhost:8088/voice${NC}"; fi
+if [ "$WITH_OLLAMA" = true ]; then echo -e "${CYAN}  • Compute Brain (optional):         http://localhost:11434${NC}"; fi
 echo -e "${PURPLE}===================================================================${NC}"
 echo ""
 
