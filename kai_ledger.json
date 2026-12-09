@@ -2924,6 +2924,24 @@
       "status": "VERIFIED",
       "tests_passed": true,
       "timestamp": "2026-12-08T22:34:23.926Z"
+    },
+    {
+      "agent_id": "manus",
+      "branch": "agent/manus/reconcile-companion-contract-current-main",
+      "status": "VERIFIED",
+      "files_touched": [
+        "README.md",
+        "companion/python/README.md",
+        "companion/python/test_tensor_dav.py",
+        "docs/UNIFIED-ENTITY-ARCHITECTURE.md",
+        "start-all.bat",
+        "start-all.sh",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "08caceaf503f27024e6378987397347afcf6df4aa3f811428583b74b09473152",
+      "next_delta": "Human review of the current-main worker diff before any push or merge.",
+      "timestamp": "2026-12-09T19:23:01.438Z"
     }
   ]
 }
