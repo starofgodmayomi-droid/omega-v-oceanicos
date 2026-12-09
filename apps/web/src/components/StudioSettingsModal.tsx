@@ -5,9 +5,15 @@ export type StudioTab = 'settings' | 'voice' | 'image' | 'video' | 'tools';
 
 export interface StudioSettingsModalProps {
   onClose: () => void;
+  onOpenPresence?: () => void;
+  onOpenBrowser?: (initialUrl?: string, initialIntent?: string) => void;
 }
 
-export function StudioSettingsModal({ onClose }: StudioSettingsModalProps) {
+export function StudioSettingsModal({
+  onClose,
+  onOpenPresence,
+  onOpenBrowser,
+}: StudioSettingsModalProps) {
   const [tab, setTab] = useState<StudioTab>('settings');
   const [frequencyHz, setFrequencyHz] = useState<number>(432);
   const [selectedVoice, setSelectedVoice] = useState<string>('Soul AI');
@@ -353,14 +359,40 @@ export function StudioSettingsModal({ onClose }: StudioSettingsModalProps) {
             <span className="studio-badge">HOUSE CREATIVE & OPERATIONAL SUITE</span>
             <h2 className="studio-title">🎨 Multimodal Studio & Platform Settings</h2>
           </div>
-          <button
-            type="button"
-            className="studio-close-btn"
-            onClick={onClose}
-            aria-label="Close Studio and Settings modal"
-          >
-            ✕
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            {onOpenPresence && (
+              <button
+                type="button"
+                className="freq-btn"
+                onClick={() => {
+                  onClose();
+                  onOpenPresence();
+                }}
+              >
+                ⚡ Presence AI
+              </button>
+            )}
+            {onOpenBrowser && (
+              <button
+                type="button"
+                className="freq-btn"
+                onClick={() => {
+                  onClose();
+                  onOpenBrowser('http://127.0.0.1:5000/v1/continuum/audit', 'Inspect Studio Reality');
+                }}
+              >
+                🌐 Reality Browser
+              </button>
+            )}
+            <button
+              type="button"
+              className="studio-close-btn"
+              onClick={onClose}
+              aria-label="Close Studio and Settings modal"
+            >
+              ✕
+            </button>
+          </div>
         </header>
 
         <nav className="studio-tabs" role="tablist" aria-label="Studio sections">

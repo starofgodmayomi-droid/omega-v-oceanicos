@@ -9,6 +9,7 @@ describe('PresenceBridgeModal', () => {
     const user = userEvent.setup();
     const onClose = jest.fn();
     const onOpenBrowser = jest.fn();
+    const onOpenStudio = jest.fn();
 
     installFetch({
       '/api/v1/presence/state': () =>
@@ -66,12 +67,50 @@ describe('PresenceBridgeModal', () => {
             { order: 2, name: 'DAV_HYPERCUBE_INVARIANTS', status: 'VERIFIED', detail: 'N8=57344' },
           ],
         }),
+      '/api/v1/house/body': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          synchronization: {
+            mode: 'SINGLE_HOUSE_BODY',
+            aligned: true,
+            verifiedLimbs: ['api'],
+            unknownLimbs: [],
+          },
+          ledgerMutation: false,
+          execution: 'NOT_EXECUTED',
+        }),
+      '/api/kai/memory?limit=5': () =>
+        json({
+          records: [
+            {
+              id: 'kai-mem-1',
+              intent: 'Verify DAV N=8 invariant',
+              status: 'VERIFIED',
+              evidence_hash: 'e'.repeat(64),
+              timestamp: '2026-12-08T14:00:00.000Z',
+            },
+          ],
+        }),
     });
 
-    render(<PresenceBridgeModal onClose={onClose} onOpenBrowser={onOpenBrowser} />);
+    render(
+      <PresenceBridgeModal
+        onClose={onClose}
+        onOpenBrowser={onOpenBrowser}
+        onOpenStudio={onOpenStudio}
+      />,
+    );
 
     expect(await screen.findByText(/VERIFIED · 5\/5 PORTS/i)).toBeInTheDocument();
     expect(screen.getByText(/:8088 · Python Voice Bridge/i)).toBeInTheDocument();
+    expect(await screen.findByText(/KAI Continuity Memory \(1\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Single house body · VERIFIED/i)).toBeInTheDocument();
+    expect(screen.getByText(/Aligned\. 0 unknown limbs/i)).toBeInTheDocument();
+    expect(screen.getByText(/Verify DAV N=8 invariant/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /🎨 Studio/i }));
+    expect(onOpenStudio).toHaveBeenCalled();
 
     await user.click(screen.getByRole('button', { name: /Truth Weaver/i }));
     await waitFor(() => expect(screen.getByText(/528 Hz · COMPANION_8088_WAV/i)).toBeInTheDocument());
@@ -89,5 +128,40 @@ describe('PresenceBridgeModal', () => {
     await user.click(screen.getByRole('button', { name: /Open Validated Target in Reality Browser/i }));
     expect(onClose).toHaveBeenCalled();
     expect(onOpenBrowser).toHaveBeenCalledWith('https://example.com/', expect.any(String));
+  });
+
+  it('keeps house alignment UNKNOWN when the body omits the flag', async () => {
+    installFetch({
+      '/api/v1/presence/state': () =>
+        json({
+          success: true,
+          status: 'UNKNOWN',
+          presenceDigest: 'a'.repeat(64),
+          activePortsCount: 0,
+          totalPorts: 5,
+          ports: [],
+          davInvariants: { verified: false, n4: 0, n6: 0, n8: 0 },
+          ledger: { status: 'UNKNOWN', count: 0, latestHash: '' },
+          voiceOrgans: [],
+          actionCatalog: [],
+          evidenceBoundary: 'Direct local probes only.',
+          observedAt: '2026-12-09T02:00:00.000Z',
+        }),
+      '/api/v1/house/body': () =>
+        json({
+          success: true,
+          status: 'UNKNOWN',
+          synchronization: { mode: 'SINGLE_HOUSE_BODY' },
+          ledgerMutation: false,
+          execution: 'NOT_EXECUTED',
+        }),
+      '/api/kai/memory?limit=5': () => json({ records: [] }),
+    });
+
+    render(<PresenceBridgeModal onClose={jest.fn()} />);
+
+    expect(await screen.findByText(/Single house body · UNKNOWN/i)).toBeInTheDocument();
+    expect(screen.getByText(/Alignment UNKNOWN/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Not aligned/i)).not.toBeInTheDocument();
   });
 });

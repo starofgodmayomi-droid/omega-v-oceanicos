@@ -821,6 +821,12 @@ export function VibeOS({
   const [moodOpen, setMoodOpen] = useState(false);
   const [codexOpen, setCodexOpen] = useState(false);
   const [studioOpen, setStudioOpen] = useState(false);
+
+  useEffect(() => {
+    const onOpenStudio = () => setStudioOpen(true);
+    window.addEventListener('omega:open-studio', onOpenStudio);
+    return () => window.removeEventListener('omega:open-studio', onOpenStudio);
+  }, []);
   const [hypercubeModalOpen, setHypercubeModalOpen] = useState(false);
   const [waterOpen, setWaterOpen] = useState(false);
   const [waterFrames, setWaterFrames] = useState<readonly WaterFlowFrameView[] | null>(null);
@@ -884,6 +890,10 @@ export function VibeOS({
   const [singleBodyState, setSingleBodyState] = useState<HealthObservation>({
     status: 'UNKNOWN',
     detail: 'Single Body 4×4×4×4 unprobed.',
+  });
+  const [houseBodySync, setHouseBodySync] = useState<HealthObservation>({
+    status: 'UNKNOWN',
+    detail: 'GET /v1/house/body unprobed. Offline limbs stay UNKNOWN.',
   });
   const [singleBodyPayload, setSingleBodyPayload] = useState<any>(null);
   const [singleBodyOpen, setSingleBodyOpen] = useState<boolean>(false);
@@ -1084,6 +1094,36 @@ export function VibeOS({
         }
       } catch {
         // Single Body 4×4×4×4 probe gracefully fails closed to UNKNOWN
+      }
+      try {
+        const houseRes = await fetch(apiUrl('/v1/house/body'), {
+          headers: { accept: 'application/json' },
+          signal: current.signal,
+        });
+        const houseData = await houseRes.json();
+        if (mounted && !current.signal.aborted) {
+          if (!houseRes.ok) {
+            setHouseBodySync({
+              status: 'UNKNOWN',
+              detail: `GET /v1/house/body · HTTP ${houseRes.status}. No ledger write.`,
+            });
+          } else {
+            const raw = typeof houseData?.status === 'string' ? houseData.status : 'UNKNOWN';
+            const unknownCount = Array.isArray(houseData?.synchronization?.unknownLimbs)
+              ? houseData.synchronization.unknownLimbs.length
+              : 0;
+            const aligned = houseData?.synchronization?.aligned === true;
+            setHouseBodySync({
+              status: raw === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN',
+              detail:
+                raw === 'DIVERGENT'
+                  ? `DIVERGENT · not aligned · ${unknownCount} unknown limbs. No ledger write.`
+                  : `${raw} · ${aligned ? 'aligned' : 'alignment not claimed'} · ${unknownCount} unknown limbs. No ledger write.`,
+            });
+          }
+        }
+      } catch {
+        // House body probe fails closed to UNKNOWN
       }
       try {
         const eqRes = await fetch(apiUrl('/v1/ecosystem/equation'), {
@@ -4409,6 +4449,11 @@ export function VibeOS({
               detail="Layer 10: V = (Outcome × Evidence) − (Cost + Risk)."
             />
             <StatusPill
+              label="House Body Sync"
+              status={houseBodySync.status}
+              detail={houseBodySync.detail}
+            />
+            <StatusPill
               label="Single Body · 4⁴"
               status={singleBodyState.status}
               detail={singleBodyState.detail}
@@ -5332,7 +5377,11 @@ export function VibeOS({
           )}
           {studioOpen && (
             <Suspense fallback={<LazyFeatureFallback label="Loading Studio…" />}>
-              <LazyStudioSettingsModal onClose={() => setStudioOpen(false)} />
+              <LazyStudioSettingsModal
+                onClose={() => setStudioOpen(false)}
+                onOpenPresence={onOpenPresence}
+                onOpenBrowser={onOpenBrowser}
+              />
             </Suspense>
           )}
           {hypercubeModalOpen && (
