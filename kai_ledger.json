@@ -2924,6 +2924,39 @@
       "status": "VERIFIED",
       "tests_passed": true,
       "timestamp": "2026-12-08T22:34:23.926Z"
+    },
+    {
+      "timestamp": "2026-12-09T08:45:00.000Z",
+      "agent_id": "grok",
+      "branch": "agent/grok/execute-not-verified",
+      "status": "VERIFIED",
+      "files_touched": [
+        "AGENTS.md",
+        "apps/api/src/__tests__/api.execute-attestation.test.ts",
+        "apps/api/src/execute-route.ts",
+        "bin/oceanicos.mjs",
+        "docs/HOUSE-10-MINUTE-QUICKSTART.md",
+        "kai_ledger.json",
+        "tests/integration/execute-route.integration.test.ts",
+        "tests/integration/oceanicos-house-cli.integration.test.ts"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "90b8c11f3f472f1a9864713dd8b952cdc0e1ff4955ff15785493b19c518f789c",
+      "next_delta": "Boot pnpm dev:house and confirm live GET /v1/house/body is one entity while POST /api/execute stays UNKNOWN."
+    },
+    {
+      "timestamp": "2026-12-09T08:52:00.000Z",
+      "agent_id": "grok",
+      "branch": "agent/grok/execute-not-verified",
+      "status": "UNKNOWN",
+      "files_touched": [
+        ".house-sync/ACTIVE_LOCKS.md",
+        ".house-sync/HANDOFF_LOG.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": null,
+      "evidence_hash": "492bf7853e5e850df1a1619c0e5be37f6680a72043fc8f406e572fdad90bdb27",
+      "next_delta": "Build Project Belville only if :3001 is required. Do not mark an unprobed limb online."
     }
   ]
 }

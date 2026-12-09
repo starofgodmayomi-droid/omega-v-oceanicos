@@ -444,6 +444,43 @@ async function handleHouse(argsAfterCommand) {
     }
     return 0;
   } catch (err) {
+    if (bodyOnly) {
+      const localBody = {
+        mode: 'body',
+        source: 'LOCAL_CHECKOUT',
+        status: 'UNKNOWN',
+        ledgerMutation: false,
+        execution: 'NOT_EXECUTED',
+        house: 'ΔVRØ HOUSE',
+        entity: 'Ω∞v',
+        dav8: {
+          status: dav8.status,
+          checksum: dav8.payload?.invariants?.checksum ?? null,
+          sha256: dav8.sha256 ?? null,
+        },
+        ports: [
+          { id: 'web', port: 3000, status: 'UNKNOWN' },
+          { id: 'api', port: 5000, status: 'UNKNOWN' },
+          { id: 'voice', port: 8088, status: 'UNKNOWN' },
+          { id: 'llm', port: 11434, status: 'UNKNOWN' },
+        ],
+        hint: 'Spine was not reached. Ports were not probed. Start with pnpm dev:house for a live body.',
+      };
+      if (jsonFlag) {
+        console.log(JSON.stringify(localBody, null, 2));
+      } else {
+        printBanner();
+        console.log(`\n${ANSI.bold}=== ANTIGRAVITY TERMINAL · HOUSE BODY (LOCAL_CHECKOUT) ===${ANSI.reset}\n`);
+        console.log(`  DAV N=8  : ${ANSI.green}${localBody.dav8.checksum}${ANSI.reset} (verified=${localBody.dav8.status})`);
+        console.log(`  Status   : ${ANSI.yellow}UNKNOWN${ANSI.reset} · source LOCAL_CHECKOUT`);
+        console.log('  Write    : ledgerMutation=false · execution=NOT_EXECUTED');
+        for (const port of localBody.ports) {
+          console.log(`  [UNKNOWN] ${port.id}: :${port.port} not probed`);
+        }
+        console.log(`\n${localBody.hint}\n`);
+      }
+      return 0;
+    }
     const offlinePayload = {
       status: 'UNKNOWN',
       error: err instanceof Error ? err.message : 'HOUSE_API_UNREACHABLE',
@@ -473,7 +510,7 @@ ${ANSI.bold}USAGE:${ANSI.reset}
   node bin/oceanicos.mjs <command> [options]
 
 ${ANSI.bold}COMMANDS:${ANSI.reset}
-  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Add --body to read the single ΔVRØ house body (no ledger write)
+  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. --body reads the ΔVRØ house body with no ledger write; if the spine is down it prints LOCAL_CHECKOUT and leaves every port UNKNOWN
   ${ANSI.green}dav${ANSI.reset}         Compute & verify local 4D hypercube DAV tensor invariants (N=4, 6, 8) offline
   ${ANSI.green}status${ANSI.reset}      Show system health, telemetry, genesis anchor, and live API status
   ${ANSI.green}cycle${ANSI.reset}       Execute and cryptographically commit a new consensus block (PoW)
