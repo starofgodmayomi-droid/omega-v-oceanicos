@@ -7,6 +7,7 @@ import test from 'node:test';
 
 const repoRoot = process.cwd();
 const validator = path.join(repoRoot, 'scripts', 'validate-release-bundle.mjs');
+const deploymentTargetValidator = path.join(repoRoot, 'scripts', 'validate-deployment-target.mjs');
 const commit = '0123456789abcdef0123456789abcdef01234567';
 
 function createBundle(overrides: Record<string, unknown> = {}) {
@@ -129,4 +130,47 @@ test('deployment summary preserves commit and environment as literal Markdown co
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('deployment workflow declares and validates the production target boundary', () => {
+  const workflow = fs.readFileSync(
+    path.join(repoRoot, '.github', 'workflows', 'deploy.yml'),
+    'utf8',
+  );
+  for (const input of [
+    'provider',
+    'aws_region',
+    'ecs_cluster',
+    'ecs_service',
+    'expected_health_url',
+    'rollback_owner',
+  ]) {
+    assert.match(workflow, new RegExp(`\\n      ${input}:\\n`));
+  }
+  assert.match(workflow, /node scripts\/validate-deployment-target\.mjs/);
+
+  const runBoundaryValidator = (environment: string, values: Record<string, string> = {}) =>
+    execFileSync(process.execPath, [deploymentTargetValidator], {
+      cwd: repoRoot,
+      env: { ...process.env, RELEASE_ENV: environment, ...values },
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+
+  assert.match(runBoundaryValidator('staging'), /"deployment": "STAGED_ONLY"/);
+  assert.throws(
+    () => runBoundaryValidator('production'),
+    /DEPLOYMENT_BOUNDARY_INVALID: production requires explicit/,
+  );
+  assert.match(
+    runBoundaryValidator('production', {
+      DEPLOY_PROVIDER: 'aws-ecs',
+      AWS_REGION: 'us-east-1',
+      ECS_CLUSTER: 'oceanicos-production',
+      ECS_SERVICE: 'oceanicos-api',
+      EXPECTED_HEALTH_URL: 'https://oceanicos.org/health',
+      ROLLBACK_OWNER: 'DevOps team',
+    }),
+    /"status": "VERIFIED"/,
+  );
 });
