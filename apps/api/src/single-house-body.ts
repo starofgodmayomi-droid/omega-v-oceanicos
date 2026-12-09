@@ -25,6 +25,8 @@ export type HouseBodyInput = {
   ports: readonly HouseBodyPort[];
   davInvariants: {
     verified: boolean;
+    /** False when the tensor was not computed. Missing observation stays UNKNOWN, not DIVERGENT. */
+    observed?: boolean;
     n4: number | null;
     n6: number | null;
     n8: number | null;
@@ -70,7 +72,11 @@ export function foldSingleHouseBody(input: HouseBodyInput) {
       id: 'dav',
       kind: 'INVARIANT',
       label: 'DAV hypercube',
-      status: input.davInvariants.verified ? 'VERIFIED' : 'DIVERGENT',
+      status: input.davInvariants.observed === false
+        ? 'UNKNOWN'
+        : input.davInvariants.verified
+          ? 'VERIFIED'
+          : 'DIVERGENT',
       detail: `N4=${input.davInvariants.n4} · N6=${input.davInvariants.n6} · N8=${input.davInvariants.n8}`,
     },
     {
@@ -89,7 +95,8 @@ export function foldSingleHouseBody(input: HouseBodyInput) {
     },
   ];
 
-  const status: HouseLimbStatus = !input.davInvariants.verified
+  const davUnobserved = input.davInvariants.observed === false;
+  const status: HouseLimbStatus = !davUnobserved && !input.davInvariants.verified
     ? 'DIVERGENT'
     : asLimbStatus(input.status);
 
@@ -122,4 +129,30 @@ export function foldSingleHouseBody(input: HouseBodyInput) {
     evidenceBoundary:
       'Single-house body folds the live presence snapshot into one entity. It is not a production-health claim and not a ledger write.',
   };
+}
+
+const OFFLINE_HOUSE_PORTS: readonly HouseBodyPort[] = [
+  { id: 'web', port: 3000, label: 'VibeOS', role: 'Skin', online: false, status: 'UNKNOWN' },
+  { id: 'belville', port: 3001, label: 'Belville', role: 'Flesh', online: false, status: 'UNKNOWN' },
+  { id: 'api', port: 5000, label: 'Spine', role: 'Gate', online: false, status: 'UNKNOWN' },
+  { id: 'voice', port: 8088, label: 'Voice', role: 'Organ', online: false, status: 'UNKNOWN' },
+  { id: 'ollama', port: 11434, label: 'Brain', role: 'Local', online: false, status: 'UNKNOWN' },
+];
+
+/**
+ * Fold this checkout when the spine is not running.
+ * Every port stays UNKNOWN. Ledger integrity is not claimed. Nothing is written.
+ */
+export function foldOfflineHouseBody(input: {
+  davInvariants: HouseBodyInput['davInvariants'];
+  ledgerCount: number | null;
+}) {
+  return foldSingleHouseBody({
+    status: 'UNKNOWN',
+    presenceDigest: '',
+    ports: OFFLINE_HOUSE_PORTS,
+    davInvariants: input.davInvariants,
+    ledger: { status: 'UNKNOWN', count: input.ledgerCount ?? 0 },
+    voiceOrgans: [],
+  });
 }

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 
 const require = createRequire(import.meta.url);
@@ -70,6 +71,64 @@ async function omegaRequest(pathname, method = 'GET', body) {
   const payload = await response.json();
   if (!response.ok) throw new Error(payload.error || `Ω API request failed (${response.status})`);
   return payload;
+}
+
+function readTensorDav(size) {
+  if (typeof createTensorDav !== 'function') {
+    return { status: 'UNKNOWN', payload: null, sha256: null, reason: 'DAV_EXPORT_MISSING' };
+  }
+  try {
+    return createTensorDav(size);
+  } catch (error) {
+    return {
+      status: 'UNKNOWN',
+      payload: null,
+      sha256: null,
+      reason: error instanceof Error ? error.message : 'DAV_UNAVAILABLE',
+    };
+  }
+}
+
+function localLedgerCount() {
+  try {
+    const parsed = JSON.parse(readFileSync(path.join(rootDir, 'kai_ledger.json'), 'utf8'));
+    return Array.isArray(parsed.entries) ? parsed.entries.length : null;
+  } catch {
+    return null;
+  }
+}
+
+async function loadHouseBodyModule() {
+  try {
+    return require(path.join(rootDir, 'apps/api/dist/single-house-body.js'));
+  } catch {
+    return import(pathToFileURL(path.join(rootDir, 'apps/api/src/single-house-body.ts')).href);
+  }
+}
+
+async function localHouseBody() {
+  const house = await loadHouseBodyModule();
+  const dav4 = readTensorDav(4);
+  const dav6 = readTensorDav(6);
+  const dav8 = readTensorDav(8);
+  const observed = dav4.status !== 'UNKNOWN' && dav6.status !== 'UNKNOWN' && dav8.status !== 'UNKNOWN';
+  const verified = observed
+    && dav4.status === 'VERIFIED'
+    && dav4.payload?.invariants?.checksum === 1536
+    && dav6.status === 'VERIFIED'
+    && dav6.payload?.invariants?.checksum === 12960
+    && dav8.status === 'VERIFIED'
+    && dav8.payload?.invariants?.checksum === 57344;
+  return house.foldOfflineHouseBody({
+    davInvariants: {
+      verified,
+      observed,
+      n4: dav4.payload?.invariants?.checksum ?? null,
+      n6: dav6.payload?.invariants?.checksum ?? null,
+      n8: dav8.payload?.invariants?.checksum ?? null,
+    },
+    ledgerCount: localLedgerCount(),
+  });
 }
 
 async function handleOmega(argsAfterCommand) {
@@ -320,7 +379,7 @@ async function handleDav(argsAfterCommand) {
   const jsonFlag = argsAfterCommand.includes('--json') || args.includes('--json');
   const numericArg = argsAfterCommand.find((item) => ['4', '6', '8'].includes(item));
   const size = numericArg ? Number(numericArg) : 8;
-  const tensor = createTensorDav(size);
+  const tensor = readTensorDav(size);
   const output = {
     success: tensor.status === 'VERIFIED',
     status: tensor.status,
@@ -367,7 +426,7 @@ async function handleHouse(argsAfterCommand) {
     promptParts.push(token);
   }
   const intent = promptParts.join(' ').trim();
-  const dav8 = createTensorDav(8);
+  const dav8 = readTensorDav(8);
 
   try {
     let payload;
@@ -392,8 +451,19 @@ async function handleHouse(argsAfterCommand) {
       });
       payload = { mode: 'bridge', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, bridge: bridgeRes };
     } else if (bodyOnly) {
-      const houseBody = await omegaRequest('/v1/house/body', 'GET');
-      payload = { mode: 'body', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, houseBody };
+      try {
+        const houseBody = await omegaRequest('/v1/house/body', 'GET');
+        payload = { mode: 'body', source: 'LIVE_API', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, houseBody };
+      } catch (error) {
+        const houseBody = await localHouseBody();
+        payload = {
+          mode: 'body',
+          source: 'LOCAL_CHECKOUT',
+          liveError: error instanceof Error ? error.message : 'HOUSE_API_UNREACHABLE',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          houseBody,
+        };
+      }
     } else {
       const continuumRes = await omegaRequest('/v1/presence/continuum-run', 'POST', {
         intent: 'CLI 5-phase House continuum check',
@@ -424,6 +494,8 @@ async function handleHouse(argsAfterCommand) {
       console.log(`\n${b.output ?? b.reason ?? 'NO_OUTPUT'}\n`);
     } else if (payload.mode === 'body') {
       const house = payload.houseBody;
+      const source = payload.source === 'LIVE_API' ? `${ANSI.green}LIVE_API` : `${ANSI.yellow}${payload.source ?? 'UNKNOWN'}`;
+      console.log(`  Source   : ${source}${ANSI.reset}`);
       console.log(`  Entity   : ${ANSI.cyan}${house.identity?.house ?? 'ΔVRØ HOUSE'}${ANSI.reset} · count ${house.entityCount}`);
       console.log(`  Status   : ${house.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${house.status}${ANSI.reset} · Digest: ${ANSI.dim}${house.bodyDigest}${ANSI.reset}`);
       console.log(`  Write    : ledgerMutation=${house.ledgerMutation} · execution=${house.execution}`);

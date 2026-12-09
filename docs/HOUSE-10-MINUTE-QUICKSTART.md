@@ -54,7 +54,8 @@ node bin/oceanicos.mjs dav 8 --json
 # Run 5-phase House Continuum verification against running Spine (:5000)
 node bin/oceanicos.mjs house
 
-# Read the repo as one ΔVRØ house body (offline limbs stay UNKNOWN; no ledger write)
+# Read the repo as one ΔVRØ house body. If :5000 is down, the checkout is folded instead.
+# Ports stay UNKNOWN, ledger integrity is not claimed, and nothing is written.
 node bin/oceanicos.mjs house --body
 
 # Run House Presence AI + Live Ollama (:11434) from terminal
