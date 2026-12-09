@@ -12,6 +12,14 @@ echo.
 
 cd /d "%~dp0"
 
+set "WITH_COMPANION=false"
+set "WITH_OLLAMA=false"
+for %%A in (%*) do (
+    if /I "%%~A"=="--with-companion" set "WITH_COMPANION=true"
+    if /I "%%~A"=="--with-ollama" set "WITH_OLLAMA=true"
+    if /I "%%~A"=="--all" (set "WITH_COMPANION=true" & set "WITH_OLLAMA=true")
+)
+
 echo [Step 1/5] Verifying workspace dependencies and build...
 if not exist "apps\api\dist\index.js" (
     echo Building workspace packages and API gateway...
@@ -23,13 +31,17 @@ if not exist "apps\api\dist\index.js" (
 
 echo.
 echo [Step 2/5] Verifying Ollama Compute Brain (:11434)...
-netstat -ano | findstr ":11434 " | findstr "LISTENING" >nul 2>&1
-if %ERRORLEVEL% NEQ 0 (
+if /I "%WITH_OLLAMA%"=="false" (
+    echo Ollama skipped. Pass --with-ollama to opt in; deterministic API mode remains available.
+) else (
+    netstat -ano | findstr ":11434 " | findstr "LISTENING" >nul 2>&1
+    if %ERRORLEVEL% NEQ 0 (
     echo Starting Ollama inference engine on port 11434...
     start "OceanicOS Brain :11434" /b cmd /c "ollama serve"
     timeout /t 2 /nobreak >nul
-) else (
+    ) else (
     echo Ollama Compute Brain on port 11434 is active.
+    )
 )
 
 echo.
@@ -45,13 +57,17 @@ if %ERRORLEVEL% NEQ 0 (
 
 echo.
 echo [Step 4/5] Verifying Python Companion & 432 Hz Voice Bridge (:8088)...
-netstat -ano | findstr ":8088 " | findstr "LISTENING" >nul 2>&1
-if %ERRORLEVEL% NEQ 0 (
+if /I "%WITH_COMPANION%"=="false" (
+    echo Python Companion skipped. Pass --with-companion to opt in; TypeScript DAV remains canonical.
+) else (
+    netstat -ano | findstr ":8088 " | findstr "LISTENING" >nul 2>&1
+    if %ERRORLEVEL% NEQ 0 (
     echo Starting Python Companion on port 8088...
     start "OceanicOS Companion :8088" /b cmd /c "python companion/python/main.py"
     timeout /t 2 /nobreak >nul
-) else (
+    ) else (
     echo Python Companion & 432 Hz Voice Bridge on port 8088 is active.
+    )
 )
 
 echo.
@@ -94,8 +110,11 @@ if exist "!CHROME_PATH!" (
 
 echo.
 echo ===================================================================
-echo     ✨ OCEANICOS CONTINUUM IS FULLY ALIVE AND ACCESSIBLE!
-echo     Web: :3000  ^| API: :5000  ^| Muscle: :8088  ^| Brain: :11434
+echo     Core API and Web launch sequence completed.
+echo     Startup is not a health or verification claim.
+echo     Web: :3000  ^| API: :5000
+if /I "%WITH_COMPANION%"=="true" echo     Optional Companion: :8088
+if /I "%WITH_OLLAMA%"=="true" echo     Optional Ollama: :11434
 echo ===================================================================
 echo.
 exit /b 0

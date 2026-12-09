@@ -2942,6 +2942,22 @@
       "evidence_hash": "08caceaf503f27024e6378987397347afcf6df4aa3f811428583b74b09473152",
       "next_delta": "Human review of the current-main worker diff before any push or merge.",
       "timestamp": "2026-12-09T19:23:01.438Z"
+    },
+    {
+      "agent_id": "manus",
+      "branch": "agent/manus/reconcile-companion-contract-current-main",
+      "status": "VERIFIED",
+      "files_touched": [
+        "ignite-water.sh",
+        "ignite-water.bat",
+        "docs/AVRO-HOUSE-MAXIMUM-COMPRESSION.md",
+        "tests/integration/house-launcher-contract.integration.test.mjs",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "6725f2ea0d9859c3ea7c2a24ffeab9e4beb1834ea5c96366edef26e4a6e8f885",
+      "next_delta": "Audit the remaining explicit House-mode launcher and runtime probes before any publication.",
+      "timestamp": "2026-12-09T19:29:48.556Z"
     }
   ]
 }

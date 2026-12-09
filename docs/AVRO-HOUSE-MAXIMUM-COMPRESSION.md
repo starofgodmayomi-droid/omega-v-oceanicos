@@ -21,8 +21,8 @@
 • Injects Intent (Δ). Holds the absolute authority. The system cannot evolve past this root.
 
 [ 2. THE BRAIN & MUSCLE (Local Compute / Ψ + ∅) ]
-• Python Companion (`companion/python` :8088): NumPy engine generating 4D hypercubes.
-• Local LLM (Ollama `qwen2.5:0.5b` :11434): Zero external APIs. The raw, unverified dream state.
+• The canonical DAV path is the pure TypeScript kernel. The Python observer (`:8088`) is optional and remains outside the required API path.
+• Local LLM (Ollama `qwen2.5:0.5b` :11434) is optional. Offline model state remains `UNKNOWN` and deterministic API behavior continues.
 
 [ 3. THE SPINE (Fastify API / Θ) ]
 • Port :5000. The Bounded Execution Loop. 
@@ -30,9 +30,9 @@
 • Fails closed (`400 UNKNOWN`, `422 DIVERGENT`, `503 UNKNOWN`).
 
 [ 4. THE IMMUNE SYSTEM (KAI Shield / Σ) ]
-• `packages/verification` + `kai_ledger.json`.
-• Verifies DAV Checksums (N=4: 1,536 | N=6: 12,960 | N=8: 57,344).
-• Generates HMAC-SHA256 receipts. Appends to the immutable Merkle DAG.
+• `packages/verification` plus the post-gate append-only `kai_ledger.json` receipt.
+• Verifies DAV checksums (N=4: 1,536 | N=6: 12,960 | N=8: 57,344).
+• Generates SHA-256 digests for verified payloads. Ordinary tensor GET requests do not write the ledger.
 
 [ 5. THE SURFACE (React Vibe OS / Ω) ]
 • Port :3000. Extreme Progressive Disclosure. ChatGPT-clean UI.
@@ -44,13 +44,15 @@
 • Projection: `row = i*N + j`, `col = k*N + l`.
 • Checksum Invariant: `2 * N^4 * (N - 1)`.
 
-[ THE IGNITION (One-Line Boot) ]
-taskkill /F /IM node.exe & cd /d C:\Users\pc\omega-v-oceanicos & git pull & pnpm install & pnpm build & start cmd /k "cd companion/python && python -m uvicorn main:app --host 0.0.0.0 --port 8088" & pnpm run dev
+[ THE IGNITION (Bounded Boot) ]
+Core API + Web: `pnpm build && pnpm dev`.
+Explicit House profile: `pnpm build && pnpm dev:house`.
+The legacy `ignite-water.sh` and `ignite-water.bat` launchers accept `--with-companion` and `--with-ollama`; they do not start optional services by default.
 
 ================================================================================
 [ THE ONENESS FLOW ]
 Observe (O) ➔ Verify (V) ➔ Remember (M) ➔ Attest (Σ) ➔ Display (Ω) ➔ Learn (Next Δ).
-The water flows through all three ports. The House is built. 
+Startup is an execution step, not proof of health, verification, or deployment. Probe each enabled surface independently.
 ================================================================================
 ```
 
