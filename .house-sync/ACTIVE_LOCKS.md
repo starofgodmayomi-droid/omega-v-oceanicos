@@ -1,0 +1,10 @@
+# Active locks
+
+| Scope | Owner | Status | Started | Released |
+|---|---|---|---|---|
+| `start-all.sh` launcher contract | Manus | RELEASED | 2026-12-09 | 2026-12-09 |
+| production readiness predicate | Manus | RELEASED | 2026-12-09 | 2026-12-09 |
+| positive production readiness coverage | Manus | RELEASED | 2026-12-09 | 2026-12-09 |
+| static deployment contract | Manus | RELEASED | 2026-12-09 | 2026-12-09 |
+| explicit production persistence configuration | Manus | RELEASED | 2026-12-09 | 2026-12-09 |
+| final publication gate | Manus | RELEASED | 2026-12-09 | 2026-12-09 |
