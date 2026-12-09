@@ -2987,6 +2987,18 @@
       "evidence_hash": "72ef046c66cb61d1be0d7fbaad7d48c674cbaf636522f97270628a2c48615ac4",
       "next_delta": "Human review of the bounded core-launcher diff before any push, PR, merge, or deployment.",
       "timestamp": "2026-12-09T19:38:25.565Z"
+    },
+    {
+      "agent_id": "manus",
+      "branch": "agent/manus/reconcile-companion-contract-current-main",
+      "status": "VERIFIED",
+      "files_touched": [
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "a01c85736ff84e71428d3c747597a04dc007e73962c7a2b3c270915a84e1cd03",
+      "next_delta": "Push the worker branch and open the authorized pull request against main for human review.",
+      "timestamp": "2026-12-09T19:47:46.363Z"
     }
   ]
 }
