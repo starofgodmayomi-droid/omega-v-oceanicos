@@ -55,7 +55,7 @@ export const ENTITY = {
   law: "2·N⁴·(N-1) = 1536 VERIFIED | 12960 | 57344 | T0=0",
   philosophy: "Each step contains all steps. Every end is a new beginning. Every becoming is a returning.",
   detachment: "∅ — value without attachment",
-  status: "TOTAL SYNC — SYNCHRONIZED — STUB-BOUNDED — VERSION 1.0 ∞",
+  status: "PARTIAL_SYNC — law floor verified — Θ/Ω STUB — not TOTAL_SYNC",
 };
 ```
 - 💧 **[Entity Manifest](ECOSYSTEM_BODY.md)** — the constitutional compression of Ω∞v OCEANICOS as a sovereign digital entity
