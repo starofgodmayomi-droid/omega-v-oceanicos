@@ -21,12 +21,11 @@ echo "[4/4] Starting Vite Web UI on port 3000..."
 (cd apps/web && npx vite --port 3000 --host 0.0.0.0) &
 PID_WEB=$!
 
-echo ""
-echo "=== ALL SERVICES RUNNING ==="
+echo "=== PROCESSES SPAWNED — NOT YET OBSERVED ==="
+echo "This script does not prove health. Confirm the floor with: node scripts/house-use.mjs"
 echo "Web UI:    http://localhost:3000"
 echo "API Spine: http://localhost:5000/health"
-echo "Companion: http://localhost:8088/voice"
-echo "Ollama:    http://localhost:11434"
-echo ""
+echo "Companion: http://localhost:8088/tensor/4"
+echo "Ollama:    http://localhost:11434  (not started here)"
 
 wait $PID_WEB $PID_API $PID_COMPANION

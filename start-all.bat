@@ -25,11 +25,12 @@ start "Vite Web UI :3000" cmd /k "cd apps/web && npx vite --port 3000 --host 0.0
 
 echo.
 echo =========================================================================
-echo All services launched!
+echo Processes spawned. Health is not attested by this window.
+echo Confirm the floor with: node scripts/house-use.mjs
 echo - Web UI:    http://localhost:3000
 echo - API Spine: http://localhost:5000/health
-echo - Companion: http://localhost:8088/voice
-echo - Ollama:    http://localhost:11434
+echo - Companion: http://localhost:8088/tensor/4
+echo - Ollama:    http://localhost:11434  (not started here)
 echo =========================================================================
 echo.
 pause
