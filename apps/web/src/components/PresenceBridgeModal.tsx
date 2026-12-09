@@ -181,9 +181,10 @@ export function PresenceBridgeModal({
         payload.status === 'VERIFIED' || payload.status === 'DIVERGENT' || payload.status === 'UNKNOWN'
           ? payload.status
           : 'UNKNOWN';
+      const aligned = payload.synchronization?.aligned;
       setHouseSync({
         status,
-        aligned: payload.synchronization?.aligned === true,
+        aligned: aligned === true || aligned === false ? aligned : null,
         unknownLimbs: Array.isArray(payload.synchronization?.unknownLimbs)
           ? payload.synchronization.unknownLimbs.length
           : 0,
