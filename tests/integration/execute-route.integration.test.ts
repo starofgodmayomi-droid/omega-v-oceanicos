@@ -17,7 +17,7 @@ test('POST /api/execute runs KAI → ELION → OMEGA → KAI and returns the evi
     const body = response.json();
 
     assert.equal(response.statusCode, 200);
-    assert.equal(body.status, 'VERIFIED');
+    assert.equal(body.status, 'UNKNOWN');
     assert.equal(body.engine, 'local-deterministic');
     assert.equal(body.provenance, 'LOCAL_DETERMINISTIC');
     assert.match(body.evidence_hash, /^[0-9a-f]{64}$/);
@@ -25,29 +25,26 @@ test('POST /api/execute runs KAI → ELION → OMEGA → KAI and returns the evi
     assert.ok(body.response.includes('Explain how evidence-bound verification works'));
     assert.equal(body.contract.authority_level, 'READ_ONLY');
     assert.ok(body.contract.expected_outcome.length > 0);
-    assert.ok(body.memory?.id, 'a verified outcome must be remembered');
+    assert.equal(body.memory, null);
+    assert.match(String(body.reason), /COMPOSITION_IS_NOT_REALITY/);
     assert.equal(body.upgrade.execution, 'NOT_EXECUTED');
     assert.equal(body.upgrade.authority, 'compression-is-not-permission');
-    assert.equal(body.upgrade.selected.evidenceHash, body.evidence_hash);
-    assert.equal(body.upgrade.selected.id, `upgrade.${body.evidence_hash.slice(0, 16)}`);
+    assert.equal(body.upgrade.selected, null);
 
     assert.deepEqual(
       body.steps.map((step: any) => `${step.actor}:${step.phase}:${step.status}`),
       [
         'KAI:OBSERVE:VERIFIED',
         'ELION:EXECUTE:VERIFIED',
-        'OMEGA:VERIFY:VERIFIED',
-        'KAI:REMEMBER:VERIFIED',
+        'OMEGA:VERIFY:UNKNOWN',
+        'KAI:REMEMBER:NOT_EXECUTED',
       ]
     );
 
     const memory = await app.inject({ method: 'GET', url: '/api/kai/memory?limit=5' });
     const memoryBody = memory.json();
     assert.equal(memory.statusCode, 200);
-    assert.equal(memoryBody.total, 1);
-    assert.equal(memoryBody.records[0].id, body.memory.id);
-    assert.equal(memoryBody.records[0].evidence_hash, body.evidence_hash);
-    assert.equal(memoryBody.records[0].status, 'VERIFIED');
+    assert.equal(memoryBody.total, 0);
   } finally {
     await app.close();
   }
@@ -62,7 +59,8 @@ test('POST /execute (the Vite proxy target) answers identically', async () => {
       payload: { intent: 'Map the next finite step' },
     });
     assert.equal(response.statusCode, 200);
-    assert.equal(response.json().status, 'VERIFIED');
+    assert.equal(response.json().status, 'UNKNOWN');
+    assert.equal(response.json().provenance, 'LOCAL_DETERMINISTIC');
   } finally {
     await app.close();
   }
@@ -394,26 +392,40 @@ test('authority below the required level halts NOT_EXECUTED and remembers nothin
       url: '/api/execute',
       payload: { intent: 'Deploy the production service', authorityLevel: 'AUTONOMOUS' },
     });
-    assert.equal(granted.json().status, 'VERIFIED');
+    assert.equal(granted.json().status, 'UNKNOWN');
     assert.equal(granted.json().contract.authority_level, 'AUTONOMOUS');
+    assert.equal(granted.json().memory, null);
+    assert.match(String(granted.json().response), /Deploy the production service/);
 
     const memory = await app.inject({ method: 'GET', url: '/api/kai/memory' });
-    assert.equal(memory.json().total, 1, 'only the authorized run is remembered');
+    assert.equal(memory.json().total, 0, 'a local composition is not remembered as reality');
   } finally {
     await app.close();
   }
 });
 
 test('a remembered verdict is bound to its contract and reconciles after the fact', async () => {
+  const previousKey = process.env.OMEGA_LLM_API_KEY;
+  const previousBaseUrl = process.env.OMEGA_LLM_BASE_URL;
+  const originalFetch = globalThis.fetch;
+  process.env.OMEGA_LLM_API_KEY = 'test-only-key';
+  process.env.OMEGA_LLM_BASE_URL = 'https://provider.invalid/v1';
+  const composed = 'A bounded external-model answer that names no completed execution.';
+  globalThis.fetch = async () =>
+    new Response(JSON.stringify({ choices: [{ message: { content: composed } }] }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
   const app = createApp(':memory:', false);
   try {
     const run = await app.inject({
       method: 'POST',
       url: '/api/execute',
-      payload: { intent: 'Explain how evidence-bound verification works' },
+      payload: { intent: 'Explain how evidence-bound verification works', useExternalModel: true },
     });
     const body = run.json();
     assert.equal(body.status, 'VERIFIED');
+    assert.equal(body.provenance, 'EXTERNAL_MODEL');
 
     const detail = await app.inject({
       method: 'GET',
@@ -450,6 +462,11 @@ test('a remembered verdict is bound to its contract and reconciles after the fac
     assert.equal(absent.statusCode, 404);
   } finally {
     await app.close();
+    globalThis.fetch = originalFetch;
+    if (previousKey === undefined) delete process.env.OMEGA_LLM_API_KEY;
+    else process.env.OMEGA_LLM_API_KEY = previousKey;
+    if (previousBaseUrl === undefined) delete process.env.OMEGA_LLM_BASE_URL;
+    else process.env.OMEGA_LLM_BASE_URL = previousBaseUrl;
   }
 });
 
@@ -479,6 +496,16 @@ test('OMEGA collapses an empty or overclaiming output to UNKNOWN', () => {
   });
   assert.equal(fabricated.status, 'UNKNOWN');
   assert.match(String(fabricated.reason), /NO_FABRICATED_COMPLETION/);
+
+  const composed = 'A local composition that names the next finite step and claims no execution.';
+  const local = verifyOmega({
+    output: composed,
+    evidenceHash: sha256(composed),
+    authorityLevel: 'READ_ONLY',
+    provenance: 'LOCAL_DETERMINISTIC',
+  });
+  assert.equal(local.status, 'UNKNOWN');
+  assert.match(String(local.reason), /COMPOSITION_IS_NOT_REALITY/);
 });
 
 test('the KAI/ELION persona keeps its non-collapse rules', () => {
@@ -632,7 +659,8 @@ test('House Intelligence routes greetings, mood/flow, DAV math, browser, Belvill
       });
       assert.equal(response.statusCode, 200);
       const body = response.json();
-      assert.equal(body.status, 'VERIFIED');
+      assert.equal(body.status, 'UNKNOWN');
+      assert.equal(body.memory, null);
       assert.equal(body.engine, 'local-deterministic');
       assert.match(body.response, item.expected);
     }

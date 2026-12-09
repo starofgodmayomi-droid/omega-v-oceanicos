@@ -206,7 +206,12 @@ export function registerExecuteRoute(
 
     // Step 3 — OMEGA verify: hash the output, compare it to the contract.
     const evidenceHash = sha256Hex(elion.output);
-    const omega = verifyOmega({ output: elion.output, evidenceHash, authorityLevel });
+    const omega = verifyOmega({
+      output: elion.output,
+      evidenceHash,
+      authorityLevel,
+      provenance: elion.provenance,
+    });
     recordStep(
       'OMEGA',
       'VERIFY',
