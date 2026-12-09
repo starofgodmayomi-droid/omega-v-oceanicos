@@ -2972,6 +2972,21 @@
       "evidence_hash": "6245a56d75f939db6f105ce4f8ab5f34f62d28c5b5ec264acfa8f4ccafbd3dd4",
       "next_delta": "Audit explicit House-mode runtime probes and CLI status claims before publication.",
       "timestamp": "2026-12-09T19:33:27.589Z"
+    },
+    {
+      "agent_id": "manus",
+      "branch": "agent/manus/reconcile-companion-contract-current-main",
+      "status": "VERIFIED",
+      "files_touched": [
+        "start-all.sh",
+        "start-all.bat",
+        "tests/integration/house-launcher-contract.integration.test.mjs",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "72ef046c66cb61d1be0d7fbaad7d48c674cbaf636522f97270628a2c48615ac4",
+      "next_delta": "Human review of the bounded core-launcher diff before any push, PR, merge, or deployment.",
+      "timestamp": "2026-12-09T19:38:25.565Z"
     }
   ]
 }

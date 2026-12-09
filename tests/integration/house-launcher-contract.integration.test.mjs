@@ -6,6 +6,8 @@ const read = (path) => readFileSync(path, 'utf8');
 const posix = read('ignite-water.sh');
 const windows = read('ignite-water.bat');
 const desktop = read('launch-oceanicos-desktop.bat');
+const corePosix = read('start-all.sh');
+const coreWindows = read('start-all.bat');
 const compression = read('docs/AVRO-HOUSE-MAXIMUM-COMPRESSION.md');
 
 test('POSIX house launcher keeps optional services opt-in', () => {
@@ -36,6 +38,20 @@ test('Windows desktop launcher keeps optional services opt-in', () => {
   assert.match(desktop, /Python Companion skipped/);
   assert.match(desktop, /Ollama skipped/);
   assert.match(desktop, /Startup is not a health or verification claim/);
+});
+
+test('POSIX core launcher keeps Ollama optional', () => {
+  assert.match(corePosix, /--with-ollama/);
+  assert.match(corePosix, /WITH_OLLAMA=0/);
+  assert.match(corePosix, /OMEGA_LLM_PROVIDER=ollama/);
+  assert.match(corePosix, /Ollama:    UNKNOWN \(optional; not enabled\)/);
+});
+
+test('Windows core launcher keeps Ollama optional', () => {
+  assert.match(coreWindows, /--with-ollama/);
+  assert.match(coreWindows, /WITH_OLLAMA=false/);
+  assert.match(coreWindows, /if \/I "%WITH_OLLAMA%"=="true"/);
+  assert.match(coreWindows, /Ollama:    UNKNOWN \^\(optional; not enabled\^\)/);
 });
 
 test('maximum-compression documentation uses the current bounded boot contract', () => {
