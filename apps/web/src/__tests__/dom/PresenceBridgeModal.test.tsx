@@ -67,6 +67,19 @@ describe('PresenceBridgeModal', () => {
             { order: 2, name: 'DAV_HYPERCUBE_INVARIANTS', status: 'VERIFIED', detail: 'N8=57344' },
           ],
         }),
+      '/api/v1/house/body': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          synchronization: {
+            mode: 'SINGLE_HOUSE_BODY',
+            aligned: true,
+            verifiedLimbs: ['api'],
+            unknownLimbs: [],
+          },
+          ledgerMutation: false,
+          execution: 'NOT_EXECUTED',
+        }),
       '/api/kai/memory?limit=5': () =>
         json({
           records: [
@@ -92,6 +105,8 @@ describe('PresenceBridgeModal', () => {
     expect(await screen.findByText(/VERIFIED · 5\/5 PORTS/i)).toBeInTheDocument();
     expect(screen.getByText(/:8088 · Python Voice Bridge/i)).toBeInTheDocument();
     expect(await screen.findByText(/KAI Continuity Memory \(1\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Single house body · VERIFIED/i)).toBeInTheDocument();
+    expect(screen.getByText(/Aligned\. 0 unknown limbs/i)).toBeInTheDocument();
     expect(screen.getByText(/Verify DAV N=8 invariant/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /🎨 Studio/i }));

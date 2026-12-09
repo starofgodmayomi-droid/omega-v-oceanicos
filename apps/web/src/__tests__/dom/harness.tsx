@@ -919,6 +919,19 @@ export function installFetch(overrides: RouteOverrides = {}): jest.Mock {
         activationDigest: 'abc123def456abc1',
         timestamp: '2026-11-29T00:00:00.000Z',
       }),
+    '/api/v1/house/body': () =>
+      json({
+        success: true,
+        status: 'UNKNOWN',
+        synchronization: {
+          mode: 'SINGLE_HOUSE_BODY',
+          aligned: false,
+          verifiedLimbs: [],
+          unknownLimbs: ['api', 'web'],
+        },
+        ledgerMutation: false,
+        execution: 'NOT_EXECUTED',
+      }),
     '/api/kai/memory?limit=5': () =>
       json({
         success: true,
