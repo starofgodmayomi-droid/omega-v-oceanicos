@@ -54,7 +54,10 @@ node bin/oceanicos.mjs dav 8 --json
 # Run 5-phase House Continuum verification against running Spine (:5000)
 node bin/oceanicos.mjs house
 
-# Read the repo as one ΔVRØ house body (offline limbs stay UNKNOWN; no ledger write)
+# Read the repo as one ΔVRØ house body.
+# If :5000 answers, the live body is printed (LIVE_API).
+# If the spine is down, the same command prints LOCAL_CHECKOUT:
+# DAV N=8 is still checked locally, every port stays UNKNOWN, and nothing is written.
 node bin/oceanicos.mjs house --body
 
 # Run House Presence AI + Live Ollama (:11434) from terminal
@@ -77,6 +80,8 @@ node bin/oceanicos.mjs stream
 - **Project Belville Continuity Terminal:** `http://127.0.0.1:3000/?terminal=belville` (or `http://127.0.0.1:3001/`)
 
 ---
+
+`POST /api/execute` still answers. A local, Ollama, or external composition stays `UNKNOWN`, is not signed, and is not written to `KaiMemory`. A self-hash of composed text is not `Expected ≡ Observed`.
 
 ## 5. Verification Gates
 

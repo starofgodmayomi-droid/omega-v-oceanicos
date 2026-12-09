@@ -7,7 +7,6 @@ import {
   deriveAuthorityLevel,
   executeElion,
   requiredAuthorityFor,
-  expectedOutcomeFor,
   reconcileEvidence,
   scanIntent,
   sha256Hex,
@@ -185,71 +184,64 @@ export function registerExecuteRoute(
     }
     recordStep('KAI', 'OBSERVE', 'VERIFIED', 'No known fraud pattern matched; authority is sufficient.');
 
-    // The OmegaIR contract is written before execution so the output is
-    // verified against a declared expectation, not against itself.
-    const contract: OmegaContract = store.createContract({
-      intent,
-      authorityLevel,
-      expectedOutcome: expectedOutcomeFor(authorityLevel),
-    });
-
-    // Step 2 — ELION execute: bounded answer, model or local composer.
+    // Step 2 — ELION composes a bounded answer. Composition is not an observation.
     const elion = await executeElion(intent, authorityLevel, body.useExternalModel === true);
+    const composed =
+      elion.provenance === 'LOCAL_DETERMINISTIC' ||
+      elion.provenance === 'LOCAL_OLLAMA' ||
+      elion.provenance === 'EXTERNAL_MODEL';
     recordStep(
       'ELION',
       'EXECUTE',
-      elion.error ? 'UNKNOWN' : 'VERIFIED',
+      elion.error ? 'UNKNOWN' : composed ? 'COMPOSED' : 'UNKNOWN',
       elion.error
         ? `Answer unavailable from ${elion.engine}: ${elion.error}. UNKNOWN preserved.`
-        : `Bounded answer composed via ${elion.engine}.`
+        : `Bounded answer composed via ${elion.engine}. Composition is not an independent observation.`
     );
 
-    // Step 3 — OMEGA verify: hash the output, compare it to the contract.
-    const evidenceHash = sha256Hex(elion.output);
-    const omega = verifyOmega({ output: elion.output, evidenceHash, authorityLevel });
+    // A self-hash of composed text is not Expected ≡ Observed.
+    const evidenceHash = elion.output ? sha256Hex(elion.output) : null;
+    const omega = verifyOmega({
+      output: elion.output,
+      evidenceHash: evidenceHash ?? '',
+      authorityLevel,
+    });
+    const cycleStatus = composed ? 'UNKNOWN' : omega.status;
+    const cycleReason = composed
+      ? 'Composition is not an independent observation. Expected ≢ Observed. Nothing was remembered.'
+      : omega.reason;
     recordStep(
       'OMEGA',
       'VERIFY',
-      omega.status,
-      omega.status === 'VERIFIED'
-        ? 'Output matches the contract and the SHA-256 digest recomputes.'
-        : omega.reason ?? 'Output could not be verified.'
+      cycleStatus,
+      cycleReason ?? 'Output could not be verified.'
     );
 
-    // Step 4 — KAI remember: only a verified outcome is written to memory.
-    let memory: KaiMemoryRecord | null = null;
-    if (omega.status === 'VERIFIED') {
-      memory = store.remember({
-        intent,
-        evidenceHash,
-        status: omega.status,
-        contractId: contract.id,
-      });
-      recordStep('KAI', 'REMEMBER', 'VERIFIED', `Evidence stored as ${memory.id}.`);
-    } else {
-      recordStep(
-        'KAI',
-        'REMEMBER',
-        'NOT_EXECUTED',
-        'Nothing was remembered because verification did not pass.'
-      );
-    }
+    // A composed sentence is not a KaiMemory row and is not signed.
+    const contract: OmegaContract | null = null;
+    const memory: KaiMemoryRecord | null = null;
+    recordStep(
+      'KAI',
+      'REMEMBER',
+      'NOT_EXECUTED',
+      'Nothing was written. A composed sentence is not a KaiMemory row.'
+    );
 
     const executionAttestation = attestExecution({
-      status: omega.status,
-      evidenceHash: elion.output ? evidenceHash : null,
-      contractId: contract.id,
+      status: cycleStatus,
+      evidenceHash,
+      contractId: null,
       checks: omega.checks,
       signingKey: attestationSigningKey,
     });
 
     return reply.status(200).send({
       success: true,
-      status: omega.status,
+      status: cycleStatus,
       intent,
       response: elion.output || null,
-      evidence_hash: elion.output ? evidenceHash : null,
-      reason: omega.reason,
+      evidence_hash: evidenceHash,
+      reason: cycleReason,
       matched_patterns: [],
       checks: omega.checks,
       steps,
@@ -262,8 +254,8 @@ export function registerExecuteRoute(
       attestation: executionAttestation.attestation,
       attestation_status: executionAttestation.status,
       upgrade: compressTowardUpgrade({
-        cycleStatus: omega.status,
-        evidenceHash: elion.output ? evidenceHash : null,
+        cycleStatus,
+        evidenceHash,
       }),
     });
   };

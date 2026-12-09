@@ -83,6 +83,15 @@ test('oceanicos house CLI runs Continuum and Presence Bridge against live API an
     assert.equal(bridgeOut.bridge.status, 'VERIFIED');
     assert.equal(bridgeOut.bridge.actionId, 'dav-tensor-verify');
 
+    const { stdout: bodyRaw } = await execFileAsync(process.execPath, [CLI_PATH, 'house', '--body', '--json'], {
+      env: { ...process.env, OMEGA_API_URL: apiUrl },
+    });
+    const bodyOut = JSON.parse(bodyRaw);
+    assert.equal(bodyOut.mode, 'body');
+    assert.equal(bodyOut.dav8Checksum, 57344);
+    assert.equal(typeof bodyOut.houseBody.entityCount, 'number');
+    assert.equal(bodyOut.houseBody.ledgerMutation, false);
+
     const closedPort = await getUnusedPort();
     let offlineExitCode = 0;
     let offlineStdout = '';
@@ -98,6 +107,30 @@ test('oceanicos house CLI runs Continuum and Presence Bridge against live API an
     const offlineJson = JSON.parse(offlineStdout);
     assert.equal(offlineJson.status, 'UNKNOWN');
     assert.equal(offlineJson.dav8.checksum, 57344);
+
+    let bodyExit = 0;
+    let bodyStdout = '';
+    try {
+      const offlineBody = await execFileAsync(process.execPath, [CLI_PATH, 'house', '--body', '--json'], {
+        env: { ...process.env, OMEGA_API_URL: `http://127.0.0.1:${closedPort}` },
+      });
+      bodyStdout = offlineBody.stdout;
+    } catch (err: any) {
+      bodyExit = err.code ?? 1;
+      bodyStdout = String(err.stdout ?? '');
+    }
+    assert.equal(bodyExit, 0);
+    const localBody = JSON.parse(bodyStdout);
+    assert.equal(localBody.source, 'LOCAL_CHECKOUT');
+    assert.equal(localBody.status, 'UNKNOWN');
+    assert.equal(localBody.ledgerMutation, false);
+    assert.equal(localBody.execution, 'NOT_EXECUTED');
+    assert.equal(localBody.dav8.checksum, 57344);
+    assert.equal(localBody.dav8.status, 'VERIFIED');
+    assert.deepEqual(
+      localBody.ports.map((port: { status: string }) => port.status),
+      ['UNKNOWN', 'UNKNOWN', 'UNKNOWN', 'UNKNOWN']
+    );
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });
