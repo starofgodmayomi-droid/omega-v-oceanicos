@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -70,6 +71,37 @@ async function omegaRequest(pathname, method = 'GET', body) {
   const payload = await response.json();
   if (!response.ok) throw new Error(payload.error || `Ω API request failed (${response.status})`);
   return payload;
+}
+
+function localLedgerCount() {
+  try {
+    const parsed = JSON.parse(readFileSync(path.join(rootDir, 'kai_ledger.json'), 'utf8'));
+    return Array.isArray(parsed.entries) ? parsed.entries.length : null;
+  } catch {
+    return null;
+  }
+}
+
+function localHouseBody() {
+  const house = require(path.join(rootDir, 'apps/api/dist/single-house-body.js'));
+  const dav4 = createTensorDav(4);
+  const dav6 = createTensorDav(6);
+  const dav8 = createTensorDav(8);
+  const verified = dav4.status === 'VERIFIED'
+    && dav4.payload?.invariants?.checksum === 1536
+    && dav6.status === 'VERIFIED'
+    && dav6.payload?.invariants?.checksum === 12960
+    && dav8.status === 'VERIFIED'
+    && dav8.payload?.invariants?.checksum === 57344;
+  return house.foldOfflineHouseBody({
+    davInvariants: {
+      verified,
+      n4: dav4.status === 'VERIFIED' ? dav4.payload.invariants.checksum : null,
+      n6: dav6.status === 'VERIFIED' ? dav6.payload.invariants.checksum : null,
+      n8: dav8.status === 'VERIFIED' ? dav8.payload.invariants.checksum : null,
+    },
+    ledgerCount: localLedgerCount(),
+  });
 }
 
 async function handleOmega(argsAfterCommand) {
@@ -392,8 +424,19 @@ async function handleHouse(argsAfterCommand) {
       });
       payload = { mode: 'bridge', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, bridge: bridgeRes };
     } else if (bodyOnly) {
-      const houseBody = await omegaRequest('/v1/house/body', 'GET');
-      payload = { mode: 'body', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, houseBody };
+      try {
+        const houseBody = await omegaRequest('/v1/house/body', 'GET');
+        payload = { mode: 'body', source: 'LIVE_API', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, houseBody };
+      } catch (error) {
+        const houseBody = localHouseBody();
+        payload = {
+          mode: 'body',
+          source: 'LOCAL_CHECKOUT',
+          liveError: error instanceof Error ? error.message : 'HOUSE_API_UNREACHABLE',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          houseBody,
+        };
+      }
     } else {
       const continuumRes = await omegaRequest('/v1/presence/continuum-run', 'POST', {
         intent: 'CLI 5-phase House continuum check',
@@ -405,7 +448,7 @@ async function handleHouse(argsAfterCommand) {
 
     if (jsonFlag) {
       console.log(JSON.stringify(payload, null, 2));
-      return 0;
+      return payload.houseBody?.status === 'DIVERGENT' ? 1 : 0;
     }
 
     printBanner();
@@ -424,6 +467,7 @@ async function handleHouse(argsAfterCommand) {
       console.log(`\n${b.output ?? b.reason ?? 'NO_OUTPUT'}\n`);
     } else if (payload.mode === 'body') {
       const house = payload.houseBody;
+      console.log(`  Source   : ${payload.source === 'LIVE_API' ? ANSI.green : ANSI.yellow}${payload.source}${ANSI.reset}`);
       console.log(`  Entity   : ${ANSI.cyan}${house.identity?.house ?? 'ΔVRØ HOUSE'}${ANSI.reset} · count ${house.entityCount}`);
       console.log(`  Status   : ${house.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${house.status}${ANSI.reset} · Digest: ${ANSI.dim}${house.bodyDigest}${ANSI.reset}`);
       console.log(`  Write    : ledgerMutation=${house.ledgerMutation} · execution=${house.execution}`);
@@ -434,6 +478,9 @@ async function handleHouse(argsAfterCommand) {
       if (unknown.length > 0) {
         console.log(`  UNKNOWN  : ${unknown.join(', ')} (not invented as online)`);
       }
+      if (payload.source === 'LOCAL_CHECKOUT') {
+        console.log('  Next     : pnpm dev:house  (this read did not start the House)');
+      }
     } else {
       console.log(`  Browse   : ${payload.browse.title} (${payload.browse.entry?.httpStatus ?? 'UNKNOWN'})`);
       console.log(`  Hash     : ${ANSI.dim}${payload.browse.entry?.contentHash ?? 'none'}${ANSI.reset}`);
@@ -442,7 +489,7 @@ async function handleHouse(argsAfterCommand) {
         console.log(`\n${payload.execution.output ?? ''}\n`);
       }
     }
-    return 0;
+    return payload.houseBody?.status === 'DIVERGENT' ? 1 : 0;
   } catch (err) {
     const offlinePayload = {
       status: 'UNKNOWN',
