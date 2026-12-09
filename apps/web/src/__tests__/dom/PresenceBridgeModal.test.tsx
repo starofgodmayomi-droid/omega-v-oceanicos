@@ -129,4 +129,39 @@ describe('PresenceBridgeModal', () => {
     expect(onClose).toHaveBeenCalled();
     expect(onOpenBrowser).toHaveBeenCalledWith('https://example.com/', expect.any(String));
   });
+
+  it('keeps house alignment UNKNOWN when the body omits the flag', async () => {
+    installFetch({
+      '/api/v1/presence/state': () =>
+        json({
+          success: true,
+          status: 'UNKNOWN',
+          presenceDigest: 'a'.repeat(64),
+          activePortsCount: 0,
+          totalPorts: 5,
+          ports: [],
+          davInvariants: { verified: false, n4: 0, n6: 0, n8: 0 },
+          ledger: { status: 'UNKNOWN', count: 0, latestHash: '' },
+          voiceOrgans: [],
+          actionCatalog: [],
+          evidenceBoundary: 'Direct local probes only.',
+          observedAt: '2026-12-09T02:00:00.000Z',
+        }),
+      '/api/v1/house/body': () =>
+        json({
+          success: true,
+          status: 'UNKNOWN',
+          synchronization: { mode: 'SINGLE_HOUSE_BODY' },
+          ledgerMutation: false,
+          execution: 'NOT_EXECUTED',
+        }),
+      '/api/kai/memory?limit=5': () => json({ records: [] }),
+    });
+
+    render(<PresenceBridgeModal onClose={jest.fn()} />);
+
+    expect(await screen.findByText(/Single house body · UNKNOWN/i)).toBeInTheDocument();
+    expect(screen.getByText(/Alignment UNKNOWN/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Not aligned/i)).not.toBeInTheDocument();
+  });
 });
