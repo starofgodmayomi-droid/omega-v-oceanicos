@@ -14,6 +14,7 @@ import { DivergenceAlertsPanel } from './DivergenceAlertsPanel';
 import { ValueNavigatorPanel } from './ValueNavigatorPanel';
 import { ConnectorPanel } from './ConnectorPanel';
 import { ComposioReadPanel } from './ComposioReadPanel';
+import { DeepSection } from './DeepSection';
 import { WholeEcosystemDashboard } from './WholeEcosystemDashboard';
 import { InvisibleComputer } from './InvisibleComputer';
 import { WaterFlowPanel } from './WaterFlowPanel';
@@ -22,6 +23,7 @@ import { projectCommandWaterFlow } from './water-flow-panel-model';
 import { LifecycleFlow, deriveStageStates, type LifecycleStage } from './LifecycleFlow';
 import { GlobeViewport } from './GlobeViewport';
 import { bindGlobeEvidence } from './globe-shell';
+import { ExperienceSwitcher } from './ExperienceSwitcher';
 import { omegaApprovalRequest } from './omega-approval-request';
 import {
   theme,
@@ -101,14 +103,40 @@ export function LegacyDashboard({ onClose }: { onClose: () => void }) {
   const [omegaObservedState, setOmegaObservedState] = useState('');
   const [omegaCommand, setOmegaCommand] = useState<any>(null);
   const [omegaLoading, setOmegaLoading] = useState(false);
+  const [notionSchemaSync, setNotionSchemaSync] = useState<any>(null);
 
   const [openStageId, setOpenStageId] = useState<string | null>(null);
   const [globeMax, setGlobeMax] = useState(false);
   const [backgroundWorkspaceOpen, setBackgroundWorkspaceOpen] = useState(false);
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
   const [tipReachable, setTipReachable] = useState<boolean | null>(null);
   const [tipRouteStatus, setTipRouteStatus] = useState<string | null>(null);
 
   const eventSourceRef = useRef<EventSource | null>(null);
+
+  const syncNotionSchema = async () => {
+    try {
+      const data = await apiRequest<any>('/v1/notion/schema-sync', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ schemaName: 'omega.notion.ledger.v1' }),
+      });
+      if (data?.sync) {
+        setNotionSchemaSync({ status: data.status, ...data.sync });
+      }
+    } catch {
+      setNotionSchemaSync({
+        status: 'UNKNOWN',
+        observationSummary: {
+          count: 0,
+          integrity: null,
+          latestHash: null,
+          latestStatus: 'UNKNOWN',
+          liveNotionObserved: false,
+        },
+      });
+    }
+  };
 
   const fetchMinerStatus = async () => {
     try {
@@ -485,10 +513,19 @@ export function LegacyDashboard({ onClose }: { onClose: () => void }) {
     setOmegaIntent('');
   };
 
+  const toggleSection = (id: string) => {
+    setOpenSections((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const openSection = (id: string) => {
+    setOpenSections((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
+  };
+
   // The front prompt creates the bounded command; its full receipt lives in the
   // background workspace, so this makes the created command reachable in one move.
   const revealOmegaReceipt = () => {
     setBackgroundWorkspaceOpen(true);
+    openSection('flow');
     requestAnimationFrame(() => {
       document
         .getElementById('background-full-stack-workspace')
@@ -679,24 +716,12 @@ export function LegacyDashboard({ onClose }: { onClose: () => void }) {
       {/* Progressive disclosure: this whole instrument panel is one level
           deeper than the Vibe OS chat and is only mounted when opened. */}
       <div style={{ position: 'relative', zIndex: 2, padding: '10px 24px 0' }}>
-        <button
-          type="button"
-          onClick={onClose}
-          style={{
-            background: 'transparent',
-            border: `1px solid ${theme.border}`,
-            color: theme.textMuted,
-            borderRadius: theme.radiusPill,
-            padding: '6px 14px',
-            fontFamily: theme.fontSans,
-            fontSize: '11px',
-            letterSpacing: '0.08em',
-            textTransform: 'uppercase',
-            cursor: 'pointer',
+        <ExperienceSwitcher
+          active="dashboard"
+          onChange={(view) => {
+            if (view === 'vibe') onClose();
           }}
-        >
-          ← Vibe OS
-        </button>
+        />
       </div>
 
       {/* Ambient status bar */}
@@ -849,9 +874,22 @@ export function LegacyDashboard({ onClose }: { onClose: () => void }) {
             history={history}
             ecosystemBody={ecosystemBody}
             omegaCommand={omegaCommand}
+            notionSchemaSync={notionSchemaSync}
+            onSyncNotionSchema={() => void syncNotionSchema()}
             onFocusCommand={setOmegaIntent}
           />
-          <WaterFlowPanel frames={projectCommandWaterFlow(omegaCommand)} />
+          <DeepSection
+            id="water-flow"
+            title="KAI water-flow trace"
+            subtitle="Finite provenance trace of a pipeline receipt — never an execution"
+            isOpen={!!openSections['water-flow']}
+            onToggle={toggleSection}
+            keepMounted
+          >
+            <div style={{ padding: '14px' }}>
+              <WaterFlowPanel frames={projectCommandWaterFlow(omegaCommand)} />
+            </div>
+          </DeepSection>
         </section>
 
         {/* Prompt */}
@@ -1025,27 +1063,67 @@ export function LegacyDashboard({ onClose }: { onClose: () => void }) {
           aria-hidden={!backgroundWorkspaceOpen}
           style={{ display: backgroundWorkspaceOpen ? 'block' : 'none' }}
         >
-          <OreadConsole />
-          <MoodCodexPanel />
-          <DivergenceAlertsPanel />
-          <ValueNavigatorPanel />
-          <ConnectorPanel />
+          <DeepSection
+            id="flow"
+            title="Intent flow"
+            subtitle="Propose → approve → execute → observe, bounded by authority"
+            isOpen={!!openSections.flow}
+            onToggle={toggleSection}
+            keepMounted
+          >
+            <div style={{ padding: '14px' }}>
+              <IntentFlow
+                command={omegaCommand}
+                loading={omegaLoading}
+                onApprove={approveOmegaCommand}
+                onExecute={executeOmegaCommand}
+                onObserve={observeOmegaReality}
+                observedState={omegaObservedState}
+                onObservedStateChange={setOmegaObservedState}
+                onViewEvidence={() => {
+                  openSection('lifecycle');
+                  setOpenStageId('evidence');
+                }}
+                onViewTimeline={() => {
+                  openSection('lifecycle');
+                  setOpenStageId('remember');
+                }}
+                onDismiss={dismissCommand}
+                simulationMode={simulationMode}
+                humanGateRequired={humanGateRequired}
+              />
+            </div>
+          </DeepSection>
           <ComposioReadPanel />
 
-          <IntentFlow
-            command={omegaCommand}
-            loading={omegaLoading}
-            onApprove={approveOmegaCommand}
-            onExecute={executeOmegaCommand}
-            onObserve={observeOmegaReality}
-            observedState={omegaObservedState}
-            onObservedStateChange={setOmegaObservedState}
-            onViewEvidence={() => setOpenStageId('evidence')}
-            onViewTimeline={() => setOpenStageId('remember')}
-            onDismiss={dismissCommand}
-            simulationMode={simulationMode}
-            humanGateRequired={humanGateRequired}
-          />
+          <DeepSection
+            id="organs"
+            title="Ambient organs"
+            subtitle="ƆREADE console · mood codex · divergence alerts"
+            isOpen={!!openSections.organs}
+            onToggle={toggleSection}
+            keepMounted
+          >
+            <div style={{ padding: '14px' }}>
+              <OreadConsole />
+              <MoodCodexPanel />
+              <DivergenceAlertsPanel />
+            </div>
+          </DeepSection>
+
+          <DeepSection
+            id="value"
+            title="Value & connectors"
+            subtitle="Value navigator proposals · GitHub connector observation"
+            isOpen={!!openSections.value}
+            onToggle={toggleSection}
+            keepMounted
+          >
+            <div style={{ padding: '14px' }}>
+              <ValueNavigatorPanel />
+              <ConnectorPanel />
+            </div>
+          </DeepSection>
         </section>
       </main>
 
@@ -1060,11 +1138,22 @@ export function LegacyDashboard({ onClose }: { onClose: () => void }) {
           display: backgroundWorkspaceOpen ? 'block' : 'none',
         }}
       >
-        <LifecycleFlow
-          stages={lifecycleStages}
-          openStageId={openStageId}
-          onStageToggle={(id) => setOpenStageId(id || null)}
-        />
+        <DeepSection
+          id="lifecycle"
+          title="Mirror-water lifecycle"
+          subtitle="Nine evidence-backed stages — nothing collapses on assumption"
+          isOpen={!!openSections.lifecycle}
+          onToggle={toggleSection}
+          keepMounted
+        >
+          <div style={{ padding: '14px' }}>
+            <LifecycleFlow
+              stages={lifecycleStages}
+              openStageId={openStageId}
+              onStageToggle={(id) => setOpenStageId(id || null)}
+            />
+          </div>
+        </DeepSection>
       </div>
     </div>
   );

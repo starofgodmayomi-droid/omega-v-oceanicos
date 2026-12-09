@@ -23,6 +23,25 @@
   color: var(--vibe-ink);
   font-family: 'Manrope', system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
+  position: relative;
+  transition: box-shadow 0.4s ease;
+}
+
+/* Dynamic screen wave & skin resonance */
+.vibe-os.vibe-wave-active {
+  box-shadow: inset 0 0 60px rgba(140, 232, 200, 0.18), inset 0 0 120px rgba(56, 189, 248, 0.12);
+}
+
+.vibe-screen-wave-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 90px;
+  width: 100%;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.75;
 }
 
 .vibe-shell {
@@ -152,9 +171,22 @@
   font: 9px 'DM Mono', ui-monospace, monospace;
 }
 
+.vibe-continuum-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border: 1px solid rgba(140, 232, 200, 0.35);
+  border-radius: 999px;
+  background: rgba(140, 232, 200, 0.08);
+  color: var(--vibe-current);
+  font: 10px 'DM Mono', ui-monospace, monospace;
+  letter-spacing: 0.08em;
+}
+
 .vibe-status-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -179,7 +211,8 @@
 }
 
 .vibe-status-dot--observed,
-.vibe-status-dot--verified {
+.vibe-status-dot--verified,
+.vibe-status-dot--supported {
   background: var(--vibe-observed);
   box-shadow: 0 0 10px rgba(140, 232, 200, 0.55);
 }
@@ -225,10 +258,79 @@
   white-space: nowrap;
 }
 
+.vibe-kai-memory-panel {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--vibe-line);
+  border-radius: 10px;
+  background: rgba(4, 15, 13, 0.72);
+}
+
+.vibe-kai-memory-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.vibe-kai-memory-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.vibe-kai-memory-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border: 1px solid var(--vibe-line);
+  border-radius: 7px;
+  background: rgba(232, 244, 239, 0.025);
+}
+
+.vibe-kai-memory-intent {
+  overflow: hidden;
+  color: var(--vibe-ink);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vibe-kai-memory-hash {
+  color: var(--vibe-current);
+  font: 10px 'DM Mono', ui-monospace, monospace;
+}
+
+.vibe-kai-memory-empty {
+  margin: 4px 0 0;
+  color: var(--vibe-ink-dim);
+  font: 11px 'DM Mono', ui-monospace, monospace;
+}
+
 .vibe-current-disclaimer {
   margin: 10px 0 0;
   color: var(--vibe-ink-dim);
   font-size: 9px;
+}
+
+.vibe-model-disclosure {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-left: 2px solid var(--vibe-current);
+  border-radius: 0 8px 8px 0;
+  background: rgba(140, 232, 200, 0.035);
+  color: var(--vibe-ink-muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.vibe-model-disclosure strong {
+  color: var(--vibe-current);
 }
 
 .vibe-main {
@@ -303,6 +405,32 @@
   color: var(--vibe-ink-dim);
   font-size: 13px;
   line-height: 1.65;
+}
+
+.vibe-prompt-starters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 18px;
+}
+
+.vibe-starter {
+  padding: 6px 14px;
+  border: 1px solid var(--vibe-line);
+  border-radius: 999px;
+  background: var(--vibe-surface);
+  color: var(--vibe-ink-muted);
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.vibe-starter:hover {
+  border-color: var(--vibe-current);
+  color: var(--vibe-ink);
+  background: rgba(140, 232, 200, 0.08);
 }
 
 .vibe-message {
@@ -393,6 +521,15 @@
 
 .vibe-badge-hash {
   color: var(--vibe-ink-dim);
+}
+
+.vibe-badge-engine {
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 4px;
+  padding: 1px 5px;
+  margin-left: 4px;
 }
 
 .vibe-proof {

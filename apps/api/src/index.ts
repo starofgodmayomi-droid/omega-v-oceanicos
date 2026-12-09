@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { MAX_PROOF_OF_WORK_ATTEMPTS, RememberEngine } from '@oceanicos/remember';
-import { FileConnectorObservationStore, FileValueNavigatorStore, MiniKernel, buildOmegaWaterFlow, compressRepoEquation, compressRepoTowardUpgrade, compressSingleBody, evaluateEcosystemFixpoint, executeAuthorizedTransition, expandRepoEquation, expandSingleBody, ECOSYSTEM_BODY_EQUATION_ID, ECOSYSTEM_BODY_EQUATION_SOURCE, ECOSYSTEM_BODY_REALITY, EQUATION_LAW_OBSERVATION, EQUATION_TEXT, REPO_OUTWARD_RING, resolveChangeAdmission, verifyExecutedReality } from '@oceanicos/mini';
+import { FileConnectorObservationStore, FileValueNavigatorStore, MiniKernel, buildOmegaWaterFlow, compressRepoEquation, compressRepoTowardUpgrade, compressSingleBody, evaluateEcosystemFixpoint, executeAuthorizedTransition, expandRepoEquation, expandSingleBody, ECOSYSTEM_BODY_EQUATION_ID, ECOSYSTEM_BODY_EQUATION_SOURCE, ECOSYSTEM_BODY_REALITY, EQUATION_LAW_OBSERVATION, EQUATION_TEXT, REPO_OUTWARD_RING, resolveChangeAdmission, verifyExecutedReality, trainBPE, mergesToArray, OCEANIC_LIVING_CHARTER_CORE_TEXT } from '@oceanicos/mini';
 import type { SingleBodyEntry } from '@oceanicos/mini';
 import { AsymmetricValidationGuard, DeclarativeVerificationEngine, MultiRegionMeshConvergence } from '@oceanicos/verification';
 import { ObserverEngine } from '@oceanicos/observer';
@@ -35,6 +35,15 @@ import { KaiMemoryStore } from './kai-memory.js';
 import { registerExecuteRoute } from './execute-route.js';
 import { registerTensorDavRoutes } from './tensor-dav-route.js';
 import { registerLocalActionsStatusRoutes } from './local-actions-status-route.js';
+import { registerEvalsStatusRoutes } from './evals-status-route.js';
+import { registerEdgeFinopsRoutes } from './edge-finops-route.js';
+import { registerContinuumAuditRoutes } from './continuum-audit-route.js';
+import { registerContinuumActivationRoutes } from './continuum-activation-route.js';
+import { registerEcosystemReleaseRoutes } from './ecosystem-release-route.js';
+import { registerSaosFlowRoutes } from './saos-flow-route.js';
+import { registerStudioRoutes } from './studio-route.js';
+import { registerRealityToolsRoutes } from './reality-tools-route.js';
+import { registerNotionUnificationRoutes } from './notion-route.js';
 import { scanIntent } from './invisible-computer.js';
 import {
   ENCRYPTION_ALGORITHM,
@@ -139,7 +148,16 @@ export function createApp(
   logger: boolean = true,
   options: CreateAppOptions = {}
 ): FastifyInstance {
-  const fastify = Fastify({ logger });
+  const fastify = Fastify({
+    logger,
+    // The Vite development proxy and the production single-origin container
+    // both expose the API under /api. Strip that browser-only prefix before
+    // Fastify matches the route, while leaving direct API paths untouched.
+    rewriteUrl: (req: { url?: string }) => {
+      const url = req.url ?? '/';
+      return url.startsWith('/api/') ? url.slice(4) : url;
+    },
+  } as any) as unknown as FastifyInstance;
   const ledgerMemory = new RememberEngine(dbPath);
   const kernel = new MiniKernel(ledgerMemory);
   const moodEvaluator = new MoodEvaluator();
@@ -284,7 +302,15 @@ export function createApp(
     };
   });
   registerLocalActionsStatusRoutes(fastify);
-
+  registerEvalsStatusRoutes(fastify);
+  registerEdgeFinopsRoutes(fastify);
+  registerContinuumAuditRoutes(fastify);
+  registerContinuumActivationRoutes(fastify);
+  registerEcosystemReleaseRoutes(fastify);
+  registerSaosFlowRoutes(fastify);
+  registerStudioRoutes(fastify);
+  registerRealityToolsRoutes(fastify);
+  registerNotionUnificationRoutes(fastify, connectorObservationStore);
   fastify.register(async (scope) => {
     await scope.register(rateLimit, { global: false });
     registerPipelineRoute(scope, jsonError, options.pipelineAdmissionEvidence);
@@ -373,6 +399,7 @@ export function createApp(
   });
 
   fastify.get('/v1/kernel/capabilities', async () => ({ success: true, capability: platformKernel.getCapabilitySnapshot(), evaluatedAt: new Date().toISOString() }));
+  fastify.get('/v1/kernel/stats', async () => ({ success: true, stats: platformKernel.getStats(), evaluatedAt: new Date().toISOString() }));
   fastify.get('/v1/ecosystem/body', async () => {
     const evaluatedAt = new Date().toISOString();
     const telemetry = ObserverEngine.generateTelemetry();
@@ -432,23 +459,23 @@ export function createApp(
       },
       compression: compression.status === 'COMPRESSED'
         ? {
-            space: compression.body.space,
-            projection: 'body.layers.v1',
-            projectionBoundary: 'coordinates are a declared projection of each runtime layer, not inferred truth',
-            count: compression.body.count,
-            filled: compression.body.filled,
-            empty: compression.body.empty,
-            digest: compression.body.digest,
-            cells: compression.body.cells.map((cell) => ({
-              address: cell.address,
-              key: cell.key,
-              digest: cell.digest,
-              entries: cell.entries,
-            })),
-            expansion: expansion && expansion.status === 'EXPANDED'
-              ? { status: 'VERIFIED', entries: expansion.entries.length, digestMatches: true, lossless: true, evidence: expansion.evidence }
-              : { status: 'INVALID', entries: 0, digestMatches: false, lossless: false, evidence: 'LOCAL_ROUND_TRIP_ONLY', issues: expansion?.issues ?? [] },
-          }
+          space: compression.body.space,
+          projection: 'body.layers.v1',
+          projectionBoundary: 'coordinates are a declared projection of each runtime layer, not inferred truth',
+          count: compression.body.count,
+          filled: compression.body.filled,
+          empty: compression.body.empty,
+          digest: compression.body.digest,
+          cells: compression.body.cells.map((cell) => ({
+            address: cell.address,
+            key: cell.key,
+            digest: cell.digest,
+            entries: cell.entries,
+          })),
+          expansion: expansion && expansion.status === 'EXPANDED'
+            ? { status: 'VERIFIED', entries: expansion.entries.length, digestMatches: true, lossless: true, evidence: expansion.evidence }
+            : { status: 'INVALID', entries: 0, digestMatches: false, lossless: false, evidence: 'LOCAL_ROUND_TRIP_ONLY', issues: expansion?.issues ?? [] },
+        }
         : { status: 'INVALID', issues: compression.issues },
     };
   });
@@ -743,9 +770,9 @@ export function createApp(
         : 'UNAVAILABLE' as const;
     const change = callerMatchedRecord
       ? {
-          ...verification.record,
-          consequence: `${verification.record.consequence ?? 'transition executed'}; caller-supplied state matched the executor record; not independently verified`,
-        }
+        ...verification.record,
+        consequence: `${verification.record.consequence ?? 'transition executed'}; caller-supplied state matched the executor record; not independently verified`,
+      }
       : verification.record;
     const nextAction = callerMatchedRecord
       ? 'caller-supplied state matched the executor record; this is a comparison, not independent verification'
@@ -981,6 +1008,51 @@ export function createApp(
   fastify.post('/v1/block/sign', async (request: any, reply) => { const { data, privateKey } = request.body || {}; if (!data || !privateKey) return jsonError(reply, 400, 'MISSING_DATA_OR_PRIVATE_KEY'); return { success: true, signature: AsymmetricValidationGuard.sign(data, privateKey) }; });
   fastify.post('/v1/block/verify-signature', async (request: any, reply) => { const { data, signature, publicKey } = request.body || {}; if (!data || !signature || !publicKey) return jsonError(reply, 400, 'MISSING_FIELDS'); return { success: true, valid: AsymmetricValidationGuard.verify(data, signature, publicKey) }; });
 
+  fastify.get('/v1/tokenizer/charter', async () => {
+    const text = OCEANIC_LIVING_CHARTER_CORE_TEXT;
+    const trained = trainBPE(text, 272);
+    return {
+      success: true,
+      status: 'VERIFIED',
+      charter: {
+        constitution: 'Receive. Hold. Clarify. Connect. Adapt. Nourish. Restore. Flow. Return Better.',
+        law: 'Living Platform-Agnostic Byte-Pair Encoding',
+      },
+      tokenization: {
+        originalByteLength: trained.originalByteLength,
+        compressedTokenLength: trained.compressedTokenLength,
+        compressionRatio: Math.round(trained.compressionRatio * 100) / 100,
+        vocabSize: trained.vocab.size,
+        mergesCount: trained.merges.size,
+        topMerges: trained.steps.slice(0, 5),
+      },
+      evidenceBoundary: 'tokenization is transparent byte-pair compression, not opaque embedding',
+    };
+  });
+
+  fastify.post('/v1/tokenizer/train', { preHandler: requireReadAccess }, async (request: any, reply) => {
+    const rawText = typeof request.body?.text === 'string' ? request.body.text : '';
+    if (!rawText.trim()) return jsonError(reply, 400, 'TEXT_REQUIRED');
+    const rawVocabSize = typeof request.body?.vocabSize === 'number' ? request.body.vocabSize : 260;
+    const vocabSize = Math.max(256, Math.min(1000, Math.floor(rawVocabSize)));
+    try {
+      const trained = trainBPE(rawText, vocabSize);
+      return {
+        success: true,
+        status: 'VERIFIED',
+        originalByteLength: trained.originalByteLength,
+        compressedTokenLength: trained.compressedTokenLength,
+        compressionRatio: Math.round(trained.compressionRatio * 100) / 100,
+        vocabSize: trained.vocab.size,
+        mergesCount: trained.merges.size,
+        merges: mergesToArray(trained.merges),
+        steps: trained.steps,
+      };
+    } catch (err) {
+      return jsonError(reply, 500, 'TOKENIZATION_FAILED', { error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
   const persistenceStatus = () => ({ enabled: persistenceEnabled, snapshot, eventLog, rotationPending, operatorAction, recovery, deletion, custody, coordination });
   fastify.get('/persistence/status', { preHandler: requireReadAccess }, async () => ({ success: true, persistence: persistenceStatus() }));
   fastify.post('/persistence/acknowledge', { preHandler: requireAdminAccess }, async (request: any, reply) => {
@@ -1075,10 +1147,24 @@ export function createApp(
     const target = resolve(join(webDist, relativePath));
     if (!target.startsWith(webDist)) return false;
     if (!existsSync(target)) return false;
-    reply.type(target.endsWith('.html') ? 'text/html; charset=utf-8' : undefined).send(readFileSync(target));
+    const contentType = target.endsWith('.html')
+      ? 'text/html; charset=utf-8'
+      : target.endsWith('.json')
+        ? 'application/json; charset=utf-8'
+        : target.endsWith('.svg')
+          ? 'image/svg+xml'
+          : target.endsWith('.js') || target.endsWith('.mjs')
+            ? 'text/javascript; charset=utf-8'
+            : target.endsWith('.css')
+              ? 'text/css; charset=utf-8'
+              : undefined;
+    reply.type(contentType).send(readFileSync(target));
     return true;
   };
   fastify.get('/', async (_request, reply) => { if (sendStatic('index.html', reply)) return; return jsonError(reply, 404, 'STATIC_CLIENT_UNAVAILABLE'); });
+  fastify.get('/manus-routes.json', async (_request, reply) => { if (sendStatic('manus-routes.json', reply)) return; return jsonError(reply, 404, 'STATIC_ROUTE_MANIFEST_UNAVAILABLE'); });
+  fastify.get('/favicon.svg', async (_request, reply) => { if (sendStatic('favicon.svg', reply)) return; return jsonError(reply, 404, 'STATIC_ASSET_NOT_FOUND'); });
+  fastify.get('/omega-mark.svg', async (_request, reply) => { if (sendStatic('omega-mark.svg', reply)) return; return jsonError(reply, 404, 'STATIC_ASSET_NOT_FOUND'); });
   fastify.get('/assets/*', async (request: any, reply) => { const asset = String(request.params['*'] ?? ''); if (sendStatic(join('assets', asset), reply)) return; return jsonError(reply, 404, 'STATIC_ASSET_NOT_FOUND'); });
   fastify.setNotFoundHandler(async (request, reply) => {
     if (webDist && request.method === 'GET' && !request.url.startsWith('/v1/') && !request.url.startsWith('/jobs') && !request.url.startsWith('/persistence') && !request.url.startsWith('/attest')) {

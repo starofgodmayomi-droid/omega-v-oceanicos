@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import test from 'node:test';
@@ -9,6 +9,7 @@ import {
   parseApiRouteContract,
   validateApiRouteInventory,
 } from '../../apps/api/src/route-contract.ts';
+import { readLiveLedgerSummary } from '../../apps/api/dist/continuum-activation-route.js';
 
 test('compiled API registers every inventoried method/path pair', async () => {
   validateApiRouteInventory();
@@ -37,4 +38,178 @@ test('route inventory rejects malformed and duplicate method/path contracts', ()
     () => validateApiRouteInventory(['GET /health', 'GET /health']),
     /duplicate API route contract: GET \/health/,
   );
+});
+
+test('live reality pipeline fails closed when the DAV invariant diverges', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'omega-api-reality-pipeline-'));
+  const app = createApp(join(directory, 'ledger.db'), false, { allowUnsignedCycle: true });
+
+  try {
+    await app.ready();
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/reality/pipeline/execute',
+      payload: {
+        stages: [{ toolId: 'tool-dav-tensor-validator', params: { size: 4 } }],
+      },
+    });
+
+    assert.equal(response.statusCode, 200);
+    const body = response.json();
+    assert.equal(body.success, false);
+    assert.equal(body.status, 'UNKNOWN');
+    assert.equal(body.completedStages, 0);
+    assert.match(body.error, /DAV invariant diverged.*observed checksum 1536.*expected 57344/);
+    assert.equal('execution' in body, false);
+  } finally {
+    await app.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('compiled API serves JavaScript and CSS assets with browser-compatible MIME types', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'omega-api-static-mime-'));
+  const distDir = join(directory, 'dist');
+  mkdirSync(join(distDir, 'assets'), { recursive: true });
+  writeFileSync(join(distDir, 'assets', 'app.js'), 'export const verified = true;');
+  writeFileSync(join(distDir, 'assets', 'app.css'), 'body { color: #000; }');
+  const previousWebDist = process.env.OMEGA_WEB_DIST;
+  process.env.OMEGA_WEB_DIST = distDir;
+  const app = createApp(join(directory, 'api.db'), false);
+
+  try {
+    await app.ready();
+    const javascript = await app.inject({ method: 'GET', url: '/assets/app.js' });
+    assert.equal(javascript.statusCode, 200);
+    assert.match(javascript.headers['content-type'] ?? '', /^text\/javascript(?:;|$)/);
+    assert.equal(javascript.body, 'export const verified = true;');
+
+    const stylesheet = await app.inject({ method: 'GET', url: '/assets/app.css' });
+    assert.equal(stylesheet.statusCode, 200);
+    assert.match(stylesheet.headers['content-type'] ?? '', /^text\/css(?:;|$)/);
+    assert.equal(stylesheet.body, 'body { color: #000; }');
+  } finally {
+    await app.close();
+    if (previousWebDist === undefined) delete process.env.OMEGA_WEB_DIST;
+    else process.env.OMEGA_WEB_DIST = previousWebDist;
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('notion schema-sync binds observation store and fails closed on checksum mismatch', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'omega-api-notion-sync-'));
+  const app = createApp(join(directory, 'ledger.db'), false, { allowUnsignedCycle: true });
+
+  try {
+    await app.ready();
+    const okRes = await app.inject({
+      method: 'POST',
+      url: '/v1/notion/schema-sync',
+      payload: { schemaName: 'omega.notion.ledger.v1' },
+    });
+    assert.equal(okRes.statusCode, 200);
+    const okBody = okRes.json();
+    assert.equal(okBody.status, 'VERIFIED');
+    assert.equal(okBody.sync.observationSummary.count, 0);
+    assert.equal(okBody.sync.observationSummary.latestStatus, 'UNKNOWN');
+    assert.equal(okBody.sync.observationSummary.liveNotionObserved, false);
+
+    const divRes = await app.inject({
+      method: 'POST',
+      url: '/v1/notion/schema-sync',
+      payload: { expectedChecksum: '0'.repeat(64) },
+    });
+    assert.equal(divRes.statusCode, 200);
+    const divBody = divRes.json();
+    assert.equal(divBody.success, false);
+    assert.equal(divBody.status, 'DIVERGENT');
+  } finally {
+    await app.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('DAV tensor export endpoint returns verified JSON/CSV slices and fails closed for unknown size', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'omega-api-tensor-export-'));
+  const app = createApp(join(directory, 'ledger.db'), false, { allowUnsignedCycle: true });
+  try {
+    await app.ready();
+    const jsonRes = await app.inject({ method: 'GET', url: '/api/tensor/4/export?format=json' });
+    assert.equal(jsonRes.statusCode, 200);
+    assert.match(jsonRes.headers['content-disposition'] ?? '', /dav-tensor-n4\.json/);
+    const jsonBody = jsonRes.json();
+    assert.equal(jsonBody.success, true);
+    assert.equal(jsonBody.status, 'VERIFIED');
+    assert.equal(jsonBody.invariants.checksum, 1536);
+
+    const csvRes = await app.inject({ method: 'GET', url: '/tensor/6/export?format=csv' });
+    assert.equal(csvRes.statusCode, 200);
+    assert.match(csvRes.headers['content-type'] ?? '', /text\/csv/);
+    assert.match(csvRes.headers['content-disposition'] ?? '', /dav-tensor-n6\.csv/);
+    assert.match(csvRes.body, /# DAV Tensor N=6 \| Checksum=12960 \| SHA256=/);
+
+    const errRes = await app.inject({ method: 'GET', url: '/api/tensor/5/export' });
+    assert.equal(errRes.statusCode, 400);
+    assert.equal(errRes.json().status, 'UNKNOWN');
+  } finally {
+    await app.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('continuum activation endpoint reports live 5-layer SAOS telemetry and DAV invariants', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'omega-api-continuum-activation-'));
+  const app = createApp(join(directory, 'ledger.db'), false, { allowUnsignedCycle: true });
+  try {
+    await app.ready();
+    const res = await app.inject({ method: 'GET', url: '/api/v1/continuum/activation' });
+    assert.equal(res.statusCode, 200);
+    const body = res.json();
+    assert.equal(body.success, true);
+    assert.equal(body.status, 'VERIFIED');
+    assert.equal(body.davInvariants.n4, 1536);
+    assert.equal(body.davInvariants.n6, 12960);
+    assert.equal(body.davInvariants.n8, 57344);
+    assert.equal(body.layers.length, 5);
+    assert.match(body.activationDigest, /^[0-9a-f]{64}$/);
+  } finally {
+    await app.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('continuum activation ledger status requires a valid receipt schema and timestamp order', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'omega-continuum-ledger-integrity-'));
+  const ledgerPath = join(directory, 'kai_ledger.json');
+  const receipt = {
+    timestamp: '2026-12-02T00:00:00.000Z',
+    agent_id: 'test-agent',
+    branch: 'agent/test/ledger',
+    status: 'VERIFIED',
+    files_touched: ['README.md'],
+    tests_passed: true,
+    evidence_hash: 'a'.repeat(64),
+    next_delta: 'review',
+  };
+
+  try {
+    writeFileSync(ledgerPath, JSON.stringify({ protocol: 'ΩVØØS-SWARM/1', entries: [receipt] }));
+    assert.deepEqual(readLiveLedgerSummary(ledgerPath), {
+      status: 'VERIFIED',
+      count: 1,
+      latestHash: 'a'.repeat(64),
+      integrity: 'verified-receipt-schema',
+      reason: null,
+    });
+
+    writeFileSync(ledgerPath, JSON.stringify({ protocol: 'ΩVØØS-SWARM/1', entries: [{ ...receipt, evidence_hash: 'tampered' }] }));
+    assert.equal(readLiveLedgerSummary(ledgerPath).status, 'UNKNOWN');
+    assert.equal(readLiveLedgerSummary(ledgerPath).reason, 'receipt-schema-invalid');
+
+    writeFileSync(ledgerPath, JSON.stringify({ protocol: 'ΩVØØS-SWARM/1', entries: [receipt, { ...receipt, timestamp: '2025-12-02T00:00:00.000Z' }] }));
+    assert.equal(readLiveLedgerSummary(ledgerPath).status, 'UNKNOWN');
+    assert.equal(readLiveLedgerSummary(ledgerPath).reason, 'receipt-order-invalid');
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });

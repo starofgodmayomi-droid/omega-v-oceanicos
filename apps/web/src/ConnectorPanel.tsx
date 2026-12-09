@@ -19,6 +19,40 @@ interface Observation {
   limitation?: string;
 }
 
+interface JournalEntry {
+  sequence: number;
+  connectorId: string;
+  system: string;
+  observation: Observation;
+  previousHash: string;
+  hash: string;
+  limitation: string;
+}
+
+interface JournalResponse {
+  entries: JournalEntry[];
+  total: number;
+  truncated: boolean;
+  integrity: 'verified-local-hash-chain';
+  limitation: string;
+}
+
+function isJournalEntry(value: unknown): value is JournalEntry {
+  if (!value || typeof value !== 'object') return false;
+  const entry = value as Partial<JournalEntry>;
+  const observation = entry.observation;
+  return (
+    Number.isInteger(entry.sequence) &&
+    typeof entry.connectorId === 'string' &&
+    typeof entry.system === 'string' &&
+    typeof entry.previousHash === 'string' &&
+    typeof entry.hash === 'string' &&
+    !!observation &&
+    typeof observation === 'object' &&
+    typeof (observation as Partial<Observation>).status === 'string'
+  );
+}
+
 const DEFAULT_CONNECTOR = {
   id: 'github.read-repository',
   version: '1.0.0',
@@ -68,17 +102,30 @@ const buttonStyle: React.CSSProperties = {
 
 export function ConnectorPanel() {
   const [latest, setLatest] = useState<Observation | null>(null);
-  const [memory, setMemory] = useState<Observation[]>([]);
+  const [memory, setMemory] = useState<JournalEntry[]>([]);
+  const [journalIntegrity, setJournalIntegrity] = useState<JournalResponse['integrity'] | 'UNKNOWN'>('UNKNOWN');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const refreshMemory = useCallback(async () => {
-    const data = await request<{ entries: Observation[] }>('/v1/omega/connectors/observations');
-    setMemory(Array.isArray(data.entries) ? data.entries : []);
+    const data = await request<JournalResponse>('/v1/omega/connectors/observations');
+    if (
+      data.integrity !== 'verified-local-hash-chain' ||
+      !Array.isArray(data.entries) ||
+      !data.entries.every(isJournalEntry)
+    ) {
+      throw new Error('connector journal integrity is not verified');
+    }
+    setMemory(data.entries);
+    setJournalIntegrity(data.integrity);
   }, []);
 
   useEffect(() => {
-    refreshMemory().catch((err) => setError(err instanceof Error ? err.message : 'memory unavailable'));
+    refreshMemory().catch((err) => {
+      setMemory([]);
+      setJournalIntegrity('UNKNOWN');
+      setError(err instanceof Error ? err.message : 'memory unavailable');
+    });
   }, [refreshMemory]);
 
   const observe = async (live: boolean) => {
@@ -101,6 +148,8 @@ export function ConnectorPanel() {
       setLatest(result);
       await refreshMemory();
     } catch (err) {
+      setMemory([]);
+      setJournalIntegrity('UNKNOWN');
       setError(err instanceof Error ? err.message : 'observe failed');
     } finally {
       setLoading(false);
@@ -144,9 +193,31 @@ export function ConnectorPanel() {
           <div style={{ color: '#64748b', marginTop: 4, wordBreak: 'break-all' }}>{latest.evidence}</div>
         </div>
       )}
-      <div style={{ color: '#64748b', fontSize: 10 }}>
-        memory {memory.length} · in-process only · not deployment · not revenue
-      </div>
+      {journalIntegrity === 'verified-local-hash-chain' ? (
+        <div style={{ color: '#94a3b8', fontSize: 10 }}>
+          <div style={{ color: '#6ee7b7', marginBottom: 4 }}>
+            provenance verified · {memory.length} recent journal entr{memory.length === 1 ? 'y' : 'ies'}
+          </div>
+          {memory.slice(-3).reverse().map((entry) => (
+            <div key={`${entry.sequence}-${entry.hash}`} style={{ marginTop: 5, paddingLeft: 8, borderLeft: '1px solid #67e8f944' }}>
+              <span style={{ color: STATUS_COLOR[entry.observation.status], fontWeight: 700 }}>
+                {entry.observation.status}
+              </span>
+              {' · '}#{entry.sequence} · {entry.connectorId} · {entry.system}
+              <div style={{ color: '#64748b', wordBreak: 'break-all' }}>
+                hash {entry.hash} · prev {entry.previousHash}
+              </div>
+            </div>
+          ))}
+          <div style={{ color: '#64748b', marginTop: 6 }}>
+            local hash chain only · not deployment · not revenue
+          </div>
+        </div>
+      ) : (
+        <div style={{ color: '#facc15', fontSize: 10 }}>
+          provenance unavailable · journal entries withheld until integrity is verified
+        </div>
+      )}
     </section>
   );
 }
