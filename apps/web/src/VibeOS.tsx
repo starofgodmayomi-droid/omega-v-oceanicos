@@ -891,6 +891,10 @@ export function VibeOS({
     status: 'UNKNOWN',
     detail: 'Single Body 4×4×4×4 unprobed.',
   });
+  const [houseBodySync, setHouseBodySync] = useState<HealthObservation>({
+    status: 'UNKNOWN',
+    detail: 'GET /v1/house/body unprobed. Offline limbs stay UNKNOWN.',
+  });
   const [singleBodyPayload, setSingleBodyPayload] = useState<any>(null);
   const [singleBodyOpen, setSingleBodyOpen] = useState<boolean>(false);
   const [equationState, setEquationState] = useState<HealthObservation>({
@@ -1090,6 +1094,36 @@ export function VibeOS({
         }
       } catch {
         // Single Body 4×4×4×4 probe gracefully fails closed to UNKNOWN
+      }
+      try {
+        const houseRes = await fetch(apiUrl('/v1/house/body'), {
+          headers: { accept: 'application/json' },
+          signal: current.signal,
+        });
+        const houseData = await houseRes.json();
+        if (mounted && !current.signal.aborted) {
+          if (!houseRes.ok) {
+            setHouseBodySync({
+              status: 'UNKNOWN',
+              detail: `GET /v1/house/body · HTTP ${houseRes.status}. No ledger write.`,
+            });
+          } else {
+            const raw = typeof houseData?.status === 'string' ? houseData.status : 'UNKNOWN';
+            const unknownCount = Array.isArray(houseData?.synchronization?.unknownLimbs)
+              ? houseData.synchronization.unknownLimbs.length
+              : 0;
+            const aligned = houseData?.synchronization?.aligned === true;
+            setHouseBodySync({
+              status: raw === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN',
+              detail:
+                raw === 'DIVERGENT'
+                  ? `DIVERGENT · not aligned · ${unknownCount} unknown limbs. No ledger write.`
+                  : `${raw} · ${aligned ? 'aligned' : 'alignment not claimed'} · ${unknownCount} unknown limbs. No ledger write.`,
+            });
+          }
+        }
+      } catch {
+        // House body probe fails closed to UNKNOWN
       }
       try {
         const eqRes = await fetch(apiUrl('/v1/ecosystem/equation'), {
@@ -4413,6 +4447,11 @@ export function VibeOS({
               label="Edge & FinOps"
               status="SUPPORTED"
               detail="Layer 10: V = (Outcome × Evidence) − (Cost + Risk)."
+            />
+            <StatusPill
+              label="House Body Sync"
+              status={houseBodySync.status}
+              detail={houseBodySync.detail}
             />
             <StatusPill
               label="Single Body · 4⁴"

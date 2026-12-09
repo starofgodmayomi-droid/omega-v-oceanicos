@@ -158,6 +158,40 @@ export function PresenceBridgeModal({
   const [receipt, setReceipt] = useState<PresenceBridgeReceipt | null>(null);
   const [continuumReceipt, setContinuumReceipt] = useState<ContinuumRunReceipt | null>(null);
   const [kaiRecords, setKaiRecords] = useState<KaiMemoryRecord[]>([]);
+  const [houseSync, setHouseSync] = useState<{
+    status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN';
+    aligned: boolean | null;
+    unknownLimbs: number;
+  }>({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0 });
+
+  const refreshHouseBody = useCallback(async () => {
+    try {
+      const response = await fetch(apiPath('/v1/house/body'), {
+        headers: { accept: 'application/json' },
+      });
+      if (!response.ok) {
+        setHouseSync({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0 });
+        return;
+      }
+      const payload = (await response.json()) as {
+        status?: string;
+        synchronization?: { aligned?: boolean; unknownLimbs?: string[] };
+      };
+      const status =
+        payload.status === 'VERIFIED' || payload.status === 'DIVERGENT' || payload.status === 'UNKNOWN'
+          ? payload.status
+          : 'UNKNOWN';
+      setHouseSync({
+        status,
+        aligned: payload.synchronization?.aligned === true,
+        unknownLimbs: Array.isArray(payload.synchronization?.unknownLimbs)
+          ? payload.synchronization.unknownLimbs.length
+          : 0,
+      });
+    } catch {
+      setHouseSync({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0 });
+    }
+  }, []);
 
   const refreshKaiMemory = useCallback(async () => {
     try {
@@ -198,7 +232,8 @@ export function PresenceBridgeModal({
   useEffect(() => {
     void refreshPresenceState();
     void refreshKaiMemory();
-  }, [refreshPresenceState, refreshKaiMemory]);
+    void refreshHouseBody();
+  }, [refreshPresenceState, refreshKaiMemory, refreshHouseBody]);
 
   useEffect(() => {
     if (!autoPulse) return;
@@ -764,6 +799,22 @@ node bin/oceanicos.mjs house --browse https://example.com/ "Summarize safely"`}
               </div>
             </div>
           )}
+
+          <h2 className="presence-card-title">
+            Single house body · {houseSync.status}
+          </h2>
+          <div className="presence-stream-list" aria-label="Single house body synchronization">
+            <div className="presence-stream-item">
+              <span>
+                Read-only fold of GET /v1/house/body. Offline limbs stay UNKNOWN. This strip does not write the ledger.
+                {houseSync.aligned === null
+                  ? ' Alignment UNKNOWN.'
+                  : houseSync.aligned
+                    ? ` Aligned. ${houseSync.unknownLimbs} unknown limbs.`
+                    : ` Not aligned. ${houseSync.unknownLimbs} unknown limbs.`}
+              </span>
+            </div>
+          </div>
 
           <h2 className="presence-card-title">KAI Continuity Memory ({kaiRecords.length})</h2>
           <div className="presence-stream-list" aria-label="KAI Continuity Memory Ledger">
