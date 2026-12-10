@@ -101,6 +101,9 @@ test('deployment manifests preserve the production readiness contract', () => {
   assert.match(dockerStagingWorkflow, /runtime-snapshot/);
   assert.match(dockerStagingWorkflow, /event-log/);
   assert.match(dockerStagingWorkflow, /surface\?\.encryption !== 'aes-256-gcm'/);
+  assert.match(dockerStagingWorkflow, /snapshot key source is invalid before first write/);
+  assert.match(dockerStagingWorkflow, /event log key source is invalid before first write/);
+  assert.doesNotMatch(dockerStagingWorkflow, /surface\?\.keySource !== 'current'/);
   assert.match(dockerStagingWorkflow, /checks\?\.memory\?\.integrity !== true/);
   assert.doesNotMatch(dockerStagingWorkflow, /checks\?\.memory\?\.encryption !== 'aes-256-gcm'/);
   assert.match(dockerStagingWorkflow, /docker restart "\$API_CONTAINER"/);
