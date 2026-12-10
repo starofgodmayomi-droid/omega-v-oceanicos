@@ -75,6 +75,7 @@ jobs:
             -e NODE_ENV=production \
             -e API_PORT=5000 \
             -e OMEGA_AUTH_MODE=required \
+            -e OMEGA_ALLOW_UNSIGNED_CYCLE=true \
             -e OMEGA_SIGNING_KEY="$SIGNING_KEY" \
             -e OMEGA_PERSISTENCE=on \
             -e OMEGA_PERSISTENCE_KEY="$PERSISTENCE_KEY" \
@@ -184,6 +185,7 @@ jobs:
             -e NODE_ENV=production \
             -e API_PORT=5000 \
             -e OMEGA_AUTH_MODE=required \
+            -e OMEGA_ALLOW_UNSIGNED_CYCLE=true \
             -e OMEGA_SIGNING_KEY="$SIGNING_KEY" \
             -e OMEGA_PERSISTENCE=on \
             -e OMEGA_PERSISTENCE_KEY="$WRONG_PERSISTENCE_KEY" \

@@ -90,3 +90,7 @@ The next PR #796 rerun at `5e8bf5b4` confirmed the named coverage schema but fai
 ## 2026-12-11 — Docker staging status-schema correction
 
 The latest PR #796 run at `27563187` passed encrypted API readiness and failed only because the workflow expected nonexistent `persistence.snapshot.encryption` and `persistence.eventLog.encryption` fields. The authenticated `/persistence/status` route exposes `enabled`, source, key-source, and the loaded snapshot/event-log metadata; health coverage carries the algorithm label, and the later volume inspection proves AES-256-GCM envelopes. The workflow now validates authenticated status, enabled persistence, valid cold-start sources/key sources, and retains the independent encrypted-envelope proof. No API behavior or production configuration changed.
+
+## 2026-12-11 — Docker staging cycle authentication correction
+
+The latest PR #796 run at `2d5bdcd3` passed readiness and authenticated persistence status, then the admin-token `/v1/cycle` request correctly returned HTTP 401 because the API also requires an asymmetric signature unless `OMEGA_ALLOW_UNSIGNED_CYCLE=true`. Existing non-production Docker smoke CI uses this explicit bounded flag. The staging API and wrong-key containers now set that CI-only flag; bearer admin authentication remains required and production configuration is unchanged. The deployment contract protects the declaration.

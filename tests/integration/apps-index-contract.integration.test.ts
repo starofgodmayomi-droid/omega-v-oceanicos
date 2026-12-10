@@ -97,6 +97,7 @@ test('deployment manifests preserve the production readiness contract', () => {
   assert.match(dockerStagingWorkflow, /docker build --target api/);
   assert.match(dockerStagingWorkflow, /docker build --target web/);
   assert.match(dockerStagingWorkflow, /PERSISTENCE_KEY: ci-staging-persistence-key-not-for-production-2026-strong/);
+  assert.match(dockerStagingWorkflow, /-e OMEGA_ALLOW_UNSIGNED_CYCLE=true/);
   assert.match(dockerStagingWorkflow, /persistenceEncryption !== 'aes-256-gcm'/);
   assert.match(dockerStagingWorkflow, /runtime-snapshot/);
   assert.match(dockerStagingWorkflow, /event-log/);
