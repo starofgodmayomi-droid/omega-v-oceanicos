@@ -18,7 +18,7 @@ Every interactive organ inside the House is wired around one reversible verifica
 
 ## 2. Under-10-Minute Startup (One Command)
 
-Copy this after Node.js 22+ and pnpm 10.34.5 are installed. `pnpm dev:house` builds the workspace when `apps/api/dist/index.js` is missing, then starts the ports. A later source edit still needs `pnpm build` or `pnpm dev` (which always rebuilds). This block was not timed in this change; treat "10 minutes" as the intended budget, not a measured stopwatch.
+Copy this after Node.js 22+ and pnpm 10.34.5 are installed. If `pnpm` is not on PATH, `corepack pnpm` is enough: the orchestrator falls back to corepack. `pnpm dev:house` builds the workspace when `apps/api/dist/index.js` is missing, then starts the ports. A later source edit still needs `pnpm build` or `pnpm dev` (which always rebuilds). This block was not timed in this change; treat "10 minutes" as the intended budget, not a measured stopwatch.
 
 ```bash
 git clone https://github.com/starofgodmayomi-droid/omega-v-oceanicos.git
