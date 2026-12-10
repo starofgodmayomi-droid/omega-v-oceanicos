@@ -74,6 +74,7 @@ test('deployment manifests preserve the production readiness contract', () => {
   assert.match(dockerfile, /FROM node:22-alpine AS web/);
   assert.match(dockerfile, /CMD \["node", "apps\/api\/dist\/index\.js"\]/);
   assert.match(dockerfile, /CMD \["serve", "-s", "dist", "-l", "3000"\]/);
+  assert.match(dockerfile, /COPY packages\/\s+packages\/\n\n# 2\. Install dependencies[\s\S]*RUN pnpm install --frozen-lockfile/);
 
   for (const variable of [
     'OMEGA_SIGNING_KEY',

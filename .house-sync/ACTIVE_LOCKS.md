@@ -12,3 +12,4 @@
 | Docker smoke persistence contract | Manus | RELEASED | 2026-12-10 | 2026-12-10 |
 | Legacy required-status publication | Manus | RELEASED | 2026-12-10 | 2026-12-10 |
 | Docker staging encryption verification | Manus | RELEASED | 2026-12-11 | 2026-12-11 |
+| Root Dockerfile workspace install | Manus | RELEASED | 2026-12-11 | 2026-12-11 |

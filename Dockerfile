@@ -7,21 +7,14 @@ WORKDIR /app
 
 # 1. Copy workspace manifests first for layer caching
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
-COPY packages/types/package.json         packages/types/package.json
-COPY packages/observer/package.json      packages/observer/package.json
-COPY packages/verification/package.json  packages/verification/package.json
-COPY packages/remember/package.json      packages/remember/package.json
-COPY packages/mini/package.json          packages/mini/package.json
-COPY packages/attestation/package.json   packages/attestation/package.json
-COPY packages/kernel/package.json        packages/kernel/package.json
 COPY apps/api/package.json               apps/api/package.json
 COPY apps/web/package.json               apps/web/package.json
+COPY packages/                             packages/
 
 # 2. Install dependencies (layer cached until any manifest changes)
 RUN pnpm install --frozen-lockfile
 
 # 3. Copy source and build
-COPY packages/ packages/
 COPY apps/ apps/
 COPY tsconfig.json ./
 COPY bin/ bin/
