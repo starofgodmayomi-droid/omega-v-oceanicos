@@ -94,3 +94,7 @@ The latest PR #796 run at `27563187` passed encrypted API readiness and failed o
 ## 2026-12-11 — Docker staging cycle authentication correction
 
 The latest PR #796 run at `2d5bdcd3` passed readiness and authenticated persistence status, then the admin-token `/v1/cycle` request correctly returned HTTP 401 because the API also requires an asymmetric signature unless `OMEGA_ALLOW_UNSIGNED_CYCLE=true`. Existing non-production Docker smoke CI uses this explicit bounded flag. The staging API and wrong-key containers now set that CI-only flag; bearer admin authentication remains required and production configuration is unchanged. The deployment contract protects the declaration.
+
+## 2026-12-11 — Docker staging envelope-marker correction
+
+The latest PR #796 run at `dbc324ec` passed readiness, authenticated status, and the admin-authenticated cycle mint, then failed only because the volume check searched for a JSON `algorithm` field. The persistence implementation writes authenticated AES-256-GCM records as the `omega-v1:<iv>:<tag>:<ciphertext>` format, one full record for the runtime snapshot and one per event-log line. The staging volume gate now checks the actual `^omega-v1:` marker for both files; the deployment contract protects this marker. No persistence implementation or production behavior changed.

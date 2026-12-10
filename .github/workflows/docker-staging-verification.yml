@@ -155,8 +155,8 @@ jobs:
           docker run --rm -v "$DATA_VOLUME":/data alpine:3.20 sh -ec '
             test -s /data/runtime.json
             test -s /data/events.jsonl
-            grep -q '"algorithm":"aes-256-gcm"' /data/runtime.json
-            grep -q '"algorithm":"aes-256-gcm"' /data/events.jsonl
+            grep -q '^omega-v1:' /data/runtime.json
+            grep -q '^omega-v1:' /data/events.jsonl
           '
 
       - name: Restart API and verify encrypted state survives

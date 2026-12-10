@@ -114,6 +114,7 @@ test('deployment manifests preserve the production readiness contract', () => {
   assert.doesNotMatch(dockerStagingWorkflow, /checks\?\.memory\?\.encryption !== 'aes-256-gcm'/);
   assert.match(dockerStagingWorkflow, /docker restart "\$API_CONTAINER"/);
   assert.match(dockerStagingWorkflow, /WRONG_PERSISTENCE_KEY/);
+  assert.match(dockerStagingWorkflow, /grep -q '\^omega-v1:'/);
   assert.match(dockerStagingWorkflow, /docker volume rm "\$DATA_VOLUME"/);
   assert.match(dockerStagingWorkflow, /if: always\(\)/);
   assert.match(compose, /test: \["CMD", "wget", "--spider", "-q", "http:\/\/localhost:5000\/health"\]/);
