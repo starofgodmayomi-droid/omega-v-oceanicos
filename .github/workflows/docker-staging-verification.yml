@@ -103,7 +103,7 @@ jobs:
           if (health.readiness !== 'ready') failures.push(`readiness=${health.readiness}`);
           if (health.policy?.persistenceEncryption !== 'aes-256-gcm') failures.push('policy persistence encryption is not AES-256-GCM');
           if (health.checks?.persistence?.encryption !== 'aes-256-gcm') failures.push('persistence check is not AES-256-GCM');
-          if (health.checks?.memory?.encryption !== 'aes-256-gcm') failures.push('memory check is not AES-256-GCM');
+          if (health.checks?.memory?.integrity !== true) failures.push('ledger memory integrity is not valid');
           if (failures.length) throw new Error(failures.join('; '));
           console.log(JSON.stringify({ status: health.status, readiness: health.readiness, persistenceEncryption: health.policy.persistenceEncryption }));
           NODE

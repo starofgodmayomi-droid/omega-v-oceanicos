@@ -13,3 +13,4 @@
 | Legacy required-status publication | Manus | RELEASED | 2026-12-10 | 2026-12-10 |
 | Docker staging encryption verification | Manus | RELEASED | 2026-12-11 | 2026-12-11 |
 | Root Dockerfile workspace install | Manus | RELEASED | 2026-12-11 | 2026-12-11 |
+| `Docker staging readiness contract` | Manus | RELEASED | 2026-12-11 | 2026-12-11 |
