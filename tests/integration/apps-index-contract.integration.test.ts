@@ -20,6 +20,7 @@ const dockerfile = read('Dockerfile');
 const compose = read('docker-compose.yml');
 const productionEnvironment = read('.env.production.example');
 const verificationWorkflow = read('.github/workflows/verify.yml');
+const dockerStagingWorkflow = read('.github/workflows/docker-staging-verification.yml');
 
 test('applications index describes the actual app packages and canonical guides', () => {
   assert.equal(apiPackage.name, 'api');
@@ -91,6 +92,15 @@ test('deployment manifests preserve the production readiness contract', () => {
   assert.match(verificationWorkflow, /-e OMEGA_PERSISTENCE_KEY=ci-smoke-persistence-key-not-for-production-2026-strong/);
   assert.match(verificationWorkflow, /for \(let attempt = 0; attempt < 12; attempt \+= 1\)/);
   assert.match(verificationWorkflow, /await sleep\(5000\)/);
+  assert.match(dockerStagingWorkflow, /name: Docker staging encryption verification/);
+  assert.match(dockerStagingWorkflow, /docker build --target api/);
+  assert.match(dockerStagingWorkflow, /docker build --target web/);
+  assert.match(dockerStagingWorkflow, /PERSISTENCE_KEY: ci-staging-persistence-key-not-for-production-2026-strong/);
+  assert.match(dockerStagingWorkflow, /persistenceEncryption !== 'aes-256-gcm'/);
+  assert.match(dockerStagingWorkflow, /docker restart "\$API_CONTAINER"/);
+  assert.match(dockerStagingWorkflow, /WRONG_PERSISTENCE_KEY/);
+  assert.match(dockerStagingWorkflow, /docker volume rm "\$DATA_VOLUME"/);
+  assert.match(dockerStagingWorkflow, /if: always\(\)/);
   assert.match(compose, /test: \["CMD", "wget", "--spider", "-q", "http:\/\/localhost:5000\/health"\]/);
   assert.match(compose, /condition: service_healthy/);
 });
