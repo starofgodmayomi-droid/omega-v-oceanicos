@@ -19,6 +19,7 @@ const startAll = read('start-all.sh');
 const dockerfile = read('Dockerfile');
 const compose = read('docker-compose.yml');
 const productionEnvironment = read('.env.production.example');
+const verificationWorkflow = read('.github/workflows/verify.yml');
 
 test('applications index describes the actual app packages and canonical guides', () => {
   assert.equal(apiPackage.name, 'api');
@@ -86,6 +87,7 @@ test('deployment manifests preserve the production readiness contract', () => {
   assert.match(compose, /OMEGA_AUTH_MODE=required/);
   assert.match(compose, /OMEGA_PERSISTENCE=on/);
   assert.match(productionEnvironment, /^OMEGA_PERSISTENCE=on$/m);
+  assert.match(verificationWorkflow, /OMEGA_PERSISTENCE_KEY: ci-compose-persistence-key-not-for-production-2026-strong/);
   assert.match(compose, /test: \["CMD", "wget", "--spider", "-q", "http:\/\/localhost:5000\/health"\]/);
   assert.match(compose, /condition: service_healthy/);
 });

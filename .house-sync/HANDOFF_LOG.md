@@ -54,3 +54,7 @@ The final pre-publication gate passed: `pnpm test` reported 252/252 tests passin
 ## 2026-12-10 — remote rebase and final verification
 
 The remote `main` advanced after the first push attempt, so the local commit was preserved on `backup/harden-runtime-contracts` and rebased without conflict onto `origin/main@e091e793`. The rebased hardening commit is one commit ahead of remote. Against that current base, `pnpm test` passed 261/261 with 0 failures and 0 skipped; compression reconciliation is `VERIFIED`, scoped diff checks pass, and the five house locks remain released. The supplied ΔVRØ/ΩΔVRØ attachment was retained as user project vocabulary only; its hardware, sensor, model, and external-system claims were not executed or promoted to evidence. No force-push or unrelated PR merge is authorized; the next action is a normal fast-forward push of the rebased focused commit.
+
+## 2026-12-10 — Compose CI secret alignment
+
+PR #795 exposed a real contract drift: `docker-compose.yml` now requires `OMEGA_PERSISTENCE_KEY`, while `.github/workflows/verify.yml` supplied only signing/read/admin placeholders. The Compose configuration job failed at `docker compose config --quiet`. The workflow now supplies a non-production persistence placeholder, and the deployment contract test asserts that CI wiring. Local `pnpm test` passed 261/261, the focused deployment contract passed 4/4, and `git diff --check` passed. The lock was released; the correction is ready to push to PR #795 for protected checks to rerun. The user-corrected project term is ΔVRØ, not AVRØ.
