@@ -1,6 +1,61 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import test from 'node:test';
 import { createApp, operatorIdentityAllowed, parseCorsOrigins } from '../../apps/api/dist/index.js';
+
+test('production readiness fails closed without attestation and encrypted persistence', async (t) => {
+  const originalEnvironment = { ...process.env };
+  const directory = mkdtempSync(join(tmpdir(), 'omega-production-readiness-'));
+  t.after(() => {
+    process.env = originalEnvironment;
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  process.env.NODE_ENV = 'production';
+  process.env.OMEGA_AUTH_MODE = 'required';
+  process.env.OMEGA_READ_TOKEN = 'read-token';
+  process.env.OMEGA_ADMIN_TOKEN = 'admin-token';
+  process.env.OMEGA_PERSISTENCE = 'on';
+  delete process.env.OMEGA_SIGNING_KEY;
+  delete process.env.OMEGA_PERSISTENCE_KEY;
+
+  const app = createApp(join(directory, 'ledger.db'), false);
+  t.after(async () => app.close());
+
+  const health = await app.inject({ method: 'GET', url: '/health' });
+  assert.equal(health.statusCode, 503);
+  assert.equal(health.json().readiness, 'degraded');
+  assert.equal(health.json().checks.deployment, 'degraded');
+  assert.equal(health.json().policy.persistenceEncryption, 'disabled');
+});
+
+test('production readiness is ready with required auth, attestation, and encryption', async (t) => {
+  const originalEnvironment = { ...process.env };
+  const directory = mkdtempSync(join(tmpdir(), 'omega-production-ready-'));
+  t.after(() => {
+    process.env = originalEnvironment;
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  process.env.NODE_ENV = 'production';
+  process.env.OMEGA_AUTH_MODE = 'required';
+  process.env.OMEGA_READ_TOKEN = 'read-token';
+  process.env.OMEGA_ADMIN_TOKEN = 'admin-token';
+  process.env.OMEGA_SIGNING_KEY = 'signing-key-012345678901234567890123456789';
+  process.env.OMEGA_PERSISTENCE = 'on';
+  process.env.OMEGA_PERSISTENCE_KEY = 'persistence-key-012345678901234567890123456789';
+
+  const app = createApp(join(directory, 'ledger.db'), false);
+  t.after(async () => app.close());
+
+  const health = await app.inject({ method: 'GET', url: '/health' });
+  assert.equal(health.statusCode, 200);
+  assert.equal(health.json().readiness, 'ready');
+  assert.equal(health.json().checks.deployment, 'ready');
+  assert.equal(health.json().policy.persistenceEncryption, 'aes-256-gcm');
+});
 
 test('required authentication CORS boundary', async (t) => {
   const originalEnvironment = { ...process.env };

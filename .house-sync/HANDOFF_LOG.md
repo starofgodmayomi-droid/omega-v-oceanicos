@@ -1,0 +1,68 @@
+# House handoff log
+
+## 2026-12-09 — launcher contract
+
+- Owner: Manus
+- Repository: `starofgodmayomi-droid/omega-v-oceanicos`
+- Base: `main@89770829ec641aef32f61c22ef80e443da2accbc`
+- Baseline: clean and synchronized; prior build, typecheck, full test suite, API smoke, and hosted CI were green.
+- Scope: replace the stale `start-all.sh` launcher assumptions with the canonical root `pnpm dev` path.
+- Non-goals: no API contract changes, no database changes, no credential changes, no deployment.
+- Acceptance: `start-all.sh` delegates to the canonical orchestrator; launcher contract test passes; build/typecheck and focused runtime checks pass.
+- Rollback: restore the prior `start-all.sh` and remove the new house-sync records if the focused gate fails.
+
+### Result
+
+The launcher now delegates to `pnpm dev` with strict shell mode and argument passthrough. Its tracked mode is executable (`755`). `bash -n start-all.sh`, the three application-index contract tests, recursive build, the full 249-test suite, and `git diff --check` passed. After the build phase completed, the exact command `./start-all.sh` served the API on port `5000` and the web UI on port `3000`; `/health`, `/v1/block/tip`, and the web root returned successfully. The lock was released. The next priority is the runtime security and durable-persistence profile identified during the previous health observation.
+
+## 2026-12-09 — production readiness hardening
+
+Production `/health` now fails closed unless required authentication, an attestation signing key, enabled persistence, and an encryption key are configured. The production Compose profile now requires `OMEGA_PERSISTENCE_KEY`, and `.env.production.example` documents it. The focused API integration test and full repository suite passed with 250 tests and no failures. Docker Compose parsing was not executed because the sandbox does not have the `docker` executable. The production-readiness lock was released. Next priority: run the Compose build and healthcheck in a Docker-enabled environment, then review the uncommitted diff before publication.
+
+## 2026-12-09 — positive production readiness gate
+
+The API readiness contract now covers both sides of the boundary: incomplete production configuration remains non-ready, while required authentication, attestation signing, enabled persistence, and encrypted persistence produce HTTP 200 with `readiness: ready` and `persistenceEncryption: aes-256-gcm`. Build, focused readiness tests, recursive typecheck, `verify:full`, and `git diff --check` passed; the verification run reported 240/240 tests passing. No commit, push, deployment, or credential change was performed. Docker-backed Compose build and healthcheck verification remains the next ranked priority because Docker is unavailable in this sandbox.
+
+## 2026-12-09 — static deployment contract
+
+Added an integration contract covering the production Dockerfile and Compose wiring: frozen-lockfile build, API/web targets, runtime commands, required signing/persistence/auth secrets, required authentication mode, API healthcheck, and web dependency on a healthy API. Build, focused contract test, recursive typecheck, `verify:full`, and `git diff --check` passed; the verification run reported 241/241 tests passing. This is static deployment evidence only; no Docker build, container healthcheck, commit, push, or deployment was executed. The next priority remains Docker-backed runtime verification in an environment with Docker available.
+
+## 2026-12-09 — runtime and dependency observation
+
+No `docker`, `podman`, `nerdctl`, or `buildah` executable is available in the sandbox, so container execution remains blocked by environment capability rather than a repository failure. `pnpm audit --ignore CVE-2026-97058` reported no new vulnerabilities. `pnpm smoke:api` passed after a complete recursive build; live API health returned `status: ok` and `readiness: ready`, the ledger tip returned `success: true` and `status: ONLINE`, and the Web root returned successfully with 1423 bytes. No source files, credentials, commits, or remote state were changed. Next prerequisite: Docker-enabled Compose verification.
+
+## 2026-12-09 — complete root verification
+
+The complete `pnpm test` suite passed with 252/252 tests, 0 failures, 0 skipped, followed by `git diff --check`. Repository compression reported `status: COMPRESSED`, `reconciliation: VERIFIED`, `issues: []`, and explicitly retained `upgrade.execution: NOT_EXECUTED`; this is repository evidence, not deployment or publication authority. The branch remains `main@89770829`, synchronized with `origin/main`, with the scoped six-file upgrade and `.house-sync/` records uncommitted. No commit, push, merge, or deployment was performed. Next gated action: Docker-backed Compose verification, then explicit human review before any publication.
+
+## 2026-12-09 — explicit Compose persistence
+
+Compose now sets `OMEGA_PERSISTENCE=on` explicitly, matching the existing production environment example instead of relying on the `NODE_ENV` fallback. The deployment contract asserts both declarations. Build, focused readiness/deployment tests, recursive typecheck, `verify:full`, and `git diff --check` passed; the verification run reported 241/241 tests passing. The lock was released. No commit, push, merge, deployment, or credential change was performed. Docker-backed runtime verification remains blocked by unavailable container tooling.
+
+## 2026-12-09 — whole-conversation reconciliation
+
+Canonical repository remains `starofgodmayomi-droid/omega-v-oceanicos` at `/home/ubuntu/github-check/omega-v-oceanicos`, branch `main`, `HEAD=origin/main=89770829ec641aef32f61c22ef80e443da2accbc`. All five recorded house locks are released. The intended uncommitted slice is six tracked files plus `.house-sync/`: launcher orchestration, production fail-closed readiness, explicit encrypted persistence configuration, positive/fail-closed readiness tests, and static Docker/Compose contract coverage. The aggregate diff is 113 additions and 29 deletions; `git diff --check` passes. Evidence ledger: complete root suite 252/252, focused deployment/readiness suite 241/241 in its verification run, typecheck/build/totality/API smoke/audit passed, live API returned `status: ok` and `readiness: ready`, ledger tip returned `ONLINE`, and Web returned HTTP 200. Limitations: local development health still reports attestation degraded, and no Docker-compatible runtime exists, so Compose build/healthcheck remains `NOT_EXECUTED`. No publication or external mutation is authorized by this reconciliation. Ranked next action: obtain Docker-enabled execution, run Compose config/build/healthcheck with non-placeholder secrets, then conduct explicit human diff review before commit or push.
+
+## 2026-12-09 — browser-to-API path observation
+
+The live browser-facing Vite proxy was verified against the running canonical stack: `GET http://127.0.0.1:3000/api/health` returned `status: ok` and `readiness: ready`; `GET http://127.0.0.1:3000/api/v1/block/tip` returned `success: true` and `ONLINE`. The existing `web-api-proxy.integration.test.ts` passed all 3 tests, so no redundant source change was made. This verifies the local Web → proxy → Fastify path only; it does not prove container networking or production deployment. Next priority remains Docker-enabled Compose verification.
+
+## 2026-12-09 — authorized publication preparation
+
+The final pre-publication gate passed: `pnpm test` reported 252/252 tests passing, compression reconciliation was `VERIFIED`, and staged diff checks passed. GitHub identity and repository access were confirmed. No existing open PR matched this `main` working-tree slice, so no unrelated PR was merged. The exact verified scope was committed locally as `433f18d7` (`chore: harden full-stack runtime contracts`); this handoff is being finalized before the authorized push. Docker-backed Compose execution remains `NOT_EXECUTED`.
+
+## 2026-12-10 — remote rebase and final verification
+
+The remote `main` advanced after the first push attempt, so the local commit was preserved on `backup/harden-runtime-contracts` and rebased without conflict onto `origin/main@e091e793`. The rebased hardening commit is one commit ahead of remote. Against that current base, `pnpm test` passed 261/261 with 0 failures and 0 skipped; compression reconciliation is `VERIFIED`, scoped diff checks pass, and the five house locks remain released. The supplied ΔVRØ/ΩΔVRØ attachment was retained as user project vocabulary only; its hardware, sensor, model, and external-system claims were not executed or promoted to evidence. No force-push or unrelated PR merge is authorized; the next action is a normal fast-forward push of the rebased focused commit.
+
+## 2026-12-10 — Compose CI secret alignment
+
+PR #795 exposed a real contract drift: `docker-compose.yml` now requires `OMEGA_PERSISTENCE_KEY`, while `.github/workflows/verify.yml` supplied only signing/read/admin placeholders. The Compose configuration job failed at `docker compose config --quiet`. The workflow now supplies a non-production persistence placeholder, and the deployment contract test asserts that CI wiring. Local `pnpm test` passed 261/261, the focused deployment contract passed 4/4, and `git diff --check` passed. The lock was released; the correction is ready to push to PR #795 for protected checks to rerun. The user-corrected project term is ΔVRØ, not AVRØ.
+
+## 2026-12-10 — Docker smoke readiness secret alignment
+
+The remaining PR #795 failure was evidenced in the Package and smoke test job: the API image started, but repeated `/health` requests returned HTTP 503. Inspection of `.github/workflows/verify.yml` showed the Docker smoke `docker run` supplied signing, required auth, and ledger credentials but omitted `OMEGA_PERSISTENCE_KEY`; the API readiness predicate therefore correctly failed closed. The smoke job now supplies `OMEGA_PERSISTENCE_KEY=ci-smoke-persistence-key-not-for-production-2026-strong`, and the deployment contract test asserts the Docker smoke declaration in addition to the Compose declaration. Local `pnpm build` passed, the focused deployment contract passed 4/4, the full `pnpm test` suite passed 261/261 with 0 failures and 0 skipped, and `git diff --check` passed. The Docker smoke lock was released. Container execution remains GitHub-only because Docker is unavailable in the sandbox; next action is commit and push, then inspect current-head protected checks before any merge.
+
+## 2026-12-10 — legacy required-status publication retry
+
+PR #795 head `dd5eb896` produced successful workflow jobs, including `Package and smoke test`, but the protected legacy commit status `Package and smoke test` remained `pending`. Raw commit-status evidence showed the status publisher had written `pending` with description `required workflow job is not complete` even though the completed workflow run later showed the job successful; this is GitHub Actions job-list eventual consistency, not a Docker failure. The status-mirroring script now retries job discovery up to 12 times with 5-second delays before publishing the four required contexts, and the deployment contract test asserts the bounded retry. Local `pnpm build` and focused deployment contract passed 4/4; full `pnpm test` passed 261/261 with 0 failures and 0 skipped; `git diff --check` passed. The legacy required-status lock was released. Next action is commit and push this workflow correction, then verify current-head legacy statuses and mergeability before merging PR #795.

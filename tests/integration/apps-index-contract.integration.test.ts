@@ -15,6 +15,11 @@ const apiPackage = JSON.parse(read('apps/api/package.json')) as { name: string }
 const webPackage = JSON.parse(read('apps/web/package.json')) as { name: string };
 const apiSource = read('apps/api/src/index.ts');
 const devServer = read('bin/dev-server.mjs');
+const startAll = read('start-all.sh');
+const dockerfile = read('Dockerfile');
+const compose = read('docker-compose.yml');
+const productionEnvironment = read('.env.production.example');
+const verificationWorkflow = read('.github/workflows/verify.yml');
 
 test('applications index describes the actual app packages and canonical guides', () => {
   assert.equal(apiPackage.name, 'api');
@@ -42,6 +47,9 @@ test('documented app URLs and API proxy match source configuration', () => {
   assert.match(index, /`VITE_API_PROXY_TARGET`/);
   assert.match(devServer, /API server on http:\/\/localhost:5000/);
   assert.match(devServer, /Web dev server on http:\/\/localhost:3000/);
+  assert.match(startAll, /set -euo pipefail/);
+  assert.match(startAll, /exec pnpm dev "\$@"/);
+  assert.doesNotMatch(startAll, /companion\/python|npx vite|OLLAMA_LLM_PROVIDER/);
 });
 
 test('documented root setup commands exist and stale setup claims stay out', () => {
@@ -56,4 +64,33 @@ test('documented root setup commands exist and stale setup claims stay out', () 
   assert.match(index, /pnpm test\b/);
   assert.match(index, /pnpm verify:full\b/);
   assert.doesNotMatch(index, /\bnpm (?:install|run)|\bJest\b|localhost:3001|API_PORT=3000/);
+});
+
+test('deployment manifests preserve the production readiness contract', () => {
+  assert.match(dockerfile, /FROM node:22-alpine AS builder/);
+  assert.match(dockerfile, /RUN pnpm install --frozen-lockfile/);
+  assert.match(dockerfile, /FROM node:22-alpine AS api/);
+  assert.match(dockerfile, /FROM node:22-alpine AS web/);
+  assert.match(dockerfile, /CMD \["node", "apps\/api\/dist\/index\.js"\]/);
+  assert.match(dockerfile, /CMD \["serve", "-s", "dist", "-l", "3000"\]/);
+
+  for (const variable of [
+    'OMEGA_SIGNING_KEY',
+    'OMEGA_PERSISTENCE_KEY',
+    'OMEGA_READ_TOKEN',
+    'OMEGA_ADMIN_TOKEN',
+  ]) {
+    assert.match(compose, new RegExp(`${variable}=\\$\\{${variable}:\\?`));
+    assert.match(productionEnvironment, new RegExp(`^${variable}=`, 'm'));
+  }
+
+  assert.match(compose, /OMEGA_AUTH_MODE=required/);
+  assert.match(compose, /OMEGA_PERSISTENCE=on/);
+  assert.match(productionEnvironment, /^OMEGA_PERSISTENCE=on$/m);
+  assert.match(verificationWorkflow, /OMEGA_PERSISTENCE_KEY: ci-compose-persistence-key-not-for-production-2026-strong/);
+  assert.match(verificationWorkflow, /-e OMEGA_PERSISTENCE_KEY=ci-smoke-persistence-key-not-for-production-2026-strong/);
+  assert.match(verificationWorkflow, /for \(let attempt = 0; attempt < 12; attempt \+= 1\)/);
+  assert.match(verificationWorkflow, /await sleep\(5000\)/);
+  assert.match(compose, /test: \["CMD", "wget", "--spider", "-q", "http:\/\/localhost:5000\/health"\]/);
+  assert.match(compose, /condition: service_healthy/);
 });
