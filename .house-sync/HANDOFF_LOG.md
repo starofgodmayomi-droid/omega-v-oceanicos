@@ -86,3 +86,7 @@ The next PR #796 rerun at `9a48d38b` confirmed the memory-integrity correction b
 ## 2026-12-11 — Docker staging cold-start key-source correction
 
 The next PR #796 rerun at `5e8bf5b4` confirmed the named coverage schema but failed because the workflow required `keySource: current` before any block or event had been written. The API correctly reports AES-256-GCM encryption at cold start while an absent snapshot/event file has key source `none`; later encrypted envelope and restart checks are the evidence that a current-key write occurred. The workflow now requires AES-256-GCM for both named health surfaces and accepts only `none` or `current` key sources before the first write. The authenticated status, envelope, mint, restart, wrong-key, Web, and cleanup gates remain unchanged. No API or production behavior was changed.
+
+## 2026-12-11 — Docker staging status-schema correction
+
+The latest PR #796 run at `27563187` passed encrypted API readiness and failed only because the workflow expected nonexistent `persistence.snapshot.encryption` and `persistence.eventLog.encryption` fields. The authenticated `/persistence/status` route exposes `enabled`, source, key-source, and the loaded snapshot/event-log metadata; health coverage carries the algorithm label, and the later volume inspection proves AES-256-GCM envelopes. The workflow now validates authenticated status, enabled persistence, valid cold-start sources/key sources, and retains the independent encrypted-envelope proof. No API behavior or production configuration changed.

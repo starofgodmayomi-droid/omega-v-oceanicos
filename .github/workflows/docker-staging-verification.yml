@@ -123,8 +123,9 @@ jobs:
           const body = JSON.parse(fs.readFileSync('/tmp/persistence-before.json', 'utf8'));
           const persistence = body.persistence;
           if (body.success !== true) throw new Error('persistence status was not successful');
-          if (persistence.snapshot.encryption !== 'aes-256-gcm') throw new Error('snapshot is not encrypted');
-          if (persistence.eventLog.encryption !== 'aes-256-gcm') throw new Error('event log is not encrypted');
+          if (persistence.enabled !== true) throw new Error('persistence is not enabled');
+          if (!['missing', 'restored'].includes(persistence.snapshot.source)) throw new Error('snapshot source is invalid before first write');
+          if (!['missing', 'restored'].includes(persistence.eventLog.source)) throw new Error('event log source is invalid before first write');
           if (!['none', 'current'].includes(persistence.snapshot.keySource)) throw new Error('snapshot key source is invalid before first write');
           if (!['none', 'current'].includes(persistence.eventLog.keySource)) throw new Error('event log key source is invalid before first write');
           console.log('Encrypted persistence status verified.');
