@@ -89,6 +89,8 @@ test('deployment manifests preserve the production readiness contract', () => {
   assert.match(productionEnvironment, /^OMEGA_PERSISTENCE=on$/m);
   assert.match(verificationWorkflow, /OMEGA_PERSISTENCE_KEY: ci-compose-persistence-key-not-for-production-2026-strong/);
   assert.match(verificationWorkflow, /-e OMEGA_PERSISTENCE_KEY=ci-smoke-persistence-key-not-for-production-2026-strong/);
+  assert.match(verificationWorkflow, /for \(let attempt = 0; attempt < 12; attempt \+= 1\)/);
+  assert.match(verificationWorkflow, /await sleep\(5000\)/);
   assert.match(compose, /test: \["CMD", "wget", "--spider", "-q", "http:\/\/localhost:5000\/health"\]/);
   assert.match(compose, /condition: service_healthy/);
 });
