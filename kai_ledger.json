@@ -2924,6 +2924,27 @@
       "status": "VERIFIED",
       "tests_passed": true,
       "timestamp": "2026-12-08T22:34:23.926Z"
+    },
+    {
+      "timestamp": "2026-12-10T12:40:00Z",
+      "agent_id": "grok",
+      "branch": "agent/grok/finite-entities-one-house",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/single-house-body.ts",
+        "apps/api/src/presence-bridge-route.ts",
+        "apps/api/src/__tests__/single-house-body.test.mjs",
+        "tests/integration/presence-bridge.integration.test.ts",
+        "bin/dev-server.mjs",
+        "bin/oceanicos.mjs",
+        "docs/HOUSE-10-MINUTE-QUICKSTART.md",
+        "README.md",
+        "ΩVØØS/ASSIGNMENTS/115-beta-finite-entities-one-house.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "c30e055af9b5c2316b856092782bb5914d75cf6e5ebd2b981df7d9ec9bffd482",
+      "next_delta": "Live five-port boot and a timed clone were NOT_EXECUTED in this pass. Next observation is pnpm dev:house on a clean machine, then GET /v1/house/body."
     }
   ]
 }

@@ -5,7 +5,7 @@ import { createMoodContext, proposeMoodCodex } from '@omega-v/mood';
 import { readLiveLedgerSummary } from './continuum-activation-route.js';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
 import type { KaiMemoryStore } from './kai-memory.js';
-import { foldSingleHouseBody } from './single-house-body.js';
+import { foldSingleHouseBody, observeHouseEntitiesFromHere } from './single-house-body.js';
 import {
   authoritySatisfies,
   deriveAuthorityLevel,
@@ -566,7 +566,10 @@ export function registerPresenceBridgeRoutes(
     } else if (actionId === 'creative-house-expression') {
       actionOutcome = `ΔVRØ HOUSE Creative Expression ("Where possibility takes form, where reality meets creativity"): ${organ.id} @ ${organ.frequencyHz} Hz (${organ.mode}) · DAV N8=${snapshot.davInvariants.n8} · ${snapshot.activePortsCount}/${snapshot.totalPorts} ports active.`;
     } else if (actionId === 'single-house-body') {
-      houseBody = foldSingleHouseBody(snapshot);
+      houseBody = foldSingleHouseBody({
+        ...snapshot,
+        finiteEntities: observeHouseEntitiesFromHere(import.meta.url),
+      });
       actionOutcome = `ΔVRØ HOUSE is one intelligence body (${houseBody.status}): ${houseBody.synchronization.verifiedLimbs.length} verified / ${houseBody.synchronization.unknownLimbs.length} unknown limbs · DAV N8=${snapshot.davInvariants.n8} · entityCount=${houseBody.entityCount}.`;
     } else if (actionId === 'autonomous-house-dispatch') {
       actionOutcome = `Bounded Autonomous dispatch verified under explicit AUTONOMOUS grant across ${snapshot.activePortsCount}/${snapshot.totalPorts} active ports.`;
@@ -667,7 +670,10 @@ export function registerPresenceBridgeRoutes(
   const houseBodyHandler = async () => {
     const snapshot = await collectHousePresenceSnapshot(probeFn);
     return {
-      ...foldSingleHouseBody(snapshot),
+      ...foldSingleHouseBody({
+        ...snapshot,
+        finiteEntities: observeHouseEntitiesFromHere(import.meta.url),
+      }),
       observedAt: new Date().toISOString(),
     };
   };

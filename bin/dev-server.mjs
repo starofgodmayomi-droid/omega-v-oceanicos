@@ -35,6 +35,21 @@ ${ANSI.cyan}${ANSI.bold}╔═════════════════�
 const pnpm = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
 const children = [];
 
+const apiDist = path.join(root, 'apps', 'api', 'dist', 'index.js');
+if (!existsSync(apiDist)) {
+  console.log(`${ANSI.yellow}▸ apps/api/dist/index.js is missing. Building the workspace once before boot.${ANSI.reset}`);
+  const build = spawnSync(pnpm, ['build'], {
+    cwd: root,
+    stdio: 'inherit',
+    shell: process.platform === 'win32',
+    env: process.env,
+  });
+  if (build.status !== 0) {
+    console.error(`${ANSI.yellow}Workspace build failed (status ${build.status ?? 'UNKNOWN'}). House boot NOT_EXECUTED.${ANSI.reset}`);
+    process.exit(build.status ?? 1);
+  }
+}
+
 function spawnProcess(label, color, command, args, cwd, extraEnv = {}, useShell = false) {
   const prefix = `${color}[${label}]${ANSI.reset}`;
   const child = spawn(command, args, {
