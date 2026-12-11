@@ -39,6 +39,7 @@ export default function Home() {
   const [audioSupported, setAudioSupported] = useState(false);
   const soundRef = useRef<BelvilleSoundEngine | null>(null);
   const seenIds = useRef<Set<string>>(new Set());
+  const lastTelemetryId = useRef<string | null>(null);
 
   useEffect(() => {
     soundRef.current = new BelvilleSoundEngine();
@@ -84,7 +85,11 @@ export default function Home() {
         setStreamState('offline');
         return;
       }
-      source = new EventSource('/api/telemetry');
+      const replayCursor = lastTelemetryId.current;
+      const streamUrl = replayCursor
+        ? `/api/telemetry?after=${encodeURIComponent(replayCursor)}`
+        : '/api/telemetry';
+      source = new EventSource(streamUrl);
       source.onopen = () => {
         if (!active) return;
         backoffMs = 1500;
@@ -96,6 +101,7 @@ export default function Home() {
         try {
           const evt = JSON.parse(e.data) as TelemetryEventRecord;
           if (!evt?.id || seenIds.current.has(evt.id)) return;
+          lastTelemetryId.current = evt.id;
           seenIds.current.add(evt.id);
           if (seenIds.current.size > MAX_SEEN_TELEMETRY_IDS) {
             const oldest = seenIds.current.values().next().value;

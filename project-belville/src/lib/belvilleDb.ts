@@ -441,3 +441,28 @@ export function nextSimulatedTelemetryEvent(): TelemetryEventRecord {
   `);
   return event;
 }
+
+export function getSimulatedTelemetryAfter(lastEventId: string): TelemetryEventRecord[] {
+  const db = getDb();
+  const rows = db
+    .prepare(
+      `SELECT event.*
+       FROM TelemetryEvent AS event
+       WHERE event.rowid > (
+         SELECT cursor.rowid FROM TelemetryEvent AS cursor WHERE cursor.id = ?
+       )
+       ORDER BY event.rowid ASC
+       LIMIT 40`
+    )
+    .all(lastEventId.trim());
+
+  return rows.map((row: SqlRow) => ({
+    id: String(row.id),
+    eventType: row.eventType as TelemetryEventType,
+    message: String(row.message),
+    severity: row.severity as TelemetryEventRecord['severity'],
+    payload: JSON.parse(String(row.payload)) as Record<string, unknown>,
+    simulated: true,
+    emittedAt: String(row.emittedAt),
+  }));
+}
