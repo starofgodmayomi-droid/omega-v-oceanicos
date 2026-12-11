@@ -45,3 +45,16 @@ http://localhost:3000/?terminal=belville
 ```
 
 Or click **Belville Garage · 6 -> Open Terminal** in the Vibe OS status strip at `http://localhost:3000`.
+
+## 5. Next.js + SQLite vertical slice
+
+The standalone [`project-belville/`](../project-belville/) surface mirrors the Belville flow with a local `node:sqlite` store, board routes, simulated telemetry SSE, bounded client deduplication, and opt-in Web Audio. Its route-level stream contract is [`project-belville/tests/telemetry-route.test.ts`](../project-belville/tests/telemetry-route.test.ts); the package exposes it through `pnpm test`, alongside `pnpm lint` and `pnpm build`.
+
+The verified path is:
+
+```text
+simulation contract → SQLite state → Next.js route → SSE frame
+→ bounded browser state → visible terminal → focused test → build evidence
+```
+
+This is local simulated behavior. `LOCAL_VERIFIED` applies only to the commands and files named above; it must not be upgraded to `DEPLOYED`, `HEALTHY`, or live telemetry without separate observation.

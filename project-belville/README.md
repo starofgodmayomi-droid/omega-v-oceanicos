@@ -20,6 +20,12 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 
 The `/api/telemetry` stream is explicitly simulated, sends proxy-safe heartbeats, and is consumed with bounded client deduplication (256 event IDs). The browser closes a failed stream and reconnects with bounded exponential backoff (1.5s to 12s); this is local UI resilience, not proof of hosted runtime health or live sensor data.
 
+## Local verification
+
+This standalone package is intentionally outside the root pnpm workspace. From `project-belville/`, run `pnpm test` for the route-level SSE contract, `pnpm lint` for ESLint, and `pnpm build` for the Next.js production build. The root SQLite store contract remains exercised from the repository root with `node --experimental-strip-types --test tests/integration/project-belville-nextjs.integration.test.ts`.
+
+These commands prove only local package behavior and compilation. They do not prove hosted runtime health, live sensors, deployment, or external service availability.
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
