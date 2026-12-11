@@ -16,6 +16,36 @@ on:
         required: true
         default: true
         type: boolean
+      provider:
+        description: 'Explicit production provider binding'
+        required: false
+        default: ''
+        type: string
+      aws_region:
+        description: 'AWS region for the named ECS target'
+        required: false
+        default: ''
+        type: string
+      ecs_cluster:
+        description: 'ECS cluster for the named production target'
+        required: false
+        default: ''
+        type: string
+      ecs_service:
+        description: 'ECS service for the named production target'
+        required: false
+        default: ''
+        type: string
+      expected_health_url:
+        description: 'HTTPS URL used for post-deployment health observation'
+        required: false
+        default: ''
+        type: string
+      rollback_owner:
+        description: 'Named rollback owner for the production target'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -64,6 +94,17 @@ jobs:
 
       - name: Run integration verification
         run: pnpm test:e2e
+
+      - name: Validate deployment boundary
+        run: node scripts/validate-deployment-target.mjs
+        env:
+          RELEASE_ENV: ${{ github.event.inputs.environment || 'staging' }}
+          DEPLOY_PROVIDER: ${{ github.event.inputs.provider || '' }}
+          AWS_REGION: ${{ github.event.inputs.aws_region || '' }}
+          ECS_CLUSTER: ${{ github.event.inputs.ecs_cluster || '' }}
+          ECS_SERVICE: ${{ github.event.inputs.ecs_service || '' }}
+          EXPECTED_HEALTH_URL: ${{ github.event.inputs.expected_health_url || '' }}
+          ROLLBACK_OWNER: ${{ github.event.inputs.rollback_owner || '' }}
 
       - name: Build web release
         run: pnpm --filter web build
