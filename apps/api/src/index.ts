@@ -367,7 +367,22 @@ export function createApp(
       ledgerIntegrity = { valid: false, height: 0, genesisHash: null, tipHash: null, reason: 'PARSE_FAILURE' };
     }
     const memoryReady = ledgerIntegrity.valid;
-    const ready = memoryReady && persistenceReady(persistenceEnabled, snapshot.source) && eventLogReady(persistenceEnabled, eventLog.source) && recovery.mode !== 'invalid' && deletion.mode !== 'invalid' && custody.mode !== 'invalid' && coordination.mode !== 'invalid';
+    const deploymentReadiness = process.env.NODE_ENV === 'production'
+      ? authMode === 'required'
+        && Boolean(readToken)
+        && Boolean(adminToken)
+        && Boolean(attestationSigningKey)
+        && persistenceEnabled
+        && encryptionEnabled(persistenceKey)
+      : true;
+    const ready = deploymentReadiness
+      && memoryReady
+      && persistenceReady(persistenceEnabled, snapshot.source)
+      && eventLogReady(persistenceEnabled, eventLog.source)
+      && recovery.mode !== 'invalid'
+      && deletion.mode !== 'invalid'
+      && custody.mode !== 'invalid'
+      && coordination.mode !== 'invalid';
     const coverage = persistenceCoverage({
       enabled: persistenceEnabled,
       snapshotEncrypted: encryptionEnabled(persistenceKey),
@@ -385,6 +400,7 @@ export function createApp(
       readiness: ready ? 'ready' : 'degraded',
       checks: {
         observer: 'ready', verifier: 'ready', attester: attestationSigningKey ? 'ready' : 'degraded',
+        deployment: deploymentReadiness ? 'ready' : 'degraded',
         memory: { status: memoryReady ? 'ready' : 'degraded', integrity: ledgerIntegrity.valid, height: ledgerIntegrity.height, reason: ledgerIntegrity.reason ?? null, encryption: 'disabled' },
         persistence: {
           mode: persistenceEnabled ? 'file' : 'memory',

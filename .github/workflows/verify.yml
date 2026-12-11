@@ -278,6 +278,7 @@ jobs:
         run: |
           docker run -d --name omega-smoke \
             -e OMEGA_SIGNING_KEY=ci-smoke-key-not-for-production-2026-strong \
+            -e OMEGA_PERSISTENCE_KEY=ci-smoke-persistence-key-not-for-production-2026-strong \
             -e OMEGA_AUTH_MODE=required \
             -e OMEGA_ALLOW_UNSIGNED_CYCLE=true \
             -e OMEGA_READ_TOKEN=ci-smoke-read-token \
@@ -419,6 +420,7 @@ jobs:
       - name: Validate Compose interpolation and service graph
         env:
           OMEGA_SIGNING_KEY: ci-compose-signing-key-not-for-production-2026-strong
+          OMEGA_PERSISTENCE_KEY: ci-compose-persistence-key-not-for-production-2026-strong
           OMEGA_READ_TOKEN: ci-compose-read-token
           OMEGA_ADMIN_TOKEN: ci-compose-admin-token
         run: docker compose config --quiet
@@ -507,14 +509,19 @@ jobs:
               'Package and smoke test',
             ];
 
-            const { data } = await github.rest.actions.listJobsForWorkflowRun({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              run_id: context.runId,
-              per_page: 100,
-            });
-
-            const jobs = new Map(data.jobs.map((job) => [job.name, job]));
+            const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+            let jobs = new Map();
+            for (let attempt = 0; attempt < 12; attempt += 1) {
+              const { data } = await github.rest.actions.listJobsForWorkflowRun({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                run_id: context.runId,
+                per_page: 100,
+              });
+              jobs = new Map(data.jobs.map((job) => [job.name, job]));
+              if (required.every((contextName) => jobs.get(contextName)?.status === 'completed')) break;
+              await sleep(5000);
+            }
             const targetUrl = context.serverUrl + '/' + context.repo.owner + '/' + context.repo.repo + '/actions/runs/' + context.runId;
 
             for (const contextName of required) {
