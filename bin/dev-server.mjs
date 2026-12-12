@@ -32,8 +32,37 @@ ${ANSI.cyan}${ANSI.bold}╔═════════════════�
 ╚══════════════════════════════════════════════════════════════╝${ANSI.reset}
 `);
 
-const pnpm = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
+const pnpmBin = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
+
+function resolvePnpm() {
+  const local = path.join(root, 'node_modules', '.bin', pnpmBin);
+  if (existsSync(local)) return { command: local, baseArgs: [] };
+  if (spawnSync(pnpmBin, ['--version'], { stdio: 'ignore' }).status === 0) {
+    return { command: pnpmBin, baseArgs: [] };
+  }
+  if (spawnSync('corepack', ['pnpm', '--version'], { stdio: 'ignore' }).status === 0) {
+    return { command: 'corepack', baseArgs: ['pnpm'] };
+  }
+  return { command: pnpmBin, baseArgs: [] };
+}
+
+const pnpm = resolvePnpm();
 const children = [];
+
+const apiDist = path.join(root, 'apps', 'api', 'dist', 'index.js');
+if (!existsSync(apiDist)) {
+  console.log(`${ANSI.yellow}▸ apps/api/dist/index.js is missing. Building the workspace once before boot.${ANSI.reset}`);
+  const build = spawnSync(pnpm.command, [...pnpm.baseArgs, 'build'], {
+    cwd: root,
+    stdio: 'inherit',
+    shell: process.platform === 'win32',
+    env: process.env,
+  });
+  if (build.status !== 0) {
+    console.error(`${ANSI.yellow}Workspace build failed (status ${build.status ?? 'UNKNOWN'}). House boot NOT_EXECUTED.${ANSI.reset}`);
+    process.exit(build.status ?? 1);
+  }
+}
 
 function spawnProcess(label, color, command, args, cwd, extraEnv = {}, useShell = false) {
   const prefix = `${color}[${label}]${ANSI.reset}`;
@@ -56,6 +85,10 @@ function spawnProcess(label, color, command, args, cwd, extraEnv = {}, useShell 
     for (const line of lines) {
       console.error(`${prefix} ${ANSI.dim}${line}${ANSI.reset}`);
     }
+  });
+
+  child.on('error', (error) => {
+    console.error(`${prefix} ${ANSI.yellow}failed to start ${command}: ${error.message}${ANSI.reset}`);
   });
 
   child.on('exit', (code) => {
@@ -90,8 +123,8 @@ const houseApiEnv = fullHouseMode
 console.log(`${ANSI.green}▸ Starting API server on http://localhost:5000${ANSI.reset}`);
 console.log(`${ANSI.magenta}▸ Starting Web dev server on http://localhost:3000 (/?presence=1 · /?browser=1)${ANSI.reset}`);
 
-spawnProcess('API ', ANSI.green, pnpm, ['--filter', 'api', 'run', 'start'], root, houseApiEnv, process.platform === 'win32');
-spawnProcess('WEB ', ANSI.magenta, pnpm, ['--filter', 'web', 'run', 'dev'], root, {}, process.platform === 'win32');
+spawnProcess('API ', ANSI.green, pnpm.command, [...pnpm.baseArgs, '--filter', 'api', 'run', 'start'], root, houseApiEnv, process.platform === 'win32');
+spawnProcess('WEB ', ANSI.magenta, pnpm.command, [...pnpm.baseArgs, '--filter', 'web', 'run', 'dev'], root, {}, process.platform === 'win32');
 
 if (fullHouseMode) {
   const pythonBin = detectPythonExecutable();
@@ -110,8 +143,8 @@ if (fullHouseMode) {
     spawnProcess(
       '3001',
       ANSI.blue,
-      pnpm,
-      ['exec', 'next', 'start', '-H', '127.0.0.1', '-p', '3001'],
+      pnpm.command,
+      [...pnpm.baseArgs, 'exec', 'next', 'start', '-H', '127.0.0.1', '-p', '3001'],
       belvilleDir,
       {},
       process.platform === 'win32',

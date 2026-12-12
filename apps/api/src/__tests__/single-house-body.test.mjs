@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { foldSingleHouseBody } from '../single-house-body.ts';
+import { foldSingleHouseBody, observeAdmittedEntities } from '../single-house-body.ts';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const verifiedPorts = [
   { id: 'web', port: 3000, label: 'Web', role: 'Skin', online: true, status: 'VERIFIED' },
@@ -53,4 +56,44 @@ test('foldSingleHouseBody halts DIVERGENT when DAV invariants fail', () => {
   assert.equal(body.success, false);
   assert.equal(body.synchronization.aligned, false);
   assert.equal(body.ledgerMutation, false);
+  assert.ok(body.synchronization.unknownLimbs.includes('truth-weaver'));
+});
+
+test('observeAdmittedEntities marks present package.json VERIFIED and a missing path UNKNOWN', () => {
+  const root = mkdtempSync(join(tmpdir(), 'omega-house-entities-'));
+  try {
+    mkdirSync(join(root, 'packages', 'mini'), { recursive: true });
+    writeFileSync(join(root, 'packages', 'mini', 'package.json'), '{"name":"mini"}\n');
+    writeFileSync(
+      join(root, 'pnpm-workspace.yaml'),
+      "packages:\n  - 'packages/mini'\n  - 'packages/missing'\n\nallowBuilds:\n  esbuild: true\n",
+    );
+    const entities = observeAdmittedEntities(root);
+    assert.equal(entities.length, 2);
+    assert.equal(entities[0].id, 'entity:mini');
+    assert.equal(entities[0].status, 'VERIFIED');
+    assert.match(entities[0].detail, /NOT_EXECUTED/);
+    assert.equal(entities[1].id, 'entity:missing');
+    assert.equal(entities[1].status, 'UNKNOWN');
+
+    const body = foldSingleHouseBody({
+      status: 'VERIFIED',
+      presenceDigest: 'c'.repeat(64),
+      ports: verifiedPorts,
+      davInvariants: { verified: true, n4: 1536, n6: 12960, n8: 57344 },
+      ledger: { status: 'VERIFIED', count: 0 },
+      voiceOrgans: organs,
+      finiteEntities: entities,
+    });
+    assert.equal(body.entityCount, 1);
+    assert.equal(body.finiteEntityCount, 2);
+    assert.equal(body.execution, 'NOT_EXECUTED');
+    assert.ok(body.synchronization.verifiedLimbs.includes('truth-weaver'));
+    assert.ok(body.synchronization.verifiedLimbs.includes('entity:mini'));
+    assert.ok(body.synchronization.unknownLimbs.includes('entity:missing'));
+    assert.ok(body.synchronization.unknownLimbs.includes('belville'));
+    assert.match(body.evidenceBoundary, /not runtime health/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

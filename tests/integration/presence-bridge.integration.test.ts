@@ -172,11 +172,14 @@ test('Presence AI routes expose 5-port state, voice bridge synthesis, bounded ac
     const houseBody = houseRes.json();
     assert.equal(houseBody.identity.house, 'ΔVRØ HOUSE');
     assert.equal(houseBody.entityCount, 1);
+    assert.ok(houseBody.finiteEntityCount >= 20);
     assert.equal(houseBody.ledgerMutation, false);
     assert.equal(houseBody.execution, 'NOT_EXECUTED');
     assert.equal(houseBody.davInvariants.n8, 57344);
     assert.match(houseBody.bodyDigest, /^[0-9a-f]{64}$/);
     assert.ok(houseBody.synchronization.unknownLimbs.includes('belville'));
+    assert.ok(houseBody.limbs.some((limb) => limb.id === 'truth-weaver' && limb.status === 'VERIFIED'));
+    assert.ok(houseBody.limbs.some((limb) => limb.id === 'entity:mini' && limb.kind === 'ENTITY' && limb.status === 'VERIFIED'));
 
     const houseAlias = await app.inject({ method: 'GET', url: '/api/v1/house/body' });
     assert.equal(houseAlias.statusCode, 200);

@@ -270,11 +270,10 @@ DROP → DISTINGUISH → VALIDATE → AUTHORIZE → ADMIT → BOUND
 git clone https://github.com/starofgodmayomi-droid/omega-v-oceanicos.git
 cd omega-v-oceanicos
 pnpm install --frozen-lockfile
-pnpm build
 pnpm dev:house
 ```
 
-See the **[10-Minute House Quickstart & Full-Stack Guide](docs/HOUSE-10-MINUTE-QUICKSTART.md)** for full-house startup across all local ports (`:5000` Fastify Spine, `:3000` VibeOS + `/?presence=1` Presence AI + `/?browser=1` Reality Browser, `:8088` Python Companion Voice Bridge, `:3001` Project Belville, and `:11434` Ollama). The repository is one house body: `GET http://localhost:5000/v1/house/body` or `node bin/oceanicos.mjs house --body` folds those limbs into a single ΔVRØ entity. Offline limbs stay `UNKNOWN`. That read does not write the ledger and is not a deployment claim. Use `pnpm dev` when running only the core API + Web pair:
+`pnpm dev:house` builds the workspace when `apps/api/dist/index.js` is missing, then starts the house. Run `pnpm build` yourself after you change source. See the **[10-Minute House Quickstart & Full-Stack Guide](docs/HOUSE-10-MINUTE-QUICKSTART.md)** for full-house startup across all local ports (`:5000` Fastify Spine, `:3000` VibeOS + `/?presence=1` Presence AI + `/?browser=1` Reality Browser, `:8088` Python Companion Voice Bridge, `:3001` Project Belville, and `:11434` Ollama). The repository is one house body: `GET http://localhost:5000/v1/house/body` or `node bin/oceanicos.mjs house --body` folds those limbs into a single ΔVRØ entity and lists the admitted workspace packages inside it (`finiteEntityCount`). A present `package.json` is not runtime health. Offline limbs stay `UNKNOWN`. That read does not write the ledger and is not a deployment claim. Use `pnpm dev` when running only the core API + Web pair:
 
 - API: `http://localhost:5000`
 - Web dashboard: `http://localhost:3000` (`/?presence=1`, `/?browser=1`, `/?terminal=belville`)

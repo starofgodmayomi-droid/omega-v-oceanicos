@@ -425,6 +425,9 @@ async function handleHouse(argsAfterCommand) {
     } else if (payload.mode === 'body') {
       const house = payload.houseBody;
       console.log(`  Entity   : ${ANSI.cyan}${house.identity?.house ?? 'ΔVRØ HOUSE'}${ANSI.reset} · count ${house.entityCount}`);
+      if (typeof house.finiteEntityCount === 'number') {
+        console.log(`  Finite   : ${house.finiteEntityCount} admitted entities inside the one house (file presence ≠ runtime)`);
+      }
       console.log(`  Status   : ${house.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${house.status}${ANSI.reset} · Digest: ${ANSI.dim}${house.bodyDigest}${ANSI.reset}`);
       console.log(`  Write    : ledgerMutation=${house.ledgerMutation} · execution=${house.execution}`);
       for (const limb of house.limbs ?? []) {
