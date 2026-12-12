@@ -2924,6 +2924,23 @@
       "status": "VERIFIED",
       "tests_passed": true,
       "timestamp": "2026-12-08T22:34:23.926Z"
+    },
+    {
+      "timestamp": "2026-12-09T08:46:40Z",
+      "agent_id": "grok",
+      "branch": "agent/grok/house-body-when-spine-down",
+      "status": "UNKNOWN",
+      "files_touched": [
+        "apps/api/src/single-house-body.ts",
+        "apps/api/src/__tests__/single-house-body.test.mjs",
+        "bin/oceanicos.mjs",
+        "docs/HOUSE-10-MINUTE-QUICKSTART.md",
+        "tests/integration/house-body-offline.integration.test.ts",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "316b5e717e66c288c89ef9348a1b7d3534a855ecbf0157df226ff8f80e4e8161",
+      "next_delta": "Human-review this offline house read. Observed here: house --body against a closed port returned LOCAL_CHECKOUT, status UNKNOWN, execution NOT_EXECUTED, ledgerMutation false. After a verification build, DAV N8 was 57344 VERIFIED and the ports stayed UNKNOWN. Full pnpm test, lint, and a live :5000 boot were not run. Do not merge from this node. PR #789 still owns building the API before boot."
     }
   ]
 }

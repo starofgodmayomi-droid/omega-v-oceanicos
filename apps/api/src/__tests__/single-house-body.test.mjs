@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { foldSingleHouseBody } from '../single-house-body.ts';
+import { foldOfflineHouseBody, foldSingleHouseBody } from '../single-house-body.ts';
 
 const verifiedPorts = [
   { id: 'web', port: 3000, label: 'Web', role: 'Skin', online: true, status: 'VERIFIED' },
@@ -53,4 +53,22 @@ test('foldSingleHouseBody halts DIVERGENT when DAV invariants fail', () => {
   assert.equal(body.success, false);
   assert.equal(body.synchronization.aligned, false);
   assert.equal(body.ledgerMutation, false);
+});
+
+test('foldOfflineHouseBody keeps every port UNKNOWN and does not write', () => {
+  const body = foldOfflineHouseBody({
+    davInvariants: { verified: false, observed: false, n4: null, n6: null, n8: null },
+    ledgerCount: 172,
+  });
+
+  assert.equal(body.status, 'UNKNOWN');
+  assert.equal(body.success, true);
+  assert.equal(body.ledgerMutation, false);
+  assert.equal(body.execution, 'NOT_EXECUTED');
+  assert.equal(body.synchronization.aligned, true);
+  assert.deepEqual(body.synchronization.verifiedLimbs, []);
+  assert.ok(body.synchronization.unknownLimbs.includes('api'));
+  assert.ok(body.synchronization.unknownLimbs.includes('web'));
+  assert.ok(body.synchronization.unknownLimbs.includes('dav'));
+  assert.equal(body.limbs.find((limb) => limb.id === 'ledger')?.detail.includes('172'), true);
 });
