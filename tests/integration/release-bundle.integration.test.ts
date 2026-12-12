@@ -38,8 +38,21 @@ function createBundle(overrides: Record<string, unknown> = {}) {
         builtAt: '2026-10-01T17:14:00.000Z',
         status: 'VERIFIED',
         deployment: 'STAGED_ONLY',
+        deploymentTargetAttestation: 'deployment-target-attestation.json',
         limitations: ['test fixture is not a deployment'],
         ...overrides,
+      },
+      null,
+      2,
+    ),
+  );
+  fs.writeFileSync(
+    path.join(root, 'deployment-target-attestation.json'),
+    JSON.stringify(
+      {
+        status: 'VERIFIED',
+        environment: overrides.environment ?? 'staging',
+        deployment: 'STAGED_ONLY',
       },
       null,
       2,
@@ -76,6 +89,19 @@ test('release validator rejects a deployment claim or commit mismatch', () => {
   } finally {
     fs.rmSync(deployed, { recursive: true, force: true });
     fs.rmSync(mismatched, { recursive: true, force: true });
+  }
+});
+
+test('release validator rejects a mismatched deployment target attestation', () => {
+  const bundle = createBundle();
+  try {
+    fs.writeFileSync(
+      path.join(bundle, 'deployment-target-attestation.json'),
+      JSON.stringify({ status: 'VERIFIED', environment: 'production', deployment: 'STAGED_ONLY' }),
+    );
+    assert.throws(() => runValidator(bundle), /attestation environment production does not match/);
+  } finally {
+    fs.rmSync(bundle, { recursive: true, force: true });
   }
 });
 
