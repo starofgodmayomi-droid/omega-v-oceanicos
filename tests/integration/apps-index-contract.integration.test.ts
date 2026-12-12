@@ -20,6 +20,7 @@ const dockerfile = read('Dockerfile');
 const compose = read('docker-compose.yml');
 const productionEnvironment = read('.env.production.example');
 const verificationWorkflow = read('.github/workflows/verify.yml');
+const dockerStagingWorkflow = read('.github/workflows/docker-staging-verification.yml');
 
 test('applications index describes the actual app packages and canonical guides', () => {
   assert.equal(apiPackage.name, 'api');
@@ -73,6 +74,7 @@ test('deployment manifests preserve the production readiness contract', () => {
   assert.match(dockerfile, /FROM node:22-alpine AS web/);
   assert.match(dockerfile, /CMD \["node", "apps\/api\/dist\/index\.js"\]/);
   assert.match(dockerfile, /CMD \["serve", "-s", "dist", "-l", "3000"\]/);
+  assert.match(dockerfile, /COPY packages\/\s+packages\/\n\n# 2\. Install dependencies[\s\S]*RUN pnpm install --frozen-lockfile/);
 
   for (const variable of [
     'OMEGA_SIGNING_KEY',
@@ -91,6 +93,30 @@ test('deployment manifests preserve the production readiness contract', () => {
   assert.match(verificationWorkflow, /-e OMEGA_PERSISTENCE_KEY=ci-smoke-persistence-key-not-for-production-2026-strong/);
   assert.match(verificationWorkflow, /for \(let attempt = 0; attempt < 12; attempt \+= 1\)/);
   assert.match(verificationWorkflow, /await sleep\(5000\)/);
+  assert.match(dockerStagingWorkflow, /name: Docker staging encryption verification/);
+  assert.match(dockerStagingWorkflow, /docker build --target api/);
+  assert.match(dockerStagingWorkflow, /docker build --target web/);
+  assert.match(dockerStagingWorkflow, /PERSISTENCE_KEY: ci-staging-persistence-key-not-for-production-2026-strong/);
+  assert.match(dockerStagingWorkflow, /-e OMEGA_ALLOW_UNSIGNED_CYCLE=true/);
+  assert.match(dockerStagingWorkflow, /persistenceEncryption !== 'aes-256-gcm'/);
+  assert.match(dockerStagingWorkflow, /runtime-snapshot/);
+  assert.match(dockerStagingWorkflow, /event-log/);
+  assert.match(dockerStagingWorkflow, /surface\?\.encryption !== 'aes-256-gcm'/);
+  assert.match(dockerStagingWorkflow, /persistence\.enabled !== true/);
+  assert.match(dockerStagingWorkflow, /snapshot\.source/);
+  assert.match(dockerStagingWorkflow, /eventLog\.source/);
+  assert.doesNotMatch(dockerStagingWorkflow, /persistence\.snapshot\.encryption/);
+  assert.doesNotMatch(dockerStagingWorkflow, /persistence\.eventLog\.encryption/);
+  assert.match(dockerStagingWorkflow, /snapshot key source is invalid before first write/);
+  assert.match(dockerStagingWorkflow, /event log key source is invalid before first write/);
+  assert.doesNotMatch(dockerStagingWorkflow, /surface\?\.keySource !== 'current'/);
+  assert.match(dockerStagingWorkflow, /checks\?\.memory\?\.integrity !== true/);
+  assert.doesNotMatch(dockerStagingWorkflow, /checks\?\.memory\?\.encryption !== 'aes-256-gcm'/);
+  assert.match(dockerStagingWorkflow, /docker restart "\$API_CONTAINER"/);
+  assert.match(dockerStagingWorkflow, /WRONG_PERSISTENCE_KEY/);
+  assert.match(dockerStagingWorkflow, /grep -q '\^omega-v1:'/);
+  assert.match(dockerStagingWorkflow, /docker volume rm "\$DATA_VOLUME"/);
+  assert.match(dockerStagingWorkflow, /if: always\(\)/);
   assert.match(compose, /test: \["CMD", "wget", "--spider", "-q", "http:\/\/localhost:5000\/health"\]/);
   assert.match(compose, /condition: service_healthy/);
 });

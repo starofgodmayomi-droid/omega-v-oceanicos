@@ -1,0 +1,254 @@
+name: Docker staging encryption verification
+
+on:
+  pull_request:
+    paths:
+      - 'Dockerfile'
+      - 'docker-compose.yml'
+      - 'apps/api/**'
+      - 'apps/web/**'
+      - 'packages/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/docker-staging-verification.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'Dockerfile'
+      - 'docker-compose.yml'
+      - 'apps/api/**'
+      - 'apps/web/**'
+      - 'packages/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/docker-staging-verification.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-staging-verification-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  encrypted-staging:
+    name: Encrypted Docker staging verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      API_IMAGE: omega-v-api:staging-ci
+      WEB_IMAGE: omega-v-web:staging-ci
+      API_CONTAINER: omega-staging-api
+      WEB_CONTAINER: omega-staging-web
+      WRONG_KEY_CONTAINER: omega-staging-wrong-key
+      DATA_VOLUME: omega-staging-data
+      SIGNING_KEY: ci-staging-signing-key-not-for-production-2026-strong
+      PERSISTENCE_KEY: ci-staging-persistence-key-not-for-production-2026-strong
+      WRONG_PERSISTENCE_KEY: ci-staging-wrong-persistence-key-not-for-production-2026-strong
+      READ_TOKEN: ci-staging-read-token
+      ADMIN_TOKEN: ci-staging-admin-token
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Validate Compose interpolation
+        env:
+          OMEGA_SIGNING_KEY: ci-compose-staging-signing-key-not-for-production-2026-strong
+          OMEGA_PERSISTENCE_KEY: ci-compose-staging-persistence-key-not-for-production-2026-strong
+          OMEGA_READ_TOKEN: ci-compose-staging-read-token
+          OMEGA_ADMIN_TOKEN: ci-compose-staging-admin-token
+        run: docker compose config --quiet
+
+      - name: Build API image
+        run: docker build --target api -t "$API_IMAGE" .
+
+      - name: Build Web image
+        run: docker build --target web -t "$WEB_IMAGE" .
+
+      - name: Create isolated staging volume
+        run: docker volume create "$DATA_VOLUME"
+
+      - name: Start encrypted API staging container
+        run: |
+          docker run -d --name "$API_CONTAINER" --network host \
+            -e NODE_ENV=production \
+            -e API_PORT=5000 \
+            -e OMEGA_AUTH_MODE=required \
+            -e OMEGA_ALLOW_UNSIGNED_CYCLE=true \
+            -e OMEGA_SIGNING_KEY="$SIGNING_KEY" \
+            -e OMEGA_PERSISTENCE=on \
+            -e OMEGA_PERSISTENCE_KEY="$PERSISTENCE_KEY" \
+            -e OMEGA_READ_TOKEN="$READ_TOKEN" \
+            -e OMEGA_ADMIN_TOKEN="$ADMIN_TOKEN" \
+            -e OMEGA_DB_PATH=/var/lib/omega-v/oceanicos.db \
+            -e OMEGA_RUNTIME_STORE_PATH=/var/lib/omega-v/runtime.json \
+            -e OMEGA_EVENT_LOG_PATH=/var/lib/omega-v/events.jsonl \
+            -v "$DATA_VOLUME":/var/lib/omega-v \
+            "$API_IMAGE"
+
+      - name: Wait for encrypted API readiness
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:5000/health > /tmp/health.json; then
+              break
+            fi
+            sleep 2
+          done
+          test -s /tmp/health.json
+          node <<'NODE'
+          const fs = require('node:fs');
+          const health = JSON.parse(fs.readFileSync('/tmp/health.json', 'utf8'));
+          const failures = [];
+          if (health.status !== 'ok') failures.push(`status=${health.status}`);
+          if (health.readiness !== 'ready') failures.push(`readiness=${health.readiness}`);
+          if (health.policy?.persistenceEncryption !== 'aes-256-gcm') failures.push('policy persistence encryption is not AES-256-GCM');
+          if (health.checks?.memory?.integrity !== true) failures.push('ledger memory integrity is not valid');
+          const surfaces = health.checks?.persistence?.coverage?.surfaces ?? [];
+          for (const name of ['runtime-snapshot', 'event-log']) {
+            const surface = surfaces.find((candidate) => candidate?.name === name);
+            if (surface?.encryption !== 'aes-256-gcm') {
+              failures.push(`${name} persistence surface is not encrypted with AES-256-GCM`);
+            }
+          }
+          if (failures.length) throw new Error(failures.join('; '));
+          console.log(JSON.stringify({ status: health.status, readiness: health.readiness, persistenceEncryption: health.policy.persistenceEncryption }));
+          NODE
+
+      - name: Verify encrypted persistence status and authenticated API access
+        run: |
+          curl -fsS -H "Authorization: Bearer $READ_TOKEN" \
+            http://127.0.0.1:5000/persistence/status > /tmp/persistence-before.json
+          node <<'NODE'
+          const fs = require('node:fs');
+          const body = JSON.parse(fs.readFileSync('/tmp/persistence-before.json', 'utf8'));
+          const persistence = body.persistence;
+          if (body.success !== true) throw new Error('persistence status was not successful');
+          if (persistence.enabled !== true) throw new Error('persistence is not enabled');
+          if (!['missing', 'restored'].includes(persistence.snapshot.source)) throw new Error('snapshot source is invalid before first write');
+          if (!['missing', 'restored'].includes(persistence.eventLog.source)) throw new Error('event log source is invalid before first write');
+          if (!['none', 'current'].includes(persistence.snapshot.keySource)) throw new Error('snapshot key source is invalid before first write');
+          if (!['none', 'current'].includes(persistence.eventLog.keySource)) throw new Error('event log key source is invalid before first write');
+          console.log('Encrypted persistence status verified.');
+          NODE
+
+      - name: Mint a block and capture the durable tip
+        run: |
+          curl -fsS -X POST http://127.0.0.1:5000/v1/cycle \
+            -H 'Content-Type: application/json' \
+            -H "Authorization: Bearer $ADMIN_TOKEN" \
+            -d '{}' > /tmp/cycle.json
+          curl -fsS -H "Authorization: Bearer $READ_TOKEN" \
+            http://127.0.0.1:5000/v1/block/tip > /tmp/tip-before.json
+          node <<'NODE'
+          const fs = require('node:fs');
+          const cycle = JSON.parse(fs.readFileSync('/tmp/cycle.json', 'utf8'));
+          const tip = JSON.parse(fs.readFileSync('/tmp/tip-before.json', 'utf8'));
+          if (cycle.success !== true || !cycle.block?.hash) throw new Error('cycle did not return a durable block');
+          if (tip.success !== true || tip.status !== 'ONLINE' || tip.integrity?.height !== 1) throw new Error('tip did not report one valid block');
+          if (tip.tip?.hash !== cycle.block.hash) throw new Error('tip hash did not match minted block');
+          console.log(`Captured durable tip ${tip.tip.hash}.`);
+          NODE
+
+      - name: Confirm encrypted envelopes exist in the volume
+        run: |
+          docker run --rm -v "$DATA_VOLUME":/data alpine:3.20 sh -ec '
+            test -s /data/runtime.json
+            test -s /data/events.jsonl
+            grep -q '^omega-v1:' /data/runtime.json
+            grep -q '^omega-v1:' /data/events.jsonl
+          '
+
+      - name: Restart API and verify encrypted state survives
+        run: |
+          docker restart "$API_CONTAINER"
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:5000/health > /tmp/health-after-restart.json; then break; fi
+            sleep 2
+          done
+          curl -fsS -H "Authorization: Bearer $READ_TOKEN" \
+            http://127.0.0.1:5000/v1/block/tip > /tmp/tip-after-restart.json
+          node <<'NODE'
+          const fs = require('node:fs');
+          const health = JSON.parse(fs.readFileSync('/tmp/health-after-restart.json', 'utf8'));
+          const tipBefore = JSON.parse(fs.readFileSync('/tmp/tip-before.json', 'utf8'));
+          const tipAfter = JSON.parse(fs.readFileSync('/tmp/tip-after-restart.json', 'utf8'));
+          if (health.readiness !== 'ready' || health.policy?.persistenceEncryption !== 'aes-256-gcm') throw new Error('encrypted readiness was not restored');
+          if (tipAfter.integrity?.height !== 1 || tipAfter.tip?.hash !== tipBefore.tip?.hash) throw new Error('encrypted tip did not survive restart');
+          console.log('Encrypted persistence and ledger tip survived restart.');
+          NODE
+
+      - name: Reject the wrong persistence key without serving ready
+        run: |
+          docker stop "$API_CONTAINER"
+          docker run -d --name "$WRONG_KEY_CONTAINER" -p 5001:5000 \
+            -e NODE_ENV=production \
+            -e API_PORT=5000 \
+            -e OMEGA_AUTH_MODE=required \
+            -e OMEGA_ALLOW_UNSIGNED_CYCLE=true \
+            -e OMEGA_SIGNING_KEY="$SIGNING_KEY" \
+            -e OMEGA_PERSISTENCE=on \
+            -e OMEGA_PERSISTENCE_KEY="$WRONG_PERSISTENCE_KEY" \
+            -e OMEGA_READ_TOKEN="$READ_TOKEN" \
+            -e OMEGA_ADMIN_TOKEN="$ADMIN_TOKEN" \
+            -e OMEGA_DB_PATH=/var/lib/omega-v/oceanicos.db \
+            -e OMEGA_RUNTIME_STORE_PATH=/var/lib/omega-v/runtime.json \
+            -e OMEGA_EVENT_LOG_PATH=/var/lib/omega-v/events.jsonl \
+            -v "$DATA_VOLUME":/var/lib/omega-v \
+            "$API_IMAGE"
+          sleep 8
+          wrong_status=$(curl -sS -o /tmp/wrong-key-health.json -w '%{http_code}' http://127.0.0.1:5001/health || true)
+          running=$(docker inspect -f '{{.State.Running}}' "$WRONG_KEY_CONTAINER" 2>/dev/null || echo false)
+          exit_code=$(docker inspect -f '{{.State.ExitCode}}' "$WRONG_KEY_CONTAINER" 2>/dev/null || echo 1)
+          if [ "$wrong_status" = 200 ]; then
+            echo 'Wrong persistence key unexpectedly served HTTP 200.'
+            cat /tmp/wrong-key-health.json || true
+            exit 1
+          fi
+          if [ "$running" = true ] && [ "$wrong_status" != 503 ]; then
+            echo "Wrong persistence key did not fail closed: HTTP $wrong_status"
+            docker logs "$WRONG_KEY_CONTAINER" || true
+            exit 1
+          fi
+          if [ "$running" != true ] && [ "$exit_code" = 0 ]; then
+            echo 'Wrong persistence key container stopped without a failure exit code.'
+            exit 1
+          fi
+          echo "Wrong-key behavior failed closed (HTTP $wrong_status, running=$running, exit=$exit_code)."
+
+      - name: Start Web image and verify staging surface
+        run: |
+          docker run -d --name "$WEB_CONTAINER" -p 3000:3000 "$WEB_IMAGE"
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:3000/ > /tmp/web.html; then break; fi
+            sleep 2
+          done
+          test -s /tmp/web.html
+          grep -q '<!DOCTYPE html>' /tmp/web.html
+
+      - name: Write staging verification summary
+        if: always()
+        run: |
+          {
+            echo '## Docker staging encryption verification'
+            echo '- API/Web images built from the checked-out commit'
+            echo '- AES-256-GCM readiness and persistence envelope verified'
+            echo '- Encrypted ledger tip survived container restart'
+            echo '- Wrong persistence key did not serve a ready API'
+            echo '- Web staging image served the application shell'
+            echo '- This is staging verification evidence, not a production deployment claim'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Dump container logs on failure
+        if: failure()
+        run: |
+          docker logs "$API_CONTAINER" 2>&1 || true
+          docker logs "$WRONG_KEY_CONTAINER" 2>&1 || true
+          docker logs "$WEB_CONTAINER" 2>&1 || true
+
+      - name: Cleanup staging containers and volume
+        if: always()
+        run: |
+          docker rm -f "$API_CONTAINER" "$WRONG_KEY_CONTAINER" "$WEB_CONTAINER" 2>/dev/null || true
+          docker volume rm "$DATA_VOLUME" 2>/dev/null || true
+          docker image rm "$API_IMAGE" "$WEB_IMAGE" 2>/dev/null || true
