@@ -96,7 +96,9 @@ jobs:
         run: pnpm test:e2e
 
       - name: Validate deployment boundary
-        run: node scripts/validate-deployment-target.mjs
+        run: |
+          mkdir -p release
+          node scripts/validate-deployment-target.mjs | tee release/deployment-target-attestation.json
         env:
           RELEASE_ENV: ${{ github.event.inputs.environment || 'staging' }}
           DEPLOY_PROVIDER: ${{ github.event.inputs.provider || '' }}
@@ -118,7 +120,7 @@ jobs:
           cp apps/web/package.json release/web/package.json
           cp package.json pnpm-lock.yaml release/
           cp docs/OREADE-OCEANICOS-HARMONIZER.md release/docs/
-          node -e "const fs=require('fs'); const m={commit:process.env.GITHUB_SHA,ref:process.env.GITHUB_REF_NAME,environment:process.env.RELEASE_ENV||'staging',builtAt:new Date().toISOString(),status:'VERIFIED',deployment:'STAGED_ONLY',limitations:['provider-specific publish step is intentionally not inferred','runtime secrets and hosting target must be supplied by the operator','divergence alerts are informational and do not auto-authorize or execute']}; fs.writeFileSync('release/release-manifest.json',JSON.stringify(m,null,2));"
+          node -e "const fs=require('fs'); const m={commit:process.env.GITHUB_SHA,ref:process.env.GITHUB_REF_NAME,environment:process.env.RELEASE_ENV||'staging',builtAt:new Date().toISOString(),status:'VERIFIED',deployment:'STAGED_ONLY',deploymentTargetAttestation:'deployment-target-attestation.json',limitations:['provider-specific publish step is intentionally not inferred','runtime secrets and hosting target must be supplied by the operator','divergence alerts are informational and do not auto-authorize or execute']}; fs.writeFileSync('release/release-manifest.json',JSON.stringify(m,null,2));"
         env:
           RELEASE_ENV: ${{ github.event.inputs.environment || 'staging' }}
 
