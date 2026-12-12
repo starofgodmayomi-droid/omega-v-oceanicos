@@ -144,9 +144,11 @@ export function verifyOmega(input: {
   output: string;
   evidenceHash: string;
   authorityLevel: AuthorityLevel;
+  provenance?: 'LOCAL_DETERMINISTIC' | 'LOCAL_OLLAMA' | 'EXTERNAL_MODEL';
 }): OmegaVerdict {
   const output = input.output ?? '';
   const fabricatedCompletion = FABRICATED_COMPLETION.test(output);
+  const composedLocally = input.provenance === 'LOCAL_DETERMINISTIC';
   const checks: OmegaCheck[] = [
     {
       id: 'OUTPUT_PRESENT',
@@ -175,6 +177,14 @@ export function verifyOmega(input: {
       label: `Bounded ${input.authorityLevel} answer`,
       passed: output.trim().length >= 24,
       detail: 'answer must be substantial enough to carry evidence',
+    },
+    {
+      id: 'COMPOSITION_IS_NOT_REALITY',
+      label: 'A local composition is not an observation of reality',
+      passed: !composedLocally,
+      detail: composedLocally
+        ? 'local-deterministic text is bound by its digest only'
+        : 'provenance is not the local composer',
     },
   ];
 
