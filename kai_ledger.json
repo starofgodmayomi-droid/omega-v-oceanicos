@@ -2925,5 +2925,22 @@
       "tests_passed": true,
       "timestamp": "2026-12-08T22:34:23.926Z"
     }
+,
+    {
+      "timestamp": "2026-12-09T01:20:07Z",
+      "agent_id": "grok",
+      "branch": "agent/grok/house-body-offline",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/single-house-body.ts",
+        "bin/oceanicos.mjs",
+        "docs/HOUSE-10-MINUTE-QUICKSTART.md",
+        "tests/integration/oceanicos-house-cli.integration.test.ts",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "6d615af80018059582750a5a6fdf8815f97ada12d8ca65116429a97b13ee3601",
+      "next_delta": "Human-review the offline house-body read. The previous commit re-encoded historical ledger text; this receipt restores those bytes. pnpm dev:house was not started. A local /api/execute template can still be remembered as VERIFIED."
+    }
   ]
 }

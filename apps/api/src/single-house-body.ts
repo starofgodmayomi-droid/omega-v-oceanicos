@@ -123,3 +123,55 @@ export function foldSingleHouseBody(input: HouseBodyInput) {
       'Single-house body folds the live presence snapshot into one entity. It is not a production-health claim and not a ledger write.',
   };
 }
+
+/** Declared voice catalog. A complete catalog is not a claim that :8088 is up. */
+export const DECLARED_HOUSE_VOICE_ORGANS = Object.freeze([
+  Object.freeze({ id: 'Soul AI', frequencyHz: 432 }),
+  Object.freeze({ id: 'Truth Weaver', frequencyHz: 528 }),
+  Object.freeze({ id: 'The General', frequencyHz: 639 }),
+  Object.freeze({ id: 'Human Root', frequencyHz: 741 }),
+]);
+
+const OFFLINE_HOUSE_PORTS: readonly HouseBodyPort[] = Object.freeze([
+  Object.freeze({ id: 'web', port: 3000, label: 'VibeOS & Reality Browser', role: 'Ω · Liquid Skin', online: false, status: 'UNKNOWN' }),
+  Object.freeze({ id: 'belville', port: 3001, label: 'Project Belville', role: 'Ω · Continuity terminal', online: false, status: 'UNKNOWN' }),
+  Object.freeze({ id: 'api', port: 5000, label: 'Fastify API Spine', role: 'Θ · Verification gate', online: false, status: 'UNKNOWN' }),
+  Object.freeze({ id: 'voice', port: 8088, label: 'Python Voice Bridge', role: 'Ψ · Companion', online: false, status: 'UNKNOWN' }),
+  Object.freeze({ id: 'ollama', port: 11434, label: 'Ollama Local Brain', role: 'Ψ · Local inference', online: false, status: 'UNKNOWN' }),
+]);
+
+/**
+ * Fold the checkout when the spine is not running.
+ * No port is marked online. Ledger integrity is not claimed.
+ */
+export function foldOfflineHouseBody(input: {
+  davInvariants: HouseBodyInput['davInvariants'];
+  ledgerCount: number | null;
+}) {
+  const ledgerCount = Number.isInteger(input.ledgerCount) && (input.ledgerCount ?? 0) >= 0
+    ? input.ledgerCount
+    : null;
+  const status = input.davInvariants.verified ? 'UNKNOWN' : 'DIVERGENT';
+  const folded = foldSingleHouseBody({
+    status,
+    presenceDigest: sha256Hex(JSON.stringify({
+      source: 'LOCAL_CHECKOUT',
+      davInvariants: input.davInvariants,
+      ledgerCount,
+    })),
+    ports: OFFLINE_HOUSE_PORTS,
+    davInvariants: input.davInvariants,
+    ledger: {
+      status: 'UNKNOWN',
+      count: ledgerCount ?? 0,
+    },
+    voiceOrgans: DECLARED_HOUSE_VOICE_ORGANS,
+  });
+  return {
+    ...folded,
+    source: 'LOCAL_CHECKOUT' as const,
+    liveApi: 'UNREACHABLE' as const,
+    evidenceBoundary:
+      'Offline house body reads the checkout only. Ports were not probed. Ledger integrity was not checked. This is not a running House.',
+  };
+}
