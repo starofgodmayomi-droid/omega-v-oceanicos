@@ -83,6 +83,18 @@ test('oceanicos house CLI runs Continuum and Presence Bridge against live API an
     assert.equal(bridgeOut.bridge.status, 'VERIFIED');
     assert.equal(bridgeOut.bridge.actionId, 'dav-tensor-verify');
 
+    const { stdout: liveBodyRaw } = await execFileAsync(
+      process.execPath,
+      [CLI_PATH, 'house', '--body', '--json'],
+      { env: { ...process.env, OMEGA_API_URL: apiUrl } },
+    );
+    const liveBody = JSON.parse(liveBodyRaw);
+    assert.equal(liveBody.mode, 'body');
+    assert.equal(liveBody.source, 'LIVE_API');
+    assert.equal(liveBody.houseBody.ledgerMutation, false);
+    assert.equal(liveBody.houseBody.execution, 'NOT_EXECUTED');
+    assert.equal(liveBody.houseBody.entityCount, 1);
+
     const closedPort = await getUnusedPort();
     let offlineExitCode = 0;
     let offlineStdout = '';
@@ -98,6 +110,28 @@ test('oceanicos house CLI runs Continuum and Presence Bridge against live API an
     const offlineJson = JSON.parse(offlineStdout);
     assert.equal(offlineJson.status, 'UNKNOWN');
     assert.equal(offlineJson.dav8.checksum, 57344);
+
+    const { stdout: bodyRaw } = await execFileAsync(
+      process.execPath,
+      [CLI_PATH, 'house', '--body', '--json'],
+      { env: { ...process.env, OMEGA_API_URL: `http://127.0.0.1:${closedPort}` } },
+    );
+    const bodyOut = JSON.parse(bodyRaw);
+    assert.equal(bodyOut.mode, 'body');
+    assert.equal(bodyOut.source, 'LOCAL_CHECKOUT');
+    assert.equal(bodyOut.houseBody.source, 'LOCAL_CHECKOUT');
+    assert.equal(bodyOut.houseBody.liveApi, 'UNREACHABLE');
+    assert.equal(bodyOut.houseBody.status, 'UNKNOWN');
+    assert.equal(bodyOut.houseBody.ledgerMutation, false);
+    assert.equal(bodyOut.houseBody.execution, 'NOT_EXECUTED');
+    assert.equal(bodyOut.houseBody.entityCount, 1);
+    assert.equal(bodyOut.houseBody.identity.house, 'ΔVRØ HOUSE');
+    const apiLimb = bodyOut.houseBody.limbs.find((limb: { id: string }) => limb.id === 'api');
+    assert.equal(apiLimb.status, 'UNKNOWN');
+    assert.ok(bodyOut.houseBody.limbs.every((limb: { id: string; status: string }) => (
+      limb.id === 'dav' || limb.id === 'voice-organs' || limb.status === 'UNKNOWN'
+    )));
+    assert.equal(bodyOut.houseBody.davInvariants.n8, 57344);
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });
