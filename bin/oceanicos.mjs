@@ -347,13 +347,14 @@ async function handleHouse(argsAfterCommand) {
   const jsonFlag = argsAfterCommand.includes('--json') || args.includes('--json');
   const useExternalModel = argsAfterCommand.includes('--ollama');
   const bodyOnly = argsAfterCommand.includes('--body');
+  const waterOnly = argsAfterCommand.includes('--water');
   let browseUrl = null;
   let organ = 'Soul AI';
   const promptParts = [];
 
   for (let i = 0; i < argsAfterCommand.length; i += 1) {
     const token = argsAfterCommand[i];
-    if (token === '--json' || token === '--ollama' || token === '--pidgin' || token === '--body') continue;
+    if (token === '--json' || token === '--ollama' || token === '--pidgin' || token === '--body' || token === '--water') continue;
     if (token === '--browse' && i + 1 < argsAfterCommand.length) {
       browseUrl = argsAfterCommand[i + 1];
       i += 1;
@@ -384,6 +385,12 @@ async function handleHouse(argsAfterCommand) {
           })
         : null;
       payload = { mode: 'browse', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, browse: browseRes, execution: intentRes };
+    } else if (waterOnly) {
+      const waterRes = await omegaRequest(
+        `/v1/house/water-sync${intent ? `?intent=${encodeURIComponent(intent)}` : ''}`,
+        'GET',
+      );
+      payload = { mode: 'water', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, waterSync: waterRes };
     } else if (intent) {
       const bridgeRes = await omegaRequest('/v1/presence/bridge', 'POST', {
         intent,
@@ -422,6 +429,15 @@ async function handleHouse(argsAfterCommand) {
       console.log(`  Action   : ${b.actionId} · Status: ${b.status} · Engine: ${b.engine ?? 'none'} (${b.provenance ?? 'N/A'})`);
       console.log(`  Hash     : ${ANSI.dim}${b.hash ?? 'null'}${ANSI.reset}`);
       console.log(`\n${b.output ?? b.reason ?? 'NO_OUTPUT'}\n`);
+    } else if (payload.mode === 'water') {
+      const w = payload.waterSync;
+      console.log(`  Entity   : ${ANSI.cyan}${w.identity?.house ?? 'ΔVRØ HOUSE'}${ANSI.reset} · ${w.mode}`);
+      console.log(`  Status   : ${w.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${w.status}${ANSI.reset} · Digest: ${ANSI.dim}${w.waterSyncDigest}${ANSI.reset}`);
+      console.log(`  Write    : ledgerMutation=${w.ledgerMutation} · execution=${w.execution}`);
+      for (const o of w.organs ?? []) {
+        console.log(`  [${o.status}] ${o.id.toUpperCase()}: ${o.detail}`);
+      }
+      console.log(`  [WATER]  : ${w.water?.law} · ${w.water?.stagesCount} stages (incompressibility=${w.water?.properties?.incompressibility})`);
     } else if (payload.mode === 'body') {
       const house = payload.houseBody;
       console.log(`  Entity   : ${ANSI.cyan}${house.identity?.house ?? 'ΔVRØ HOUSE'}${ANSI.reset} · count ${house.entityCount}`);
@@ -520,7 +536,7 @@ ${ANSI.bold}USAGE:${ANSI.reset}
   node bin/oceanicos.mjs <command> [options]
 
 ${ANSI.bold}COMMANDS:${ANSI.reset}
-  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Add --body to read the single ΔVRØ house body (no ledger write)
+  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Add --body or --water (Brain·Mind·Soul·Water)
   ${ANSI.green}sync${ANSI.reset}        Emit lossless # OCEANICOS::SYNC [ENTITY] teleportation snapshot (live or offline UNKNOWN)
   ${ANSI.green}dav${ANSI.reset}         Compute & verify local 4D hypercube DAV tensor invariants (N=4, 6, 8) offline
   ${ANSI.green}status${ANSI.reset}      Show system health, telemetry, genesis anchor, and live API status

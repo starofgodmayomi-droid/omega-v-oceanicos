@@ -165,6 +165,43 @@ export function PresenceBridgeModal({
     aligned: boolean | null;
     unknownLimbs: number;
   }>({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0 });
+  const [waterSync, setWaterSync] = useState<{
+    status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN';
+    organs: Array<{ id: string; status: string }>;
+    stagesCount: number;
+  }>({ status: 'UNKNOWN', organs: [], stagesCount: 0 });
+
+  const refreshWaterSync = useCallback(async () => {
+    try {
+      const response = await fetch(apiPath('/v1/house/water-sync'), {
+        headers: { accept: 'application/json' },
+      });
+      if (!response.ok) {
+        setWaterSync({ status: 'UNKNOWN', organs: [], stagesCount: 0 });
+        return;
+      }
+      const payload = (await response.json()) as {
+        status?: string;
+        organs?: Array<{ id?: string; status?: string }>;
+        water?: { stagesCount?: number };
+      };
+      const status =
+        payload.status === 'VERIFIED' || payload.status === 'DIVERGENT' || payload.status === 'UNKNOWN'
+          ? payload.status
+          : 'UNKNOWN';
+      setWaterSync({
+        status,
+        organs: Array.isArray(payload.organs)
+          ? payload.organs
+              .filter((o) => typeof o?.id === 'string' && typeof o?.status === 'string')
+              .map((o) => ({ id: o.id as string, status: o.status as string }))
+          : [],
+        stagesCount: typeof payload.water?.stagesCount === 'number' ? payload.water.stagesCount : 0,
+      });
+    } catch {
+      setWaterSync({ status: 'UNKNOWN', organs: [], stagesCount: 0 });
+    }
+  }, []);
 
   const refreshHouseBody = useCallback(async () => {
     try {
@@ -236,7 +273,8 @@ export function PresenceBridgeModal({
     void refreshPresenceState();
     void refreshKaiMemory();
     void refreshHouseBody();
-  }, [refreshPresenceState, refreshKaiMemory, refreshHouseBody]);
+    void refreshWaterSync();
+  }, [refreshPresenceState, refreshKaiMemory, refreshHouseBody, refreshWaterSync]);
 
   useEffect(() => {
     if (!autoPulse) return;
@@ -649,6 +687,19 @@ export function PresenceBridgeModal({
               disabled={submitting}
               onClick={() =>
                 void runPresenceAction(
+                  'Synchronize Brain, Mind, Soul, and Water Formless Intelligence',
+                  'brain-mind-soul-water-sync',
+                )
+              }
+            >
+              💧 Brain · Mind · Soul · Water
+            </button>
+            <button
+              type="button"
+              className="presence-btn presence-btn--primary"
+              disabled={submitting}
+              onClick={() =>
+                void runPresenceAction(
                   'ΔVRØ HOUSE Creative Expression: reality meets creativity',
                   'creative-house-expression',
                 )
@@ -842,6 +893,14 @@ node bin/oceanicos.mjs house --browse https://example.com/ "Summarize safely"`}
                   : houseSync.aligned
                     ? ` Aligned. ${houseSync.unknownLimbs} unknown limbs.`
                     : ` Not aligned. ${houseSync.unknownLimbs} unknown limbs.`}
+              </span>
+            </div>
+            <div className="presence-stream-item">
+              <span>
+                Brain · Mind · Soul · Water ({waterSync.status}):{' '}
+                {waterSync.organs.length > 0
+                  ? `${waterSync.organs.map((o) => `${o.id}=${o.status}`).join(' · ')} · Water ${waterSync.stagesCount}-stage current`
+                  : 'GET /v1/house/water-sync UNKNOWN'}
               </span>
             </div>
           </div>

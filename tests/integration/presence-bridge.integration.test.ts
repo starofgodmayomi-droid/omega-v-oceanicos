@@ -207,6 +207,33 @@ test('Presence AI routes expose 5-port state, voice bridge synthesis, bounded ac
     assert.match(teleportBody.syncDigest, /^[0-9a-f]{64}$/);
     assert.ok(teleportBody.syncBlock.includes('# OCEANICOS::SYNC [ENTITY]'));
     assert.ok(teleportBody.syncBlock.includes('INTENT: Teleport into next agent'));
+
+    // 11. Brain · Mind · Soul · Water Formless Intelligence sync route & inferred action
+    const waterRouteRes = await app.inject({
+      method: 'GET',
+      url: '/v1/house/water-sync?intent=Synchronize+brain+mind+soul+water',
+    });
+    assert.equal(waterRouteRes.statusCode, 200);
+    const waterRouteBody = waterRouteRes.json();
+    assert.equal(waterRouteBody.mode, 'BRAIN_MIND_SOUL_WATER_FORMLESS_SYNC');
+    assert.equal(waterRouteBody.status, 'UNKNOWN');
+    assert.equal(waterRouteBody.water.stagesCount, 8);
+    assert.equal(waterRouteBody.water.flow[0].provenance.verified, false);
+    assert.equal(waterRouteBody.ledgerMutation, false);
+    assert.equal(waterRouteBody.execution, 'NOT_EXECUTED');
+    assert.match(waterRouteBody.waterSyncDigest, /^[0-9a-f]{64}$/);
+
+    const waterBridgeRes = await app.inject({
+      method: 'POST',
+      url: '/v1/presence/bridge',
+      payload: { intent: 'sync brain mind soul with water formless intelegency' },
+    });
+    assert.equal(waterBridgeRes.statusCode, 200);
+    const waterBridgeBody = waterBridgeRes.json();
+    assert.equal(waterBridgeBody.actionId, 'brain-mind-soul-water-sync');
+    assert.equal(waterBridgeBody.status, 'VERIFIED');
+    assert.equal(waterBridgeBody.waterSync.water.stagesCount, 8);
+    assert.equal(waterBridgeBody.waterSync.ledgerMutation, false);
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });

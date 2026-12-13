@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { buildOmegaWaterFlow } from '@oceanicos/mini';
 
 export const SINGLE_HOUSE_IDENTITY = {
   house: 'ΔVRØ HOUSE',
@@ -192,5 +193,126 @@ export function formatOceanicosSyncBlock(
     execution: 'NOT_EXECUTED' as const,
     evidenceBoundary:
       'Lossless /sync snapshot serialized from live Single House Body telemetry; it grants zero execution or deployment authority.',
+  };
+}
+
+export type WaterSyncOrgan = {
+  id: 'brain' | 'mind' | 'soul';
+  label: string;
+  status: HouseLimbStatus;
+  anchors: string[];
+  detail: string;
+};
+
+export type BrainMindSoulWaterOptions = {
+  intent?: string;
+  organ?: { id: string; frequencyHz: number };
+};
+
+function combineLimbStatuses(limbs: readonly HouseLimb[]): HouseLimbStatus {
+  if (limbs.some((limb) => limb.status === 'DIVERGENT')) return 'DIVERGENT';
+  if (limbs.length > 0 && limbs.every((limb) => limb.status === 'VERIFIED')) return 'VERIFIED';
+  return 'UNKNOWN';
+}
+
+function selectLimbs(limbs: readonly HouseLimb[], ids: readonly string[]): HouseLimb[] {
+  return ids
+    .map((id) => limbs.find((limb) => limb.id === id))
+    .filter((limb): limb is HouseLimb => Boolean(limb));
+}
+
+/**
+ * Unify Brain (:11434), Mind (DAV/KAI/OMEGA :5000), Soul (:8088 + 432-741Hz + Skin/Belville),
+ * and Water Formless Intelligence (`buildOmegaWaterFlow`) from one live SingleHouseBody fold.
+ * Offline organs stay UNKNOWN and symbolic flow preserves provenance.verified=false.
+ */
+export function foldBrainMindSoulWaterSync(
+  body: ReturnType<typeof foldSingleHouseBody>,
+  options: BrainMindSoulWaterOptions = {},
+) {
+  const intent =
+    typeof options.intent === 'string' && options.intent.trim().length > 0
+      ? options.intent.trim()
+      : 'Synchronize Brain, Mind, Soul, and Water Formless Intelligence across ΔVRØ HOUSE';
+
+  const brainLimbs = selectLimbs(body.limbs, ['ollama']);
+  const mindLimbs = selectLimbs(body.limbs, ['dav', 'api', 'ledger']);
+  const soulLimbs = selectLimbs(body.limbs, ['voice', 'voice-organs', 'web', 'belville']);
+
+  const brainStatus = combineLimbStatuses(brainLimbs);
+  const mindStatus = !body.davInvariants.verified ? 'DIVERGENT' : combineLimbStatuses(mindLimbs);
+  const soulStatus = combineLimbStatuses(soulLimbs);
+  const ledgerLimb = mindLimbs.find((limb) => limb.id === 'ledger');
+  const ollamaLimb = brainLimbs[0];
+
+  const organs: WaterSyncOrgan[] = [
+    {
+      id: 'brain',
+      label: 'Brain · Local Neural Inference',
+      status: brainStatus,
+      anchors: brainLimbs.map((l) => l.id),
+      detail: ollamaLimb?.detail ?? ':11434 Ollama probe unavailable (UNKNOWN)',
+    },
+    {
+      id: 'mind',
+      label: 'Mind · DAV Math, KAI Shield & OMEGA Gate',
+      status: mindStatus,
+      anchors: mindLimbs.map((l) => l.id),
+      detail: `DAV N8=${body.davInvariants.n8 ?? 'ERR'} · ${mindLimbs.map((l) => `${l.id}=${l.status}`).join(' · ')}`,
+    },
+    {
+      id: 'soul',
+      label: 'Soul · 432-741Hz Voice Bridge & Living Surfaces',
+      status: soulStatus,
+      anchors: soulLimbs.map((l) => l.id),
+      detail: options.organ
+        ? `${options.organ.id} @ ${options.organ.frequencyHz}Hz · ${soulLimbs.map((l) => `${l.id}=${l.status}`).join(' · ')}`
+        : soulLimbs.map((l) => `${l.id}=${l.status}`).join(' · '),
+    },
+  ];
+
+  const overallStatus: HouseLimbStatus =
+    organs.some((o) => o.status === 'DIVERGENT') || body.status === 'DIVERGENT'
+      ? 'DIVERGENT'
+      : organs.every((o) => o.status === 'VERIFIED')
+        ? 'VERIFIED'
+        : 'UNKNOWN';
+
+  const waterFlow = buildOmegaWaterFlow({ state: overallStatus, intent });
+
+  const core = {
+    identity: SINGLE_HOUSE_IDENTITY,
+    mode: 'BRAIN_MIND_SOUL_WATER_FORMLESS_SYNC' as const,
+    intent,
+    status: overallStatus,
+    aligned: overallStatus !== 'DIVERGENT' && body.synchronization.aligned,
+    organs,
+    water: {
+      law: 'ONE ROOT -> ONE CURRENT -> INFINITE FORMS -> RETURN',
+      doctrine: SINGLE_HOUSE_IDENTITY.doctrine,
+      properties: {
+        incompressibility: overallStatus === 'VERIFIED' ? 'VERIFIED' : 'PRESERVES_UNKNOWN',
+        universalSolvent: 'NON_COLLAPSE (MEMORY != PROOF · CAPABILITY != AUTHORITY · PLAN != EXECUTION)',
+        surfaceTension: 'KAI_SHIELD_MENISCUS',
+        hydrostaticMemory: ledgerLimb?.detail ?? '0 append-only receipts',
+      },
+      stagesCount: waterFlow.length,
+      flow: waterFlow,
+    },
+    bodyDigest: body.bodyDigest,
+    presenceDigest: body.presenceDigest,
+    davInvariants: body.davInvariants,
+    verifiedLimbs: body.synchronization.verifiedLimbs,
+    unknownLimbs: body.synchronization.unknownLimbs,
+    ledgerMutation: false as const,
+    execution: 'NOT_EXECUTED' as const,
+  };
+
+  return {
+    success: overallStatus !== 'DIVERGENT',
+    ...core,
+    waterSyncDigest: sha256Hex(JSON.stringify(core)),
+    evidenceBoundary:
+      'Brain-Mind-Soul-Water sync folds live House limbs with bounded local water-flow telemetry. Offline limbs stay UNKNOWN and symbolic flow keeps provenance.verified=false.',
   };
 }

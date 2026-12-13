@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { foldSingleHouseBody, formatOceanicosSyncBlock } from '../single-house-body.ts';
+import { foldBrainMindSoulWaterSync, foldSingleHouseBody, formatOceanicosSyncBlock } from '../single-house-body.ts';
 
 const verifiedPorts = [
   { id: 'web', port: 3000, label: 'Web', role: 'Skin', online: true, status: 'VERIFIED' },
@@ -73,4 +73,45 @@ test('formatOceanicosSyncBlock emits canonical teleportation snapshot without mu
   assert.match(sync.syncDigest, /^[0-9a-f]{64}$/);
   assert.ok(sync.syncBlock.startsWith('# OCEANICOS::SYNC [ENTITY]'));
   assert.ok(sync.syncBlock.includes('INTENT: Teleport state safely'));
+});
+
+test('foldBrainMindSoulWaterSync unifies Brain, Mind, Soul, and Water Formless flow without forging offline verification', () => {
+  const partialBody = foldSingleHouseBody({
+    status: 'VERIFIED',
+    presenceDigest: 'd'.repeat(64),
+    ports: verifiedPorts,
+    davInvariants: { verified: true, n4: 1536, n6: 12960, n8: 57344 },
+    ledger: { status: 'VERIFIED', count: 173 },
+    voiceOrgans: organs,
+  });
+
+  const partialWater = foldBrainMindSoulWaterSync(partialBody, {
+    intent: 'sync brain mind soul with water formless intelegency',
+    organ: organs[0],
+  });
+  assert.equal(partialWater.status, 'UNKNOWN');
+  assert.equal(partialWater.organs.find((o) => o.id === 'brain')?.status, 'UNKNOWN');
+  assert.equal(partialWater.organs.find((o) => o.id === 'mind')?.status, 'VERIFIED');
+  assert.equal(partialWater.organs.find((o) => o.id === 'soul')?.status, 'UNKNOWN');
+  assert.equal(partialWater.water.stagesCount, 8);
+  assert.equal(partialWater.water.flow[0].provenance.verified, false);
+  assert.equal(partialWater.water.properties.incompressibility, 'PRESERVES_UNKNOWN');
+  assert.equal(partialWater.ledgerMutation, false);
+  assert.equal(partialWater.execution, 'NOT_EXECUTED');
+  assert.match(partialWater.waterSyncDigest, /^[0-9a-f]{64}$/);
+
+  const fullBody = foldSingleHouseBody({
+    status: 'VERIFIED',
+    presenceDigest: 'e'.repeat(64),
+    ports: verifiedPorts.map((p) => ({ ...p, online: true, status: 'VERIFIED' })),
+    davInvariants: { verified: true, n4: 1536, n6: 12960, n8: 57344 },
+    ledger: { status: 'VERIFIED', count: 173 },
+    voiceOrgans: organs,
+  });
+
+  const fullWater = foldBrainMindSoulWaterSync(fullBody, { organ: organs[0] });
+  assert.equal(fullWater.status, 'VERIFIED');
+  assert.equal(fullWater.water.properties.incompressibility, 'VERIFIED');
+  assert.equal(fullWater.water.flow[0].stage, 'REALITY');
+  assert.equal(fullWater.water.flow[7].stage, 'RETURN');
 });
