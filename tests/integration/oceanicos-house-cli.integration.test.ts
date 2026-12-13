@@ -93,6 +93,17 @@ test('oceanicos house CLI runs Continuum and Presence Bridge against live API an
     assert.match(syncOut.syncDigest, /^[0-9a-f]{64}$/);
     assert.ok(syncOut.syncBlock.includes('# OCEANICOS::SYNC [ENTITY]'));
 
+    const { stdout: waterRaw } = await execFileAsync(
+      process.execPath,
+      [CLI_PATH, 'house', '--water', '--json', 'Sync brain mind soul water'],
+      { env: { ...process.env, OMEGA_API_URL: apiUrl } },
+    );
+    const waterOut = JSON.parse(waterRaw);
+    assert.equal(waterOut.mode, 'water');
+    assert.equal(waterOut.waterSync.status, 'VERIFIED');
+    assert.equal(waterOut.waterSync.water.stagesCount, 8);
+    assert.match(waterOut.waterSync.waterSyncDigest, /^[0-9a-f]{64}$/);
+
     const closedPort = await getUnusedPort();
     let offlineExitCode = 0;
     let offlineStdout = '';

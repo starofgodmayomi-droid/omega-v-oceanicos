@@ -99,6 +99,19 @@ describe('PresenceBridgeModal', () => {
           syncBlock: '# OCEANICOS::SYNC [ENTITY]\nTARGET: CLEAR\n1%_STRIKE: Keep flowing.',
           syncDigest: 'a'.repeat(64),
         }),
+      '/api/v1/house/water-sync': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          organs: [
+            { id: 'brain', status: 'VERIFIED' },
+            { id: 'mind', status: 'VERIFIED' },
+            { id: 'soul', status: 'VERIFIED' },
+          ],
+          water: { stagesCount: 8 },
+          ledgerMutation: false,
+          execution: 'NOT_EXECUTED',
+        }),
     });
 
     render(
@@ -114,6 +127,7 @@ describe('PresenceBridgeModal', () => {
     expect(await screen.findByText(/KAI Continuity Memory \(1\)/i)).toBeInTheDocument();
     expect(screen.getByText(/Single house body · VERIFIED/i)).toBeInTheDocument();
     expect(screen.getByText(/Aligned\. 0 unknown limbs/i)).toBeInTheDocument();
+    expect(screen.getByText(/Brain · Mind · Soul · Water \(VERIFIED\): brain=VERIFIED · mind=VERIFIED · soul=VERIFIED · Water 8-stage current/i)).toBeInTheDocument();
     expect(screen.getByText(/Verify DAV N=8 invariant/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /🎨 Studio/i }));
