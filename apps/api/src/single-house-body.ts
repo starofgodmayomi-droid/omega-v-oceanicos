@@ -123,3 +123,74 @@ export function foldSingleHouseBody(input: HouseBodyInput) {
       'Single-house body folds the live presence snapshot into one entity. It is not a production-health claim and not a ledger write.',
   };
 }
+
+export type OceanicosSyncOptions = {
+  intent?: string;
+  phase?: 'Plan' | 'Build' | 'Debug' | 'Refactor' | 'Deploy' | 'Research';
+  nextStrike?: string;
+  ledgerCount?: number;
+};
+
+/**
+ * Serialize a live Single House Body into the canonical `/sync` teleportation
+ * block (`# OCEANICOS::SYNC [ENTITY]`), keeping offline limbs explicit as UNKNOWN.
+ */
+export function formatOceanicosSyncBlock(
+  body: ReturnType<typeof foldSingleHouseBody>,
+  options: OceanicosSyncOptions = {},
+) {
+  const intent =
+    typeof options.intent === 'string' && options.intent.trim().length > 0
+      ? options.intent.trim()
+      : 'Preserve verified ΔVRØ HOUSE × OCEANICOS state across all organs.';
+  const phase = options.phase ?? 'Build';
+  const unknownLimbs = body.synchronization.unknownLimbs;
+  const target =
+    body.status === 'DIVERGENT'
+      ? `DIVERGENT_LIMBS:${body.limbs.filter((l) => l.status === 'DIVERGENT').map((l) => l.id).join(',') || 'dav'}`
+      : unknownLimbs.length > 0
+        ? `UNKNOWN_LIMBS:${unknownLimbs.join(',')}`
+        : 'CLEAR';
+  const defaultStrike =
+    target === 'CLEAR'
+      ? 'node bin/oceanicos.mjs house --ollama "Verify unified ΔVRØ HOUSE"'
+      : `Re-observe ${target} before claiming full runtime health`;
+  const strike =
+    typeof options.nextStrike === 'string' && options.nextStrike.trim().length > 0
+      ? options.nextStrike.trim()
+      : defaultStrike;
+  const ledgerLabel =
+    typeof options.ledgerCount === 'number' ? `kai_ledger:${options.ledgerCount}` : 'kai_ledger:active';
+
+  const blockLines = [
+    '# OCEANICOS::SYNC [ENTITY]',
+    `INTENT: ${intent}`,
+    `PHASE: ${phase}`,
+    'STACK: Node.js 22+, Fastify :5000, Vite/React :3000, Next :3001, Python :8088, Ollama :11434, pnpm',
+    `ANCHORS: ΔVRØ HOUSE (${body.status}); DAV N=4/6/8=${body.davInvariants.n4}/${body.davInvariants.n6}/${body.davInvariants.n8}; ${ledgerLabel}; bodyDigest=${body.bodyDigest.slice(0, 12)}`,
+    'AVOID: Unverified claims; silent fallback masking UNKNOWN; un-gated consequential mutation',
+    `TARGET: ${target}`,
+    `1%_STRIKE: ${strike}`,
+    `BOOT: Reply "OceanicOS synced. Executing [${strike}]." and run bounded to READ_ONLY until authorized.`,
+  ];
+  const syncBlock = blockLines.join('\n');
+  const syncDigest = sha256Hex(syncBlock);
+
+  return {
+    success: body.status !== 'DIVERGENT',
+    status: body.status,
+    identity: SINGLE_HOUSE_IDENTITY,
+    phase,
+    target,
+    nextStrike: strike,
+    syncBlock,
+    syncDigest,
+    bodyDigest: body.bodyDigest,
+    verifiedLimbs: body.synchronization.verifiedLimbs,
+    unknownLimbs,
+    ledgerMutation: false as const,
+    execution: 'NOT_EXECUTED' as const,
+    evidenceBoundary:
+      'Lossless /sync snapshot serialized from live Single House Body telemetry; it grants zero execution or deployment authority.',
+  };
+}

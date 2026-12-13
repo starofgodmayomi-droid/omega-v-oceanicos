@@ -92,6 +92,13 @@ describe('PresenceBridgeModal', () => {
             },
           ],
         }),
+      '/api/v1/house/sync': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          syncBlock: '# OCEANICOS::SYNC [ENTITY]\nTARGET: CLEAR\n1%_STRIKE: Keep flowing.',
+          syncDigest: 'a'.repeat(64),
+        }),
     });
 
     render(
@@ -124,6 +131,9 @@ describe('PresenceBridgeModal', () => {
 
     await user.click(screen.getByRole('button', { name: /10-Min CLI/i }));
     expect(await screen.findByText(/pnpm dev:house/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /🔄 \/sync/i }));
+    expect(await screen.findByText(/# OCEANICOS::SYNC \[ENTITY\]/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Open Validated Target in Reality Browser/i }));
     expect(onClose).toHaveBeenCalled();

@@ -83,6 +83,16 @@ test('oceanicos house CLI runs Continuum and Presence Bridge against live API an
     assert.equal(bridgeOut.bridge.status, 'VERIFIED');
     assert.equal(bridgeOut.bridge.actionId, 'dav-tensor-verify');
 
+    const { stdout: syncRaw } = await execFileAsync(
+      process.execPath,
+      [CLI_PATH, 'sync', '--json', 'Synchronize across IDEs'],
+      { env: { ...process.env, OMEGA_API_URL: apiUrl } },
+    );
+    const syncOut = JSON.parse(syncRaw);
+    assert.equal(syncOut.status, 'VERIFIED');
+    assert.match(syncOut.syncDigest, /^[0-9a-f]{64}$/);
+    assert.ok(syncOut.syncBlock.includes('# OCEANICOS::SYNC [ENTITY]'));
+
     const closedPort = await getUnusedPort();
     let offlineExitCode = 0;
     let offlineStdout = '';

@@ -466,6 +466,53 @@ async function handleHouse(argsAfterCommand) {
   }
 }
 
+async function handleSync(argsAfterCommand) {
+  const jsonFlag = argsAfterCommand.includes('--json') || args.includes('--json');
+  const intent = argsAfterCommand.filter((item) => item !== '--json' && item !== '--pidgin').join(' ').trim();
+  const dav8 = createTensorDav(8);
+
+  try {
+    const query = intent ? `?intent=${encodeURIComponent(intent)}` : '';
+    const syncPayload = await omegaRequest(`/v1/house/sync${query}`, 'GET');
+    if (jsonFlag) {
+      console.log(JSON.stringify(syncPayload, null, 2));
+      return syncPayload.success ? 0 : 1;
+    }
+    console.log('```text');
+    console.log(syncPayload.syncBlock);
+    console.log('```');
+    console.log(`\nSYNC_DIGEST: ${syncPayload.syncDigest}`);
+    return syncPayload.success ? 0 : 1;
+  } catch (err) {
+    const fallbackBlock = [
+      '# OCEANICOS::SYNC [ENTITY]',
+      `INTENT: ${intent || 'Preserve ΔVRØ HOUSE × OCEANICOS state while API spine is unreachable.'}`,
+      'PHASE: Debug',
+      'STACK: Node.js 22+, Fastify :5000 (UNKNOWN), Vite/React :3000, Python :8088, Ollama :11434, pnpm',
+      `ANCHORS: ΔVRØ HOUSE (UNKNOWN); DAV N=8=${dav8.payload?.invariants?.checksum ?? 'ERR'}; API_UNREACHABLE=${apiBase}`,
+      'AVOID: Claiming online 5-port runtime while spine is offline',
+      'TARGET: API_UNREACHABLE:5000',
+      '1%_STRIKE: pnpm dev:house',
+      'BOOT: Reply "OceanicOS synced. Executing [pnpm dev:house]." and start the runtime before re-syncing.',
+    ].join('\n');
+    const offline = {
+      success: false,
+      status: 'UNKNOWN',
+      error: err instanceof Error ? err.message : 'HOUSE_API_UNREACHABLE',
+      syncBlock: fallbackBlock,
+      dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+    };
+    if (jsonFlag) {
+      console.log(JSON.stringify(offline, null, 2));
+    } else {
+      console.log('```text');
+      console.log(fallbackBlock);
+      console.log('```');
+    }
+    return 1;
+  }
+}
+
 function handleHelp() {
   printBanner();
   console.log(`
@@ -474,6 +521,7 @@ ${ANSI.bold}USAGE:${ANSI.reset}
 
 ${ANSI.bold}COMMANDS:${ANSI.reset}
   ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Add --body to read the single ΔVRØ house body (no ledger write)
+  ${ANSI.green}sync${ANSI.reset}        Emit lossless # OCEANICOS::SYNC [ENTITY] teleportation snapshot (live or offline UNKNOWN)
   ${ANSI.green}dav${ANSI.reset}         Compute & verify local 4D hypercube DAV tensor invariants (N=4, 6, 8) offline
   ${ANSI.green}status${ANSI.reset}      Show system health, telemetry, genesis anchor, and live API status
   ${ANSI.green}cycle${ANSI.reset}       Execute and cryptographically commit a new consensus block (PoW)
@@ -525,6 +573,9 @@ switch (command) {
     break;
   case 'house':
     process.exitCode = await handleHouse(args.slice(1));
+    break;
+  case 'sync':
+    process.exitCode = await handleSync(args.slice(1));
     break;
   case 'help':
   case '--help':

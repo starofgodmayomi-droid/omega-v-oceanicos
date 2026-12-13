@@ -5,7 +5,7 @@ import { createMoodContext, proposeMoodCodex } from '@omega-v/mood';
 import { readLiveLedgerSummary } from './continuum-activation-route.js';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
 import type { KaiMemoryStore } from './kai-memory.js';
-import { foldSingleHouseBody } from './single-house-body.js';
+import { foldSingleHouseBody, formatOceanicosSyncBlock } from './single-house-body.js';
 import {
   authoritySatisfies,
   deriveAuthorityLevel,
@@ -674,6 +674,24 @@ export function registerPresenceBridgeRoutes(
 
   for (const path of ['/v1/house/body', '/api/v1/house/body']) {
     fastify.get(path, houseBodyHandler);
+  }
+
+  const houseSyncHandler = async (request: any) => {
+    const snapshot = await collectHousePresenceSnapshot(probeFn);
+    const body = foldSingleHouseBody(snapshot);
+    const query = (request?.query ?? {}) as Record<string, unknown>;
+    return {
+      ...formatOceanicosSyncBlock(body, {
+        intent: typeof query.intent === 'string' ? query.intent : undefined,
+        nextStrike: typeof query.strike === 'string' ? query.strike : undefined,
+        ledgerCount: snapshot.ledger.count,
+      }),
+      observedAt: new Date().toISOString(),
+    };
+  };
+
+  for (const path of ['/v1/house/sync', '/api/v1/house/sync']) {
+    fastify.get(path, houseSyncHandler);
   }
 
   const continuumRunHandler = async (request: any, reply: any) => {

@@ -153,6 +153,8 @@ export function PresenceBridgeModal({
   const [runningContinuum, setRunningContinuum] = useState(false);
   const [autoPulse, setAutoPulse] = useState(false);
   const [cliOpen, setCliOpen] = useState(false);
+  const [syncOpen, setSyncOpen] = useState(false);
+  const [syncBlockText, setSyncBlockText] = useState<string>('Fetching lossless /v1/house/sync snapshot…');
   const [streamStatus, setStreamStatus] = useState<'CONNECTED' | 'UNAVAILABLE'>('UNAVAILABLE');
   const [streamEvents, setStreamEvents] = useState<StreamEventEntry[]>([]);
   const [receipt, setReceipt] = useState<PresenceBridgeReceipt | null>(null);
@@ -699,7 +701,34 @@ export function PresenceBridgeModal({
             >
               {cliOpen ? '⌨️ Hide 10-Min CLI' : '⌨️ 10-Min CLI'}
             </button>
+            <button
+              type="button"
+              className="presence-btn"
+              onClick={() => {
+                const nextOpen = !syncOpen;
+                setSyncOpen(nextOpen);
+                if (!nextOpen) return;
+                void fetch(apiPath('/v1/house/sync'), { headers: { accept: 'application/json' } })
+                  .then((r) => r.json())
+                  .then((data: { syncBlock?: string; syncDigest?: string }) => {
+                    if (typeof data?.syncBlock === 'string') {
+                      setSyncBlockText(`${data.syncBlock}\nSYNC_DIGEST: ${data.syncDigest ?? ''}`);
+                    }
+                  })
+                  .catch(() => {
+                    setSyncBlockText('# OCEANICOS::SYNC [ENTITY]\nTARGET: API_UNREACHABLE\n1%_STRIKE: pnpm dev:house');
+                  });
+              }}
+            >
+              {syncOpen ? '🔄 Hide /sync' : '🔄 /sync'}
+            </button>
           </div>
+
+          {syncOpen && (
+            <pre className="presence-cli-box" aria-label="Lossless Entity Teleportation Sync Block">
+              {syncBlockText}
+            </pre>
+          )}
 
           {cliOpen && (
             <pre className="presence-cli-box" aria-label="10-Minute Antigravity CLI Quickstart">

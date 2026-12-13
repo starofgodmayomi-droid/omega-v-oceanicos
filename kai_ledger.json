@@ -2924,6 +2924,28 @@
       "status": "VERIFIED",
       "tests_passed": true,
       "timestamp": "2026-12-08T22:34:23.926Z"
+    },
+    {
+      "agent_id": "agent/gemini/p12-oceanicos-sync-teleportation",
+      "branch": "agent/gemini/p12-oceanicos-sync-teleportation",
+      "evidence_hash": "c3a07d073aae6b4470c9437eb2148381008341ef5af624076072584932038575",
+      "files_touched": [
+        "\"\\316\\251V\\303\\230\\303\\230S/ASSIGNMENTS/115-alpha-oceanicos-sync-teleportation.md\"",
+        "apps/api/src/__tests__/single-house-body.test.mjs",
+        "apps/api/src/presence-bridge-route.ts",
+        "apps/api/src/route-contract.ts",
+        "apps/api/src/single-house-body.ts",
+        "apps/web/src/__tests__/dom/PresenceBridgeModal.test.tsx",
+        "apps/web/src/components/PresenceBridgeModal.tsx",
+        "bin/oceanicos.mjs",
+        "kai_ledger.json",
+        "tests/integration/oceanicos-house-cli.integration.test.ts",
+        "tests/integration/presence-bridge.integration.test.ts"
+      ],
+      "next_delta": "Watch Order 115 PR CI & CodeQL pass, merge to main, restart :5000, and verify live /v1/house/sync + oceanicos sync.",
+      "status": "VERIFIED",
+      "tests_passed": true,
+      "timestamp": "2026-12-13T20:25:43.174Z"
     }
   ]
 }
