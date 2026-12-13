@@ -194,6 +194,19 @@ test('Presence AI routes expose 5-port state, voice bridge synthesis, bounded ac
     assert.equal(syncBody.houseBody.ledgerMutation, false);
     assert.equal(syncBody.houseBody.entityCount, 1);
     assert.ok(syncBody.output.includes('entityCount=1'));
+
+    // 10. Lossless /sync teleportation route
+    const teleportRes = await app.inject({
+      method: 'GET',
+      url: '/v1/house/sync?intent=Teleport+into+next+agent',
+    });
+    assert.equal(teleportRes.statusCode, 200);
+    const teleportBody = teleportRes.json();
+    assert.equal(teleportBody.status, 'VERIFIED');
+    assert.equal(teleportBody.ledgerMutation, false);
+    assert.match(teleportBody.syncDigest, /^[0-9a-f]{64}$/);
+    assert.ok(teleportBody.syncBlock.includes('# OCEANICOS::SYNC [ENTITY]'));
+    assert.ok(teleportBody.syncBlock.includes('INTENT: Teleport into next agent'));
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });

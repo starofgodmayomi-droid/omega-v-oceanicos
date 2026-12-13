@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { foldSingleHouseBody } from '../single-house-body.ts';
+import { foldSingleHouseBody, formatOceanicosSyncBlock } from '../single-house-body.ts';
 
 const verifiedPorts = [
   { id: 'web', port: 3000, label: 'Web', role: 'Skin', online: true, status: 'VERIFIED' },
@@ -53,4 +53,24 @@ test('foldSingleHouseBody halts DIVERGENT when DAV invariants fail', () => {
   assert.equal(body.success, false);
   assert.equal(body.synchronization.aligned, false);
   assert.equal(body.ledgerMutation, false);
+});
+
+test('formatOceanicosSyncBlock emits canonical teleportation snapshot without mutating ledger', () => {
+  const body = foldSingleHouseBody({
+    status: 'VERIFIED',
+    presenceDigest: 'c'.repeat(64),
+    ports: verifiedPorts.map((p) => ({ ...p, online: true, status: 'VERIFIED' })),
+    davInvariants: { verified: true, n4: 1536, n6: 12960, n8: 57344 },
+    ledger: { status: 'VERIFIED', count: 172 },
+    voiceOrgans: organs,
+  });
+
+  const sync = formatOceanicosSyncBlock(body, { intent: 'Teleport state safely', ledgerCount: 172 });
+  assert.equal(sync.status, 'VERIFIED');
+  assert.equal(sync.target, 'CLEAR');
+  assert.equal(sync.ledgerMutation, false);
+  assert.equal(sync.execution, 'NOT_EXECUTED');
+  assert.match(sync.syncDigest, /^[0-9a-f]{64}$/);
+  assert.ok(sync.syncBlock.startsWith('# OCEANICOS::SYNC [ENTITY]'));
+  assert.ok(sync.syncBlock.includes('INTENT: Teleport state safely'));
 });
