@@ -87,10 +87,13 @@ export function registerComposioGatewayRoute(
           execution = {
             attempted: true,
             executed: true,
-            error: 'Composio response captured; independent verification pending; evidence_sha256=' + evidenceHash,
+            error: 'Composio response captured; independent verification pending.',
           };
         } else {
-          execution = { attempted: true, executed: false, error: provider.error ?? 'COMPOSIO_EXECUTION_UNKNOWN' };
+          const safeError = typeof provider.error === 'string' && /^[A-Z0-9_]{3,64}$/.test(provider.error)
+            ? provider.error
+            : 'COMPOSIO_EXECUTION_UNKNOWN';
+          execution = { attempted: true, executed: false, error: safeError };
         }
       }
     }
