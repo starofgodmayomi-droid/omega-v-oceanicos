@@ -61,11 +61,12 @@ const ANSI = {
   red: '\x1b[31m',
 };
 
-async function omegaRequest(pathname, method = 'GET', body) {
+async function omegaRequest(pathname, method = 'GET', body, timeoutMs = 20_000) {
   const response = await fetch(`${apiBase}${pathname}`, {
     method,
     headers: body ? { 'content-type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const payload = await response.json();
   if (!response.ok) throw new Error(payload.error || `Ω API request failed (${response.status})`);
@@ -396,7 +397,7 @@ async function handleHouse(argsAfterCommand) {
         intent,
         organ,
         useExternalModel,
-      });
+      }, useExternalModel ? 35_000 : 20_000);
       payload = { mode: 'bridge', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, bridge: bridgeRes };
     } else if (bodyOnly) {
       const houseBody = await omegaRequest('/v1/house/body', 'GET');
@@ -406,7 +407,7 @@ async function handleHouse(argsAfterCommand) {
         intent: 'CLI 5-phase House continuum check',
         organ,
         useExternalModel,
-      });
+      }, useExternalModel ? 35_000 : 20_000);
       payload = { mode: 'continuum', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, continuum: continuumRes };
     }
 
