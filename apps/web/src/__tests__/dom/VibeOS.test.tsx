@@ -3009,4 +3009,72 @@ describe('Vibe OS surface', () => {
     expect(screen.getByLabelText('Meta-OS Continuum status')).toHaveTextContent('UNKNOWN');
     expect(screen.getByLabelText('Meta-OS Continuum status')).toHaveTextContent(/Continuum audit unavailable\./i);
   });
+
+  it('refreshes Real-Time Stream detail, Water Formless, and KAI Memory on live EXECUTE_CYCLE frames', async () => {
+    let streamSource: {
+      onmessage: ((evt: MessageEvent) => void) | null;
+    } | null = null;
+    class MockEventSource {
+      onmessage: ((evt: MessageEvent) => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor(url: string) {
+        if (url.endsWith('/v1/stream')) {
+          streamSource = this;
+        }
+      }
+      addEventListener() {}
+      close() {}
+    }
+
+    let waterCall = 0;
+    let memCall = 0;
+    installFetch({
+      '/api/v1/house/water-sync': () => {
+        waterCall += 1;
+        return json({
+          success: true,
+          status: 'VERIFIED',
+          organs: [{ id: 'brain', status: 'VERIFIED' }],
+          water: { stagesCount: waterCall > 1 ? 8 : 4 },
+        });
+      },
+      '/api/kai/memory?limit=5': () => {
+        memCall += 1;
+        return json({
+          success: true,
+          total: memCall > 1 ? 14 : 13,
+          records: [],
+        });
+      },
+    });
+
+    const previous = globalThis.EventSource;
+    globalThis.EventSource = MockEventSource as unknown as typeof EventSource;
+    try {
+      render(<VibeOS />);
+
+      await waitFor(() => expect(screen.getByLabelText('Real-Time Stream status')).toHaveTextContent('VERIFIED'));
+      expect(await screen.findByText(/4-stage Formless Current/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Toggle KAI Memory live panel/i })).toHaveTextContent('Entries (13)');
+
+      act(() => {
+        streamSource?.onmessage?.({
+          data: JSON.stringify({
+            event: 'EXECUTE_CYCLE',
+            data: {
+              status: 'VERIFIED',
+              engine: 'local-deterministic',
+              hashPrefix: 'cafe4321beef',
+            },
+          }),
+        } as MessageEvent);
+      });
+
+      expect(await screen.findByText(/Live \/v1\/stream · EXECUTE_CYCLE · local-deterministic · VERIFIED · cafe4321beef/i)).toBeInTheDocument();
+      expect(await screen.findByText(/8-stage Formless Current/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Toggle KAI Memory live panel/i })).toHaveTextContent('Entries (14)');
+    } finally {
+      globalThis.EventSource = previous;
+    }
+  });
 });

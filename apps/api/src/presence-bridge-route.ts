@@ -10,6 +10,7 @@ import {
   authoritySatisfies,
   deriveAuthorityLevel,
   executeElion,
+  getLastModelObservation,
   requiredAuthorityFor,
   scanIntent,
   sha256Hex,
@@ -322,7 +323,15 @@ export async function collectHousePresenceSnapshot(probeFn: ProbeFetcher = defau
       role: `Ψ · ${process.env.OMEGA_LLM_MODEL || 'qwen2.5:0.5b'} Local Inference`,
       online: ollamaOnline,
       status: ollamaOnline ? 'VERIFIED' : 'UNKNOWN',
-      detail: ollamaOnline ? 'Ollama :11434 /api/tags active' : 'Ollama :11434 offline (deterministic House Intelligence active)',
+      detail: (() => {
+        if (!ollamaOnline) {
+          return 'Ollama :11434 offline (deterministic House Intelligence active)';
+        }
+        const obs = getLastModelObservation();
+        return obs?.provenance === 'LOCAL_OLLAMA' && obs.error
+          ? `Ollama :11434 /api/tags active · last run: ${obs.error}`
+          : 'Ollama :11434 /api/tags active';
+      })(),
     },
   ];
 
