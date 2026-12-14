@@ -2968,6 +2968,23 @@
       "status": "VERIFIED",
       "tests_passed": true,
       "timestamp": "2026-12-13T21:29:56.493Z"
+    },
+    {
+      "agent_id": "agent/antigravity/p14-avro-house-belville-water-sync",
+      "branch": "agent/antigravity/p14-avro-house-belville-water-sync",
+      "evidence_hash": "8ee0f5dc0507fd2103ca96b046080ee4d343d85d1b71a34c4dda298cda66de7f",
+      "files_touched": [
+        "ΩVØØS/ASSIGNMENTS/117-beta-avro-house-belville-water-sync.md",
+        "apps/web/src/__tests__/dom/ProjectBelvilleTerminal.test.tsx",
+        "apps/web/src/components/ProjectBelvilleTerminal.tsx",
+        "kai_ledger.json",
+        "project-belville/src/app/api/water-sync/route.ts",
+        "project-belville/src/app/page.tsx"
+      ],
+      "next_delta": "Watch Order 117 PR CI pass, merge to main, rebuild web and project-belville, and verify live :3001 /api/water-sync.",
+      "status": "VERIFIED",
+      "tests_passed": true,
+      "timestamp": "2026-12-14T03:16:23.639Z"
     }
   ]
 }
