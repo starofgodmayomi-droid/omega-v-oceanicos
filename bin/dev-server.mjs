@@ -117,7 +117,7 @@ if (fullHouseMode) {
       process.platform === 'win32',
     );
   } else {
-    console.log(`${ANSI.yellow}▸ Project Belville :3001 skipped (build with pnpm --filter project-belville build)${ANSI.reset}`);
+    console.log(`${ANSI.yellow}▸ Project Belville :3001 skipped. It is not a workspace package. From the repo root: npm --prefix project-belville install && npm --prefix project-belville run build${ANSI.reset}`);
   }
 
   const llmBase = (process.env.OMEGA_LLM_BASE_URL || 'http://127.0.0.1:11434/v1').replace(/\/v1\/?$/, '');
