@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type Keybo
 import { submitIntent, type IntentReceipt, type Verdict } from './vibe-os-api';
 import { ExperienceSwitcher } from './ExperienceSwitcher';
 import { WATER_FLOW_STAGES, type WaterFlowFrameView } from './water-flow-panel-model';
+import { summarizeHouseStreamEvent } from './lib/stream-events';
 import './VibeOS.css';
 
 const LazyTensorDavVisualizer = lazy(() =>
@@ -116,41 +117,7 @@ function parseWaterSyncObservation(ok: boolean, httpStatus: number, waterData: a
   };
 }
 
-const VIBE_LIVE_STREAM_EVENTS = new Set([
-  'EXECUTE_CYCLE',
-  'PRESENCE_ACTION',
-  'VOICE_SYNTH',
-  'BLOCK_MINTED',
-  'BROWSER_NAVIGATED',
-]);
-
-function summarizeVibeStreamFrame(rawData: unknown): { eventName: string; detail: string } | null {
-  try {
-    const parsed = JSON.parse(String(rawData ?? '{}')) as {
-      event?: string;
-      block?: { index?: number };
-      data?: Record<string, unknown>;
-    };
-    const eventName = typeof parsed.event === 'string' ? parsed.event : '';
-    if (!VIBE_LIVE_STREAM_EVENTS.has(eventName)) return null;
-    const d = parsed.data ?? {};
-    const parts = [
-      eventName,
-      typeof d.actionId === 'string' ? d.actionId : null,
-      typeof d.organ === 'string' ? d.organ : null,
-      typeof d.engine === 'string' ? d.engine : null,
-      typeof d.status === 'string' ? d.status : null,
-      typeof parsed.block?.index === 'number' ? `blk#${parsed.block.index}` : null,
-      typeof d.hashPrefix === 'string' ? d.hashPrefix : null,
-    ].filter((item): item is string => Boolean(item));
-    return {
-      eventName,
-      detail: `Live /v1/stream · ${parts.join(' · ')}`,
-    };
-  } catch {
-    return null;
-  }
-}
+// Stream framing delegated cleanly to ./lib/stream-events.ts
 
 function parseSingleBodyObservation(payload: any): {
   observation: HealthObservation;
@@ -1073,15 +1040,24 @@ export function VibeOS({
           headers: { accept: 'application/json' },
           signal: current.signal,
         });
-        const moodData = await moodRes.json();
-        if (active && !current.signal.aborted && moodRes.ok && moodData?.success) {
-          setMoodState({
-            status: moodData.evaluation?.state === 'HIGH_INTEGRITY' ? 'OBSERVED' : 'UNKNOWN',
-            detail: `${moodData.status} · ${moodData.evaluation?.description ?? 'Mood observed.'}`,
-          });
+        const moodData = await moodRes.json().catch(() => null);
+        if (mounted && !current.signal.aborted) {
+          if (moodRes.ok && moodData?.success) {
+            setMoodState({
+              status: moodData.evaluation?.state === 'HIGH_INTEGRITY' ? 'OBSERVED' : 'UNKNOWN',
+              detail: `${moodData.status} · ${moodData.evaluation?.description ?? 'Mood observed.'}`,
+            });
+          } else {
+            setMoodState({
+              status: 'UNKNOWN',
+              detail: moodData?.error ?? `GET /v1/mood · HTTP ${moodRes.status}.`,
+            });
+          }
         }
       } catch {
-        // Mood probe gracefully fails closed to UNKNOWN
+        if (mounted && !current.signal.aborted) {
+          setMoodState({ status: 'UNKNOWN', detail: 'GET /v1/mood unavailable.' });
+        }
       }
       try {
         // Probe the spine's companion gateway, not a hardcoded localhost:8088:
@@ -1091,30 +1067,56 @@ export function VibeOS({
           headers: { accept: 'application/json' },
           signal: current.signal,
         });
-        const voiceData = await voiceRes.json();
-        if (active && !current.signal.aborted && voiceRes.ok && voiceData?.status === 'VERIFIED') {
-          setVoiceState({
-            status: 'VERIFIED',
-            detail: `432 Hz · ${voiceData.resonance?.mode ?? 'harmonic-pure'} · SHA: ${voiceData.sha256?.slice(0, 8)}`,
-          });
+        const voiceData = await voiceRes.json().catch(() => null);
+        if (mounted && !current.signal.aborted) {
+          if (voiceRes.ok && voiceData?.status === 'VERIFIED') {
+            setVoiceState({
+              status: 'VERIFIED',
+              detail: `432 Hz · ${voiceData.resonance?.mode ?? 'harmonic-pure'} · SHA: ${voiceData.sha256?.slice(0, 8)}`,
+            });
+          } else {
+            setVoiceState({
+              status: 'UNKNOWN',
+              detail: voiceData?.error ?? 'GET /v1/companion/voice offline (Web Audio fallback ready).',
+            });
+          }
         }
       } catch {
-        // Voice bridge gracefully fails closed to UNKNOWN
+        if (mounted && !current.signal.aborted) {
+          setVoiceState({
+            status: 'UNKNOWN',
+            detail: 'GET /v1/companion/voice offline (Web Audio fallback ready).',
+          });
+        }
       }
       try {
         const llmRes = await fetch(apiUrl('/v1/llm/health'), {
           headers: { accept: 'application/json' },
           signal: current.signal,
         });
-        const llmData = await llmRes.json();
-        if (active && !current.signal.aborted && llmRes.ok && (llmData?.status === 'VERIFIED' || llmData?.status === 'OBSERVED')) {
-          setLlmState({
-            status: 'VERIFIED',
-            detail: llmData?.detail ?? `${llmData?.model ?? 'qwen2.5:0.5b'} · port 11434 active`,
-          });
+        const llmData = await llmRes.json().catch(() => null);
+        if (mounted && !current.signal.aborted) {
+          if (llmRes.ok && (llmData?.status === 'VERIFIED' || llmData?.status === 'OBSERVED')) {
+            setLlmState({
+              status: 'VERIFIED',
+              detail: llmData?.detail ?? `${llmData?.model ?? 'qwen2.5:0.5b'} · port 11434 active`,
+            });
+          } else {
+            setLlmState({
+              status: 'UNKNOWN',
+              detail: llmData?.error
+                ? `${llmData?.model ?? 'LLM'} · ${llmData.error}`
+                : 'GET /v1/llm/health offline (local brain unreachable).',
+            });
+          }
         }
       } catch {
-        // LLM probe gracefully fails closed to UNKNOWN
+        if (mounted && !current.signal.aborted) {
+          setLlmState({
+            status: 'UNKNOWN',
+            detail: 'GET /v1/llm/health offline (local brain unreachable).',
+          });
+        }
       }
       try {
         const davRes = await fetch(apiUrl(`/tensor/${davTensorN}`), {
@@ -1341,10 +1343,10 @@ export function VibeOS({
     let controller: AbortController | null = null;
     const source = new EventSource(apiUrl('/v1/stream'));
     source.onmessage = (evt) => {
-      const summary = summarizeVibeStreamFrame(evt.data);
-      if (!summary || !mounted) return;
-      setStreamEventDetail(summary.detail);
-      if (summary.eventName === 'EXECUTE_CYCLE' || summary.eventName === 'PRESENCE_ACTION') {
+      const parsed = summarizeHouseStreamEvent(evt.data);
+      if (!parsed || !parsed.vibeBannerWorthy || !mounted) return;
+      setStreamEventDetail(`Live /v1/stream · ${parsed.event} · ${parsed.summary}`);
+      if (parsed.liveRefreshWorthy) {
         controller?.abort();
         const next = new AbortController();
         controller = next;

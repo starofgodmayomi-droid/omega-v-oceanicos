@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { summarizeHouseStreamEvent } from '../lib/stream-events';
 import './PresenceBridgeModal.css';
 
 type PortObservation = {
@@ -129,30 +130,6 @@ function speakTextIfEnabled(text: string, enabled: boolean): void {
   } catch {
     // Graceful silent fallback in headless or restricted environments
   }
-}
-
-function summarizePresenceStreamFrame(rawData: unknown): { event: string; summary: string } {
-  const parsed = JSON.parse(String(rawData ?? '{}')) as {
-    event?: string;
-    block?: { index?: number; hash?: string };
-    data?: Record<string, unknown>;
-  };
-  const evName = typeof parsed.event === 'string' ? parsed.event : 'EVENT';
-  const d = parsed.data ?? {};
-  const detailParts = [
-    typeof d.actionId === 'string' ? d.actionId : null,
-    typeof d.organ === 'string' ? d.organ : null,
-    typeof d.frequencyHz === 'number' ? `${d.frequencyHz}Hz` : null,
-    typeof d.engine === 'string' ? d.engine : null,
-    typeof d.provenance === 'string' ? d.provenance : null,
-    typeof d.status === 'string' ? d.status : null,
-    typeof parsed.block?.index === 'number' ? `blk#${parsed.block.index}` : null,
-    typeof d.hashPrefix === 'string' ? d.hashPrefix : null,
-  ].filter((item): item is string => Boolean(item));
-  return {
-    event: evName,
-    summary: detailParts.join(' · ') || 'House stream pulse',
-  };
 }
 
 export function PresenceBridgeModal({
@@ -314,22 +291,19 @@ export function PresenceBridgeModal({
     source.onopen = () => setStreamStatus('CONNECTED');
     source.onerror = () => setStreamStatus('UNAVAILABLE');
     source.onmessage = (evt) => {
-      try {
-        const frame = summarizePresenceStreamFrame(evt.data);
-        const entry: StreamEventEntry = {
-          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-          event: frame.event,
-          summary: frame.summary,
-          at: new Date().toLocaleTimeString(),
-        };
-        setStreamStatus('CONNECTED');
-        setStreamEvents((prev) => [entry, ...prev].slice(0, 12));
-        if (frame.event === 'EXECUTE_CYCLE' || frame.event === 'PRESENCE_ACTION') {
-          void refreshKaiMemory();
-          void refreshWaterSync();
-        }
-      } catch {
-        // Ignore unparseable keep-alives
+      const frame = summarizeHouseStreamEvent(evt.data);
+      if (!frame) return;
+      const entry: StreamEventEntry = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        event: frame.event,
+        summary: frame.summary,
+        at: new Date().toLocaleTimeString(),
+      };
+      setStreamStatus('CONNECTED');
+      setStreamEvents((prev) => [entry, ...prev].slice(0, 12));
+      if (frame.liveRefreshWorthy) {
+        void refreshKaiMemory();
+        void refreshWaterSync();
       }
     };
     return () => {

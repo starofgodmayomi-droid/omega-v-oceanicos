@@ -3077,4 +3077,51 @@ describe('Vibe OS surface', () => {
       globalThis.EventSource = previous;
     }
   });
+
+  it('fails closed to UNKNOWN when /api/v1/llm/health returns 503 missing model after initial VERIFIED', async () => {
+    const user = userEvent.setup();
+    let llmChecks = 0;
+    installFetch({
+      '/api/tensor/6': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          invariants: { checksum: 12960 },
+          sha256: 'c'.repeat(64),
+        }),
+      '/api/v1/llm/health': () => {
+        llmChecks += 1;
+        if (llmChecks === 1) {
+          return json({
+            success: true,
+            status: 'VERIFIED',
+            model: 'qwen2.5:0.5b',
+            detail: 'qwen2.5:0.5b · port 11434 active (warm runner)',
+          });
+        }
+        return json(
+          {
+            success: false,
+            status: 'UNKNOWN',
+            model: 'qwen2.5:0.5b',
+            error: 'MODEL_NOT_INSTALLED',
+          },
+          { status: 503 },
+        );
+      },
+    });
+
+    render(<VibeOS />);
+    await waitFor(() => {
+      expect(screen.getByLabelText('Local LLM · 11434 status')).toHaveTextContent('VERIFIED');
+    });
+    expect(screen.getByLabelText('Local LLM · 11434 status')).toHaveTextContent(/warm runner/i);
+
+    await user.click(screen.getByRole('button', { name: /Cycle DAV Tensor size/i }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Local LLM · 11434 status')).toHaveTextContent('UNKNOWN');
+    });
+    expect(screen.getByLabelText('Local LLM · 11434 status')).toHaveTextContent(/MODEL_NOT_INSTALLED/i);
+  });
 });
