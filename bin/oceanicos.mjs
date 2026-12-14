@@ -429,7 +429,10 @@ async function handleHouse(argsAfterCommand) {
       const b = payload.bridge;
       console.log(`  Action   : ${b.actionId} · Status: ${b.status} · Engine: ${b.engine ?? 'none'} (${b.provenance ?? 'N/A'})`);
       console.log(`  Hash     : ${ANSI.dim}${b.hash ?? 'null'}${ANSI.reset}`);
-      console.log(`\n${b.output ?? b.reason ?? 'NO_OUTPUT'}\n`);
+      if (b.modelError) {
+        console.log(`  ModelErr : ${ANSI.yellow}${b.modelError}${ANSI.reset}`);
+      }
+      console.log(`\n${b.output ?? b.reason ?? b.modelError ?? 'NO_OUTPUT'}\n`);
     } else if (payload.mode === 'water') {
       const w = payload.waterSync;
       console.log(`  Entity   : ${ANSI.cyan}${w.identity?.house ?? 'ΔVRØ HOUSE'}${ANSI.reset} · ${w.mode}`);

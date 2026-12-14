@@ -614,7 +614,7 @@ test('House Intelligence routes greetings, mood/flow, DAV math, browser, Belvill
   try {
     const cases = [
       { intent: 'Hello House, wetin dey?', expected: /House Intelligence is awake across all 5 ports/i },
-      { intent: 'Check mood and water flow sync status', expected: /Drop → Current → Watershed → Ocean/i },
+      { intent: 'Check brain mind soul water flow sync status', expected: /Brain·Mind·Soul·Water Sync.*\/v1\/house\/water-sync/is },
       { intent: 'Verify DAV tensor hypercube invariant 57344', expected: /2N\^4\(N-1\).*57,344/is },
       { intent: 'How do I browse web net URLs safely?', expected: /SSRF pinning/i },
       { intent: 'Explain Belville and AVRØ HOUSE meaning', expected: /@avrohouse\.ng/i },

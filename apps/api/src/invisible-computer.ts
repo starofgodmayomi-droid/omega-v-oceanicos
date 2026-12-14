@@ -326,14 +326,14 @@ export function composeLocalElionResponse(intent: string, authorityLevel: Author
     coreAnswer =
       '• Reality Browser Routes: :3000/?browser=1 · GET /v1/reality/browser/presets · POST /v1/reality/browser/browse · POST /v1/reality/browser/intent.\n' +
       '• Safety Bounds: HTTPS-only external + DNS/IP SSRF pinning + manual redirect block + 64 KiB cap; allowlisted local UI frames (:3000, :3001).';
-  } else if (/\b(mood|flow|continuum|water|sync|status|echo)\b/i.test(lower)) {
+  } else if (/\b(brain|mind|soul|formless|water|mood|flow|continuum|sync|status|echo)\b/i.test(lower)) {
     coreAnswer =
-      '• House Flow: Drop → Current → Watershed → Ocean mirrored by KAI (Observe) → ELION (Compose) → OMEGA (Verify) → KAI (Remember).\n' +
-      '• Live Telemetry: GET /v1/mood (MAX GOOD-O / ledger integrity), GET /v1/continuum/audit (37/37 surfaces, 10 organs), GET /v1/ecosystem/body (4×4×4×4 projection).';
+      '• Brain·Mind·Soul·Water Sync: Brain (:11434 Ollama) · Mind (DAV N=4/6/8=1536/12960/57344 + KAI Shield :5000) · Soul (432-741Hz Companion :8088 + Web :3000 + Belville :3001) · Water (8-stage Formless Current).\n' +
+      '• Live Telemetry: GET /v1/house/water-sync · GET /v1/house/body · GET /v1/house/sync · :3001 /api/water-sync · CLI `node bin/oceanicos.mjs house --water`.';
   } else if (/\b(belville|avro|meaning|1989|1flesh|station\s*7|foiled)\b/i.test(lower)) {
     coreAnswer =
       '• Continuity Anchor: AVRØ HOUSE (@avrohouse.ng) — memory holds what stayed (MEMORY != PROOF), while verification gates reality checks independently.\n' +
-      '• Live Surfaces: :3000/?terminal=belville and standalone :3001/ Next.js 16.5.0 Belville board + telemetry SSE.';
+      '• Live Surfaces: :3000/?terminal=belville and standalone :3001/ Next.js 16.5.0 Belville board synced with /api/water-sync.';
   } else if (/\b(tool|dispatch|orchestrate|pipeline|execute|build|test|fix)\b/i.test(lower)) {
     coreAnswer =
       '• Tool Dispatch Gate: POST /v1/reality/dispatch or /v1/reality/pipeline/execute across 8 registered reality tools (including tool-dav-tensor-validator and tool-microvm-sandbox).\n' +

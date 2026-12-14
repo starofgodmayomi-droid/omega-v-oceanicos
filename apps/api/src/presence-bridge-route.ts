@@ -669,6 +669,7 @@ export function registerPresenceBridgeRoutes(
       organ,
       authority: { granted: grantedAuthority, required: requiredAuthority },
       output: finalOutput || null,
+      reason: verified.reason,
       hash: evidenceHash || null,
       evidence_hash: evidenceHash || null,
       contractId: contract.id,

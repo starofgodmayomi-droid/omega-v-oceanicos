@@ -353,7 +353,9 @@ export function createApp(
     });
   });
   registerMeshValidationRoute(fastify, ledgerMemory, requireReadAccess, jsonError);
-  registerExecuteRoute(fastify, kaiMemory, jsonError, attestationSigningKey);
+  registerExecuteRoute(fastify, kaiMemory, jsonError, attestationSigningKey, {
+    onEvent: broadcastHouseEvent,
+  });
   registerPresenceBridgeRoutes(fastify, kaiMemory, jsonError, {
     ...options.presenceOptions,
     onEvent: options.presenceOptions?.onEvent ?? broadcastHouseEvent,

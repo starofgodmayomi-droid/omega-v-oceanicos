@@ -4488,6 +4488,19 @@ export function VibeOS({
               label="Water Formless"
               status={waterSyncState.status}
               detail={waterSyncState.detail}
+              action={
+                onOpenPresence && (
+                  <button
+                    type="button"
+                    className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-cyan-500/40 bg-cyan-950/40 text-cyan-300 hover:bg-cyan-900/60 transition-colors ml-1"
+                    onClick={onOpenPresence}
+                    aria-label="Open Presence Brain Mind Soul Water Sync"
+                    title="Open Presence AI Brain · Mind · Soul · Water Sync"
+                  >
+                    Open Sync
+                  </button>
+                )
+              }
             />
             <StatusPill
               label="Single Body · 4⁴"

@@ -232,6 +232,7 @@ test('Presence AI routes expose 5-port state, voice bridge synthesis, bounded ac
     const waterBridgeBody = waterBridgeRes.json();
     assert.equal(waterBridgeBody.actionId, 'brain-mind-soul-water-sync');
     assert.equal(waterBridgeBody.status, 'VERIFIED');
+    assert.equal(waterBridgeBody.reason, null);
     assert.equal(waterBridgeBody.waterSync.water.stagesCount, 8);
     assert.equal(waterBridgeBody.waterSync.ledgerMutation, false);
   } finally {
