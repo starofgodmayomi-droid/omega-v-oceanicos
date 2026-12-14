@@ -206,6 +206,36 @@ describe('ProjectBelvilleTerminal', () => {
           },
         });
       }
+      if (url.endsWith('/v1/house/water-sync')) {
+        return json({
+          status: 'VERIFIED',
+          organs: [
+            { id: 'brain', status: 'VERIFIED' },
+            { id: 'mind', status: 'VERIFIED' },
+            { id: 'soul', status: 'VERIFIED' },
+          ],
+          water: { stagesCount: 8 },
+          waterSyncDigest: '1e48174b91b5939d66cc3329eb4110fca9efd5a2970e19e09dcbf00ec206d996',
+        });
+      }
+      if (url.endsWith('/v1/presence/bridge')) {
+        return json({
+          status: 'VERIFIED',
+          actionId: 'brain-mind-soul-water-sync',
+          hash: '8bb09aee9206281bd9d93be7c149a2e6fcac57ccc8e6ea9fd3d1d3e977fe05f2',
+          output: 'Brain·Mind·Soul·Water Sync (VERIFIED): BRAIN=VERIFIED · MIND=VERIFIED · SOUL=VERIFIED',
+          waterSync: {
+            status: 'VERIFIED',
+            organs: [
+              { id: 'brain', status: 'VERIFIED' },
+              { id: 'mind', status: 'VERIFIED' },
+              { id: 'soul', status: 'VERIFIED' },
+            ],
+            water: { stagesCount: 8 },
+            waterSyncDigest: '1e48174b91b5939d66cc3329eb4110fca9efd5a2970e19e09dcbf00ec206d996',
+          },
+        });
+      }
       if (url.endsWith('/execute')) {
         return json({
           status: 'VERIFIED',
@@ -246,6 +276,9 @@ describe('ProjectBelvilleTerminal', () => {
     await user.click(within(modal).getByRole('button', { name: 'Close Artifact' }));
 
     expect(await screen.findByText(/37\/37 surfaces · 10 organs/i)).toBeInTheDocument();
+    expect(await screen.findByText(/brain=VERIFIED · mind=VERIFIED · soul=VERIFIED · 8-stage flow/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Sync Brain · Mind · Soul · Water/i }));
+    expect(await screen.findByText(/8bb09aee9206/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Attest Discovery -> KAI Memory/i }));
     expect(await screen.findByText(/0ca63ddb01a2/i)).toBeInTheDocument();
   });
