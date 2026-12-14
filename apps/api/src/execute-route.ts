@@ -88,11 +88,16 @@ function parseObject(body: unknown): Record<string, unknown> | null {
  * A blocked intent (DIVERGENT) or an unverifiable output (UNKNOWN) is a
  * successful HTTP response carrying a verdict, not an HTTP failure.
  */
+export type ExecuteRouteOptions = {
+  onEvent?: (event: string, data: Record<string, unknown>) => void;
+};
+
 export function registerExecuteRoute(
   fastify: FastifyInstance,
   store: KaiMemoryStore,
   jsonError: JsonError,
-  attestationSigningKey?: string
+  attestationSigningKey?: string,
+  options: ExecuteRouteOptions = {}
 ): void {
   const executeHandler = async (request: any, reply: any) => {
     const body = parseObject(request.body);
@@ -241,6 +246,13 @@ export function registerExecuteRoute(
       contractId: contract.id,
       checks: omega.checks,
       signingKey: attestationSigningKey,
+    });
+
+    options.onEvent?.('EXECUTE_CYCLE', {
+      status: omega.status,
+      engine: elion.engine,
+      provenance: elion.provenance,
+      hashPrefix: elion.output ? evidenceHash.slice(0, 12) : null,
     });
 
     return reply.status(200).send({
