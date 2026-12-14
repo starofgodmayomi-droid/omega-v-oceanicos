@@ -684,3 +684,84 @@ test('ELION aborts stalled local Ollama requests at bounded deadline and collaps
     await app.close();
   }
 });
+
+test('/v1/llm/health reports installed/warm Ollama runner state, missing model fail-closed, and latest observation', async () => {
+  const previousBaseUrl = process.env.OMEGA_LLM_BASE_URL;
+  const previousProvider = process.env.OMEGA_LLM_PROVIDER;
+  const previousModel = process.env.OMEGA_LLM_MODEL;
+  const originalFetch = globalThis.fetch;
+
+  process.env.OMEGA_LLM_BASE_URL = 'http://127.0.0.1:11434/v1';
+  process.env.OMEGA_LLM_PROVIDER = 'ollama';
+  process.env.OMEGA_LLM_MODEL = 'qwen2.5:0.5b';
+
+  let tagsPayload: { models: Array<{ name: string }> } = { models: [] };
+  let psPayload: { models: Array<{ name: string }> } = { models: [] };
+
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url === 'http://127.0.0.1:11434') {
+      return new Response('Ollama is running', { status: 200 });
+    }
+    if (url === 'http://127.0.0.1:11434/api/tags') {
+      return new Response(JSON.stringify(tagsPayload), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    if (url === 'http://127.0.0.1:11434/api/ps') {
+      return new Response(JSON.stringify(psPayload), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    if (url === 'http://127.0.0.1:11434/v1/chat/completions') {
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content: 'Warm local Ollama runner verified cleanly.' } }] }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    }
+    throw new Error(`Unexpected URL: ${url}`);
+  };
+
+  const app = createApp(':memory:', false);
+  try {
+    // 1. Missing configured model fails closed with 503 UNKNOWN and records prior timeout observation.
+    const missingRes = await app.inject({ method: 'GET', url: '/v1/llm/health' });
+    assert.equal(missingRes.statusCode, 503);
+    const missingBody = missingRes.json();
+    assert.equal(missingBody.status, 'UNKNOWN');
+    assert.equal(missingBody.error, 'MODEL_NOT_INSTALLED');
+    assert.equal(missingBody.modelPresent, false);
+    assert.equal(missingBody.lastObservation?.status, 'UNKNOWN');
+
+    // 2. Installed + warm runner + successful execution surfaces clean VERIFIED telemetry.
+    tagsPayload = { models: [{ name: 'qwen2.5:0.5b' }] };
+    psPayload = { models: [{ name: 'qwen2.5:0.5b' }] };
+    const execRes = await app.inject({
+      method: 'POST',
+      url: '/api/execute',
+      payload: { intent: 'Verify warm Brain telemetry', useExternalModel: true },
+    });
+    assert.equal(execRes.statusCode, 200);
+    assert.equal(execRes.json().status, 'VERIFIED');
+
+    const warmRes = await app.inject({ method: 'GET', url: '/v1/llm/health' });
+    assert.equal(warmRes.statusCode, 200);
+    const warmBody = warmRes.json();
+    assert.equal(warmBody.status, 'VERIFIED');
+    assert.equal(warmBody.modelPresent, true);
+    assert.equal(warmBody.runnerLoaded, true);
+    assert.deepEqual(warmBody.warmModels, ['qwen2.5:0.5b']);
+    assert.equal(warmBody.lastObservation?.status, 'VERIFIED');
+    assert.equal(warmBody.lastObservation?.error, null);
+    assert.match(warmBody.detail, /warm runner/i);
+  } finally {
+    process.env.OMEGA_LLM_BASE_URL = previousBaseUrl;
+    process.env.OMEGA_LLM_PROVIDER = previousProvider;
+    if (previousModel !== undefined) process.env.OMEGA_LLM_MODEL = previousModel;
+    else delete process.env.OMEGA_LLM_MODEL;
+    globalThis.fetch = originalFetch;
+    await app.close();
+  }
+});

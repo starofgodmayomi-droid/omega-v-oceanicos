@@ -98,6 +98,60 @@ function parseKaiMemoryObservation(payload: any): {
   };
 }
 
+function parseWaterSyncObservation(ok: boolean, httpStatus: number, waterData: any): HealthObservation {
+  if (!ok) {
+    return {
+      status: 'UNKNOWN',
+      detail: `GET /v1/house/water-sync · HTTP ${httpStatus}. No ledger write.`,
+    };
+  }
+  const rawStatus = typeof waterData?.status === 'string' ? waterData.status : 'UNKNOWN';
+  const stages = typeof waterData?.water?.stagesCount === 'number' ? waterData.water.stagesCount : 0;
+  const organSummary = Array.isArray(waterData?.organs)
+    ? waterData.organs.map((o: { id?: string; status?: string }) => `${o.id}=${o.status}`).join(' · ')
+    : 'organs unprobed';
+  return {
+    status: rawStatus === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN',
+    detail: `${rawStatus} · ${organSummary} · ${stages}-stage Formless Current. No ledger write.`,
+  };
+}
+
+const VIBE_LIVE_STREAM_EVENTS = new Set([
+  'EXECUTE_CYCLE',
+  'PRESENCE_ACTION',
+  'VOICE_SYNTH',
+  'BLOCK_MINTED',
+  'BROWSER_NAVIGATED',
+]);
+
+function summarizeVibeStreamFrame(rawData: unknown): { eventName: string; detail: string } | null {
+  try {
+    const parsed = JSON.parse(String(rawData ?? '{}')) as {
+      event?: string;
+      block?: { index?: number };
+      data?: Record<string, unknown>;
+    };
+    const eventName = typeof parsed.event === 'string' ? parsed.event : '';
+    if (!VIBE_LIVE_STREAM_EVENTS.has(eventName)) return null;
+    const d = parsed.data ?? {};
+    const parts = [
+      eventName,
+      typeof d.actionId === 'string' ? d.actionId : null,
+      typeof d.organ === 'string' ? d.organ : null,
+      typeof d.engine === 'string' ? d.engine : null,
+      typeof d.status === 'string' ? d.status : null,
+      typeof parsed.block?.index === 'number' ? `blk#${parsed.block.index}` : null,
+      typeof d.hashPrefix === 'string' ? d.hashPrefix : null,
+    ].filter((item): item is string => Boolean(item));
+    return {
+      eventName,
+      detail: `Live /v1/stream · ${parts.join(' · ')}`,
+    };
+  } catch {
+    return null;
+  }
+}
+
 function parseSingleBodyObservation(payload: any): {
   observation: HealthObservation;
   filled: number;
@@ -899,6 +953,7 @@ export function VibeOS({
     status: 'UNKNOWN',
     detail: 'GET /v1/house/water-sync unprobed. Offline organs stay UNKNOWN.',
   });
+  const [streamEventDetail, setStreamEventDetail] = useState<string | null>(null);
   const [singleBodyPayload, setSingleBodyPayload] = useState<any>(null);
   const [singleBodyOpen, setSingleBodyOpen] = useState<boolean>(false);
   const [equationState, setEquationState] = useState<HealthObservation>({
@@ -956,6 +1011,47 @@ export function VibeOS({
     playHarmonicTone(freq, 0.6);
     setWaveActive(true);
     setTimeout(() => setWaveActive(false), 2400);
+  };
+
+  const syncKaiMemoryAndWater = async (
+    signal: AbortSignal,
+    canCommit: () => boolean,
+    includeMemory = true,
+    includeWater = true
+  ) => {
+    if (includeMemory) {
+      try {
+        const memRes = await fetch(apiUrl('/kai/memory?limit=5'), {
+          headers: { accept: 'application/json' },
+          signal,
+        });
+        const memData = await memRes.json();
+        if (canCommit() && memRes.ok) {
+          const parsed = parseKaiMemoryObservation(memData);
+          if (parsed) {
+            setKaiMemoryTotal(parsed.total);
+            setKaiMemoryRecords(parsed.records);
+            setKaiMemoryState(parsed.observation);
+          }
+        }
+      } catch {
+        // KAI memory probe gracefully fails closed to UNKNOWN
+      }
+    }
+    if (includeWater) {
+      try {
+        const waterRes = await fetch(apiUrl('/v1/house/water-sync'), {
+          headers: { accept: 'application/json' },
+          signal,
+        });
+        const waterData = await waterRes.json();
+        if (canCommit()) {
+          setWaterSyncState(parseWaterSyncObservation(waterRes.ok, waterRes.status, waterData));
+        }
+      } catch {
+        // Water Formless probe gracefully fails closed to UNKNOWN
+      }
+    }
   };
 
   useEffect(() => {
@@ -1066,23 +1162,7 @@ export function VibeOS({
       } catch {
         // Continuum probe gracefully fails closed; ledgerCount retains last known value
       }
-      try {
-        const memRes = await fetch(apiUrl('/kai/memory?limit=5'), {
-          headers: { accept: 'application/json' },
-          signal: current.signal,
-        });
-        const memData = await memRes.json();
-        if (mounted && !current.signal.aborted && memRes.ok) {
-          const parsed = parseKaiMemoryObservation(memData);
-          if (parsed) {
-            setKaiMemoryTotal(parsed.total);
-            setKaiMemoryRecords(parsed.records);
-            setKaiMemoryState(parsed.observation);
-          }
-        }
-      } catch {
-        // KAI memory probe gracefully fails closed to UNKNOWN
-      }
+      await syncKaiMemoryAndWater(current.signal, () => mounted && !current.signal.aborted, true, false);
       try {
         const bodyRes = await fetch(apiUrl('/v1/ecosystem/body'), {
           headers: { accept: 'application/json' },
@@ -1129,33 +1209,7 @@ export function VibeOS({
       } catch {
         // House body probe fails closed to UNKNOWN
       }
-      try {
-        const waterRes = await fetch(apiUrl('/v1/house/water-sync'), {
-          headers: { accept: 'application/json' },
-          signal: current.signal,
-        });
-        const waterData = await waterRes.json();
-        if (mounted && !current.signal.aborted) {
-          if (!waterRes.ok) {
-            setWaterSyncState({
-              status: 'UNKNOWN',
-              detail: `GET /v1/house/water-sync · HTTP ${waterRes.status}. No ledger write.`,
-            });
-          } else {
-            const raw = typeof waterData?.status === 'string' ? waterData.status : 'UNKNOWN';
-            const stages = typeof waterData?.water?.stagesCount === 'number' ? waterData.water.stagesCount : 0;
-            const organSummary = Array.isArray(waterData?.organs)
-              ? waterData.organs.map((o: { id?: string; status?: string }) => `${o.id}=${o.status}`).join(' · ')
-              : 'organs unprobed';
-            setWaterSyncState({
-              status: raw === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN',
-              detail: `${raw} · ${organSummary} · ${stages}-stage Formless Current. No ledger write.`,
-            });
-          }
-        }
-      } catch {
-        // Water Formless probe fails closed to UNKNOWN
-      }
+      await syncKaiMemoryAndWater(current.signal, () => mounted && !current.signal.aborted, false, true);
       try {
         const eqRes = await fetch(apiUrl('/v1/ecosystem/equation'), {
           headers: { accept: 'application/json' },
@@ -1280,6 +1334,29 @@ export function VibeOS({
       window.clearInterval(interval);
     };
   }, [active, davTensorN]);
+
+  useEffect(() => {
+    if (!active || typeof EventSource === 'undefined') return;
+    let mounted = true;
+    let controller: AbortController | null = null;
+    const source = new EventSource(apiUrl('/v1/stream'));
+    source.onmessage = (evt) => {
+      const summary = summarizeVibeStreamFrame(evt.data);
+      if (!summary || !mounted) return;
+      setStreamEventDetail(summary.detail);
+      if (summary.eventName === 'EXECUTE_CYCLE' || summary.eventName === 'PRESENCE_ACTION') {
+        controller?.abort();
+        const next = new AbortController();
+        controller = next;
+        void syncKaiMemoryAndWater(next.signal, () => mounted && !next.signal.aborted, true, true);
+      }
+    };
+    return () => {
+      mounted = false;
+      controller?.abort();
+      source.close();
+    };
+  }, [active]);
 
   useEffect(() => {
     const log = logRef.current;
@@ -4467,7 +4544,7 @@ export function VibeOS({
             <StatusPill
               label="Real-Time Stream"
               status="VERIFIED"
-              detail="Layer 7: Real-time multimodal streaming pipeline (/v1/stream)."
+              detail={streamEventDetail ?? 'Layer 7: Real-time multimodal streaming pipeline (/v1/stream).'}
             />
             <StatusPill
               label="Evals Flywheel"

@@ -358,6 +358,35 @@ export type ElionResult = {
   error: string | null;
 };
 
+export type ModelObservation = {
+  engine: string;
+  provenance: 'LOCAL_OLLAMA' | 'EXTERNAL_MODEL';
+  status: 'VERIFIED' | 'UNKNOWN';
+  error: string | null;
+  observedAt: string;
+};
+
+let lastModelObservation: ModelObservation | null = null;
+
+/** Returns the most recent opted-in external/local LLM execution diagnostic, if any. */
+export function getLastModelObservation(): ModelObservation | null {
+  return lastModelObservation;
+}
+
+function recordModelObservation(
+  engine: string,
+  provenance: 'LOCAL_OLLAMA' | 'EXTERNAL_MODEL',
+  error: string | null
+): void {
+  lastModelObservation = {
+    engine,
+    provenance,
+    status: error ? 'UNKNOWN' : 'VERIFIED',
+    error,
+    observedAt: new Date().toISOString(),
+  };
+}
+
 const DEFAULT_MODEL_BASE_URL = 'https://api.openai.com/v1';
 const DEFAULT_MODEL = 'gpt-4o-mini';
 const MODEL_TIMEOUT_MS = 20_000;
@@ -446,31 +475,26 @@ export async function executeElion(
       }),
       deadline,
     ]);
+    const engine = `llm:${model}`;
+    const provenance: 'LOCAL_OLLAMA' | 'EXTERNAL_MODEL' = isLocalOllama ? 'LOCAL_OLLAMA' : 'EXTERNAL_MODEL';
     if (!response.ok) {
-      return {
-        output: '',
-        engine: `llm:${model}`,
-        provenance: isLocalOllama ? 'LOCAL_OLLAMA' : 'EXTERNAL_MODEL',
-        error: `MODEL_HTTP_${response.status}`,
-      };
+      const error = `MODEL_HTTP_${response.status}`;
+      recordModelObservation(engine, provenance, error);
+      return { output: '', engine, provenance, error };
     }
     const payload: any = await Promise.race([response.json(), deadline]);
     const output = typeof payload?.choices?.[0]?.message?.content === 'string'
       ? payload.choices[0].message.content
       : '';
-    return {
-      output,
-      engine: `llm:${model}`,
-      provenance: isLocalOllama ? 'LOCAL_OLLAMA' : 'EXTERNAL_MODEL',
-      error: output ? null : 'MODEL_EMPTY_RESPONSE',
-    };
+    const error = output ? null : 'MODEL_EMPTY_RESPONSE';
+    recordModelObservation(engine, provenance, error);
+    return { output, engine, provenance, error };
   } catch (error) {
-    return {
-      output: '',
-      engine: `llm:${model}`,
-      provenance: isLocalOllama ? 'LOCAL_OLLAMA' : 'EXTERNAL_MODEL',
-      error: error instanceof Error ? error.message : 'MODEL_UNAVAILABLE',
-    };
+    const engine = `llm:${model}`;
+    const provenance: 'LOCAL_OLLAMA' | 'EXTERNAL_MODEL' = isLocalOllama ? 'LOCAL_OLLAMA' : 'EXTERNAL_MODEL';
+    const message = error instanceof Error ? error.message : 'MODEL_UNAVAILABLE';
+    recordModelObservation(engine, provenance, message);
+    return { output: '', engine, provenance, error: message };
   } finally {
     if (timer) clearTimeout(timer);
   }
