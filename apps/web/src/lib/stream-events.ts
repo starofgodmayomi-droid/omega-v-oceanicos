@@ -1,0 +1,52 @@
+/**
+ * Shared parser/formatter for live `/v1/stream` SSE frames across VibeOS,
+ * PresenceBridgeModal, and RealityBrowserModal.
+ */
+
+export type ParsedHouseStreamEvent = {
+  event: string;
+  summary: string;
+  liveRefreshWorthy: boolean;
+  vibeBannerWorthy: boolean;
+};
+
+const LIVE_REFRESH_EVENTS = new Set(['EXECUTE_CYCLE', 'PRESENCE_ACTION']);
+const VIBE_BANNER_EVENTS = new Set([
+  'EXECUTE_CYCLE',
+  'PRESENCE_ACTION',
+  'VOICE_SYNTH',
+  'BLOCK_MINTED',
+  'BROWSER_NAVIGATED',
+]);
+
+export function summarizeHouseStreamEvent(rawData: unknown): ParsedHouseStreamEvent | null {
+  try {
+    const parsed = JSON.parse(String(rawData ?? '{}')) as {
+      event?: unknown;
+      block?: { index?: unknown };
+      data?: Record<string, unknown>;
+    };
+    const event = typeof parsed.event === 'string' && parsed.event.trim() ? parsed.event.trim() : 'EVENT';
+    const d = parsed.data ?? {};
+    const detailParts = [
+      typeof d.actionId === 'string' ? d.actionId : null,
+      typeof d.organ === 'string' ? d.organ : null,
+      typeof d.frequencyHz === 'number' ? `${d.frequencyHz}Hz` : null,
+      typeof d.engine === 'string' ? d.engine : null,
+      typeof d.provenance === 'string' ? d.provenance : null,
+      typeof d.status === 'string' ? d.status : null,
+      typeof d.url === 'string' ? d.url : null,
+      typeof parsed.block?.index === 'number' ? `blk#${parsed.block.index}` : null,
+      typeof d.hashPrefix === 'string' ? d.hashPrefix : null,
+    ].filter((part): part is string => Boolean(part));
+
+    return {
+      event,
+      summary: detailParts.join(' · ') || 'House stream pulse',
+      liveRefreshWorthy: LIVE_REFRESH_EVENTS.has(event),
+      vibeBannerWorthy: VIBE_BANNER_EVENTS.has(event),
+    };
+  } catch {
+    return null;
+  }
+}

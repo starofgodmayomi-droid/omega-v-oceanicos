@@ -349,13 +349,14 @@ async function handleHouse(argsAfterCommand) {
   const useExternalModel = argsAfterCommand.includes('--ollama');
   const bodyOnly = argsAfterCommand.includes('--body');
   const waterOnly = argsAfterCommand.includes('--water');
+  const llmOnly = argsAfterCommand.includes('--llm');
   let browseUrl = null;
   let organ = 'Soul AI';
   const promptParts = [];
 
   for (let i = 0; i < argsAfterCommand.length; i += 1) {
     const token = argsAfterCommand[i];
-    if (token === '--json' || token === '--ollama' || token === '--pidgin' || token === '--body' || token === '--water') continue;
+    if (token === '--json' || token === '--ollama' || token === '--pidgin' || token === '--body' || token === '--water' || token === '--llm') continue;
     if (token === '--browse' && i + 1 < argsAfterCommand.length) {
       browseUrl = argsAfterCommand[i + 1];
       i += 1;
@@ -392,6 +393,16 @@ async function handleHouse(argsAfterCommand) {
         'GET',
       );
       payload = { mode: 'water', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, waterSync: waterRes };
+    } else if (llmOnly) {
+      const llmRes = await fetch(`${apiBase}/v1/llm/health`, {
+        signal: AbortSignal.timeout(5_000),
+      });
+      const llmHealth = await llmRes.json();
+      payload = {
+        mode: 'llm',
+        dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+        llmHealth: { ...llmHealth, httpStatus: llmRes.status },
+      };
     } else if (intent) {
       const bridgeRes = await omegaRequest('/v1/presence/bridge', 'POST', {
         intent,
@@ -442,6 +453,15 @@ async function handleHouse(argsAfterCommand) {
         console.log(`  [${o.status}] ${o.id.toUpperCase()}: ${o.detail}`);
       }
       console.log(`  [WATER]  : ${w.water?.law} · ${w.water?.stagesCount} stages (incompressibility=${w.water?.properties?.incompressibility})`);
+    } else if (payload.mode === 'llm') {
+      const l = payload.llmHealth;
+      console.log(`  Brain    : ${ANSI.cyan}${l.model ?? 'UNKNOWN'}${ANSI.reset} (${l.provider ?? 'UNKNOWN'})`);
+      console.log(`  Status   : ${l.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${l.status ?? 'UNKNOWN'}${ANSI.reset} · ${l.detail ?? l.error ?? 'unprobed'}`);
+      console.log(`  Models   : installed=${JSON.stringify(l.installedModels ?? [])} · warm=${JSON.stringify(l.warmModels ?? [])}`);
+      console.log(`  Flags    : modelPresent=${String(l.modelPresent ?? null)} · runnerLoaded=${String(l.runnerLoaded ?? null)}`);
+      if (l.lastObservation) {
+        console.log(`  LastRun  : ${l.lastObservation.status} · ${l.lastObservation.error ?? 'ok'} @ ${l.lastObservation.observedAt}`);
+      }
     } else if (payload.mode === 'body') {
       const house = payload.houseBody;
       console.log(`  Entity   : ${ANSI.cyan}${house.identity?.house ?? 'ΔVRØ HOUSE'}${ANSI.reset} · count ${house.entityCount}`);

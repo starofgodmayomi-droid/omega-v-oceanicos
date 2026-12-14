@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { summarizeHouseStreamEvent } from '../lib/stream-events';
 import './RealityBrowserModal.css';
 
 const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
@@ -262,7 +263,8 @@ export function RealityBrowserModal({
     source.onopen = () => setStreamConnected(true);
     source.onerror = () => setStreamConnected(false);
     source.onmessage = (evt) => {
-      const label = typeof evt.data === 'string' ? evt.data.slice(0, 140) : String(evt.data);
+      const parsed = summarizeHouseStreamEvent(evt.data);
+      const label = parsed ? `${parsed.event} · ${parsed.summary}` : typeof evt.data === 'string' ? evt.data.slice(0, 140) : String(evt.data);
       setStreamEvents((prev) => [label, ...prev].slice(0, 16));
     };
     return () => source.close();
@@ -581,7 +583,7 @@ export function RealityBrowserModal({
             </div>
             <ul className="reality-browser-stream-list">
               {streamEvents.length === 0 ? (
-                <li>Listening to /v1/stream for TIP &amp; BLOCK_MINTED frames…</li>
+                <li>Listening to /v1/stream for TIP, BLOCK_MINTED, EXECUTE_CYCLE &amp; BROWSER frames…</li>
               ) : (
                 streamEvents.map((ev, idx) => <li key={idx}>{ev}</li>)
               )}
