@@ -640,3 +640,47 @@ test('House Intelligence routes greetings, mood/flow, DAV math, browser, Belvill
     await app.close();
   }
 });
+
+test('ELION aborts stalled local Ollama requests at bounded deadline and collapses to UNKNOWN', async () => {
+  const previousBaseUrl = process.env.OMEGA_LLM_BASE_URL;
+  const previousProvider = process.env.OMEGA_LLM_PROVIDER;
+  const previousTimeout = process.env.OMEGA_LLM_TIMEOUT_MS;
+  const originalFetch = globalThis.fetch;
+
+  process.env.OMEGA_LLM_BASE_URL = 'http://127.0.0.1:11434/v1';
+  process.env.OMEGA_LLM_PROVIDER = 'ollama';
+  process.env.OMEGA_LLM_TIMEOUT_MS = '80';
+
+  let aborted = false;
+  globalThis.fetch = (_input, init) =>
+    new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => {
+        aborted = true;
+        reject(new Error('Aborted by deadline'));
+      });
+    });
+
+  const app = createApp(':memory:', false);
+  const started = Date.now();
+  try {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/execute',
+      payload: { intent: 'Test bounded deadline under stall', useExternalModel: true },
+    });
+    const elapsedMs = Date.now() - started;
+    assert.equal(response.statusCode, 200);
+    const body = response.json();
+    assert.equal(body.status, 'UNKNOWN');
+    assert.equal(body.provenance, 'LOCAL_OLLAMA');
+    assert.equal(aborted, true);
+    assert.ok(elapsedMs < 3000, `expected bounded deadline exit under 3000ms, got ${elapsedMs}ms`);
+  } finally {
+    process.env.OMEGA_LLM_BASE_URL = previousBaseUrl;
+    process.env.OMEGA_LLM_PROVIDER = previousProvider;
+    if (previousTimeout !== undefined) process.env.OMEGA_LLM_TIMEOUT_MS = previousTimeout;
+    else delete process.env.OMEGA_LLM_TIMEOUT_MS;
+    globalThis.fetch = originalFetch;
+    await app.close();
+  }
+});

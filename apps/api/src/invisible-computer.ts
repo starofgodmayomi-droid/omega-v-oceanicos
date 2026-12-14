@@ -361,15 +361,24 @@ export type ElionResult = {
 const DEFAULT_MODEL_BASE_URL = 'https://api.openai.com/v1';
 const DEFAULT_MODEL = 'gpt-4o-mini';
 const MODEL_TIMEOUT_MS = 20_000;
-const OLLAMA_TIMEOUT_MS = 45_000;
+const OLLAMA_TIMEOUT_MS = 25_000;
+const MAX_MODEL_TIMEOUT_MS = 45_000;
+
+function resolveModelTimeoutMs(isLocalOllama: boolean): number {
+  const configured = Number(process.env.OMEGA_LLM_TIMEOUT_MS);
+  if (Number.isFinite(configured) && configured >= 50 && configured <= MAX_MODEL_TIMEOUT_MS) {
+    return Math.trunc(configured);
+  }
+  return isLocalOllama ? OLLAMA_TIMEOUT_MS : MODEL_TIMEOUT_MS;
+}
 
 /**
  * Step 2 — ELION turns the safe intent into an answer.
  *
  * The intent is sent to an OpenAI-compatible chat-completions endpoint only
  * when the request opts in and `OMEGA_LLM_API_KEY` is configured. Otherwise
- * the local composer answers. A failed opted-in call returns no invented
- * output; the engine field records which path produced the text.
+ * the local composer answers. A failed or timed-out opted-in call returns no
+ * invented output; the engine field records which path produced the text.
  */
 export async function executeElion(
   intent: string,
@@ -405,26 +414,39 @@ export async function executeElion(
   const model = process.env.OMEGA_LLM_MODEL?.trim() || (isLocalOllama ? 'qwen2.5:0.5b' : DEFAULT_MODEL);
   const systemPrompt = isLocalOllama ? LOCAL_OLLAMA_SYSTEM_PROMPT : KAI_SYSTEM_PROMPT;
   const maxTokens = isLocalOllama ? 180 : 700;
-  const timeoutMs = isLocalOllama ? OLLAMA_TIMEOUT_MS : MODEL_TIMEOUT_MS;
+  const timeoutMs = resolveModelTimeoutMs(isLocalOllama);
   const userMessage = isLocalOllama
     ? `Authority: ${authorityLevel}\nIntent: ${intent.trim()}`
     : `Authority level: ${authorityLevel}\nIntent: ${intent.trim()}\nContext: System mood is HIGH_INTEGRITY (MAX GOOD-O). Respond warmly and completely as the living Ω∞v OCEANICOS water intelligence entity.`;
 
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error(`MODEL_TIMEOUT_${timeoutMs}MS`));
+    }, timeoutMs);
+    timer.unref?.();
+  });
+
   try {
-    const response = await fetch(`${baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({
-        model,
-        temperature: 0.2,
-        max_tokens: maxTokens,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userMessage },
-        ],
+    const response = await Promise.race([
+      fetch(`${baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify({
+          model,
+          temperature: 0.2,
+          max_tokens: maxTokens,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userMessage },
+          ],
+        }),
+        signal: controller.signal,
       }),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
+      deadline,
+    ]);
     if (!response.ok) {
       return {
         output: '',
@@ -433,7 +455,7 @@ export async function executeElion(
         error: `MODEL_HTTP_${response.status}`,
       };
     }
-    const payload: any = await response.json();
+    const payload: any = await Promise.race([response.json(), deadline]);
     const output = typeof payload?.choices?.[0]?.message?.content === 'string'
       ? payload.choices[0].message.content
       : '';
@@ -450,6 +472,8 @@ export async function executeElion(
       provenance: isLocalOllama ? 'LOCAL_OLLAMA' : 'EXTERNAL_MODEL',
       error: error instanceof Error ? error.message : 'MODEL_UNAVAILABLE',
     };
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 

@@ -932,6 +932,19 @@ export function installFetch(overrides: RouteOverrides = {}): jest.Mock {
         ledgerMutation: false,
         execution: 'NOT_EXECUTED',
       }),
+    '/api/v1/house/water-sync': () =>
+      json({
+        success: true,
+        status: 'UNKNOWN',
+        organs: [
+          { id: 'brain', status: 'UNKNOWN' },
+          { id: 'mind', status: 'VERIFIED' },
+          { id: 'soul', status: 'UNKNOWN' },
+        ],
+        water: { stagesCount: 8 },
+        ledgerMutation: false,
+        execution: 'NOT_EXECUTED',
+      }),
     '/api/kai/memory?limit=5': () =>
       json({
         success: true,

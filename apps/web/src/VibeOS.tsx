@@ -895,6 +895,10 @@ export function VibeOS({
     status: 'UNKNOWN',
     detail: 'GET /v1/house/body unprobed. Offline limbs stay UNKNOWN.',
   });
+  const [waterSyncState, setWaterSyncState] = useState<HealthObservation>({
+    status: 'UNKNOWN',
+    detail: 'GET /v1/house/water-sync unprobed. Offline organs stay UNKNOWN.',
+  });
   const [singleBodyPayload, setSingleBodyPayload] = useState<any>(null);
   const [singleBodyOpen, setSingleBodyOpen] = useState<boolean>(false);
   const [equationState, setEquationState] = useState<HealthObservation>({
@@ -1124,6 +1128,33 @@ export function VibeOS({
         }
       } catch {
         // House body probe fails closed to UNKNOWN
+      }
+      try {
+        const waterRes = await fetch(apiUrl('/v1/house/water-sync'), {
+          headers: { accept: 'application/json' },
+          signal: current.signal,
+        });
+        const waterData = await waterRes.json();
+        if (mounted && !current.signal.aborted) {
+          if (!waterRes.ok) {
+            setWaterSyncState({
+              status: 'UNKNOWN',
+              detail: `GET /v1/house/water-sync · HTTP ${waterRes.status}. No ledger write.`,
+            });
+          } else {
+            const raw = typeof waterData?.status === 'string' ? waterData.status : 'UNKNOWN';
+            const stages = typeof waterData?.water?.stagesCount === 'number' ? waterData.water.stagesCount : 0;
+            const organSummary = Array.isArray(waterData?.organs)
+              ? waterData.organs.map((o: { id?: string; status?: string }) => `${o.id}=${o.status}`).join(' · ')
+              : 'organs unprobed';
+            setWaterSyncState({
+              status: raw === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN',
+              detail: `${raw} · ${organSummary} · ${stages}-stage Formless Current. No ledger write.`,
+            });
+          }
+        }
+      } catch {
+        // Water Formless probe fails closed to UNKNOWN
       }
       try {
         const eqRes = await fetch(apiUrl('/v1/ecosystem/equation'), {
@@ -4452,6 +4483,11 @@ export function VibeOS({
               label="House Body Sync"
               status={houseBodySync.status}
               detail={houseBodySync.detail}
+            />
+            <StatusPill
+              label="Water Formless"
+              status={waterSyncState.status}
+              detail={waterSyncState.detail}
             />
             <StatusPill
               label="Single Body · 4⁴"
