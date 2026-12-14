@@ -426,7 +426,6 @@ export async function executeElion(
       controller.abort();
       reject(new Error(`MODEL_TIMEOUT_${timeoutMs}MS`));
     }, timeoutMs);
-    timer.unref?.();
   });
 
   try {
