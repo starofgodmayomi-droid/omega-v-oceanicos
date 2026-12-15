@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { probeLlmHealth } from '../lib/llm-client';
 import { summarizeHouseStreamEvent } from '../lib/stream-events';
 import './PresenceBridgeModal.css';
 
@@ -177,32 +178,7 @@ export function PresenceBridgeModal({
   }>({ status: 'UNKNOWN', detail: 'GET /v1/llm/health unprobed.' });
 
   const refreshLlmHealth = useCallback(async () => {
-    try {
-      const response = await fetch(apiPath('/v1/llm/health'), {
-        headers: { accept: 'application/json' },
-      });
-      const payload = (await response.json().catch(() => null)) as {
-        status?: string;
-        model?: string;
-        detail?: string;
-        error?: string;
-      } | null;
-      if (response.ok && payload?.status === 'VERIFIED') {
-        setLlmHealth({
-          status: 'VERIFIED',
-          detail: payload.detail ?? `${payload.model ?? 'qwen2.5:0.5b'} · active`,
-        });
-      } else {
-        setLlmHealth({
-          status: 'UNKNOWN',
-          detail: payload?.error
-            ? `${payload?.model ?? 'LLM'} · ${payload.error}`
-            : `GET /v1/llm/health · HTTP ${response.status}`,
-        });
-      }
-    } catch {
-      setLlmHealth({ status: 'UNKNOWN', detail: 'Local Brain :11434 unreachable.' });
-    }
+    setLlmHealth(await probeLlmHealth(apiPath('/v1/llm/health')));
   }, []);
 
   const refreshWaterSync = useCallback(async () => {

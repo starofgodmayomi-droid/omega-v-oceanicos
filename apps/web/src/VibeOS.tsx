@@ -3,6 +3,7 @@ import { submitIntent, type IntentReceipt, type Verdict } from './vibe-os-api';
 import { ExperienceSwitcher } from './ExperienceSwitcher';
 import { WATER_FLOW_STAGES, type WaterFlowFrameView } from './water-flow-panel-model';
 import { summarizeHouseStreamEvent } from './lib/stream-events';
+import { probeLlmHealth } from './lib/llm-client';
 import './VibeOS.css';
 
 const LazyTensorDavVisualizer = lazy(() =>
@@ -1089,34 +1090,9 @@ export function VibeOS({
           });
         }
       }
-      try {
-        const llmRes = await fetch(apiUrl('/v1/llm/health'), {
-          headers: { accept: 'application/json' },
-          signal: current.signal,
-        });
-        const llmData = await llmRes.json().catch(() => null);
-        if (mounted && !current.signal.aborted) {
-          if (llmRes.ok && (llmData?.status === 'VERIFIED' || llmData?.status === 'OBSERVED')) {
-            setLlmState({
-              status: 'VERIFIED',
-              detail: llmData?.detail ?? `${llmData?.model ?? 'qwen2.5:0.5b'} · port 11434 active`,
-            });
-          } else {
-            setLlmState({
-              status: 'UNKNOWN',
-              detail: llmData?.error
-                ? `${llmData?.model ?? 'LLM'} · ${llmData.error}`
-                : 'GET /v1/llm/health offline (local brain unreachable).',
-            });
-          }
-        }
-      } catch {
-        if (mounted && !current.signal.aborted) {
-          setLlmState({
-            status: 'UNKNOWN',
-            detail: 'GET /v1/llm/health offline (local brain unreachable).',
-          });
-        }
+      const nextLlm = await probeLlmHealth(apiUrl('/v1/llm/health'), current.signal);
+      if (mounted && !current.signal.aborted) {
+        setLlmState(nextLlm);
       }
       try {
         const davRes = await fetch(apiUrl(`/tensor/${davTensorN}`), {

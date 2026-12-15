@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { summarizeHouseStreamEvent } from '../lib/stream-events';
 import { BelvilleCorkboard, type CorkboardClue, type CorkboardEdge } from './BelvilleCorkboard';
 import { FreeWillTracker, type AnomalyFeedItem, type SubjectTelemetryView } from './FreeWillTracker';
 import { BelvilleInventoryModal, type BelvilleArtifactView } from './BelvilleInventoryModals';
@@ -133,28 +134,34 @@ export function ProjectBelvilleTerminal({ onExit }: ProjectBelvilleTerminalProps
         // Optional continuum probe; Belville terminal operates standalone
       }
 
+      await refreshBelvilleWaterSync();
+    };
+    const refreshBelvilleWaterSync = async () => {
       try {
         const waterRes = await fetch(`${API_BASE}/v1/house/water-sync`);
-        if (waterRes.ok) {
-          const w = await waterRes.json();
-          if (active && typeof w?.water?.stagesCount === 'number' && Array.isArray(w?.organs)) {
-            setWaterSync({
-              status: w.status === 'VERIFIED' || w.status === 'DIVERGENT' ? w.status : 'UNKNOWN',
-              organs: w.organs
-                .filter((o: any) => typeof o?.id === 'string' && typeof o?.status === 'string')
-                .map((o: any) => ({ id: o.id as string, status: o.status as string })),
-              stagesCount: w.water.stagesCount,
-              waterSyncDigest: typeof w.waterSyncDigest === 'string' ? w.waterSyncDigest : null,
-            });
-          }
+        if (!waterRes.ok) {
+          if (active) setWaterSync(null);
+          return;
+        }
+        const w = await waterRes.json();
+        if (active && typeof w?.water?.stagesCount === 'number' && Array.isArray(w?.organs)) {
+          setWaterSync({
+            status: w.status === 'VERIFIED' || w.status === 'DIVERGENT' ? w.status : 'UNKNOWN',
+            organs: w.organs
+              .filter((o: any) => typeof o?.id === 'string' && typeof o?.status === 'string')
+              .map((o: any) => ({ id: o.id as string, status: o.status as string })),
+            stagesCount: w.water.stagesCount,
+            waterSyncDigest: typeof w.waterSyncDigest === 'string' ? w.waterSyncDigest : null,
+          });
         }
       } catch {
-        // Offline / unmocked stays null -> rendered honestly as UNKNOWN
+        // Offline / unmocked stays fail-closed
       }
     };
     void load();
 
     let source: EventSource | null = null;
+    let houseSource: EventSource | null = null;
     if (typeof window !== 'undefined' && typeof window.EventSource === 'function') {
       source = new window.EventSource(`${API_BASE}/v1/belville/stream`);
       source.onopen = () => {
@@ -183,6 +190,13 @@ export function ProjectBelvilleTerminal({ onExit }: ProjectBelvilleTerminalProps
       source.onerror = () => {
         if (active) setStreamStatus('DEGRADED');
       };
+      houseSource = new window.EventSource(`${API_BASE}/v1/stream`);
+      houseSource.onmessage = (evt) => {
+        const frame = summarizeHouseStreamEvent(evt.data);
+        if (active && frame?.liveRefreshWorthy) {
+          void refreshBelvilleWaterSync();
+        }
+      };
     } else {
       setStreamStatus('DEGRADED');
     }
@@ -190,6 +204,7 @@ export function ProjectBelvilleTerminal({ onExit }: ProjectBelvilleTerminalProps
     return () => {
       active = false;
       source?.close();
+      houseSource?.close();
     };
   }, []);
 
