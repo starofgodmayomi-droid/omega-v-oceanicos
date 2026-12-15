@@ -1,5 +1,5 @@
 import { describe, expect, it, jest } from '@jest/globals';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ProjectBelvilleTerminal } from '../../components/ProjectBelvilleTerminal';
 import { json } from './harness';
@@ -281,5 +281,63 @@ describe('ProjectBelvilleTerminal', () => {
     expect(await screen.findByText(/8bb09aee9206/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Attest Discovery -> KAI Memory/i }));
     expect(await screen.findByText(/0ca63ddb01a2/i)).toBeInTheDocument();
+  });
+
+  it('refreshes ΔVRØ Water Sync automatically when /v1/stream broadcasts EXECUTE_CYCLE', async () => {
+    let houseStreamSource: { onmessage: ((evt: MessageEvent) => void) | null } | null = null;
+    class MockEventSource {
+      onopen: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      onmessage: ((evt: MessageEvent) => void) | null = null;
+      constructor(url: string) {
+        if (url.endsWith('/v1/stream')) {
+          houseStreamSource = this;
+        }
+        queueMicrotask(() => this.onopen?.());
+      }
+      close() {}
+    }
+
+    let waterFetchCount = 0;
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/v1/house/water-sync')) {
+        waterFetchCount += 1;
+        return json({
+          status: waterFetchCount > 1 ? 'VERIFIED' : 'UNKNOWN',
+          organs: [
+            { id: 'brain', status: waterFetchCount > 1 ? 'VERIFIED' : 'UNKNOWN' },
+            { id: 'mind', status: 'VERIFIED' },
+            { id: 'soul', status: 'VERIFIED' },
+          ],
+          water: { stagesCount: 8 },
+          waterSyncDigest: '1e48174b91b5939d66cc3329eb4110fca9efd5a2970e19e09dcbf00ec206d996',
+        });
+      }
+      if (url.endsWith('/v1/continuum/audit')) {
+        return json({ status: 'UNKNOWN' }, 503);
+      }
+      return json(BASE_STATE);
+    }) as unknown as typeof fetch;
+
+    const previous = globalThis.EventSource;
+    globalThis.EventSource = MockEventSource as unknown as typeof EventSource;
+    try {
+      render(<ProjectBelvilleTerminal />);
+      expect(await screen.findByText(/brain=UNKNOWN · mind=VERIFIED · soul=VERIFIED · 8-stage flow/i)).toBeInTheDocument();
+
+      act(() => {
+        houseStreamSource?.onmessage?.({
+          data: JSON.stringify({
+            event: 'EXECUTE_CYCLE',
+            data: { status: 'VERIFIED', engine: 'local-deterministic', hashPrefix: 'abcd1234ef56' },
+          }),
+        } as MessageEvent);
+      });
+
+      expect(await screen.findByText(/brain=VERIFIED · mind=VERIFIED · soul=VERIFIED · 8-stage flow/i)).toBeInTheDocument();
+    } finally {
+      globalThis.EventSource = previous;
+    }
   });
 });

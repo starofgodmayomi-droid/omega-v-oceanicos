@@ -47,32 +47,31 @@ export default function Home() {
   const soundRef = useRef<BelvilleSoundEngine | null>(null);
   const seenIds = useRef<Set<string>>(new Set());
 
-  const refreshWaterSync = async () => {
+  const fetchBelvilleWaterSync = async (signal?: AbortSignal): Promise<WaterSyncTelemetry> => {
     try {
-      const res = await fetch('/api/water-sync', { cache: 'no-store' });
-      if (!res.ok) return;
-      const data = (await res.json()) as WaterSyncTelemetry;
-      setWaterSync(data);
+      const res = await fetch('/api/water-sync', { cache: 'no-store', signal });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return (await res.json()) as WaterSyncTelemetry;
     } catch {
-      setWaterSync({ status: 'UNKNOWN', organs: [], water: { stagesCount: 0 } });
+      return { status: 'UNKNOWN', organs: [], water: { stagesCount: 0 } };
     }
+  };
+
+  const refreshWaterSync = async () => {
+    setWaterSync(await fetchBelvilleWaterSync());
   };
 
   useEffect(() => {
     let active = true;
-    fetch('/api/water-sync', { cache: 'no-store' })
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return (await res.json()) as WaterSyncTelemetry;
-      })
-      .then((data) => {
-        if (active) setWaterSync(data);
-      })
-      .catch(() => {
-        if (active) setWaterSync({ status: 'UNKNOWN', organs: [], water: { stagesCount: 0 } });
-      });
+    const syncOnce = async () => {
+      const next = await fetchBelvilleWaterSync();
+      if (active) setWaterSync(next);
+    };
+    void syncOnce();
+    const interval = setInterval(() => void syncOnce(), 15_000);
     return () => {
       active = false;
+      clearInterval(interval);
     };
   }, []);
 

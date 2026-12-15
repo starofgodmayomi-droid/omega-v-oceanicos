@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { probeLlmHealth, type LlmHealthSummary } from './lib/llm-client';
+import { summarizeHouseStreamEvent } from './lib/stream-events';
 import { theme } from './oceanicosTheme';
 import './InvisibleComputer.css';
 
@@ -34,6 +36,7 @@ type ExecutionResult = {
   memory: { id: string; timestamp: string } | null;
   engine: string | null;
   provenance: 'LOCAL_DETERMINISTIC' | 'LOCAL_OLLAMA' | 'EXTERNAL_MODEL' | null;
+  model_error?: string | null;
   upgrade?: {
     execution: 'NOT_EXECUTED';
     selected: { id: string } | null;
@@ -127,6 +130,10 @@ export function OmegaConsole() {
   const [localActionAccessError, setLocalActionAccessError] = useState<string | null>(null);
   const [readToken, setReadToken] = useState('');
   const [adminToken, setAdminToken] = useState('');
+  const [llmHealth, setLlmHealth] = useState<LlmHealthSummary>({
+    status: 'UNKNOWN',
+    detail: 'GET /v1/llm/health unprobed.',
+  });
   const [error, setError] = useState<string | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
@@ -174,11 +181,36 @@ export function OmegaConsole() {
     }
   }, []);
 
+  const refreshLlmHealth = useCallback(async (signal?: AbortSignal) => {
+    const next = await probeLlmHealth(`${API_BASE_URL}/v1/llm/health`, signal);
+    if (!signal?.aborted) {
+      setLlmHealth(next);
+    }
+  }, []);
+
   useEffect(() => {
+    const controller = new AbortController();
     void loadMemory();
     void loadLocalActions();
-    return clearTimers;
-  }, [loadMemory, loadLocalActions]);
+    void refreshLlmHealth(controller.signal);
+    return () => {
+      controller.abort();
+      clearTimers();
+    };
+  }, [loadMemory, loadLocalActions, refreshLlmHealth]);
+
+  useEffect(() => {
+    if (typeof EventSource === 'undefined') return;
+    const source = new EventSource(`${API_BASE_URL}/v1/stream`);
+    source.onmessage = (evt) => {
+      const frame = summarizeHouseStreamEvent(evt.data);
+      if (frame?.liveRefreshWorthy) {
+        void loadMemory();
+        void refreshLlmHealth();
+      }
+    };
+    return () => source.close();
+  }, [loadMemory, refreshLlmHealth]);
 
   const execute = async () => {
     const trimmed = intent.trim();
@@ -226,6 +258,7 @@ export function OmegaConsole() {
       }
 
       if (execution.status === 'VERIFIED') void loadMemory();
+      void refreshLlmHealth();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Execution failed');
       setRunning(false);
@@ -464,6 +497,17 @@ export function OmegaConsole() {
           redacted.
         </span>
       </label>
+      <div
+        aria-label="EchoFrame Brain telemetry"
+        style={{
+          marginTop: '6px',
+          fontFamily: theme.fontMono,
+          fontSize: '10.5px',
+          color: llmHealth.status === 'VERIFIED' ? theme.verified : theme.textDim,
+        }}
+      >
+        Brain ({llmHealth.status}): {llmHealth.detail}
+      </div>
 
       {(localActionRuns.length > 0 || localActionError) && (
         <section className="ioc-action-results" aria-label="Local action results">
@@ -538,6 +582,18 @@ export function OmegaConsole() {
               }}
             >
               {result.reason}
+            </p>
+          )}
+          {result.model_error && (
+            <p
+              style={{
+                margin: '6px 0 0',
+                color: STATUS_TONE.UNKNOWN,
+                fontFamily: theme.fontMono,
+                fontSize: '11px',
+              }}
+            >
+              Model note: {result.model_error}
             </p>
           )}
           <div
