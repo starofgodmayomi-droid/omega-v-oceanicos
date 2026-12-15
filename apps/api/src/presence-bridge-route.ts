@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { createTensorDav } from '@oceanicos/verification';
 import { createMoodContext, proposeMoodCodex } from '@omega-v/mood';
 import { readLiveLedgerSummary } from './continuum-activation-route.js';
+import { extractOllamaModelNames, matchesOllamaModel, resolveConfiguredLlm } from './llm-health.js';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
 import type { KaiMemoryStore } from './kai-memory.js';
 import { foldBrainMindSoulWaterSync, foldSingleHouseBody, formatOceanicosSyncBlock } from './single-house-body.js';
@@ -260,12 +261,15 @@ export async function collectHousePresenceSnapshot(probeFn: ProbeFetcher = defau
   const webBase = (process.env.OMEGA_WEB_URL || 'http://127.0.0.1:3000').replace(/\/$/, '');
   const belvilleBase = (process.env.OMEGA_BELVILLE_URL || 'http://127.0.0.1:3001').replace(/\/$/, '');
 
-  const [webOnline, belvilleOnline, voiceOnline, ollamaOnline] = await Promise.all([
+  const [webOnline, belvilleOnline, voiceOnline, ollamaOnline, warmModels] = await Promise.all([
     probeFn(`${webBase}/`),
     probeFn(`${belvilleBase}/`),
     probeFn(`${companionBase}/voice`),
     probeFn(`${llmBase}/api/tags`),
+    probeFn === defaultProbeUrl ? extractOllamaModelNames(`${llmBase}/api/ps`, 800) : Promise.resolve(null),
   ]);
+  const { model: configuredModel } = resolveConfiguredLlm();
+  const runnerLoaded = warmModels === null ? null : matchesOllamaModel(warmModels, configuredModel);
 
   const dav4 = createTensorDav(4);
   const dav6 = createTensorDav(6);
@@ -328,9 +332,10 @@ export async function collectHousePresenceSnapshot(probeFn: ProbeFetcher = defau
           return 'Ollama :11434 offline (deterministic House Intelligence active)';
         }
         const obs = getLastModelObservation();
+        const runnerNote = runnerLoaded === true ? ' (warm runner)' : runnerLoaded === false ? ' (cold runner)' : '';
         return obs?.provenance === 'LOCAL_OLLAMA' && obs.error
-          ? `Ollama :11434 /api/tags active · last run: ${obs.error}`
-          : 'Ollama :11434 /api/tags active';
+          ? `Ollama :11434 /api/tags active${runnerNote} · last run: ${obs.error}`
+          : `Ollama :11434 /api/tags active${runnerNote}`;
       })(),
     },
   ];

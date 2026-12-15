@@ -6,7 +6,6 @@ import {
   compressTowardUpgrade,
   deriveAuthorityLevel,
   executeElion,
-  getLastModelObservation,
   requiredAuthorityFor,
   expectedOutcomeFor,
   reconcileEvidence,
@@ -15,6 +14,7 @@ import {
   verifyOmega,
   type AuthorityLevel,
 } from './invisible-computer.js';
+import { inspectLlmHealth } from './llm-health.js';
 import type { KaiMemoryStore, KaiMemoryRecord, OmegaContract } from './kai-memory.js';
 
 type JsonError = (reply: any, status: number, error: string, extra?: Record<string, unknown>) => unknown;
@@ -23,35 +23,6 @@ const MAX_INTENT_LENGTH = 2000;
 const MIN_ATTESTATION_KEY_LENGTH = 32;
 
 type ExecutionAttestationStatus = 'SIGNED' | 'NOT_CONFIGURED' | 'KEY_TOO_WEAK' | 'NOT_ELIGIBLE';
-
-async function extractOllamaModelNames(url: string, timeoutMs: number): Promise<string[] | null> {
-  try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
-    if (!res.ok) return null;
-    const data: unknown = await res.json();
-    const models = (data as { models?: unknown } | null)?.models;
-    if (!Array.isArray(models)) return null;
-    return models
-      .map((entry) => {
-        const record = entry as { name?: unknown; model?: unknown } | null;
-        if (typeof record?.name === 'string' && record.name.trim()) return record.name.trim();
-        if (typeof record?.model === 'string' && record.model.trim()) return record.model.trim();
-        return null;
-      })
-      .filter((name): name is string => Boolean(name));
-  } catch {
-    return null;
-  }
-}
-
-function matchesOllamaModel(models: string[], target: string): boolean {
-  const normalizedTarget = target.trim().toLowerCase();
-  if (!normalizedTarget) return false;
-  return models.some((candidate) => {
-    const lower = candidate.toLowerCase();
-    return lower === normalizedTarget || (!normalizedTarget.includes(':') && lower === `${normalizedTarget}:latest`);
-  });
-}
 
 function attestExecution(input: {
   status: string;
@@ -464,90 +435,8 @@ export function registerExecuteRoute(
   }
 
   const llmHealthHandler = async (_request: any, reply: any) => {
-    const configuredBaseUrl = process.env.OMEGA_LLM_BASE_URL?.trim();
-    const configuredProvider = process.env.OMEGA_LLM_PROVIDER?.trim();
-    const isLocalOllama = Boolean(
-      configuredBaseUrl?.includes('11434') ||
-      configuredProvider === 'ollama'
-    );
-    const baseUrl = (configuredBaseUrl || (isLocalOllama ? 'http://127.0.0.1:11434/v1' : 'https://api.openai.com/v1')).replace(/\/$/, '');
-    const model = process.env.OMEGA_LLM_MODEL?.trim() || (isLocalOllama ? 'qwen2.5:0.5b' : 'gpt-4o-mini');
-    const ollamaOrigin = baseUrl.replace(/\/v1$/, '') || 'http://127.0.0.1:11434';
-    const probeUrl = isLocalOllama ? ollamaOrigin : `${baseUrl}/models`;
-    const latest = getLastModelObservation();
-    const relevantObservation = latest?.engine === `llm:${model}` ? latest : null;
-
-    try {
-      const response = await fetch(probeUrl, {
-        signal: AbortSignal.timeout(3000),
-      });
-      if (!response.ok) {
-        return reply.status(503).send({
-          success: false,
-          status: 'UNKNOWN',
-          error: `LLM service returned status ${response.status}`,
-          lastObservation: relevantObservation,
-        });
-      }
-
-      if (!isLocalOllama) {
-        return reply.status(200).send({
-          success: true,
-          status: 'VERIFIED',
-          provider: 'external',
-          baseUrl,
-          model,
-          lastObservation: relevantObservation,
-          detail: `${model} · configured`,
-        });
-      }
-
-      const [installedModels, warmModels] = await Promise.all([
-        extractOllamaModelNames(`${ollamaOrigin}/api/tags`, 1500),
-        extractOllamaModelNames(`${ollamaOrigin}/api/ps`, 1500),
-      ]);
-      const modelPresent = installedModels === null ? null : matchesOllamaModel(installedModels, model);
-      const runnerLoaded = warmModels === null ? null : matchesOllamaModel(warmModels, model);
-
-      if (modelPresent === false) {
-        return reply.status(503).send({
-          success: false,
-          status: 'UNKNOWN',
-          provider: 'ollama',
-          baseUrl,
-          model,
-          modelPresent: false,
-          runnerLoaded: Boolean(runnerLoaded),
-          installedModels,
-          warmModels: warmModels ?? [],
-          lastObservation: relevantObservation,
-          error: 'MODEL_NOT_INSTALLED',
-        });
-      }
-
-      const runnerLabel = runnerLoaded === true ? 'warm runner' : runnerLoaded === false ? 'cold runner' : 'runner unprobed';
-      const errorNote = relevantObservation?.error ? ` · last run: ${relevantObservation.error}` : '';
-      return reply.status(200).send({
-        success: true,
-        status: 'VERIFIED',
-        provider: 'ollama',
-        baseUrl,
-        model,
-        modelPresent,
-        runnerLoaded,
-        installedModels: installedModels ?? [],
-        warmModels: warmModels ?? [],
-        lastObservation: relevantObservation,
-        detail: `${model} · port 11434 active (${runnerLabel})${errorNote}`,
-      });
-    } catch (err) {
-      return reply.status(503).send({
-        success: false,
-        status: 'UNKNOWN',
-        error: err instanceof Error ? err.message : 'LLM offline',
-        lastObservation: relevantObservation,
-      });
-    }
+    const { httpStatus, payload } = await inspectLlmHealth();
+    return reply.status(httpStatus).send(payload);
   };
 
   for (const path of ['/v1/llm/health', '/api/v1/llm/health', '/llm/health']) {

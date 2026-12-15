@@ -171,6 +171,39 @@ export function PresenceBridgeModal({
     organs: Array<{ id: string; status: string }>;
     stagesCount: number;
   }>({ status: 'UNKNOWN', organs: [], stagesCount: 0 });
+  const [llmHealth, setLlmHealth] = useState<{
+    status: 'VERIFIED' | 'UNKNOWN';
+    detail: string;
+  }>({ status: 'UNKNOWN', detail: 'GET /v1/llm/health unprobed.' });
+
+  const refreshLlmHealth = useCallback(async () => {
+    try {
+      const response = await fetch(apiPath('/v1/llm/health'), {
+        headers: { accept: 'application/json' },
+      });
+      const payload = (await response.json().catch(() => null)) as {
+        status?: string;
+        model?: string;
+        detail?: string;
+        error?: string;
+      } | null;
+      if (response.ok && payload?.status === 'VERIFIED') {
+        setLlmHealth({
+          status: 'VERIFIED',
+          detail: payload.detail ?? `${payload.model ?? 'qwen2.5:0.5b'} · active`,
+        });
+      } else {
+        setLlmHealth({
+          status: 'UNKNOWN',
+          detail: payload?.error
+            ? `${payload?.model ?? 'LLM'} · ${payload.error}`
+            : `GET /v1/llm/health · HTTP ${response.status}`,
+        });
+      }
+    } catch {
+      setLlmHealth({ status: 'UNKNOWN', detail: 'Local Brain :11434 unreachable.' });
+    }
+  }, []);
 
   const refreshWaterSync = useCallback(async () => {
     try {
@@ -275,15 +308,17 @@ export function PresenceBridgeModal({
     void refreshKaiMemory();
     void refreshHouseBody();
     void refreshWaterSync();
-  }, [refreshPresenceState, refreshKaiMemory, refreshHouseBody, refreshWaterSync]);
+    void refreshLlmHealth();
+  }, [refreshPresenceState, refreshKaiMemory, refreshHouseBody, refreshWaterSync, refreshLlmHealth]);
 
   useEffect(() => {
     if (!autoPulse) return;
     const timer = window.setInterval(() => {
       void refreshPresenceState();
+      void refreshLlmHealth();
     }, 10_000);
     return () => window.clearInterval(timer);
-  }, [autoPulse, refreshPresenceState]);
+  }, [autoPulse, refreshPresenceState, refreshLlmHealth]);
 
   useEffect(() => {
     if (typeof EventSource === 'undefined') return;
@@ -304,12 +339,13 @@ export function PresenceBridgeModal({
       if (frame.liveRefreshWorthy) {
         void refreshKaiMemory();
         void refreshWaterSync();
+        void refreshLlmHealth();
       }
     };
     return () => {
       source.close();
     };
-  }, [refreshKaiMemory, refreshWaterSync]);
+  }, [refreshKaiMemory, refreshWaterSync, refreshLlmHealth]);
 
   const emitVoiceBridgeTone = async (organId: VoiceOrganSpec['id'] = selectedOrgan) => {
     try {
@@ -392,6 +428,7 @@ export function PresenceBridgeModal({
       }
       void refreshKaiMemory();
       void refreshWaterSync();
+      void refreshLlmHealth();
     } catch (err) {
       setReceipt({
         success: false,
@@ -428,6 +465,7 @@ export function PresenceBridgeModal({
       playSafeToneHz(528);
       void refreshKaiMemory();
       void refreshWaterSync();
+      void refreshLlmHealth();
     } catch {
       setContinuumReceipt({
         success: false,
@@ -725,6 +763,9 @@ export function PresenceBridgeModal({
               />{' '}
               🧠 Use Local Ollama (:11434)
             </label>
+            <span className="presence-meta-line" aria-label="Local Brain LLM telemetry">
+              Brain ({llmHealth.status}): {llmHealth.detail}
+            </span>
             <label>
               Authority:{' '}
               <select
