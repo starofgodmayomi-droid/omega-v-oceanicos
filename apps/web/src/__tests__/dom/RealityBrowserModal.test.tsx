@@ -126,9 +126,16 @@ describe('RealityBrowserModal', () => {
             data: { status: 'VERIFIED', engine: 'local-deterministic', hashPrefix: 'beef9876cafe' },
           }),
         } as MessageEvent);
+        streamSource?.onmessage?.({
+          data: JSON.stringify({
+            event: 'REALITY_BROWSE',
+            data: { scope: 'PUBLIC_WEB', httpStatus: 200 },
+          }),
+        } as MessageEvent);
       });
 
       expect(await screen.findByText(/EXECUTE_CYCLE · local-deterministic · VERIFIED · beef9876cafe/i)).toBeInTheDocument();
+      expect(screen.getByText(/REALITY_BROWSE · PUBLIC_WEB · HTTP 200/i)).toBeInTheDocument();
     } finally {
       globalThis.EventSource = previous;
     }

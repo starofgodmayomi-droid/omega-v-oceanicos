@@ -10,13 +10,14 @@ export type ParsedHouseStreamEvent = {
   vibeBannerWorthy: boolean;
 };
 
-const LIVE_REFRESH_EVENTS = new Set(['EXECUTE_CYCLE', 'PRESENCE_ACTION']);
+const LIVE_REFRESH_EVENTS = new Set(['EXECUTE_CYCLE', 'PRESENCE_ACTION', 'REALITY_INTENT']);
 const VIBE_BANNER_EVENTS = new Set([
   'EXECUTE_CYCLE',
   'PRESENCE_ACTION',
   'VOICE_SYNTH',
   'BLOCK_MINTED',
-  'BROWSER_NAVIGATED',
+  'REALITY_BROWSE',
+  'REALITY_INTENT',
 ]);
 
 export function summarizeHouseStreamEvent(rawData: unknown): ParsedHouseStreamEvent | null {
@@ -34,6 +35,8 @@ export function summarizeHouseStreamEvent(rawData: unknown): ParsedHouseStreamEv
       typeof d.frequencyHz === 'number' ? `${d.frequencyHz}Hz` : null,
       typeof d.engine === 'string' ? d.engine : null,
       typeof d.provenance === 'string' ? d.provenance : null,
+      typeof d.scope === 'string' ? d.scope : null,
+      typeof d.httpStatus === 'number' ? `HTTP ${d.httpStatus}` : null,
       typeof d.status === 'string' ? d.status : null,
       typeof d.url === 'string' ? d.url : null,
       typeof parsed.block?.index === 'number' ? `blk#${parsed.block.index}` : null,

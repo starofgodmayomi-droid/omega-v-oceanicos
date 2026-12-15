@@ -207,7 +207,20 @@ describe('PresenceBridgeModal', () => {
 
     let memoryFetches = 0;
     let waterFetches = 0;
+    let llmFetches = 0;
     installFetch({
+      '/api/v1/llm/health': () => {
+        llmFetches += 1;
+        return json({
+          success: true,
+          status: 'VERIFIED',
+          model: 'qwen2.5:0.5b',
+          detail:
+            llmFetches > 1
+              ? 'qwen2.5:0.5b · port 11434 active (warm runner)'
+              : 'qwen2.5:0.5b · port 11434 active (cold runner)',
+        });
+      },
       '/api/v1/presence/state': () =>
         json({
           success: true,
@@ -283,6 +296,7 @@ describe('PresenceBridgeModal', () => {
 
       expect(await screen.findByText(/KAI Continuity Memory \(1\)/i)).toBeInTheDocument();
       expect(await screen.findByText(/Water 4-stage current/i)).toBeInTheDocument();
+      expect(await screen.findByLabelText(/Local Brain LLM telemetry/i)).toHaveTextContent(/cold runner/i);
       expect(latestSource).not.toBeNull();
 
       act(() => {
@@ -303,6 +317,7 @@ describe('PresenceBridgeModal', () => {
       expect(screen.getByText(/local-deterministic · LOCAL_DETERMINISTIC · VERIFIED · deadbeef1234/i)).toBeInTheDocument();
       expect(await screen.findByText(/KAI Continuity Memory \(2\)/i)).toBeInTheDocument();
       expect(await screen.findByText(/Water 8-stage current/i)).toBeInTheDocument();
+      expect(await screen.findByLabelText(/Local Brain LLM telemetry/i)).toHaveTextContent(/warm runner/i);
     } finally {
       globalThis.EventSource = previous;
     }
