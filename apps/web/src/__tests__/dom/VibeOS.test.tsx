@@ -3029,6 +3029,19 @@ describe('Vibe OS surface', () => {
     let waterCall = 0;
     let memCall = 0;
     installFetch({
+      '/api/v1/house/body': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          synchronization: { mode: 'SINGLE_HOUSE_BODY', aligned: true, verifiedLimbs: ['web', 'api'], unknownLimbs: [] },
+          projection360: {
+            notation: '4×4×4×4',
+            capacity: 256,
+            records: 8,
+            filled: 8,
+            roundTrip: { status: 'VERIFIED' },
+          },
+        }),
       '/api/v1/house/water-sync': () => {
         waterCall += 1;
         return json({
@@ -3054,6 +3067,7 @@ describe('Vibe OS surface', () => {
       render(<VibeOS />);
 
       await waitFor(() => expect(screen.getByLabelText('Real-Time Stream status')).toHaveTextContent('VERIFIED'));
+      expect(await screen.findByText(/360° 4⁴ 8\/256 reverse=VERIFIED/i)).toBeInTheDocument();
       expect(await screen.findByText(/4-stage Formless Current/i)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Toggle KAI Memory live panel/i })).toHaveTextContent('Entries (13)');
 

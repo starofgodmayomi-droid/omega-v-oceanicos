@@ -344,6 +344,14 @@ async function handleDav(argsAfterCommand) {
   return output.success ? 0 : 1;
 }
 
+function printProjection360(p) {
+  if (!p) return;
+  const rt = p.roundTrip?.status ?? 'UNKNOWN';
+  console.log(
+    `  [360° 4⁴]: ${p.records ?? 0} limbs · ${p.filled ?? 0}/${p.capacity ?? 256} cells · reverse=${rt} (lossless=${Boolean(p.roundTrip?.lossless)}) · ${ANSI.dim}${p.compressionDigest ?? 'none'}${ANSI.reset}`,
+  );
+}
+
 async function handleHouse(argsAfterCommand) {
   const jsonFlag = argsAfterCommand.includes('--json') || args.includes('--json');
   const useExternalModel = argsAfterCommand.includes('--ollama');
@@ -453,6 +461,7 @@ async function handleHouse(argsAfterCommand) {
         console.log(`  [${o.status}] ${o.id.toUpperCase()}: ${o.detail}`);
       }
       console.log(`  [WATER]  : ${w.water?.law} · ${w.water?.stagesCount} stages (incompressibility=${w.water?.properties?.incompressibility})`);
+      printProjection360(w.projection360);
     } else if (payload.mode === 'llm') {
       const l = payload.llmHealth;
       console.log(`  Brain    : ${ANSI.cyan}${l.model ?? 'UNKNOWN'}${ANSI.reset} (${l.provider ?? 'UNKNOWN'})`);
@@ -467,6 +476,7 @@ async function handleHouse(argsAfterCommand) {
       console.log(`  Entity   : ${ANSI.cyan}${house.identity?.house ?? 'ΔVRØ HOUSE'}${ANSI.reset} · count ${house.entityCount}`);
       console.log(`  Status   : ${house.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${house.status}${ANSI.reset} · Digest: ${ANSI.dim}${house.bodyDigest}${ANSI.reset}`);
       console.log(`  Write    : ledgerMutation=${house.ledgerMutation} · execution=${house.execution}`);
+      printProjection360(house.projection360);
       for (const limb of house.limbs ?? []) {
         console.log(`  [${limb.status}] ${limb.id}: ${limb.detail}`);
       }

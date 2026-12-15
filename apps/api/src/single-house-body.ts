@@ -1,5 +1,13 @@
 import { createHash } from 'node:crypto';
-import { buildOmegaWaterFlow } from '@oceanicos/mini';
+import {
+  buildOmegaWaterFlow,
+  compressSingleBody,
+  expandSingleBody,
+  type SingleBodyEntry,
+  type SingleBodyForm,
+  type SingleBodyLayer,
+  type SingleBodyOrgan,
+} from '@oceanicos/mini';
 
 export const SINGLE_HOUSE_IDENTITY = {
   house: 'ΔVRØ HOUSE',
@@ -54,6 +62,93 @@ function sha256Hex(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
 
+const LIMB_COORDINATES: Record<string, { layer: SingleBodyLayer; organ: SingleBodyOrgan; form: SingleBodyForm }> = {
+  web: { layer: 'reality', organ: 'sense', form: 'runtime' },
+  belville: { layer: 'reality', organ: 'remember', form: 'runtime' },
+  api: { layer: 'authority', organ: 'verify', form: 'boundary' },
+  voice: { layer: 'system', organ: 'express', form: 'runtime' },
+  ollama: { layer: 'system', organ: 'sense', form: 'intent' },
+  dav: { layer: 'evidence', organ: 'verify', form: 'contract' },
+  ledger: { layer: 'evidence', organ: 'remember', form: 'runtime' },
+  'voice-organs': { layer: 'authority', organ: 'express', form: 'contract' },
+};
+
+export type SingleHouseProjection360 = {
+  notation: '4×4×4×4';
+  capacity: 256;
+  records: number;
+  filled: number;
+  empty: number;
+  compressionDigest: string | null;
+  roundTrip: {
+    status: 'VERIFIED' | 'INVALID';
+    lossless: boolean;
+    digestMatches: boolean;
+    reverseExpandedCount: number;
+  };
+  evidence: 'LOCAL_REPRESENTATION';
+  projectionBoundary: string;
+};
+
+/**
+ * Forward-compress the 8 live House limbs into the 4×4×4×4 (256-cell) Single Body matrix
+ * and reverse-expand them via `expandSingleBody` to verify lossless order & verbatim status.
+ */
+export function projectSingleHouse360(limbs: readonly HouseLimb[]): SingleHouseProjection360 {
+  const entries: SingleBodyEntry[] = limbs.map((limb) => {
+    const coords = LIMB_COORDINATES[limb.id] ?? { layer: 'system', organ: 'verify', form: 'runtime' };
+    return {
+      id: limb.id,
+      name: limb.label,
+      source: limb.kind,
+      status: limb.status,
+      layer: coords.layer,
+      organ: coords.organ,
+      form: coords.form,
+      evidence: limb.status === 'VERIFIED' ? 'VERIFIED' : limb.status === 'DIVERGENT' ? 'UNVERIFIED' : 'UNKNOWN',
+    };
+  });
+
+  const compression = compressSingleBody(entries);
+  if (compression.status !== 'COMPRESSED') {
+    return {
+      notation: '4×4×4×4',
+      capacity: 256,
+      records: entries.length,
+      filled: 0,
+      empty: 256,
+      compressionDigest: null,
+      roundTrip: {
+        status: 'INVALID',
+        lossless: false,
+        digestMatches: false,
+        reverseExpandedCount: 0,
+      },
+      evidence: 'LOCAL_REPRESENTATION',
+      projectionBoundary: 'Coordinates declare one local projection of live House limbs; never inferred deployment truth.',
+    };
+  }
+
+  const expansion = expandSingleBody(compression.body);
+  const expandedOk = expansion.status === 'EXPANDED' && expansion.digestMatches;
+  return {
+    notation: '4×4×4×4',
+    capacity: compression.body.space.capacity as 256,
+    records: compression.body.count,
+    filled: compression.body.filled,
+    empty: compression.body.empty,
+    compressionDigest: compression.body.digest,
+    roundTrip: {
+      status: expandedOk ? 'VERIFIED' : 'INVALID',
+      lossless: expandedOk,
+      digestMatches: expandedOk,
+      reverseExpandedCount: expandedOk ? expansion.entries.length : 0,
+    },
+    evidence: 'LOCAL_REPRESENTATION',
+    projectionBoundary: 'Coordinates declare one local projection of live House limbs; never inferred deployment truth.',
+  };
+}
+
 /**
  * Fold a live presence snapshot into one house body.
  * Offline limbs stay UNKNOWN. This function does not write a ledger.
@@ -96,6 +191,7 @@ export function foldSingleHouseBody(input: HouseBodyInput) {
 
   const verifiedLimbs = limbs.filter((limb) => limb.status === 'VERIFIED').map((limb) => limb.id);
   const unknownLimbs = limbs.filter((limb) => limb.status === 'UNKNOWN').map((limb) => limb.id);
+  const projection360 = projectSingleHouse360(limbs);
 
   const core = {
     identity: SINGLE_HOUSE_IDENTITY,
@@ -110,6 +206,7 @@ export function foldSingleHouseBody(input: HouseBodyInput) {
       aligned: limbs.every((limb) => limb.status !== 'DIVERGENT'),
     },
     limbs,
+    projection360,
     presenceDigest: input.presenceDigest,
     davInvariants: input.davInvariants,
     ledgerMutation: false as const,
@@ -302,6 +399,7 @@ export function foldBrainMindSoulWaterSync(
     bodyDigest: body.bodyDigest,
     presenceDigest: body.presenceDigest,
     davInvariants: body.davInvariants,
+    projection360: body.projection360,
     verifiedLimbs: body.synchronization.verifiedLimbs,
     unknownLimbs: body.synchronization.unknownLimbs,
     ledgerMutation: false as const,

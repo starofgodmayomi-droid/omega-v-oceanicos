@@ -3138,6 +3138,28 @@
       "evidence_hash": "6d602084e35d472349d601e351106ef7961d579529231d5082528ce2a3be00d5",
       "next_delta": "Watch Order 124 PR CI/CodeQL pass, merge to main, build monorepo + Belville, launch all 5 ports, and run compress:repo + full continuum verification.",
       "timestamp": "2026-12-15T00:30:10.525Z"
+    },
+    {
+      "agent_id": "agent/antigravity/p22-house-360-projection-reverse-roundtrip",
+      "branch": "agent/antigravity/p22-house-360-projection-reverse-roundtrip",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/presence-bridge-route.ts",
+        "apps/api/src/single-house-body.ts",
+        "apps/web/src/VibeOS.tsx",
+        "apps/web/src/__tests__/dom/PresenceBridgeModal.test.tsx",
+        "apps/web/src/__tests__/dom/VibeOS.test.tsx",
+        "apps/web/src/components/PresenceBridgeModal.tsx",
+        "bin/oceanicos.mjs",
+        "kai_ledger.json",
+        "tests/integration/oceanicos-house-cli.integration.test.ts",
+        "tests/integration/presence-bridge.integration.test.ts",
+        "ΩVØØS/ASSIGNMENTS/125-alpha-house-360-projection-reverse-roundtrip.md"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "3b3c280358401eb60ae8f73293562ec639977c513de336047f3904a947250735",
+      "next_delta": "Watch Order 125 PR CI/CodeQL pass, merge to main, build monorepo + Belville, launch all 5 live ports, and verify totality + 360° 4⁴ reverse round trip.",
+      "timestamp": "2026-12-15T10:59:25.815Z"
     }
   ]
 }

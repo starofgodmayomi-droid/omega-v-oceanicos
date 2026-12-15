@@ -103,6 +103,18 @@ test('oceanicos house CLI runs Continuum and Presence Bridge against live API an
     assert.equal(waterOut.waterSync.status, 'VERIFIED');
     assert.equal(waterOut.waterSync.water.stagesCount, 8);
     assert.match(waterOut.waterSync.waterSyncDigest, /^[0-9a-f]{64}$/);
+    assert.equal(waterOut.waterSync.projection360.roundTrip.status, 'VERIFIED');
+    assert.equal(waterOut.waterSync.projection360.capacity, 256);
+
+    const { stdout: bodyRaw } = await execFileAsync(
+      process.execPath,
+      [CLI_PATH, 'house', '--body', '--json'],
+      { env: { ...process.env, OMEGA_API_URL: apiUrl } },
+    );
+    const bodyOut = JSON.parse(bodyRaw);
+    assert.equal(bodyOut.mode, 'body');
+    assert.equal(bodyOut.houseBody.projection360.records, 8);
+    assert.equal(bodyOut.houseBody.projection360.roundTrip.lossless, true);
 
     const { stdout: llmRaw } = await execFileAsync(
       process.execPath,
