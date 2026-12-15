@@ -241,6 +241,15 @@ describe('PresenceBridgeModal', () => {
           success: true,
           status: 'VERIFIED',
           synchronization: { mode: 'SINGLE_HOUSE_BODY', aligned: true, verifiedLimbs: ['api'], unknownLimbs: [] },
+          projection360: {
+            notation: '4×4×4×4',
+            capacity: 256,
+            records: 8,
+            filled: 8,
+            empty: 248,
+            compressionDigest: 'a'.repeat(64),
+            roundTrip: { status: 'VERIFIED', lossless: true, digestMatches: true, reverseExpandedCount: 8 },
+          },
           ledgerMutation: false,
           execution: 'NOT_EXECUTED',
         }),
@@ -297,6 +306,7 @@ describe('PresenceBridgeModal', () => {
       expect(await screen.findByText(/KAI Continuity Memory \(1\)/i)).toBeInTheDocument();
       expect(await screen.findByText(/Water 4-stage current/i)).toBeInTheDocument();
       expect(await screen.findByLabelText(/Local Brain LLM telemetry/i)).toHaveTextContent(/cold runner/i);
+      expect(screen.getByText(/360° 4⁴ Projection: 8\/256 cells · 8 limbs · reverse VERIFIED/i)).toBeInTheDocument();
       expect(latestSource).not.toBeNull();
 
       act(() => {

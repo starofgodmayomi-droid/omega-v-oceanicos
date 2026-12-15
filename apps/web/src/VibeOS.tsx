@@ -1175,17 +1175,27 @@ export function VibeOS({
               ? houseData.synchronization.unknownLimbs.length
               : 0;
             const aligned = houseData?.synchronization?.aligned === true;
+            const p = houseData?.projection360;
+            const projSuffix =
+              p && typeof p.filled === 'number' && typeof p.capacity === 'number'
+                ? ` · 360° 4⁴ ${p.filled}/${p.capacity} reverse=${p.roundTrip?.status ?? 'UNKNOWN'}`
+                : '';
             setHouseBodySync({
               status: raw === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN',
               detail:
                 raw === 'DIVERGENT'
-                  ? `DIVERGENT · not aligned · ${unknownCount} unknown limbs. No ledger write.`
-                  : `${raw} · ${aligned ? 'aligned' : 'alignment not claimed'} · ${unknownCount} unknown limbs. No ledger write.`,
+                  ? `DIVERGENT · not aligned · ${unknownCount} unknown limbs${projSuffix}. No ledger write.`
+                  : `${raw} · ${aligned ? 'aligned' : 'alignment not claimed'} · ${unknownCount} unknown limbs${projSuffix}. No ledger write.`,
             });
           }
         }
       } catch {
-        // House body probe fails closed to UNKNOWN
+        if (mounted && !current.signal.aborted) {
+          setHouseBodySync({
+            status: 'UNKNOWN',
+            detail: 'GET /v1/house/body unreachable. Offline limbs stay UNKNOWN.',
+          });
+        }
       }
       await syncKaiMemoryAndWater(current.signal, () => mounted && !current.signal.aborted, false, true);
       try {

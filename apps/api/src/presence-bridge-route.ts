@@ -599,12 +599,12 @@ export function registerPresenceBridgeRoutes(
       actionOutcome = `ΔVRØ HOUSE Creative Expression ("Where possibility takes form, where reality meets creativity"): ${organ.id} @ ${organ.frequencyHz} Hz (${organ.mode}) · DAV N8=${snapshot.davInvariants.n8} · ${snapshot.activePortsCount}/${snapshot.totalPorts} ports active.`;
     } else if (actionId === 'single-house-body') {
       houseBody = foldSingleHouseBody(snapshot);
-      actionOutcome = `ΔVRØ HOUSE is one intelligence body (${houseBody.status}): ${houseBody.synchronization.verifiedLimbs.length} verified / ${houseBody.synchronization.unknownLimbs.length} unknown limbs · DAV N8=${snapshot.davInvariants.n8} · entityCount=${houseBody.entityCount}.`;
+      actionOutcome = `ΔVRØ HOUSE is one intelligence body (${houseBody.status}): ${houseBody.synchronization.verifiedLimbs.length} verified / ${houseBody.synchronization.unknownLimbs.length} unknown limbs · DAV N8=${snapshot.davInvariants.n8} · 360° 4⁴=${houseBody.projection360.filled}/${houseBody.projection360.capacity} (reverse ${houseBody.projection360.roundTrip.status}) · entityCount=${houseBody.entityCount}.`;
     } else if (actionId === 'brain-mind-soul-water-sync') {
       houseBody = foldSingleHouseBody(snapshot);
       waterSync = foldBrainMindSoulWaterSync(houseBody, { intent, organ });
       const organLine = waterSync.organs.map((o) => `${o.id.toUpperCase()}=${o.status}`).join(' · ');
-      actionOutcome = `Brain·Mind·Soul·Water Sync (${waterSync.status}): ${organLine} · Water=${waterSync.water.stagesCount}-stage Formless Current · incompressibility=${waterSync.water.properties.incompressibility}.`;
+      actionOutcome = `Brain·Mind·Soul·Water Sync (${waterSync.status}): ${organLine} · Water=${waterSync.water.stagesCount}-stage Formless Current · incompressibility=${waterSync.water.properties.incompressibility} · 4⁴ reverse=${waterSync.projection360.roundTrip.status}.`;
     } else if (actionId === 'autonomous-house-dispatch') {
       actionOutcome = `Bounded Autonomous dispatch verified under explicit AUTONOMOUS grant across ${snapshot.activePortsCount}/${snapshot.totalPorts} active ports.`;
     } else {

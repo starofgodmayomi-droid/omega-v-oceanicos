@@ -166,7 +166,14 @@ export function PresenceBridgeModal({
     status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN';
     aligned: boolean | null;
     unknownLimbs: number;
-  }>({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0 });
+    projection360?: {
+      filled: number;
+      capacity: number;
+      records: number;
+      roundTripStatus: string;
+      digest: string | null;
+    } | null;
+  }>({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0, projection360: null });
   const [waterSync, setWaterSync] = useState<{
     status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN';
     organs: Array<{ id: string; status: string }>;
@@ -219,27 +226,45 @@ export function PresenceBridgeModal({
         headers: { accept: 'application/json' },
       });
       if (!response.ok) {
-        setHouseSync({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0 });
+        setHouseSync({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0, projection360: null });
         return;
       }
       const payload = (await response.json()) as {
         status?: string;
         synchronization?: { aligned?: boolean; unknownLimbs?: string[] };
+        projection360?: {
+          filled?: number;
+          capacity?: number;
+          records?: number;
+          compressionDigest?: string | null;
+          roundTrip?: { status?: string };
+        };
       };
       const status =
         payload.status === 'VERIFIED' || payload.status === 'DIVERGENT' || payload.status === 'UNKNOWN'
           ? payload.status
           : 'UNKNOWN';
       const aligned = payload.synchronization?.aligned;
+      const p = payload.projection360;
       setHouseSync({
         status,
         aligned: aligned === true || aligned === false ? aligned : null,
         unknownLimbs: Array.isArray(payload.synchronization?.unknownLimbs)
           ? payload.synchronization.unknownLimbs.length
           : 0,
+        projection360:
+          p && typeof p.filled === 'number' && typeof p.capacity === 'number'
+            ? {
+                filled: p.filled,
+                capacity: p.capacity,
+                records: typeof p.records === 'number' ? p.records : 0,
+                roundTripStatus: typeof p.roundTrip?.status === 'string' ? p.roundTrip.status : 'UNKNOWN',
+                digest: typeof p.compressionDigest === 'string' ? p.compressionDigest : null,
+              }
+            : null,
       });
     } catch {
-      setHouseSync({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0 });
+      setHouseSync({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0, projection360: null });
     }
   }, []);
 
@@ -911,6 +936,15 @@ node bin/oceanicos.mjs house --browse https://example.com/ "Summarize safely"`}
                   : 'GET /v1/house/water-sync UNKNOWN'}
               </span>
             </div>
+            {houseSync.projection360 && (
+              <div className="presence-stream-item">
+                <span>
+                  360° 4⁴ Projection: {houseSync.projection360.filled}/{houseSync.projection360.capacity} cells ·{' '}
+                  {houseSync.projection360.records} limbs · reverse {houseSync.projection360.roundTripStatus}
+                  {houseSync.projection360.digest ? ` · ${houseSync.projection360.digest.slice(0, 12)}…` : ''}
+                </span>
+              </div>
+            )}
           </div>
 
           <h2 className="presence-card-title">KAI Continuity Memory ({kaiRecords.length})</h2>
