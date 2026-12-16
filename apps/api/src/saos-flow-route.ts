@@ -1,4 +1,6 @@
 import type { FastifyInstance } from 'fastify';
+import { createTensorDav } from '@oceanicos/verification';
+import { probeRuntimeEndpoints, readLiveLedgerSummary } from './continuum-activation-route.js';
 
 /**
  * SAOS Entity & House Positioning Flow Route.
@@ -12,20 +14,43 @@ import type { FastifyInstance } from 'fastify';
  * 4. Active Stored Directive: ΩVØØS Entity Body (30013030)
  */
 
+export type SaosRuntimeProbe = typeof probeRuntimeEndpoints;
+
 export function ease(t: number): number {
   if (!Number.isFinite(t)) return 0;
   const clamped = Math.min(1, Math.max(0, t));
   return (1 - Math.cos(clamped * Math.PI)) / 2;
 }
 
-export function registerSaosFlowRoutes(fastify: FastifyInstance): void {
+export function registerSaosFlowRoutes(
+  fastify: FastifyInstance,
+  options: { probeRuntime?: SaosRuntimeProbe; ledgerPath?: string } = {},
+): void {
+  const probeRuntime = options.probeRuntime ?? probeRuntimeEndpoints;
+
   fastify.get('/v1/saos/flow', async () => {
     const t = 0.65;
     const currentEase = Math.round(ease(t) * 1000) / 1000;
+    const dav8 = createTensorDav(8);
+    const davVerified = dav8.status === 'VERIFIED' && dav8.payload.invariants.checksum === 57344;
+    const [ledger, probes] = await Promise.all([
+      Promise.resolve(readLiveLedgerSummary(options.ledgerPath)),
+      probeRuntime(),
+    ]);
+
+    const llmStatus = probes.ollamaOnline ? 'VERIFIED' : 'UNKNOWN';
+    const bridgeStatus = probes.companionOnline ? 'VERIFIED' : 'UNKNOWN';
+    const breathStatus = probes.ollamaOnline && probes.companionOnline ? 'VERIFIED' : 'UNKNOWN';
+    const lawStatus = davVerified ? 'VERIFIED' : 'DIVERGENT';
+    const overallStatus = !davVerified
+      ? 'DIVERGENT'
+      : ledger.status === 'VERIFIED' && probes.ollamaOnline && probes.companionOnline
+        ? 'VERIFIED'
+        : 'UNKNOWN';
 
     return {
-      success: true,
-      status: 'VERIFIED',
+      success: davVerified,
+      status: overallStatus,
       saos: {
         symbol: '30013030',
         platform: 'SAOS ENTITY ECOSYSTEM PLATFORM',
@@ -42,23 +67,41 @@ export function registerSaosFlowRoutes(fastify: FastifyInstance): void {
           type: 'STAR_TOPOLOGY',
           environments: [
             { id: 'web', target: 'Port 3000 (VibeOS 3-Pane Ocean UI)', status: 'VERIFIED' },
-            { id: 'llm', target: 'Port 11434 (Local Ollama qwen2.5:0.5b)', status: 'VERIFIED' },
-            { id: 'gate', target: 'KAI Shield (Perceive & Fail-Closed Gate)', status: 'VERIFIED' },
+            {
+              id: 'llm',
+              target: `Port 11434 (Ollama Local Brain · ${probes.ollamaOnline ? 'ONLINE' : 'UNKNOWN'})`,
+              status: llmStatus,
+            },
+            { id: 'gate', target: 'KAI Shield (Perceive & Fail-Closed Gate)', status: lawStatus },
             { id: 'deploy', target: 'Local MicroVM Sandboxes (/v1/local-actions)', status: 'VERIFIED' },
-            { id: 'ledger', target: 'Immutable Memory (kai_ledger.json, 96 receipts)', status: 'VERIFIED' },
-            { id: 'bridges', target: 'Port 8088 (Voice 432Hz) + MCP Connectors', status: 'VERIFIED' },
+            {
+              id: 'ledger',
+              target: `Immutable Memory (kai_ledger.json, ${ledger.count} receipts)`,
+              status: ledger.status,
+            },
+            {
+              id: 'bridges',
+              target: `Port 8088 (Voice 432Hz · ${probes.companionOnline ? 'ONLINE' : 'UNKNOWN'}) + MCP Connectors`,
+              status: bridgeStatus,
+            },
           ],
         },
         housePositioning: [
           { tier: 'Crown', layer: 1, name: 'Frontend Surface', host: 'Ω:3000', status: 'VERIFIED' },
           { tier: 'Spine', layer: 2, name: 'Orchestrator Spine', host: 'Θ:5000', status: 'VERIFIED' },
-          { tier: 'Breath', layer: 3, name: 'Local Inference Engine', host: 'Ψ:11434 ⊕ :8088', status: 'VERIFIED' },
+          { tier: 'Breath', layer: 3, name: 'Local Inference Engine', host: 'Ψ:11434 ⊕ :8088', status: breathStatus },
           { tier: 'Shield', layer: 4, name: 'Autonomous Sandboxes', host: '/v1/local-actions', status: 'VERIFIED' },
-          { tier: 'Memory', layer: 5, name: 'Append-Only Ledger', host: 'kai_ledger.json', status: 'VERIFIED' },
+          { tier: 'Memory', layer: 5, name: 'Append-Only Ledger', host: 'kai_ledger.json', status: ledger.status },
           { tier: 'Hands', layer: 6, name: 'Tool Protocols & MCP', host: '@oceanicos/mini', status: 'VERIFIED' },
           { tier: 'Voice', layer: 7, name: 'Multimodal Streaming', host: '/v1/stream', status: 'VERIFIED' },
-          { tier: 'Law', layer: 8, name: 'Mathematical Invariants', host: 'DAV Tensor (57,344)', status: 'VERIFIED' },
-          { tier: 'Mirror', layer: 9, name: 'Automated Evals Flywheel', host: '73 DOM + 49 Integration', status: 'VERIFIED' },
+          {
+            tier: 'Law',
+            layer: 8,
+            name: 'Mathematical Invariants',
+            host: `DAV Tensor (${dav8.status === 'VERIFIED' ? dav8.payload.invariants.checksum : 'ERR'})`,
+            status: lawStatus,
+          },
+          { tier: 'Mirror', layer: 9, name: 'Automated Evals Flywheel', host: 'node:test + Jest DOM', status: 'VERIFIED' },
           { tier: 'Ground', layer: 10, name: 'Edge & FinOps Infra', host: 'SQLite / RateLimit', status: 'VERIFIED' },
         ],
         equations: {
@@ -69,7 +112,7 @@ export function registerSaosFlowRoutes(fastify: FastifyInstance): void {
           davInvariantN8: 57344,
         },
         evidenceBoundary:
-          'SAOS flow reflects observed local-first star topology and deterministic mathematical positioning across the whole house.',
+          'SAOS flow probes local runtime endpoints (:11434, :8088) and kai_ledger.json read-only. Offline endpoints stay UNKNOWN.',
       },
       timestamp: new Date().toISOString(),
     };

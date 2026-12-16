@@ -288,11 +288,18 @@ function parseSaosFlowObservation(payload: any): {
         status: String(h?.status ?? 'UNKNOWN'),
       }))
     : [];
-  const verified = payload.status === 'VERIFIED';
+  const rawStatus =
+    payload.status === 'VERIFIED' || payload.status === 'DIVERGENT' || payload.status === 'UNKNOWN'
+      ? payload.status
+      : 'UNKNOWN';
+  const status: LiveState = rawStatus === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN';
   return {
     observation: {
-      status: verified ? 'VERIFIED' : 'OBSERVED',
-      detail: `${growthPhase} (Ease ${growthEase}) · ${environments.length} star nodes · ${housePositioning.length} tiers`,
+      status,
+      detail:
+        rawStatus === 'DIVERGENT'
+          ? `DIVERGENT · ${growthPhase} (Ease ${growthEase}) · ${environments.length} star nodes · ${housePositioning.length} tiers`
+          : `${growthPhase} (Ease ${growthEase}) · ${environments.length} star nodes · ${housePositioning.length} tiers`,
     },
     info: {
       symbol,
@@ -4204,13 +4211,27 @@ export function VibeOS({
       } else {
         setSaosInfo(parsed.info);
         setSaosState(parsed.observation);
-        result = {
-          role: 'ai',
-          content: `🌊 SAOS Entity Ecosystem Platform Active [Symbol: ${parsed.info.symbol}]: Growth Phase: ${parsed.info.growthPhase} (Ease: ${parsed.info.growthEase}). Star Topology: 6 environments active (Web, LLM, KAI Shield, Sandboxes, Ledger, Bridges). House Positioning: 10 tiers (Crown to Ground) verified. Doctrine: "${parsed.info.doctrine}". Soul: "${parsed.info.soul}".`,
-          verified: true,
-          status: 'VERIFIED',
-          detail: 'GET /v1/saos/flow · SAOS entity star topology and house positioning verified.',
-        };
+        const rawVerdict: Verdict =
+          payload?.status === 'VERIFIED' || payload?.status === 'DIVERGENT'
+            ? payload.status
+            : 'UNKNOWN';
+        const isVerified = rawVerdict === 'VERIFIED';
+        const verifiedEnvs = parsed.info.environments.filter((e) => e.status === 'VERIFIED').length;
+        result = isVerified
+          ? {
+              role: 'ai',
+              content: `🌊 SAOS Entity Ecosystem Platform Active [Symbol: ${parsed.info.symbol}]: Growth Phase: ${parsed.info.growthPhase} (Ease: ${parsed.info.growthEase}). Star Topology: ${verifiedEnvs} environments active (Web, LLM, KAI Shield, Sandboxes, Ledger, Bridges). House Positioning: ${parsed.info.housePositioning.length} tiers (Crown to Ground) verified. Doctrine: "${parsed.info.doctrine}". Soul: "${parsed.info.soul}".`,
+              verified: true,
+              status: 'VERIFIED',
+              detail: 'GET /v1/saos/flow · SAOS entity star topology and house positioning verified.',
+            }
+          : {
+              role: 'ai',
+              content: `🌊 SAOS Entity [${parsed.info.symbol}] · ${rawVerdict}: ${verifiedEnvs}/${parsed.info.environments.length} star environments verified (offline runtimes stay UNKNOWN).`,
+              verified: false,
+              status: rawVerdict,
+              detail: `GET /v1/saos/flow · SAOS status ${rawVerdict} (${verifiedEnvs}/${parsed.info.environments.length} environments verified).`,
+            };
       }
     } catch (error) {
       result = {

@@ -2671,6 +2671,37 @@ describe('Vibe OS surface', () => {
     expect(screen.getByLabelText('SAOS Entity · 30013030 status')).toHaveTextContent(/SAOS Entity Meta-OS unprobed\./i);
   });
 
+  it('preserves HTTP 200 UNKNOWN from /api/v1/saos/flow in both status pill and quick action without overclaiming', async () => {
+    const user = userEvent.setup();
+    installFetch({
+      '/api/v1/saos/flow': () =>
+        json({
+          success: true,
+          status: 'UNKNOWN',
+          saos: {
+            symbol: '30013030',
+            platform: 'SAOS ENTITY ECOSYSTEM PLATFORM',
+            doctrine: "ATTEST, DON'T ASSERT.",
+            soul: 'Pidgin fit carry the warmth.',
+            growth: { phase: 'PLATEAU', ease: 0.727 },
+            topology: {
+              environments: [
+                { id: 'web', target: 'Port 3000', status: 'VERIFIED' },
+                { id: 'llm', target: 'Port 11434', status: 'UNKNOWN' },
+              ],
+            },
+            housePositioning: [{ tier: 'Crown', layer: 1, name: 'Frontend', host: 'Ω:3000', status: 'VERIFIED' }],
+            equations: { davInvariantN8: 57344 },
+          },
+        }),
+    });
+    render(<VibeOS />);
+
+    await waitFor(() => expect(screen.getByLabelText('SAOS Entity · 30013030 status')).toHaveTextContent('UNKNOWN'));
+    await user.click(screen.getByRole('button', { name: /🌊 SAOS Entity Flow/i }));
+    expect(await screen.findByText(/1\/2 star environments verified \(offline runtimes stay UNKNOWN\)/i)).toBeInTheDocument();
+  });
+
   it('syncs Notion Meaning unification into status grid, toggles 12-surface panel & schema sync, and surfaces organ in DivineMirror', async () => {
     const user = userEvent.setup();
     installFetch({

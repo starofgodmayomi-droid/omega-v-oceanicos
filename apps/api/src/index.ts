@@ -40,7 +40,7 @@ import { registerEdgeFinopsRoutes } from './edge-finops-route.js';
 import { registerContinuumAuditRoutes } from './continuum-audit-route.js';
 import { registerContinuumActivationRoutes } from './continuum-activation-route.js';
 import { registerEcosystemReleaseRoutes } from './ecosystem-release-route.js';
-import { registerSaosFlowRoutes } from './saos-flow-route.js';
+import { registerSaosFlowRoutes, type SaosRuntimeProbe } from './saos-flow-route.js';
 import { registerStudioRoutes } from './studio-route.js';
 import { registerRealityToolsRoutes } from './reality-tools-route.js';
 import { registerRealityBrowserRoutes } from './reality-browser-route.js';
@@ -89,6 +89,10 @@ export type CreateAppOptions = {
   composioFetch?: typeof fetch;
   browserFetch?: typeof fetch;
   presenceOptions?: PresenceRouteOptions;
+  saosOptions?: {
+    probeRuntime?: SaosRuntimeProbe;
+    ledgerPath?: string;
+  };
 };
 
 type AuthMode = 'local' | 'required';
@@ -319,7 +323,7 @@ export function createApp(
   registerContinuumAuditRoutes(fastify, belvilleStore);
   registerContinuumActivationRoutes(fastify);
   registerEcosystemReleaseRoutes(fastify);
-  registerSaosFlowRoutes(fastify);
+  registerSaosFlowRoutes(fastify, options.saosOptions);
   registerStudioRoutes(fastify);
   registerRealityToolsRoutes(fastify);
   registerRealityBrowserRoutes(fastify, jsonError, {
