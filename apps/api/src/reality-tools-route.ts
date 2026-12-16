@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
+import { fetchVerifiedCompanionVoice, resolveVoiceOrgan } from './presence-bridge-route.js';
 
 export interface RealityDispatchBody {
   toolId: string;
@@ -228,7 +229,10 @@ export function buildPipelineEventStream(): { status: number; contentType: strin
  * Provides unified, attested registry and execution gateway for all tools of reality
  * in the ΔVRØ HOUSE × Ω∞v OCEANICOS ecosystem.
  */
-export function registerRealityToolsRoutes(fastify: FastifyInstance): void {
+export function registerRealityToolsRoutes(
+  fastify: FastifyInstance,
+  options: { companionFetch?: typeof fetch } = {},
+): void {
   fastify.get('/v1/reality/tools', async () => ({
     success: true,
     status: 'VERIFIED',
@@ -316,33 +320,39 @@ export function registerRealityToolsRoutes(fastify: FastifyInstance): void {
     timestamp: new Date().toISOString(),
   }));
 
-  fastify.post('/v1/companion/synthesize', async () => {
-    const companionUrl = process.env.OMEGA_COMPANION_URL || 'http://localhost:8088';
-    try {
-      const response = await fetch(`${companionUrl}/voice/synthesize`, {
-        headers: { accept: 'application/json' },
-      });
-      if (!response.ok) {
-        return {
-          success: false,
-          status: 'UNKNOWN',
-          error: `Companion status HTTP ${response.status}`,
-        };
-      }
-      const data = await response.json();
-      return {
-        success: true,
-        status: 'VERIFIED',
-        synthesis: data,
-        timestamp: new Date().toISOString(),
-      };
-    } catch (err) {
+  fastify.post('/v1/companion/synthesize', async (request) => {
+    const body =
+      request.body && typeof request.body === 'object' && !Array.isArray(request.body)
+        ? (request.body as Record<string, unknown>)
+        : {};
+    const organ = resolveVoiceOrgan(body.organ);
+    const requestedFreq =
+      typeof body.frequencyHz === 'number' && Number.isFinite(body.frequencyHz)
+        ? Math.max(110, Math.min(963, Math.round(body.frequencyHz)))
+        : organ.frequencyHz;
+    const result = await fetchVerifiedCompanionVoice({
+      organ,
+      frequencyHz: requestedFreq,
+      companionFetch: options.companionFetch,
+    });
+    if (!result.verified || !result.payload) {
       return {
         success: false,
-        status: 'UNKNOWN',
-        error: err instanceof Error ? err.message : String(err),
+        status: result.status,
+        organ: result.organ.id,
+        frequencyHz: result.frequencyHz,
+        error: result.reason ?? 'Companion synthesis unavailable',
+        timestamp: new Date().toISOString(),
       };
     }
+    return {
+      success: true,
+      status: 'VERIFIED',
+      organ: result.organ.id,
+      frequencyHz: result.frequencyHz,
+      synthesis: result.payload,
+      timestamp: new Date().toISOString(),
+    };
   });
 
   fastify.post<{ Body: RealityDispatchBody }>('/v1/reality/dispatch', async (request, reply) => {

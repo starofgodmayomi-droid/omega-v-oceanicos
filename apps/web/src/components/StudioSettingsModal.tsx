@@ -117,7 +117,8 @@ export function StudioSettingsModal({
     try {
       const response = await fetch(apiUrl('/v1/companion/synthesize'), {
         method: 'POST',
-        headers: { accept: 'application/json' },
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ organ: selectedVoice, frequencyHz }),
       });
       const data = await response.json();
       if (data?.success && data?.synthesis?.audioDataUri) {

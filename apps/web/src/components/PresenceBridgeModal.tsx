@@ -428,14 +428,21 @@ export function PresenceBridgeModal({
         body: JSON.stringify({ organ: organId, text: intentDraft || 'House Presence Sync' }),
       });
       const payload = (await res.json()) as {
+        status?: string;
         frequencyHz?: number;
         bridgeMode?: string;
         sha256?: string;
+        reason?: string | null;
       };
       const freq = typeof payload.frequencyHz === 'number' ? payload.frequencyHz : 432;
       playSafeToneHz(freq);
+      const statusTag =
+        payload.status === 'VERIFIED' || payload.status === 'DIVERGENT' || payload.status === 'UNKNOWN'
+          ? ` · ${payload.status}`
+          : '';
+      const reasonNote = payload.reason ? ` (${payload.reason})` : '';
       setVoiceNote(
-        `🔊 ${organId} @ ${freq} Hz · ${payload.bridgeMode ?? 'SYNTH'} · SHA ${String(payload.sha256 ?? '').slice(0, 10)}…`,
+        `🔊 ${organId} @ ${freq} Hz · ${payload.bridgeMode ?? 'SYNTH'}${statusTag}${reasonNote} · SHA ${String(payload.sha256 ?? '').slice(0, 10)}…`,
       );
     } catch {
       playSafeToneHz(432);

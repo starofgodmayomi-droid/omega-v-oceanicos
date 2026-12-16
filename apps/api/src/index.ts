@@ -325,7 +325,7 @@ export function createApp(
   registerEcosystemReleaseRoutes(fastify);
   registerSaosFlowRoutes(fastify, options.saosOptions);
   registerStudioRoutes(fastify);
-  registerRealityToolsRoutes(fastify);
+  registerRealityToolsRoutes(fastify, { companionFetch: options.presenceOptions?.companionFetch });
   registerRealityBrowserRoutes(fastify, jsonError, {
     browserFetch: options.browserFetch,
     kaiMemory,

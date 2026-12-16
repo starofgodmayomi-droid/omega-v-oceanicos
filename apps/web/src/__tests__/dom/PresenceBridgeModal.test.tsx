@@ -134,7 +134,7 @@ describe('PresenceBridgeModal', () => {
     expect(onOpenStudio).toHaveBeenCalled();
 
     await user.click(screen.getByRole('button', { name: /Truth Weaver/i }));
-    await waitFor(() => expect(screen.getByText(/528 Hz · COMPANION_8088_WAV/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/528 Hz · COMPANION_8088_WAV · VERIFIED/i)).toBeInTheDocument());
 
     await user.click(screen.getByRole('button', { name: /Run Continuum Pass/i }));
     expect(await screen.findByText(/FIVE_PORT_PULSE/i)).toBeInTheDocument();
@@ -180,13 +180,29 @@ describe('PresenceBridgeModal', () => {
           execution: 'NOT_EXECUTED',
         }),
       '/api/kai/memory?limit=5': () => json({ records: [] }),
+      '/api/v1/presence/voice-synth': () =>
+        json({
+          success: false,
+          status: 'UNKNOWN',
+          verified: false,
+          frequencyHz: 432,
+          bridgeMode: 'WEB_AUDIO_SYNTH_FALLBACK',
+          reason: 'Companion status HTTP 503',
+          sha256: '0'.repeat(64),
+        }),
     });
 
+    const user = userEvent.setup();
     render(<PresenceBridgeModal onClose={jest.fn()} />);
 
     expect(await screen.findByText(/Single house body · UNKNOWN/i)).toBeInTheDocument();
     expect(screen.getByText(/Alignment UNKNOWN/i)).toBeInTheDocument();
     expect(screen.queryByText(/Not aligned/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Emit Harmonic Tone/i }));
+    await waitFor(() =>
+      expect(screen.getByText(/432 Hz · WEB_AUDIO_SYNTH_FALLBACK · UNKNOWN/i)).toBeInTheDocument(),
+    );
   });
 
   it('reacts to EXECUTE_CYCLE frames on /v1/stream and refreshes KAI memory + Water Sync', async () => {
