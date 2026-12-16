@@ -4,6 +4,7 @@ packages:
   - 'packages/verification'
   - 'packages/remember'
   - 'packages/mini'
+  - 'packages/paper-trading'
   - 'packages/attestation'
   - 'packages/gateway'
   - 'packages/kernel'

@@ -2924,6 +2924,242 @@
       "status": "VERIFIED",
       "tests_passed": true,
       "timestamp": "2026-12-08T22:34:23.926Z"
+    },
+    {
+      "agent_id": "agent/gemini/p12-oceanicos-sync-teleportation",
+      "branch": "agent/gemini/p12-oceanicos-sync-teleportation",
+      "evidence_hash": "c3a07d073aae6b4470c9437eb2148381008341ef5af624076072584932038575",
+      "files_touched": [
+        "\"\\316\\251V\\303\\230\\303\\230S/ASSIGNMENTS/115-alpha-oceanicos-sync-teleportation.md\"",
+        "apps/api/src/__tests__/single-house-body.test.mjs",
+        "apps/api/src/presence-bridge-route.ts",
+        "apps/api/src/route-contract.ts",
+        "apps/api/src/single-house-body.ts",
+        "apps/web/src/__tests__/dom/PresenceBridgeModal.test.tsx",
+        "apps/web/src/components/PresenceBridgeModal.tsx",
+        "bin/oceanicos.mjs",
+        "kai_ledger.json",
+        "tests/integration/oceanicos-house-cli.integration.test.ts",
+        "tests/integration/presence-bridge.integration.test.ts"
+      ],
+      "next_delta": "Watch Order 115 PR CI & CodeQL pass, merge to main, restart :5000, and verify live /v1/house/sync + oceanicos sync.",
+      "status": "VERIFIED",
+      "tests_passed": true,
+      "timestamp": "2026-12-13T20:25:43.174Z"
+    },
+    {
+      "agent_id": "agent/antigravity/p13-brain-mind-soul-water-sync",
+      "branch": "agent/antigravity/p13-brain-mind-soul-water-sync",
+      "evidence_hash": "d157f4fcebe87eac253dbfc3b66d07fa5f1e3b3812d1626d01acf844e963e3d4",
+      "files_touched": [
+        "ΩVØØS/ASSIGNMENTS/116-alpha-brain-mind-soul-water-sync.md",
+        "apps/api/src/__tests__/single-house-body.test.mjs",
+        "apps/api/src/presence-bridge-route.ts",
+        "apps/api/src/route-contract.ts",
+        "apps/api/src/single-house-body.ts",
+        "apps/web/src/__tests__/dom/PresenceBridgeModal.test.tsx",
+        "apps/web/src/components/PresenceBridgeModal.tsx",
+        "bin/oceanicos.mjs",
+        "kai_ledger.json",
+        "tests/integration/oceanicos-house-cli.integration.test.ts",
+        "tests/integration/presence-bridge.integration.test.ts"
+      ],
+      "next_delta": "Watch Order 116 PR CI pass, merge to main, restart :5000, and verify live /v1/house/water-sync.",
+      "status": "VERIFIED",
+      "tests_passed": true,
+      "timestamp": "2026-12-13T21:29:56.493Z"
+    },
+    {
+      "agent_id": "agent/antigravity/p14-avro-house-belville-water-sync",
+      "branch": "agent/antigravity/p14-avro-house-belville-water-sync",
+      "evidence_hash": "8ee0f5dc0507fd2103ca96b046080ee4d343d85d1b71a34c4dda298cda66de7f",
+      "files_touched": [
+        "ΩVØØS/ASSIGNMENTS/117-beta-avro-house-belville-water-sync.md",
+        "apps/web/src/__tests__/dom/ProjectBelvilleTerminal.test.tsx",
+        "apps/web/src/components/ProjectBelvilleTerminal.tsx",
+        "kai_ledger.json",
+        "project-belville/src/app/api/water-sync/route.ts",
+        "project-belville/src/app/page.tsx"
+      ],
+      "next_delta": "Watch Order 117 PR CI pass, merge to main, rebuild web and project-belville, and verify live :3001 /api/water-sync.",
+      "status": "VERIFIED",
+      "tests_passed": true,
+      "timestamp": "2026-12-14T03:16:23.639Z"
+    },
+    {
+      "agent_id": "agent/antigravity/p15-codeql-alert-87-journal-hardening",
+      "branch": "agent/antigravity/p15-codeql-alert-87-journal-hardening",
+      "evidence_hash": "30883ef299626fe00c32ef1f4099625c235c36985ab5e050c5e5412a4ebd73c2",
+      "files_touched": [
+        "ΩVØØS/ASSIGNMENTS/118-alpha-codeql-alert-87-journal-hardening.md",
+        "apps/api/src/composio-gateway-route.ts",
+        "apps/api/src/composio-gateway.ts",
+        "kai_ledger.json",
+        "packages/mini/src/connector-observation-journal.ts",
+        "packages/mini/src/github-public-repository.ts",
+        "tests/integration/connector_observation.integration.test.ts"
+      ],
+      "next_delta": "Watch Order 118 PR CI and CodeQL scan verify 0 open alerts, merge to main, and rebuild API.",
+      "status": "VERIFIED",
+      "tests_passed": true,
+      "timestamp": "2026-12-14T11:13:01.670Z"
+    },
+    {
+      "agent_id": "agent/antigravity/p16-water-sync-vibeos-and-bounded-ollama",
+      "branch": "agent/antigravity/p16-water-sync-vibeos-and-bounded-ollama",
+      "evidence_hash": "106d409ed35735ec74bdbf57438136d249f757313b6fa76bfb6d7237a2e1005d",
+      "files_touched": [
+        "ΩVØØS/ASSIGNMENTS/119-alpha-water-sync-vibeos-and-bounded-ollama.md",
+        "apps/api/src/invisible-computer.ts",
+        "apps/web/src/VibeOS.tsx",
+        "apps/web/src/__tests__/dom/harness.tsx",
+        "bin/oceanicos.mjs",
+        "kai_ledger.json",
+        "tests/integration/execute-route.integration.test.ts"
+      ],
+      "next_delta": "Watch Order 119 PR CI and CodeQL pass, merge to main, rebuild API/Web, and verify live 5-port runtime.",
+      "status": "VERIFIED",
+      "tests_passed": true,
+      "timestamp": "2026-12-14T21:52:44.717Z"
+    },
+    {
+      "agent_id": "agent/antigravity/p16-water-sync-vibeos-and-bounded-ollama",
+      "branch": "agent/antigravity/p16-water-sync-vibeos-and-bounded-ollama",
+      "evidence_hash": "b955baf28c170b4aa857337d42cc4873dfce0f4db146be29461ed3efd3e2bced",
+      "files_touched": [
+        "apps/api/src/invisible-computer.ts",
+        "kai_ledger.json"
+      ],
+      "next_delta": "Watch Order 119 PR CI pass, merge to main, rebuild API/Web, and verify live 5-port runtime.",
+      "status": "VERIFIED",
+      "tests_passed": true,
+      "timestamp": "2026-12-14T22:08:02.299Z"
+    },
+    {
+      "agent_id": "agent/antigravity/p17-execute-stream-diagnostics-and-water-pill",
+      "branch": "agent/antigravity/p17-execute-stream-diagnostics-and-water-pill",
+      "evidence_hash": "877bb00b54e51db570d44d3bcc11473af3719f27285b607cd1a3903156fe5b4c",
+      "files_touched": [
+        "ΩVØØS/ASSIGNMENTS/120-alpha-execute-stream-diagnostics-and-water-pill.md",
+        "apps/api/src/execute-route.ts",
+        "apps/api/src/index.ts",
+        "apps/api/src/invisible-computer.ts",
+        "apps/api/src/presence-bridge-route.ts",
+        "apps/web/src/VibeOS.tsx",
+        "bin/oceanicos.mjs",
+        "kai_ledger.json",
+        "tests/integration/execute-route.integration.test.ts",
+        "tests/integration/presence-bridge.integration.test.ts"
+      ],
+      "next_delta": "Watch Order 120 PR CI pass, merge to main, rebuild API/Web, restart :5000, and verify live 5-port runtime.",
+      "status": "VERIFIED",
+      "tests_passed": true,
+      "timestamp": "2026-12-14T22:22:35.852Z"
+    },
+    {
+      "agent_id": "agent/antigravity/p18-live-stream-reactivity-and-brain-telemetry",
+      "branch": "agent/antigravity/p18-live-stream-reactivity-and-brain-telemetry",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/execute-route.ts",
+        "apps/api/src/invisible-computer.ts",
+        "apps/api/src/presence-bridge-route.ts",
+        "apps/web/src/VibeOS.tsx",
+        "apps/web/src/__tests__/dom/PresenceBridgeModal.test.tsx",
+        "apps/web/src/__tests__/dom/VibeOS.test.tsx",
+        "apps/web/src/components/PresenceBridgeModal.tsx",
+        "kai_ledger.json",
+        "tests/integration/execute-route.integration.test.ts",
+        "ΩVØØS/ASSIGNMENTS/121-alpha-live-stream-reactivity-and-brain-telemetry.md"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "4244edd1aacbb22d6463c98088150d020b312256d1458d538a2718c629be777b",
+      "next_delta": "Merge Order 121 PR after CI/CodeQL green, rebuild API/Web, restart all 5 live ports, and verify stream reactivity.",
+      "timestamp": "2026-12-14T23:03:51.699Z"
+    },
+    {
+      "agent_id": "agent/antigravity/p19-shared-stream-codec-and-fail-closed-probes",
+      "branch": "agent/antigravity/p19-shared-stream-codec-and-fail-closed-probes",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/src/VibeOS.tsx",
+        "apps/web/src/__tests__/dom/RealityBrowserModal.test.tsx",
+        "apps/web/src/__tests__/dom/VibeOS.test.tsx",
+        "apps/web/src/components/PresenceBridgeModal.tsx",
+        "apps/web/src/components/RealityBrowserModal.tsx",
+        "apps/web/src/lib/stream-events.ts",
+        "bin/oceanicos.mjs",
+        "kai_ledger.json",
+        "tests/integration/oceanicos-house-cli.integration.test.ts",
+        "ΩVØØS/ASSIGNMENTS/122-beta-shared-stream-codec-and-fail-closed-probes.md"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "01f552c68361737b94a4078cfa5c9d904f918d7428bcdcdd071f77e552b877bf",
+      "next_delta": "Watch Order 122 PR CI/CodeQL pass, merge to main, rebuild API/Web, restart 5-port daemons, and verify CLI house --llm.",
+      "timestamp": "2026-12-14T23:24:37.207Z"
+    },
+    {
+      "agent_id": "agent/antigravity/p20-unified-brain-health-and-presence-telemetry",
+      "branch": "agent/antigravity/p20-unified-brain-health-and-presence-telemetry",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/execute-route.ts",
+        "apps/api/src/llm-health.ts",
+        "apps/api/src/presence-bridge-route.ts",
+        "apps/web/src/__tests__/dom/PresenceBridgeModal.test.tsx",
+        "apps/web/src/__tests__/dom/RealityBrowserModal.test.tsx",
+        "apps/web/src/components/PresenceBridgeModal.tsx",
+        "apps/web/src/lib/stream-events.ts",
+        "kai_ledger.json",
+        "ΩVØØS/ASSIGNMENTS/123-alpha-unified-brain-health-and-presence-telemetry.md"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "7dfa5c3b6a296acfebfa7727c2047b45ac968931ce0b12b3dd2a1a13f549b489",
+      "next_delta": "Watch Order 123 PR CI/CodeQL pass, merge to main, build workspace, start all 5 live ports, and verify full runtime.",
+      "timestamp": "2026-12-15T00:09:47.078Z"
+    },
+    {
+      "agent_id": "agent/antigravity/p21-echoframe-brain-telemetry-and-belville-sync",
+      "branch": "agent/antigravity/p21-echoframe-brain-telemetry-and-belville-sync",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/src/InvisibleComputer.tsx",
+        "apps/web/src/VibeOS.tsx",
+        "apps/web/src/__tests__/dom/InvisibleComputer.test.tsx",
+        "apps/web/src/__tests__/dom/ProjectBelvilleTerminal.test.tsx",
+        "apps/web/src/components/PresenceBridgeModal.tsx",
+        "apps/web/src/components/ProjectBelvilleTerminal.tsx",
+        "apps/web/src/lib/llm-client.ts",
+        "kai_ledger.json",
+        "project-belville/src/app/page.tsx",
+        "ΩVØØS/ASSIGNMENTS/124-beta-echoframe-and-belville-live-sync.md"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "6d602084e35d472349d601e351106ef7961d579529231d5082528ce2a3be00d5",
+      "next_delta": "Watch Order 124 PR CI/CodeQL pass, merge to main, build monorepo + Belville, launch all 5 ports, and run compress:repo + full continuum verification.",
+      "timestamp": "2026-12-15T00:30:10.525Z"
+    },
+    {
+      "agent_id": "agent/antigravity/p22-house-360-projection-reverse-roundtrip",
+      "branch": "agent/antigravity/p22-house-360-projection-reverse-roundtrip",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/presence-bridge-route.ts",
+        "apps/api/src/single-house-body.ts",
+        "apps/web/src/VibeOS.tsx",
+        "apps/web/src/__tests__/dom/PresenceBridgeModal.test.tsx",
+        "apps/web/src/__tests__/dom/VibeOS.test.tsx",
+        "apps/web/src/components/PresenceBridgeModal.tsx",
+        "bin/oceanicos.mjs",
+        "kai_ledger.json",
+        "tests/integration/oceanicos-house-cli.integration.test.ts",
+        "tests/integration/presence-bridge.integration.test.ts",
+        "ΩVØØS/ASSIGNMENTS/125-alpha-house-360-projection-reverse-roundtrip.md"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "3b3c280358401eb60ae8f73293562ec639977c513de336047f3904a947250735",
+      "next_delta": "Watch Order 125 PR CI/CodeQL pass, merge to main, build monorepo + Belville, launch all 5 live ports, and verify totality + 360° 4⁴ reverse round trip.",
+      "timestamp": "2026-12-15T10:59:25.815Z"
     }
   ]
 }

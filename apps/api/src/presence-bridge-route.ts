@@ -3,13 +3,15 @@ import type { FastifyInstance } from 'fastify';
 import { createTensorDav } from '@oceanicos/verification';
 import { createMoodContext, proposeMoodCodex } from '@omega-v/mood';
 import { readLiveLedgerSummary } from './continuum-activation-route.js';
+import { extractOllamaModelNames, matchesOllamaModel, resolveConfiguredLlm } from './llm-health.js';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
 import type { KaiMemoryStore } from './kai-memory.js';
-import { foldSingleHouseBody } from './single-house-body.js';
+import { foldBrainMindSoulWaterSync, foldSingleHouseBody, formatOceanicosSyncBlock } from './single-house-body.js';
 import {
   authoritySatisfies,
   deriveAuthorityLevel,
   executeElion,
+  getLastModelObservation,
   requiredAuthorityFor,
   scanIntent,
   sha256Hex,
@@ -41,6 +43,7 @@ export type PresenceActionId =
   | 'create-mood-proposal'
   | 'creative-house-expression'
   | 'single-house-body'
+  | 'brain-mind-soul-water-sync'
   | 'reality-browser-handoff'
   | 'autonomous-house-dispatch'
   | 'presence-converse';
@@ -103,6 +106,14 @@ export const PRESENCE_ACTION_CATALOG: readonly PresenceActionDescriptor[] = [
     category: 'HOUSE',
     description:
       'Fold the live repo into one ΔVRØ intelligence body. Offline limbs stay UNKNOWN. This read does not write the ledger.',
+  },
+  {
+    id: 'brain-mind-soul-water-sync',
+    label: 'Sync Brain · Mind · Soul · Water',
+    requiredAuthority: 'READ_ONLY',
+    category: 'HOUSE',
+    description:
+      'Synchronize Brain (:11434), Mind (DAV/KAI :5000), Soul (Voice :8088), and Water Formless 8-stage flow cleanly.',
   },
   {
     id: 'reality-browser-handoff',
@@ -202,6 +213,14 @@ export function inferPresenceAction(intent: string, explicitActionId?: unknown, 
   if (lower.includes('open browser') || lower.includes('reality browser') || lower.includes('browse ')) {
     return 'reality-browser-handoff';
   }
+  if (
+    lower.includes('brain') ||
+    lower.includes('formless') ||
+    lower.includes('water') ||
+    (lower.includes('mind') && lower.includes('soul'))
+  ) {
+    return 'brain-mind-soul-water-sync';
+  }
   if (lower.includes('voice') || lower.includes('432') || lower.includes('528') || lower.includes('harmonic')) {
     return 'voice-resonance-sync';
   }
@@ -242,12 +261,15 @@ export async function collectHousePresenceSnapshot(probeFn: ProbeFetcher = defau
   const webBase = (process.env.OMEGA_WEB_URL || 'http://127.0.0.1:3000').replace(/\/$/, '');
   const belvilleBase = (process.env.OMEGA_BELVILLE_URL || 'http://127.0.0.1:3001').replace(/\/$/, '');
 
-  const [webOnline, belvilleOnline, voiceOnline, ollamaOnline] = await Promise.all([
+  const [webOnline, belvilleOnline, voiceOnline, ollamaOnline, warmModels] = await Promise.all([
     probeFn(`${webBase}/`),
     probeFn(`${belvilleBase}/`),
     probeFn(`${companionBase}/voice`),
     probeFn(`${llmBase}/api/tags`),
+    probeFn === defaultProbeUrl ? extractOllamaModelNames(`${llmBase}/api/ps`, 800) : Promise.resolve(null),
   ]);
+  const { model: configuredModel } = resolveConfiguredLlm();
+  const runnerLoaded = warmModels === null ? null : matchesOllamaModel(warmModels, configuredModel);
 
   const dav4 = createTensorDav(4);
   const dav6 = createTensorDav(6);
@@ -305,7 +327,16 @@ export async function collectHousePresenceSnapshot(probeFn: ProbeFetcher = defau
       role: `Ψ · ${process.env.OMEGA_LLM_MODEL || 'qwen2.5:0.5b'} Local Inference`,
       online: ollamaOnline,
       status: ollamaOnline ? 'VERIFIED' : 'UNKNOWN',
-      detail: ollamaOnline ? 'Ollama :11434 /api/tags active' : 'Ollama :11434 offline (deterministic House Intelligence active)',
+      detail: (() => {
+        if (!ollamaOnline) {
+          return 'Ollama :11434 offline (deterministic House Intelligence active)';
+        }
+        const obs = getLastModelObservation();
+        const runnerNote = runnerLoaded === true ? ' (warm runner)' : runnerLoaded === false ? ' (cold runner)' : '';
+        return obs?.provenance === 'LOCAL_OLLAMA' && obs.error
+          ? `Ollama :11434 /api/tags active${runnerNote} · last run: ${obs.error}`
+          : `Ollama :11434 /api/tags active${runnerNote}`;
+      })(),
     },
   ];
 
@@ -512,6 +543,7 @@ export function registerPresenceBridgeRoutes(
     let browserHandoffUrl: string | null = null;
     let proposalSummary: Record<string, unknown> | null = null;
     let houseBody: ReturnType<typeof foldSingleHouseBody> | null = null;
+    let waterSync: ReturnType<typeof foldBrainMindSoulWaterSync> | null = null;
 
     if (actionId === 'reality-browser-handoff') {
       const candidateUrl =
@@ -567,7 +599,12 @@ export function registerPresenceBridgeRoutes(
       actionOutcome = `ΔVRØ HOUSE Creative Expression ("Where possibility takes form, where reality meets creativity"): ${organ.id} @ ${organ.frequencyHz} Hz (${organ.mode}) · DAV N8=${snapshot.davInvariants.n8} · ${snapshot.activePortsCount}/${snapshot.totalPorts} ports active.`;
     } else if (actionId === 'single-house-body') {
       houseBody = foldSingleHouseBody(snapshot);
-      actionOutcome = `ΔVRØ HOUSE is one intelligence body (${houseBody.status}): ${houseBody.synchronization.verifiedLimbs.length} verified / ${houseBody.synchronization.unknownLimbs.length} unknown limbs · DAV N8=${snapshot.davInvariants.n8} · entityCount=${houseBody.entityCount}.`;
+      actionOutcome = `ΔVRØ HOUSE is one intelligence body (${houseBody.status}): ${houseBody.synchronization.verifiedLimbs.length} verified / ${houseBody.synchronization.unknownLimbs.length} unknown limbs · DAV N8=${snapshot.davInvariants.n8} · 360° 4⁴=${houseBody.projection360.filled}/${houseBody.projection360.capacity} (reverse ${houseBody.projection360.roundTrip.status}) · entityCount=${houseBody.entityCount}.`;
+    } else if (actionId === 'brain-mind-soul-water-sync') {
+      houseBody = foldSingleHouseBody(snapshot);
+      waterSync = foldBrainMindSoulWaterSync(houseBody, { intent, organ });
+      const organLine = waterSync.organs.map((o) => `${o.id.toUpperCase()}=${o.status}`).join(' · ');
+      actionOutcome = `Brain·Mind·Soul·Water Sync (${waterSync.status}): ${organLine} · Water=${waterSync.water.stagesCount}-stage Formless Current · incompressibility=${waterSync.water.properties.incompressibility} · 4⁴ reverse=${waterSync.projection360.roundTrip.status}.`;
     } else if (actionId === 'autonomous-house-dispatch') {
       actionOutcome = `Bounded Autonomous dispatch verified under explicit AUTONOMOUS grant across ${snapshot.activePortsCount}/${snapshot.totalPorts} active ports.`;
     } else {
@@ -646,6 +683,7 @@ export function registerPresenceBridgeRoutes(
       organ,
       authority: { granted: grantedAuthority, required: requiredAuthority },
       output: finalOutput || null,
+      reason: verified.reason,
       hash: evidenceHash || null,
       evidence_hash: evidenceHash || null,
       contractId: contract.id,
@@ -655,6 +693,7 @@ export function registerPresenceBridgeRoutes(
       browserHandoffUrl,
       proposalSummary,
       houseBody,
+      waterSync,
       snapshot,
       steps,
     });
@@ -674,6 +713,42 @@ export function registerPresenceBridgeRoutes(
 
   for (const path of ['/v1/house/body', '/api/v1/house/body']) {
     fastify.get(path, houseBodyHandler);
+  }
+
+  const houseSyncHandler = async (request: any) => {
+    const snapshot = await collectHousePresenceSnapshot(probeFn);
+    const body = foldSingleHouseBody(snapshot);
+    const query = (request?.query ?? {}) as Record<string, unknown>;
+    return {
+      ...formatOceanicosSyncBlock(body, {
+        intent: typeof query.intent === 'string' ? query.intent : undefined,
+        nextStrike: typeof query.strike === 'string' ? query.strike : undefined,
+        ledgerCount: snapshot.ledger.count,
+      }),
+      observedAt: new Date().toISOString(),
+    };
+  };
+
+  for (const path of ['/v1/house/sync', '/api/v1/house/sync']) {
+    fastify.get(path, houseSyncHandler);
+  }
+
+  const houseWaterSyncHandler = async (request: any) => {
+    const snapshot = await collectHousePresenceSnapshot(probeFn);
+    const body = foldSingleHouseBody(snapshot);
+    const query = (request?.query ?? {}) as Record<string, unknown>;
+    const organ = typeof query.organ === 'string' ? resolveVoiceOrgan(query.organ) : VOICE_BRIDGE_ORGANS[0];
+    return {
+      ...foldBrainMindSoulWaterSync(body, {
+        intent: typeof query.intent === 'string' ? query.intent : undefined,
+        organ,
+      }),
+      observedAt: new Date().toISOString(),
+    };
+  };
+
+  for (const path of ['/v1/house/water-sync', '/api/v1/house/water-sync']) {
+    fastify.get(path, houseWaterSyncHandler);
   }
 
   const continuumRunHandler = async (request: any, reply: any) => {

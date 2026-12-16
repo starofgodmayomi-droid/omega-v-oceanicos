@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { probeLlmHealth } from '../lib/llm-client';
+import { summarizeHouseStreamEvent } from '../lib/stream-events';
 import './PresenceBridgeModal.css';
 
 type PortObservation = {
@@ -153,6 +155,8 @@ export function PresenceBridgeModal({
   const [runningContinuum, setRunningContinuum] = useState(false);
   const [autoPulse, setAutoPulse] = useState(false);
   const [cliOpen, setCliOpen] = useState(false);
+  const [syncOpen, setSyncOpen] = useState(false);
+  const [syncBlockText, setSyncBlockText] = useState<string>('Fetching lossless /v1/house/sync snapshot…');
   const [streamStatus, setStreamStatus] = useState<'CONNECTED' | 'UNAVAILABLE'>('UNAVAILABLE');
   const [streamEvents, setStreamEvents] = useState<StreamEventEntry[]>([]);
   const [receipt, setReceipt] = useState<PresenceBridgeReceipt | null>(null);
@@ -162,7 +166,59 @@ export function PresenceBridgeModal({
     status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN';
     aligned: boolean | null;
     unknownLimbs: number;
-  }>({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0 });
+    projection360?: {
+      filled: number;
+      capacity: number;
+      records: number;
+      roundTripStatus: string;
+      digest: string | null;
+    } | null;
+  }>({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0, projection360: null });
+  const [waterSync, setWaterSync] = useState<{
+    status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN';
+    organs: Array<{ id: string; status: string }>;
+    stagesCount: number;
+  }>({ status: 'UNKNOWN', organs: [], stagesCount: 0 });
+  const [llmHealth, setLlmHealth] = useState<{
+    status: 'VERIFIED' | 'UNKNOWN';
+    detail: string;
+  }>({ status: 'UNKNOWN', detail: 'GET /v1/llm/health unprobed.' });
+
+  const refreshLlmHealth = useCallback(async () => {
+    setLlmHealth(await probeLlmHealth(apiPath('/v1/llm/health')));
+  }, []);
+
+  const refreshWaterSync = useCallback(async () => {
+    try {
+      const response = await fetch(apiPath('/v1/house/water-sync'), {
+        headers: { accept: 'application/json' },
+      });
+      if (!response.ok) {
+        setWaterSync({ status: 'UNKNOWN', organs: [], stagesCount: 0 });
+        return;
+      }
+      const payload = (await response.json()) as {
+        status?: string;
+        organs?: Array<{ id?: string; status?: string }>;
+        water?: { stagesCount?: number };
+      };
+      const status =
+        payload.status === 'VERIFIED' || payload.status === 'DIVERGENT' || payload.status === 'UNKNOWN'
+          ? payload.status
+          : 'UNKNOWN';
+      setWaterSync({
+        status,
+        organs: Array.isArray(payload.organs)
+          ? payload.organs
+              .filter((o) => typeof o?.id === 'string' && typeof o?.status === 'string')
+              .map((o) => ({ id: o.id as string, status: o.status as string }))
+          : [],
+        stagesCount: typeof payload.water?.stagesCount === 'number' ? payload.water.stagesCount : 0,
+      });
+    } catch {
+      setWaterSync({ status: 'UNKNOWN', organs: [], stagesCount: 0 });
+    }
+  }, []);
 
   const refreshHouseBody = useCallback(async () => {
     try {
@@ -170,27 +226,45 @@ export function PresenceBridgeModal({
         headers: { accept: 'application/json' },
       });
       if (!response.ok) {
-        setHouseSync({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0 });
+        setHouseSync({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0, projection360: null });
         return;
       }
       const payload = (await response.json()) as {
         status?: string;
         synchronization?: { aligned?: boolean; unknownLimbs?: string[] };
+        projection360?: {
+          filled?: number;
+          capacity?: number;
+          records?: number;
+          compressionDigest?: string | null;
+          roundTrip?: { status?: string };
+        };
       };
       const status =
         payload.status === 'VERIFIED' || payload.status === 'DIVERGENT' || payload.status === 'UNKNOWN'
           ? payload.status
           : 'UNKNOWN';
       const aligned = payload.synchronization?.aligned;
+      const p = payload.projection360;
       setHouseSync({
         status,
         aligned: aligned === true || aligned === false ? aligned : null,
         unknownLimbs: Array.isArray(payload.synchronization?.unknownLimbs)
           ? payload.synchronization.unknownLimbs.length
           : 0,
+        projection360:
+          p && typeof p.filled === 'number' && typeof p.capacity === 'number'
+            ? {
+                filled: p.filled,
+                capacity: p.capacity,
+                records: typeof p.records === 'number' ? p.records : 0,
+                roundTripStatus: typeof p.roundTrip?.status === 'string' ? p.roundTrip.status : 'UNKNOWN',
+                digest: typeof p.compressionDigest === 'string' ? p.compressionDigest : null,
+              }
+            : null,
       });
     } catch {
-      setHouseSync({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0 });
+      setHouseSync({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0, projection360: null });
     }
   }, []);
 
@@ -234,15 +308,18 @@ export function PresenceBridgeModal({
     void refreshPresenceState();
     void refreshKaiMemory();
     void refreshHouseBody();
-  }, [refreshPresenceState, refreshKaiMemory, refreshHouseBody]);
+    void refreshWaterSync();
+    void refreshLlmHealth();
+  }, [refreshPresenceState, refreshKaiMemory, refreshHouseBody, refreshWaterSync, refreshLlmHealth]);
 
   useEffect(() => {
     if (!autoPulse) return;
     const timer = window.setInterval(() => {
       void refreshPresenceState();
+      void refreshLlmHealth();
     }, 10_000);
     return () => window.clearInterval(timer);
-  }, [autoPulse, refreshPresenceState]);
+  }, [autoPulse, refreshPresenceState, refreshLlmHealth]);
 
   useEffect(() => {
     if (typeof EventSource === 'undefined') return;
@@ -250,37 +327,26 @@ export function PresenceBridgeModal({
     source.onopen = () => setStreamStatus('CONNECTED');
     source.onerror = () => setStreamStatus('UNAVAILABLE');
     source.onmessage = (evt) => {
-      try {
-        const parsed = JSON.parse(String(evt.data ?? '{}')) as {
-          event?: string;
-          block?: { index?: number; hash?: string };
-          data?: Record<string, unknown>;
-        };
-        const evName = typeof parsed.event === 'string' ? parsed.event : 'EVENT';
-        const d = parsed.data ?? {};
-        const detailParts = [
-          typeof d.actionId === 'string' ? d.actionId : null,
-          typeof d.organ === 'string' ? d.organ : null,
-          typeof d.status === 'string' ? d.status : null,
-          typeof parsed.block?.index === 'number' ? `blk#${parsed.block.index}` : null,
-          typeof d.hashPrefix === 'string' ? d.hashPrefix : null,
-        ].filter(Boolean);
-        const entry: StreamEventEntry = {
-          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-          event: evName,
-          summary: detailParts.join(' · ') || 'House stream pulse',
-          at: new Date().toLocaleTimeString(),
-        };
-        setStreamStatus('CONNECTED');
-        setStreamEvents((prev) => [entry, ...prev].slice(0, 12));
-      } catch {
-        // Ignore unparseable keep-alives
+      const frame = summarizeHouseStreamEvent(evt.data);
+      if (!frame) return;
+      const entry: StreamEventEntry = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        event: frame.event,
+        summary: frame.summary,
+        at: new Date().toLocaleTimeString(),
+      };
+      setStreamStatus('CONNECTED');
+      setStreamEvents((prev) => [entry, ...prev].slice(0, 12));
+      if (frame.liveRefreshWorthy) {
+        void refreshKaiMemory();
+        void refreshWaterSync();
+        void refreshLlmHealth();
       }
     };
     return () => {
       source.close();
     };
-  }, []);
+  }, [refreshKaiMemory, refreshWaterSync, refreshLlmHealth]);
 
   const emitVoiceBridgeTone = async (organId: VoiceOrganSpec['id'] = selectedOrgan) => {
     try {
@@ -362,6 +428,8 @@ export function PresenceBridgeModal({
         playSafeToneHz(payload.organ.frequencyHz);
       }
       void refreshKaiMemory();
+      void refreshWaterSync();
+      void refreshLlmHealth();
     } catch (err) {
       setReceipt({
         success: false,
@@ -397,6 +465,8 @@ export function PresenceBridgeModal({
       }
       playSafeToneHz(528);
       void refreshKaiMemory();
+      void refreshWaterSync();
+      void refreshLlmHealth();
     } catch {
       setContinuumReceipt({
         success: false,
@@ -647,6 +717,19 @@ export function PresenceBridgeModal({
               disabled={submitting}
               onClick={() =>
                 void runPresenceAction(
+                  'Synchronize Brain, Mind, Soul, and Water Formless Intelligence',
+                  'brain-mind-soul-water-sync',
+                )
+              }
+            >
+              💧 Brain · Mind · Soul · Water
+            </button>
+            <button
+              type="button"
+              className="presence-btn presence-btn--primary"
+              disabled={submitting}
+              onClick={() =>
+                void runPresenceAction(
                   'ΔVRØ HOUSE Creative Expression: reality meets creativity',
                   'creative-house-expression',
                 )
@@ -681,6 +764,9 @@ export function PresenceBridgeModal({
               />{' '}
               🧠 Use Local Ollama (:11434)
             </label>
+            <span className="presence-meta-line" aria-label="Local Brain LLM telemetry">
+              Brain ({llmHealth.status}): {llmHealth.detail}
+            </span>
             <label>
               Authority:{' '}
               <select
@@ -699,7 +785,34 @@ export function PresenceBridgeModal({
             >
               {cliOpen ? '⌨️ Hide 10-Min CLI' : '⌨️ 10-Min CLI'}
             </button>
+            <button
+              type="button"
+              className="presence-btn"
+              onClick={() => {
+                const nextOpen = !syncOpen;
+                setSyncOpen(nextOpen);
+                if (!nextOpen) return;
+                void fetch(apiPath('/v1/house/sync'), { headers: { accept: 'application/json' } })
+                  .then((r) => r.json())
+                  .then((data: { syncBlock?: string; syncDigest?: string }) => {
+                    if (typeof data?.syncBlock === 'string') {
+                      setSyncBlockText(`${data.syncBlock}\nSYNC_DIGEST: ${data.syncDigest ?? ''}`);
+                    }
+                  })
+                  .catch(() => {
+                    setSyncBlockText('# OCEANICOS::SYNC [ENTITY]\nTARGET: API_UNREACHABLE\n1%_STRIKE: pnpm dev:house');
+                  });
+              }}
+            >
+              {syncOpen ? '🔄 Hide /sync' : '🔄 /sync'}
+            </button>
           </div>
+
+          {syncOpen && (
+            <pre className="presence-cli-box" aria-label="Lossless Entity Teleportation Sync Block">
+              {syncBlockText}
+            </pre>
+          )}
 
           {cliOpen && (
             <pre className="presence-cli-box" aria-label="10-Minute Antigravity CLI Quickstart">
@@ -815,6 +928,23 @@ node bin/oceanicos.mjs house --browse https://example.com/ "Summarize safely"`}
                     : ` Not aligned. ${houseSync.unknownLimbs} unknown limbs.`}
               </span>
             </div>
+            <div className="presence-stream-item">
+              <span>
+                Brain · Mind · Soul · Water ({waterSync.status}):{' '}
+                {waterSync.organs.length > 0
+                  ? `${waterSync.organs.map((o) => `${o.id}=${o.status}`).join(' · ')} · Water ${waterSync.stagesCount}-stage current`
+                  : 'GET /v1/house/water-sync UNKNOWN'}
+              </span>
+            </div>
+            {houseSync.projection360 && (
+              <div className="presence-stream-item">
+                <span>
+                  360° 4⁴ Projection: {houseSync.projection360.filled}/{houseSync.projection360.capacity} cells ·{' '}
+                  {houseSync.projection360.records} limbs · reverse {houseSync.projection360.roundTripStatus}
+                  {houseSync.projection360.digest ? ` · ${houseSync.projection360.digest.slice(0, 12)}…` : ''}
+                </span>
+              </div>
+            )}
           </div>
 
           <h2 className="presence-card-title">KAI Continuity Memory ({kaiRecords.length})</h2>

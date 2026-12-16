@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RealityBrowserModal } from '../../components/RealityBrowserModal';
 import { installFetch, json } from './harness';
@@ -71,5 +71,73 @@ describe('RealityBrowserModal', () => {
       expect(screen.getByText('Status: VERIFIED')).toBeInTheDocument();
     });
     expect(screen.getByText(/Verified browser reality execution receipt/i)).toBeInTheDocument();
+  });
+
+  it('formats /v1/stream SSE events via the shared stream codec', async () => {
+    let streamSource: {
+      onopen: (() => void) | null;
+      onmessage: ((evt: MessageEvent) => void) | null;
+    } | null = null;
+    class MockEventSource {
+      onopen: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      onmessage: ((evt: MessageEvent) => void) | null = null;
+      constructor(_url: string) {
+        streamSource = this;
+        queueMicrotask(() => this.onopen?.());
+      }
+      close() {}
+    }
+
+    installFetch({
+      '/api/v1/reality/browser/presets': () => json({ success: true, presets: [] }),
+      '/api/v1/reality/browser/browse': () =>
+        json({
+          success: true,
+          title: 'Example',
+          excerpt: 'Loaded',
+          links: [],
+          truncated: false,
+          entry: {
+            id: 'brw-2',
+            url: 'https://example.com/',
+            scope: 'PUBLIC_WEB',
+            httpStatus: 200,
+            contentType: 'text/html',
+            title: 'Example',
+            bytes: 32,
+            contentHash: 'a'.repeat(64),
+            elapsedMs: 5,
+            observedAt: '2026-12-14T23:18:00.000Z',
+          },
+        }),
+    });
+
+    const previous = globalThis.EventSource;
+    globalThis.EventSource = MockEventSource as unknown as typeof EventSource;
+    try {
+      render(<RealityBrowserModal initialUrl="https://example.com/" />);
+      expect(await screen.findByText(/Real-Time Ecosystem Stream \(CONNECTED\)/i)).toBeInTheDocument();
+
+      act(() => {
+        streamSource?.onmessage?.({
+          data: JSON.stringify({
+            event: 'EXECUTE_CYCLE',
+            data: { status: 'VERIFIED', engine: 'local-deterministic', hashPrefix: 'beef9876cafe' },
+          }),
+        } as MessageEvent);
+        streamSource?.onmessage?.({
+          data: JSON.stringify({
+            event: 'REALITY_BROWSE',
+            data: { scope: 'PUBLIC_WEB', httpStatus: 200 },
+          }),
+        } as MessageEvent);
+      });
+
+      expect(await screen.findByText(/EXECUTE_CYCLE · local-deterministic · VERIFIED · beef9876cafe/i)).toBeInTheDocument();
+      expect(screen.getByText(/REALITY_BROWSE · PUBLIC_WEB · HTTP 200/i)).toBeInTheDocument();
+    } finally {
+      globalThis.EventSource = previous;
+    }
   });
 });

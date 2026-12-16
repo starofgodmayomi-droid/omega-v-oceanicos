@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { InvisibleComputer, OmegaConsole } from '../../InvisibleComputer';
 import { installFetch, json } from './harness';
@@ -146,5 +146,75 @@ describe('Invisible Computer external-model consent', () => {
     expect(screen.getByText(/"status": "UNKNOWN"/)).toBeInTheDocument();
     expect(screen.getByText(/"attestation": "NOT_REQUESTED"/)).toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/attest'))).toBe(false);
+  });
+
+  it('displays Brain telemetry, model_error notes, and refreshes KAI memory on EXECUTE_CYCLE stream frames', async () => {
+    let streamSource: { onmessage: ((evt: MessageEvent) => void) | null } | null = null;
+    class MockEventSource {
+      onmessage: ((evt: MessageEvent) => void) | null = null;
+      constructor(url: string) {
+        if (url.endsWith('/v1/stream')) streamSource = this;
+      }
+      close() {}
+    }
+
+    let memCount = 0;
+    installFetch({
+      '/api/v1/llm/health': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          model: 'qwen2.5:0.5b',
+          detail: 'qwen2.5:0.5b · port 11434 active (cold runner)',
+        }),
+      '/api/kai/memory?limit=5': () => {
+        memCount += 1;
+        return json({ total: memCount > 1 ? 9 : 8, records: [] });
+      },
+      '/api/execute': () =>
+        json({
+          status: 'UNKNOWN',
+          intent: 'Test stalled external brain call',
+          response: null,
+          evidence_hash: null,
+          reason: 'OMEGA could not verify output.',
+          matched_patterns: [],
+          steps: [],
+          contract: null,
+          memory: null,
+          engine: 'llm:qwen2.5:0.5b',
+          model_error: 'MODEL_TIMEOUT_25000MS',
+        }),
+    });
+
+    const previous = globalThis.EventSource;
+    globalThis.EventSource = MockEventSource as unknown as typeof EventSource;
+    try {
+      const user = userEvent.setup();
+      render(<OmegaConsole />);
+
+      expect(
+        await screen.findByText(/Brain \(VERIFIED\): qwen2\.5:0\.5b · port 11434 active \(cold runner\)/i)
+      ).toBeInTheDocument();
+      expect(await screen.findByText(/ledger memory 8/i)).toBeInTheDocument();
+
+      await user.type(screen.getByRole('textbox', { name: 'What shall we make real?' }), 'Test stalled external brain call');
+      await user.click(screen.getByRole('button', { name: '[Execute]' }));
+
+      expect(await screen.findByText(/Model note: MODEL_TIMEOUT_25000MS/i)).toBeInTheDocument();
+
+      act(() => {
+        streamSource?.onmessage?.({
+          data: JSON.stringify({
+            event: 'EXECUTE_CYCLE',
+            data: { status: 'VERIFIED', engine: 'local-deterministic', hashPrefix: '1234567890ab' },
+          }),
+        } as MessageEvent);
+      });
+
+      expect(await screen.findByText(/ledger memory 9/i)).toBeInTheDocument();
+    } finally {
+      globalThis.EventSource = previous;
+    }
   });
 });

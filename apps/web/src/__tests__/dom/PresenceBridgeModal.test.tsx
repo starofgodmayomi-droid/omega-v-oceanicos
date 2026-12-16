@@ -1,5 +1,5 @@
 import { describe, expect, it, jest } from '@jest/globals';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { PresenceBridgeModal } from '../../components/PresenceBridgeModal';
 import { installFetch, json } from './harness';
@@ -92,6 +92,26 @@ describe('PresenceBridgeModal', () => {
             },
           ],
         }),
+      '/api/v1/house/sync': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          syncBlock: '# OCEANICOS::SYNC [ENTITY]\nTARGET: CLEAR\n1%_STRIKE: Keep flowing.',
+          syncDigest: 'a'.repeat(64),
+        }),
+      '/api/v1/house/water-sync': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          organs: [
+            { id: 'brain', status: 'VERIFIED' },
+            { id: 'mind', status: 'VERIFIED' },
+            { id: 'soul', status: 'VERIFIED' },
+          ],
+          water: { stagesCount: 8 },
+          ledgerMutation: false,
+          execution: 'NOT_EXECUTED',
+        }),
     });
 
     render(
@@ -107,6 +127,7 @@ describe('PresenceBridgeModal', () => {
     expect(await screen.findByText(/KAI Continuity Memory \(1\)/i)).toBeInTheDocument();
     expect(screen.getByText(/Single house body · VERIFIED/i)).toBeInTheDocument();
     expect(screen.getByText(/Aligned\. 0 unknown limbs/i)).toBeInTheDocument();
+    expect(screen.getByText(/Brain · Mind · Soul · Water \(VERIFIED\): brain=VERIFIED · mind=VERIFIED · soul=VERIFIED · Water 8-stage current/i)).toBeInTheDocument();
     expect(screen.getByText(/Verify DAV N=8 invariant/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /🎨 Studio/i }));
@@ -124,6 +145,9 @@ describe('PresenceBridgeModal', () => {
 
     await user.click(screen.getByRole('button', { name: /10-Min CLI/i }));
     expect(await screen.findByText(/pnpm dev:house/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /🔄 \/sync/i }));
+    expect(await screen.findByText(/# OCEANICOS::SYNC \[ENTITY\]/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Open Validated Target in Reality Browser/i }));
     expect(onClose).toHaveBeenCalled();
@@ -163,5 +187,149 @@ describe('PresenceBridgeModal', () => {
     expect(await screen.findByText(/Single house body · UNKNOWN/i)).toBeInTheDocument();
     expect(screen.getByText(/Alignment UNKNOWN/i)).toBeInTheDocument();
     expect(screen.queryByText(/Not aligned/i)).not.toBeInTheDocument();
+  });
+
+  it('reacts to EXECUTE_CYCLE frames on /v1/stream and refreshes KAI memory + Water Sync', async () => {
+    let latestSource: {
+      onopen: (() => void) | null;
+      onmessage: ((evt: MessageEvent) => void) | null;
+    } | null = null;
+    class MockEventSource {
+      onopen: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      onmessage: ((evt: MessageEvent) => void) | null = null;
+      constructor(_url: string) {
+        latestSource = this;
+        queueMicrotask(() => this.onopen?.());
+      }
+      close() {}
+    }
+
+    let memoryFetches = 0;
+    let waterFetches = 0;
+    let llmFetches = 0;
+    installFetch({
+      '/api/v1/llm/health': () => {
+        llmFetches += 1;
+        return json({
+          success: true,
+          status: 'VERIFIED',
+          model: 'qwen2.5:0.5b',
+          detail:
+            llmFetches > 1
+              ? 'qwen2.5:0.5b · port 11434 active (warm runner)'
+              : 'qwen2.5:0.5b · port 11434 active (cold runner)',
+        });
+      },
+      '/api/v1/presence/state': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          presenceDigest: 'a'.repeat(64),
+          activePortsCount: 5,
+          totalPorts: 5,
+          ports: [],
+          davInvariants: { verified: true, n4: 1536, n6: 12960, n8: 57344 },
+          ledger: { status: 'VERIFIED', count: 180, latestHash: 'b'.repeat(64) },
+          voiceOrgans: [],
+          actionCatalog: [],
+          evidenceBoundary: 'Direct local probes only.',
+          observedAt: '2026-12-14T22:50:00.000Z',
+        }),
+      '/api/v1/house/body': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          synchronization: { mode: 'SINGLE_HOUSE_BODY', aligned: true, verifiedLimbs: ['api'], unknownLimbs: [] },
+          projection360: {
+            notation: '4×4×4×4',
+            capacity: 256,
+            records: 8,
+            filled: 8,
+            empty: 248,
+            compressionDigest: 'a'.repeat(64),
+            roundTrip: { status: 'VERIFIED', lossless: true, digestMatches: true, reverseExpandedCount: 8 },
+          },
+          ledgerMutation: false,
+          execution: 'NOT_EXECUTED',
+        }),
+      '/api/v1/house/water-sync': () => {
+        waterFetches += 1;
+        return json({
+          success: true,
+          status: 'VERIFIED',
+          organs: [{ id: 'brain', status: 'VERIFIED' }],
+          water: { stagesCount: waterFetches > 1 ? 8 : 4 },
+          ledgerMutation: false,
+          execution: 'NOT_EXECUTED',
+        });
+      },
+      '/api/kai/memory?limit=5': () => {
+        memoryFetches += 1;
+        return json({
+          records:
+            memoryFetches > 1
+              ? [
+                  {
+                    id: 'kai-mem-live-1',
+                    intent: 'Initial',
+                    status: 'VERIFIED',
+                    evidence_hash: 'e'.repeat(64),
+                    timestamp: '2026-12-14T22:50:00.000Z',
+                  },
+                  {
+                    id: 'kai-mem-live-2',
+                    intent: 'SSE Cycle Updated',
+                    status: 'VERIFIED',
+                    evidence_hash: 'f'.repeat(64),
+                    timestamp: '2026-12-14T22:51:00.000Z',
+                  },
+                ]
+              : [
+                  {
+                    id: 'kai-mem-live-1',
+                    intent: 'Initial',
+                    status: 'VERIFIED',
+                    evidence_hash: 'e'.repeat(64),
+                    timestamp: '2026-12-14T22:50:00.000Z',
+                  },
+                ],
+        });
+      },
+    });
+
+    const previous = globalThis.EventSource;
+    globalThis.EventSource = MockEventSource as unknown as typeof EventSource;
+    try {
+      render(<PresenceBridgeModal onClose={jest.fn()} />);
+
+      expect(await screen.findByText(/KAI Continuity Memory \(1\)/i)).toBeInTheDocument();
+      expect(await screen.findByText(/Water 4-stage current/i)).toBeInTheDocument();
+      expect(await screen.findByLabelText(/Local Brain LLM telemetry/i)).toHaveTextContent(/cold runner/i);
+      expect(screen.getByText(/360° 4⁴ Projection: 8\/256 cells · 8 limbs · reverse VERIFIED/i)).toBeInTheDocument();
+      expect(latestSource).not.toBeNull();
+
+      act(() => {
+        latestSource?.onmessage?.({
+          data: JSON.stringify({
+            event: 'EXECUTE_CYCLE',
+            data: {
+              status: 'VERIFIED',
+              engine: 'local-deterministic',
+              provenance: 'LOCAL_DETERMINISTIC',
+              hashPrefix: 'deadbeef1234',
+            },
+          }),
+        } as MessageEvent);
+      });
+
+      expect(await screen.findByText(/EXECUTE_CYCLE/i)).toBeInTheDocument();
+      expect(screen.getByText(/local-deterministic · LOCAL_DETERMINISTIC · VERIFIED · deadbeef1234/i)).toBeInTheDocument();
+      expect(await screen.findByText(/KAI Continuity Memory \(2\)/i)).toBeInTheDocument();
+      expect(await screen.findByText(/Water 8-stage current/i)).toBeInTheDocument();
+      expect(await screen.findByLabelText(/Local Brain LLM telemetry/i)).toHaveTextContent(/warm runner/i);
+    } finally {
+      globalThis.EventSource = previous;
+    }
   });
 });

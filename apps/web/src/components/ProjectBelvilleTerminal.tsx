@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { summarizeHouseStreamEvent } from '../lib/stream-events';
 import { BelvilleCorkboard, type CorkboardClue, type CorkboardEdge } from './BelvilleCorkboard';
 import { FreeWillTracker, type AnomalyFeedItem, type SubjectTelemetryView } from './FreeWillTracker';
 import { BelvilleInventoryModal, type BelvilleArtifactView } from './BelvilleInventoryModals';
@@ -40,6 +41,13 @@ interface ContinuumSummary {
   ollamaOnline: boolean;
 }
 
+interface WaterSyncSummary {
+  status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN';
+  organs: Array<{ id: string; status: string }>;
+  stagesCount: number;
+  waterSyncDigest: string | null;
+}
+
 interface KaiAttestationReceipt {
   status: string;
   evidenceHash: string | null;
@@ -55,6 +63,8 @@ const API_BASE = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
 export function ProjectBelvilleTerminal({ onExit }: ProjectBelvilleTerminalProps) {
   const [state, setState] = useState<BelvilleStatePayload | null>(null);
   const [continuum, setContinuum] = useState<ContinuumSummary | null>(null);
+  const [waterSync, setWaterSync] = useState<WaterSyncSummary | null>(null);
+  const [syncingWater, setSyncingWater] = useState(false);
   const [kaiReceipt, setKaiReceipt] = useState<KaiAttestationReceipt | null>(null);
   const [attesting, setAttesting] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -123,10 +133,35 @@ export function ProjectBelvilleTerminal({ onExit }: ProjectBelvilleTerminalProps
       } catch {
         // Optional continuum probe; Belville terminal operates standalone
       }
+
+      await refreshBelvilleWaterSync();
+    };
+    const refreshBelvilleWaterSync = async () => {
+      try {
+        const waterRes = await fetch(`${API_BASE}/v1/house/water-sync`);
+        if (!waterRes.ok) {
+          if (active) setWaterSync(null);
+          return;
+        }
+        const w = await waterRes.json();
+        if (active && typeof w?.water?.stagesCount === 'number' && Array.isArray(w?.organs)) {
+          setWaterSync({
+            status: w.status === 'VERIFIED' || w.status === 'DIVERGENT' ? w.status : 'UNKNOWN',
+            organs: w.organs
+              .filter((o: any) => typeof o?.id === 'string' && typeof o?.status === 'string')
+              .map((o: any) => ({ id: o.id as string, status: o.status as string })),
+            stagesCount: w.water.stagesCount,
+            waterSyncDigest: typeof w.waterSyncDigest === 'string' ? w.waterSyncDigest : null,
+          });
+        }
+      } catch {
+        // Offline / unmocked stays fail-closed
+      }
     };
     void load();
 
     let source: EventSource | null = null;
+    let houseSource: EventSource | null = null;
     if (typeof window !== 'undefined' && typeof window.EventSource === 'function') {
       source = new window.EventSource(`${API_BASE}/v1/belville/stream`);
       source.onopen = () => {
@@ -155,6 +190,13 @@ export function ProjectBelvilleTerminal({ onExit }: ProjectBelvilleTerminalProps
       source.onerror = () => {
         if (active) setStreamStatus('DEGRADED');
       };
+      houseSource = new window.EventSource(`${API_BASE}/v1/stream`);
+      houseSource.onmessage = (evt) => {
+        const frame = summarizeHouseStreamEvent(evt.data);
+        if (active && frame?.liveRefreshWorthy) {
+          void refreshBelvilleWaterSync();
+        }
+      };
     } else {
       setStreamStatus('DEGRADED');
     }
@@ -162,6 +204,7 @@ export function ProjectBelvilleTerminal({ onExit }: ProjectBelvilleTerminalProps
     return () => {
       active = false;
       source?.close();
+      houseSource?.close();
     };
   }, []);
 
@@ -260,6 +303,43 @@ export function ProjectBelvilleTerminal({ onExit }: ProjectBelvilleTerminalProps
     if (res.ok) {
       setState(await res.json());
       audioRef.current?.playGlitchBurst(220, 0.14);
+    }
+  };
+
+  const handleWaterSync = async () => {
+    setSyncingWater(true);
+    try {
+      const res = await fetch(`${API_BASE}/v1/presence/bridge`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          intent: 'Sync ΔVRØ HOUSE Brain, Mind, Soul, and Water Formless Intelligence',
+          actionId: 'brain-mind-soul-water-sync',
+          authorityLevel: 'READ_ONLY',
+        }),
+      });
+      const payload = await res.json();
+      const ws = payload?.waterSync;
+      if (ws && typeof ws?.water?.stagesCount === 'number' && Array.isArray(ws?.organs)) {
+        setWaterSync({
+          status: ws.status === 'VERIFIED' || ws.status === 'DIVERGENT' ? ws.status : 'UNKNOWN',
+          organs: ws.organs
+            .filter((o: any) => typeof o?.id === 'string' && typeof o?.status === 'string')
+            .map((o: any) => ({ id: o.id as string, status: o.status as string })),
+          stagesCount: ws.water.stagesCount,
+          waterSyncDigest: typeof ws.waterSyncDigest === 'string' ? ws.waterSyncDigest : null,
+        });
+      }
+      const rawHash = payload?.hash ?? payload?.evidence_hash;
+      setKaiReceipt({
+        status: String(payload?.status ?? (res.ok ? 'VERIFIED' : 'UNKNOWN')),
+        evidenceHash: typeof rawHash === 'string' ? rawHash : null,
+        detail: String(payload?.output ?? payload?.reason ?? 'Water Formless Sync completed.'),
+      });
+    } catch {
+      setWaterSync(null);
+    } finally {
+      setSyncingWater(false);
     }
   };
 
@@ -530,14 +610,35 @@ export function ProjectBelvilleTerminal({ onExit }: ProjectBelvilleTerminalProps
                   Continuum probe optional · standalone Belville mode active
                 </div>
               )}
-              <button
-                type="button"
-                className="belville-btn"
-                disabled={attesting}
-                onClick={() => void handleAttestToKai()}
-              >
-                {attesting ? 'Attesting to KAI…' : 'Attest Discovery -> KAI Memory'}
-              </button>
+              <div style={{ fontSize: 10, color: '#cbd5e1', marginBottom: 8 }}>
+                {waterSync ? (
+                  <span>
+                    💧 ΔVRØ Water Sync (<strong style={{ color: waterSync.status === 'VERIFIED' ? '#5eead4' : '#fde68a' }}>{waterSync.status}</strong>):{' '}
+                    {waterSync.organs.map((o) => `${o.id}=${o.status}`).join(' · ')} · {waterSync.stagesCount}-stage flow
+                    {waterSync.waterSyncDigest ? ` · ${waterSync.waterSyncDigest.slice(0, 10)}…` : ''}
+                  </span>
+                ) : (
+                  <span style={{ color: '#94a3b8' }}>💧 ΔVRØ Water Sync: UNKNOWN (probe offline or standalone)</span>
+                )}
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                <button
+                  type="button"
+                  className="belville-btn"
+                  disabled={attesting}
+                  onClick={() => void handleAttestToKai()}
+                >
+                  {attesting ? 'Attesting to KAI…' : 'Attest Discovery -> KAI Memory'}
+                </button>
+                <button
+                  type="button"
+                  className="belville-btn"
+                  disabled={syncingWater}
+                  onClick={() => void handleWaterSync()}
+                >
+                  {syncingWater ? 'Syncing Water Flow…' : '💧 Sync Brain · Mind · Soul · Water'}
+                </button>
+              </div>
               {kaiReceipt && (
                 <div style={{ marginTop: 8, fontSize: 10, color: '#99f6e4' }}>
                   KAI Verdict: <strong>{kaiReceipt.status}</strong>

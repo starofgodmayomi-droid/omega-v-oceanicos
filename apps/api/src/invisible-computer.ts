@@ -326,14 +326,14 @@ export function composeLocalElionResponse(intent: string, authorityLevel: Author
     coreAnswer =
       '• Reality Browser Routes: :3000/?browser=1 · GET /v1/reality/browser/presets · POST /v1/reality/browser/browse · POST /v1/reality/browser/intent.\n' +
       '• Safety Bounds: HTTPS-only external + DNS/IP SSRF pinning + manual redirect block + 64 KiB cap; allowlisted local UI frames (:3000, :3001).';
-  } else if (/\b(mood|flow|continuum|water|sync|status|echo)\b/i.test(lower)) {
+  } else if (/\b(brain|mind|soul|formless|water|mood|flow|continuum|sync|status|echo)\b/i.test(lower)) {
     coreAnswer =
-      '• House Flow: Drop → Current → Watershed → Ocean mirrored by KAI (Observe) → ELION (Compose) → OMEGA (Verify) → KAI (Remember).\n' +
-      '• Live Telemetry: GET /v1/mood (MAX GOOD-O / ledger integrity), GET /v1/continuum/audit (37/37 surfaces, 10 organs), GET /v1/ecosystem/body (4×4×4×4 projection).';
+      '• Brain·Mind·Soul·Water Sync: Brain (:11434 Ollama) · Mind (DAV N=4/6/8=1536/12960/57344 + KAI Shield :5000) · Soul (432-741Hz Companion :8088 + Web :3000 + Belville :3001) · Water (8-stage Formless Current).\n' +
+      '• Live Telemetry: GET /v1/house/water-sync · GET /v1/house/body · GET /v1/house/sync · :3001 /api/water-sync · CLI `node bin/oceanicos.mjs house --water`.';
   } else if (/\b(belville|avro|meaning|1989|1flesh|station\s*7|foiled)\b/i.test(lower)) {
     coreAnswer =
       '• Continuity Anchor: AVRØ HOUSE (@avrohouse.ng) — memory holds what stayed (MEMORY != PROOF), while verification gates reality checks independently.\n' +
-      '• Live Surfaces: :3000/?terminal=belville and standalone :3001/ Next.js 16.5.0 Belville board + telemetry SSE.';
+      '• Live Surfaces: :3000/?terminal=belville and standalone :3001/ Next.js 16.5.0 Belville board synced with /api/water-sync.';
   } else if (/\b(tool|dispatch|orchestrate|pipeline|execute|build|test|fix)\b/i.test(lower)) {
     coreAnswer =
       '• Tool Dispatch Gate: POST /v1/reality/dispatch or /v1/reality/pipeline/execute across 8 registered reality tools (including tool-dav-tensor-validator and tool-microvm-sandbox).\n' +
@@ -358,18 +358,56 @@ export type ElionResult = {
   error: string | null;
 };
 
+export type ModelObservation = {
+  engine: string;
+  provenance: 'LOCAL_OLLAMA' | 'EXTERNAL_MODEL';
+  status: 'VERIFIED' | 'UNKNOWN';
+  error: string | null;
+  observedAt: string;
+};
+
+let lastModelObservation: ModelObservation | null = null;
+
+/** Returns the most recent opted-in external/local LLM execution diagnostic, if any. */
+export function getLastModelObservation(): ModelObservation | null {
+  return lastModelObservation;
+}
+
+function recordModelObservation(
+  engine: string,
+  provenance: 'LOCAL_OLLAMA' | 'EXTERNAL_MODEL',
+  error: string | null
+): void {
+  lastModelObservation = {
+    engine,
+    provenance,
+    status: error ? 'UNKNOWN' : 'VERIFIED',
+    error,
+    observedAt: new Date().toISOString(),
+  };
+}
+
 const DEFAULT_MODEL_BASE_URL = 'https://api.openai.com/v1';
 const DEFAULT_MODEL = 'gpt-4o-mini';
 const MODEL_TIMEOUT_MS = 20_000;
-const OLLAMA_TIMEOUT_MS = 45_000;
+const OLLAMA_TIMEOUT_MS = 25_000;
+const MAX_MODEL_TIMEOUT_MS = 45_000;
+
+function resolveModelTimeoutMs(isLocalOllama: boolean): number {
+  const configured = Number(process.env.OMEGA_LLM_TIMEOUT_MS);
+  if (Number.isFinite(configured) && configured >= 50 && configured <= MAX_MODEL_TIMEOUT_MS) {
+    return Math.trunc(configured);
+  }
+  return isLocalOllama ? OLLAMA_TIMEOUT_MS : MODEL_TIMEOUT_MS;
+}
 
 /**
  * Step 2 — ELION turns the safe intent into an answer.
  *
  * The intent is sent to an OpenAI-compatible chat-completions endpoint only
  * when the request opts in and `OMEGA_LLM_API_KEY` is configured. Otherwise
- * the local composer answers. A failed opted-in call returns no invented
- * output; the engine field records which path produced the text.
+ * the local composer answers. A failed or timed-out opted-in call returns no
+ * invented output; the engine field records which path produced the text.
  */
 export async function executeElion(
   intent: string,
@@ -405,51 +443,60 @@ export async function executeElion(
   const model = process.env.OMEGA_LLM_MODEL?.trim() || (isLocalOllama ? 'qwen2.5:0.5b' : DEFAULT_MODEL);
   const systemPrompt = isLocalOllama ? LOCAL_OLLAMA_SYSTEM_PROMPT : KAI_SYSTEM_PROMPT;
   const maxTokens = isLocalOllama ? 180 : 700;
-  const timeoutMs = isLocalOllama ? OLLAMA_TIMEOUT_MS : MODEL_TIMEOUT_MS;
+  const timeoutMs = resolveModelTimeoutMs(isLocalOllama);
   const userMessage = isLocalOllama
     ? `Authority: ${authorityLevel}\nIntent: ${intent.trim()}`
     : `Authority level: ${authorityLevel}\nIntent: ${intent.trim()}\nContext: System mood is HIGH_INTEGRITY (MAX GOOD-O). Respond warmly and completely as the living Ω∞v OCEANICOS water intelligence entity.`;
 
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error(`MODEL_TIMEOUT_${timeoutMs}MS`));
+    }, timeoutMs);
+  });
+
   try {
-    const response = await fetch(`${baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({
-        model,
-        temperature: 0.2,
-        max_tokens: maxTokens,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userMessage },
-        ],
+    const response = await Promise.race([
+      fetch(`${baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify({
+          model,
+          temperature: 0.2,
+          max_tokens: maxTokens,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userMessage },
+          ],
+        }),
+        signal: controller.signal,
       }),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
+      deadline,
+    ]);
+    const engine = `llm:${model}`;
+    const provenance: 'LOCAL_OLLAMA' | 'EXTERNAL_MODEL' = isLocalOllama ? 'LOCAL_OLLAMA' : 'EXTERNAL_MODEL';
     if (!response.ok) {
-      return {
-        output: '',
-        engine: `llm:${model}`,
-        provenance: isLocalOllama ? 'LOCAL_OLLAMA' : 'EXTERNAL_MODEL',
-        error: `MODEL_HTTP_${response.status}`,
-      };
+      const error = `MODEL_HTTP_${response.status}`;
+      recordModelObservation(engine, provenance, error);
+      return { output: '', engine, provenance, error };
     }
-    const payload: any = await response.json();
+    const payload: any = await Promise.race([response.json(), deadline]);
     const output = typeof payload?.choices?.[0]?.message?.content === 'string'
       ? payload.choices[0].message.content
       : '';
-    return {
-      output,
-      engine: `llm:${model}`,
-      provenance: isLocalOllama ? 'LOCAL_OLLAMA' : 'EXTERNAL_MODEL',
-      error: output ? null : 'MODEL_EMPTY_RESPONSE',
-    };
+    const error = output ? null : 'MODEL_EMPTY_RESPONSE';
+    recordModelObservation(engine, provenance, error);
+    return { output, engine, provenance, error };
   } catch (error) {
-    return {
-      output: '',
-      engine: `llm:${model}`,
-      provenance: isLocalOllama ? 'LOCAL_OLLAMA' : 'EXTERNAL_MODEL',
-      error: error instanceof Error ? error.message : 'MODEL_UNAVAILABLE',
-    };
+    const engine = `llm:${model}`;
+    const provenance: 'LOCAL_OLLAMA' | 'EXTERNAL_MODEL' = isLocalOllama ? 'LOCAL_OLLAMA' : 'EXTERNAL_MODEL';
+    const message = error instanceof Error ? error.message : 'MODEL_UNAVAILABLE';
+    recordModelObservation(engine, provenance, message);
+    return { output: '', engine, provenance, error: message };
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 

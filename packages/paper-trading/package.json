@@ -1,0 +1,15 @@
+{
+  "name": "@oceanicos/paper-trading",
+  "version": "0.1.0",
+  "description": "Deterministic paper-only trading risk and execution simulation",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.4"
+  }
+}

@@ -83,6 +83,50 @@ test('oceanicos house CLI runs Continuum and Presence Bridge against live API an
     assert.equal(bridgeOut.bridge.status, 'VERIFIED');
     assert.equal(bridgeOut.bridge.actionId, 'dav-tensor-verify');
 
+    const { stdout: syncRaw } = await execFileAsync(
+      process.execPath,
+      [CLI_PATH, 'sync', '--json', 'Synchronize across IDEs'],
+      { env: { ...process.env, OMEGA_API_URL: apiUrl } },
+    );
+    const syncOut = JSON.parse(syncRaw);
+    assert.equal(syncOut.status, 'VERIFIED');
+    assert.match(syncOut.syncDigest, /^[0-9a-f]{64}$/);
+    assert.ok(syncOut.syncBlock.includes('# OCEANICOS::SYNC [ENTITY]'));
+
+    const { stdout: waterRaw } = await execFileAsync(
+      process.execPath,
+      [CLI_PATH, 'house', '--water', '--json', 'Sync brain mind soul water'],
+      { env: { ...process.env, OMEGA_API_URL: apiUrl } },
+    );
+    const waterOut = JSON.parse(waterRaw);
+    assert.equal(waterOut.mode, 'water');
+    assert.equal(waterOut.waterSync.status, 'VERIFIED');
+    assert.equal(waterOut.waterSync.water.stagesCount, 8);
+    assert.match(waterOut.waterSync.waterSyncDigest, /^[0-9a-f]{64}$/);
+    assert.equal(waterOut.waterSync.projection360.roundTrip.status, 'VERIFIED');
+    assert.equal(waterOut.waterSync.projection360.capacity, 256);
+
+    const { stdout: bodyRaw } = await execFileAsync(
+      process.execPath,
+      [CLI_PATH, 'house', '--body', '--json'],
+      { env: { ...process.env, OMEGA_API_URL: apiUrl } },
+    );
+    const bodyOut = JSON.parse(bodyRaw);
+    assert.equal(bodyOut.mode, 'body');
+    assert.equal(bodyOut.houseBody.projection360.records, 8);
+    assert.equal(bodyOut.houseBody.projection360.roundTrip.lossless, true);
+
+    const { stdout: llmRaw } = await execFileAsync(
+      process.execPath,
+      [CLI_PATH, 'house', '--llm', '--json'],
+      { env: { ...process.env, OMEGA_API_URL: apiUrl } },
+    );
+    const llmOut = JSON.parse(llmRaw);
+    assert.equal(llmOut.mode, 'llm');
+    assert.equal(llmOut.dav8Checksum, 57344);
+    assert.ok(llmOut.llmHealth.status === 'VERIFIED' || llmOut.llmHealth.status === 'UNKNOWN');
+    assert.ok(llmOut.llmHealth.httpStatus === 200 || llmOut.llmHealth.httpStatus === 503);
+
     const closedPort = await getUnusedPort();
     let offlineExitCode = 0;
     let offlineStdout = '';

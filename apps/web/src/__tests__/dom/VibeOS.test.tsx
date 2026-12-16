@@ -3009,4 +3009,133 @@ describe('Vibe OS surface', () => {
     expect(screen.getByLabelText('Meta-OS Continuum status')).toHaveTextContent('UNKNOWN');
     expect(screen.getByLabelText('Meta-OS Continuum status')).toHaveTextContent(/Continuum audit unavailable\./i);
   });
+
+  it('refreshes Real-Time Stream detail, Water Formless, and KAI Memory on live EXECUTE_CYCLE frames', async () => {
+    let streamSource: {
+      onmessage: ((evt: MessageEvent) => void) | null;
+    } | null = null;
+    class MockEventSource {
+      onmessage: ((evt: MessageEvent) => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor(url: string) {
+        if (url.endsWith('/v1/stream')) {
+          streamSource = this;
+        }
+      }
+      addEventListener() {}
+      close() {}
+    }
+
+    let waterCall = 0;
+    let memCall = 0;
+    installFetch({
+      '/api/v1/house/body': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          synchronization: { mode: 'SINGLE_HOUSE_BODY', aligned: true, verifiedLimbs: ['web', 'api'], unknownLimbs: [] },
+          projection360: {
+            notation: '4×4×4×4',
+            capacity: 256,
+            records: 8,
+            filled: 8,
+            roundTrip: { status: 'VERIFIED' },
+          },
+        }),
+      '/api/v1/house/water-sync': () => {
+        waterCall += 1;
+        return json({
+          success: true,
+          status: 'VERIFIED',
+          organs: [{ id: 'brain', status: 'VERIFIED' }],
+          water: { stagesCount: waterCall > 1 ? 8 : 4 },
+        });
+      },
+      '/api/kai/memory?limit=5': () => {
+        memCall += 1;
+        return json({
+          success: true,
+          total: memCall > 1 ? 14 : 13,
+          records: [],
+        });
+      },
+    });
+
+    const previous = globalThis.EventSource;
+    globalThis.EventSource = MockEventSource as unknown as typeof EventSource;
+    try {
+      render(<VibeOS />);
+
+      await waitFor(() => expect(screen.getByLabelText('Real-Time Stream status')).toHaveTextContent('VERIFIED'));
+      expect(await screen.findByText(/360° 4⁴ 8\/256 reverse=VERIFIED/i)).toBeInTheDocument();
+      expect(await screen.findByText(/4-stage Formless Current/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Toggle KAI Memory live panel/i })).toHaveTextContent('Entries (13)');
+
+      act(() => {
+        streamSource?.onmessage?.({
+          data: JSON.stringify({
+            event: 'EXECUTE_CYCLE',
+            data: {
+              status: 'VERIFIED',
+              engine: 'local-deterministic',
+              hashPrefix: 'cafe4321beef',
+            },
+          }),
+        } as MessageEvent);
+      });
+
+      expect(await screen.findByText(/Live \/v1\/stream · EXECUTE_CYCLE · local-deterministic · VERIFIED · cafe4321beef/i)).toBeInTheDocument();
+      expect(await screen.findByText(/8-stage Formless Current/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Toggle KAI Memory live panel/i })).toHaveTextContent('Entries (14)');
+    } finally {
+      globalThis.EventSource = previous;
+    }
+  });
+
+  it('fails closed to UNKNOWN when /api/v1/llm/health returns 503 missing model after initial VERIFIED', async () => {
+    const user = userEvent.setup();
+    let llmChecks = 0;
+    installFetch({
+      '/api/tensor/6': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          invariants: { checksum: 12960 },
+          sha256: 'c'.repeat(64),
+        }),
+      '/api/v1/llm/health': () => {
+        llmChecks += 1;
+        if (llmChecks === 1) {
+          return json({
+            success: true,
+            status: 'VERIFIED',
+            model: 'qwen2.5:0.5b',
+            detail: 'qwen2.5:0.5b · port 11434 active (warm runner)',
+          });
+        }
+        return json(
+          {
+            success: false,
+            status: 'UNKNOWN',
+            model: 'qwen2.5:0.5b',
+            error: 'MODEL_NOT_INSTALLED',
+          },
+          { status: 503 },
+        );
+      },
+    });
+
+    render(<VibeOS />);
+    await waitFor(() => {
+      expect(screen.getByLabelText('Local LLM · 11434 status')).toHaveTextContent('VERIFIED');
+    });
+    expect(screen.getByLabelText('Local LLM · 11434 status')).toHaveTextContent(/warm runner/i);
+
+    await user.click(screen.getByRole('button', { name: /Cycle DAV Tensor size/i }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Local LLM · 11434 status')).toHaveTextContent('UNKNOWN');
+    });
+    expect(screen.getByLabelText('Local LLM · 11434 status')).toHaveTextContent(/MODEL_NOT_INSTALLED/i);
+  });
 });

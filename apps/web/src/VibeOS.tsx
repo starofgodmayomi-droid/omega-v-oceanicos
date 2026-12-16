@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type Keybo
 import { submitIntent, type IntentReceipt, type Verdict } from './vibe-os-api';
 import { ExperienceSwitcher } from './ExperienceSwitcher';
 import { WATER_FLOW_STAGES, type WaterFlowFrameView } from './water-flow-panel-model';
+import { summarizeHouseStreamEvent } from './lib/stream-events';
+import { probeLlmHealth } from './lib/llm-client';
 import './VibeOS.css';
 
 const LazyTensorDavVisualizer = lazy(() =>
@@ -97,6 +99,26 @@ function parseKaiMemoryObservation(payload: any): {
     },
   };
 }
+
+function parseWaterSyncObservation(ok: boolean, httpStatus: number, waterData: any): HealthObservation {
+  if (!ok) {
+    return {
+      status: 'UNKNOWN',
+      detail: `GET /v1/house/water-sync · HTTP ${httpStatus}. No ledger write.`,
+    };
+  }
+  const rawStatus = typeof waterData?.status === 'string' ? waterData.status : 'UNKNOWN';
+  const stages = typeof waterData?.water?.stagesCount === 'number' ? waterData.water.stagesCount : 0;
+  const organSummary = Array.isArray(waterData?.organs)
+    ? waterData.organs.map((o: { id?: string; status?: string }) => `${o.id}=${o.status}`).join(' · ')
+    : 'organs unprobed';
+  return {
+    status: rawStatus === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN',
+    detail: `${rawStatus} · ${organSummary} · ${stages}-stage Formless Current. No ledger write.`,
+  };
+}
+
+// Stream framing delegated cleanly to ./lib/stream-events.ts
 
 function parseSingleBodyObservation(payload: any): {
   observation: HealthObservation;
@@ -895,6 +917,11 @@ export function VibeOS({
     status: 'UNKNOWN',
     detail: 'GET /v1/house/body unprobed. Offline limbs stay UNKNOWN.',
   });
+  const [waterSyncState, setWaterSyncState] = useState<HealthObservation>({
+    status: 'UNKNOWN',
+    detail: 'GET /v1/house/water-sync unprobed. Offline organs stay UNKNOWN.',
+  });
+  const [streamEventDetail, setStreamEventDetail] = useState<string | null>(null);
   const [singleBodyPayload, setSingleBodyPayload] = useState<any>(null);
   const [singleBodyOpen, setSingleBodyOpen] = useState<boolean>(false);
   const [equationState, setEquationState] = useState<HealthObservation>({
@@ -954,6 +981,47 @@ export function VibeOS({
     setTimeout(() => setWaveActive(false), 2400);
   };
 
+  const syncKaiMemoryAndWater = async (
+    signal: AbortSignal,
+    canCommit: () => boolean,
+    includeMemory = true,
+    includeWater = true
+  ) => {
+    if (includeMemory) {
+      try {
+        const memRes = await fetch(apiUrl('/kai/memory?limit=5'), {
+          headers: { accept: 'application/json' },
+          signal,
+        });
+        const memData = await memRes.json();
+        if (canCommit() && memRes.ok) {
+          const parsed = parseKaiMemoryObservation(memData);
+          if (parsed) {
+            setKaiMemoryTotal(parsed.total);
+            setKaiMemoryRecords(parsed.records);
+            setKaiMemoryState(parsed.observation);
+          }
+        }
+      } catch {
+        // KAI memory probe gracefully fails closed to UNKNOWN
+      }
+    }
+    if (includeWater) {
+      try {
+        const waterRes = await fetch(apiUrl('/v1/house/water-sync'), {
+          headers: { accept: 'application/json' },
+          signal,
+        });
+        const waterData = await waterRes.json();
+        if (canCommit()) {
+          setWaterSyncState(parseWaterSyncObservation(waterRes.ok, waterRes.status, waterData));
+        }
+      } catch {
+        // Water Formless probe gracefully fails closed to UNKNOWN
+      }
+    }
+  };
+
   useEffect(() => {
     if (!active) return;
 
@@ -973,15 +1041,24 @@ export function VibeOS({
           headers: { accept: 'application/json' },
           signal: current.signal,
         });
-        const moodData = await moodRes.json();
-        if (active && !current.signal.aborted && moodRes.ok && moodData?.success) {
-          setMoodState({
-            status: moodData.evaluation?.state === 'HIGH_INTEGRITY' ? 'OBSERVED' : 'UNKNOWN',
-            detail: `${moodData.status} · ${moodData.evaluation?.description ?? 'Mood observed.'}`,
-          });
+        const moodData = await moodRes.json().catch(() => null);
+        if (mounted && !current.signal.aborted) {
+          if (moodRes.ok && moodData?.success) {
+            setMoodState({
+              status: moodData.evaluation?.state === 'HIGH_INTEGRITY' ? 'OBSERVED' : 'UNKNOWN',
+              detail: `${moodData.status} · ${moodData.evaluation?.description ?? 'Mood observed.'}`,
+            });
+          } else {
+            setMoodState({
+              status: 'UNKNOWN',
+              detail: moodData?.error ?? `GET /v1/mood · HTTP ${moodRes.status}.`,
+            });
+          }
         }
       } catch {
-        // Mood probe gracefully fails closed to UNKNOWN
+        if (mounted && !current.signal.aborted) {
+          setMoodState({ status: 'UNKNOWN', detail: 'GET /v1/mood unavailable.' });
+        }
       }
       try {
         // Probe the spine's companion gateway, not a hardcoded localhost:8088:
@@ -991,30 +1068,31 @@ export function VibeOS({
           headers: { accept: 'application/json' },
           signal: current.signal,
         });
-        const voiceData = await voiceRes.json();
-        if (active && !current.signal.aborted && voiceRes.ok && voiceData?.status === 'VERIFIED') {
+        const voiceData = await voiceRes.json().catch(() => null);
+        if (mounted && !current.signal.aborted) {
+          if (voiceRes.ok && voiceData?.status === 'VERIFIED') {
+            setVoiceState({
+              status: 'VERIFIED',
+              detail: `432 Hz · ${voiceData.resonance?.mode ?? 'harmonic-pure'} · SHA: ${voiceData.sha256?.slice(0, 8)}`,
+            });
+          } else {
+            setVoiceState({
+              status: 'UNKNOWN',
+              detail: voiceData?.error ?? 'GET /v1/companion/voice offline (Web Audio fallback ready).',
+            });
+          }
+        }
+      } catch {
+        if (mounted && !current.signal.aborted) {
           setVoiceState({
-            status: 'VERIFIED',
-            detail: `432 Hz · ${voiceData.resonance?.mode ?? 'harmonic-pure'} · SHA: ${voiceData.sha256?.slice(0, 8)}`,
+            status: 'UNKNOWN',
+            detail: 'GET /v1/companion/voice offline (Web Audio fallback ready).',
           });
         }
-      } catch {
-        // Voice bridge gracefully fails closed to UNKNOWN
       }
-      try {
-        const llmRes = await fetch(apiUrl('/v1/llm/health'), {
-          headers: { accept: 'application/json' },
-          signal: current.signal,
-        });
-        const llmData = await llmRes.json();
-        if (active && !current.signal.aborted && llmRes.ok && (llmData?.status === 'VERIFIED' || llmData?.status === 'OBSERVED')) {
-          setLlmState({
-            status: 'VERIFIED',
-            detail: llmData?.detail ?? `${llmData?.model ?? 'qwen2.5:0.5b'} · port 11434 active`,
-          });
-        }
-      } catch {
-        // LLM probe gracefully fails closed to UNKNOWN
+      const nextLlm = await probeLlmHealth(apiUrl('/v1/llm/health'), current.signal);
+      if (mounted && !current.signal.aborted) {
+        setLlmState(nextLlm);
       }
       try {
         const davRes = await fetch(apiUrl(`/tensor/${davTensorN}`), {
@@ -1062,23 +1140,7 @@ export function VibeOS({
       } catch {
         // Continuum probe gracefully fails closed; ledgerCount retains last known value
       }
-      try {
-        const memRes = await fetch(apiUrl('/kai/memory?limit=5'), {
-          headers: { accept: 'application/json' },
-          signal: current.signal,
-        });
-        const memData = await memRes.json();
-        if (mounted && !current.signal.aborted && memRes.ok) {
-          const parsed = parseKaiMemoryObservation(memData);
-          if (parsed) {
-            setKaiMemoryTotal(parsed.total);
-            setKaiMemoryRecords(parsed.records);
-            setKaiMemoryState(parsed.observation);
-          }
-        }
-      } catch {
-        // KAI memory probe gracefully fails closed to UNKNOWN
-      }
+      await syncKaiMemoryAndWater(current.signal, () => mounted && !current.signal.aborted, true, false);
       try {
         const bodyRes = await fetch(apiUrl('/v1/ecosystem/body'), {
           headers: { accept: 'application/json' },
@@ -1113,18 +1175,29 @@ export function VibeOS({
               ? houseData.synchronization.unknownLimbs.length
               : 0;
             const aligned = houseData?.synchronization?.aligned === true;
+            const p = houseData?.projection360;
+            const projSuffix =
+              p && typeof p.filled === 'number' && typeof p.capacity === 'number'
+                ? ` · 360° 4⁴ ${p.filled}/${p.capacity} reverse=${p.roundTrip?.status ?? 'UNKNOWN'}`
+                : '';
             setHouseBodySync({
               status: raw === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN',
               detail:
                 raw === 'DIVERGENT'
-                  ? `DIVERGENT · not aligned · ${unknownCount} unknown limbs. No ledger write.`
-                  : `${raw} · ${aligned ? 'aligned' : 'alignment not claimed'} · ${unknownCount} unknown limbs. No ledger write.`,
+                  ? `DIVERGENT · not aligned · ${unknownCount} unknown limbs${projSuffix}. No ledger write.`
+                  : `${raw} · ${aligned ? 'aligned' : 'alignment not claimed'} · ${unknownCount} unknown limbs${projSuffix}. No ledger write.`,
             });
           }
         }
       } catch {
-        // House body probe fails closed to UNKNOWN
+        if (mounted && !current.signal.aborted) {
+          setHouseBodySync({
+            status: 'UNKNOWN',
+            detail: 'GET /v1/house/body unreachable. Offline limbs stay UNKNOWN.',
+          });
+        }
       }
+      await syncKaiMemoryAndWater(current.signal, () => mounted && !current.signal.aborted, false, true);
       try {
         const eqRes = await fetch(apiUrl('/v1/ecosystem/equation'), {
           headers: { accept: 'application/json' },
@@ -1249,6 +1322,29 @@ export function VibeOS({
       window.clearInterval(interval);
     };
   }, [active, davTensorN]);
+
+  useEffect(() => {
+    if (!active || typeof EventSource === 'undefined') return;
+    let mounted = true;
+    let controller: AbortController | null = null;
+    const source = new EventSource(apiUrl('/v1/stream'));
+    source.onmessage = (evt) => {
+      const parsed = summarizeHouseStreamEvent(evt.data);
+      if (!parsed || !parsed.vibeBannerWorthy || !mounted) return;
+      setStreamEventDetail(`Live /v1/stream · ${parsed.event} · ${parsed.summary}`);
+      if (parsed.liveRefreshWorthy) {
+        controller?.abort();
+        const next = new AbortController();
+        controller = next;
+        void syncKaiMemoryAndWater(next.signal, () => mounted && !next.signal.aborted, true, true);
+      }
+    };
+    return () => {
+      mounted = false;
+      controller?.abort();
+      source.close();
+    };
+  }, [active]);
 
   useEffect(() => {
     const log = logRef.current;
@@ -4436,7 +4532,7 @@ export function VibeOS({
             <StatusPill
               label="Real-Time Stream"
               status="VERIFIED"
-              detail="Layer 7: Real-time multimodal streaming pipeline (/v1/stream)."
+              detail={streamEventDetail ?? 'Layer 7: Real-time multimodal streaming pipeline (/v1/stream).'}
             />
             <StatusPill
               label="Evals Flywheel"
@@ -4452,6 +4548,24 @@ export function VibeOS({
               label="House Body Sync"
               status={houseBodySync.status}
               detail={houseBodySync.detail}
+            />
+            <StatusPill
+              label="Water Formless"
+              status={waterSyncState.status}
+              detail={waterSyncState.detail}
+              action={
+                onOpenPresence && (
+                  <button
+                    type="button"
+                    className="vibe-status-action text-[10px] px-1.5 py-0.5 rounded border border-cyan-500/40 bg-cyan-950/40 text-cyan-300 hover:bg-cyan-900/60 transition-colors ml-1"
+                    onClick={onOpenPresence}
+                    aria-label="Open Presence Brain Mind Soul Water Sync"
+                    title="Open Presence AI Brain · Mind · Soul · Water Sync"
+                  >
+                    Open Sync
+                  </button>
+                )
+              }
             />
             <StatusPill
               label="Single Body · 4⁴"

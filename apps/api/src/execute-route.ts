@@ -14,6 +14,7 @@ import {
   verifyOmega,
   type AuthorityLevel,
 } from './invisible-computer.js';
+import { inspectLlmHealth } from './llm-health.js';
 import type { KaiMemoryStore, KaiMemoryRecord, OmegaContract } from './kai-memory.js';
 
 type JsonError = (reply: any, status: number, error: string, extra?: Record<string, unknown>) => unknown;
@@ -88,11 +89,16 @@ function parseObject(body: unknown): Record<string, unknown> | null {
  * A blocked intent (DIVERGENT) or an unverifiable output (UNKNOWN) is a
  * successful HTTP response carrying a verdict, not an HTTP failure.
  */
+export type ExecuteRouteOptions = {
+  onEvent?: (event: string, data: Record<string, unknown>) => void;
+};
+
 export function registerExecuteRoute(
   fastify: FastifyInstance,
   store: KaiMemoryStore,
   jsonError: JsonError,
-  attestationSigningKey?: string
+  attestationSigningKey?: string,
+  options: ExecuteRouteOptions = {}
 ): void {
   const executeHandler = async (request: any, reply: any) => {
     const body = parseObject(request.body);
@@ -241,6 +247,13 @@ export function registerExecuteRoute(
       contractId: contract.id,
       checks: omega.checks,
       signingKey: attestationSigningKey,
+    });
+
+    options.onEvent?.('EXECUTE_CYCLE', {
+      status: omega.status,
+      engine: elion.engine,
+      provenance: elion.provenance,
+      hashPrefix: elion.output ? evidenceHash.slice(0, 12) : null,
     });
 
     return reply.status(200).send({
@@ -422,42 +435,8 @@ export function registerExecuteRoute(
   }
 
   const llmHealthHandler = async (_request: any, reply: any) => {
-    const configuredBaseUrl = process.env.OMEGA_LLM_BASE_URL?.trim();
-    const configuredProvider = process.env.OMEGA_LLM_PROVIDER?.trim();
-    const isLocalOllama = Boolean(
-      configuredBaseUrl?.includes('11434') ||
-      configuredProvider === 'ollama'
-    );
-    const baseUrl = (configuredBaseUrl || (isLocalOllama ? 'http://127.0.0.1:11434/v1' : 'https://api.openai.com/v1')).replace(/\/$/, '');
-    const model = process.env.OMEGA_LLM_MODEL?.trim() || (isLocalOllama ? 'qwen2.5:0.5b' : 'gpt-4o-mini');
-    const probeUrl = baseUrl.includes('11434') ? (baseUrl.replace(/\/v1$/, '') || 'http://127.0.0.1:11434') : `${baseUrl}/models`;
-
-    try {
-      const response = await fetch(probeUrl, {
-        signal: AbortSignal.timeout(3000),
-      });
-      if (response.ok) {
-        return reply.status(200).send({
-          success: true,
-          status: 'VERIFIED',
-          provider: isLocalOllama ? 'ollama' : 'external',
-          baseUrl,
-          model,
-          detail: `${model} · ${isLocalOllama ? 'port 11434 active' : 'configured'}`,
-        });
-      }
-      return reply.status(503).send({
-        success: false,
-        status: 'UNKNOWN',
-        error: `LLM service returned status ${response.status}`,
-      });
-    } catch (err) {
-      return reply.status(503).send({
-        success: false,
-        status: 'UNKNOWN',
-        error: err instanceof Error ? err.message : 'LLM offline',
-      });
-    }
+    const { httpStatus, payload } = await inspectLlmHealth();
+    return reply.status(httpStatus).send(payload);
   };
 
   for (const path of ['/v1/llm/health', '/api/v1/llm/health', '/llm/health']) {

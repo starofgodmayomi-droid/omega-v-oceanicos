@@ -27,8 +27,19 @@ export interface ConnectorObservationStore {
 const hashEntry = (entry: Omit<ConnectorObservationJournalEntry, 'hash'>): string =>
   createHash('sha256').update(JSON.stringify(entry)).digest('hex');
 
-const sanitizeScalar = (value: string, maxLength = 512): string =>
-  value.replace(/[\r\n\x00-\x1f\x7f]/g, ' ').trim().slice(0, maxLength);
+const sanitizeScalar = (value: string, maxLength = 512): string => {
+  let out = '';
+  const bounded = value.slice(0, maxLength * 2);
+  for (let i = 0; i < bounded.length; i += 1) {
+    const code = bounded.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) {
+      out += ' ';
+    } else {
+      out += String.fromCharCode(code);
+    }
+  }
+  return out.trim().slice(0, maxLength);
+};
 
 const normalizeObservation = (observation: ConnectorObservationResult): ConnectorObservationResult => {
   const decision = observation.admission?.decision === 'ADMIT' ? 'ADMIT' : 'DENY';

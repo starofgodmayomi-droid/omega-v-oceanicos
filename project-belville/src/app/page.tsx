@@ -21,6 +21,13 @@ type BoardResponse = {
   artifacts: ArtifactRecord[];
 };
 
+type WaterSyncTelemetry = {
+  status: string;
+  organs?: Array<{ id: string; status: string }>;
+  water?: { stagesCount?: number; law?: string };
+  waterSyncDigest?: string;
+};
+
 type StreamState = 'connecting' | 'live' | 'reconnecting' | 'offline';
 
 const WEB_URL = process.env.NEXT_PUBLIC_WEB_URL || 'http://127.0.0.1:3000';
@@ -36,8 +43,37 @@ export default function Home() {
   const [activeArtifact, setActiveArtifact] = useState<ArtifactRecord | null>(null);
   const [muted, setMuted] = useState(true);
   const [audioSupported, setAudioSupported] = useState(false);
+  const [waterSync, setWaterSync] = useState<WaterSyncTelemetry | null>(null);
   const soundRef = useRef<BelvilleSoundEngine | null>(null);
   const seenIds = useRef<Set<string>>(new Set());
+
+  const fetchBelvilleWaterSync = async (signal?: AbortSignal): Promise<WaterSyncTelemetry> => {
+    try {
+      const res = await fetch('/api/water-sync', { cache: 'no-store', signal });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return (await res.json()) as WaterSyncTelemetry;
+    } catch {
+      return { status: 'UNKNOWN', organs: [], water: { stagesCount: 0 } };
+    }
+  };
+
+  const refreshWaterSync = async () => {
+    setWaterSync(await fetchBelvilleWaterSync());
+  };
+
+  useEffect(() => {
+    let active = true;
+    const syncOnce = async () => {
+      const next = await fetchBelvilleWaterSync();
+      if (active) setWaterSync(next);
+    };
+    void syncOnce();
+    const interval = setInterval(() => void syncOnce(), 15_000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, []);
 
   useEffect(() => {
     soundRef.current = new BelvilleSoundEngine();
@@ -259,6 +295,40 @@ export default function Home() {
             />
 
             <aside className="flex flex-col gap-4">
+              <div className="rounded-lg border border-cyan-500/40 bg-[#081218] p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-xs font-bold tracking-wider text-cyan-300">
+                    ΔVRØ HOUSE · BRAIN · MIND · SOUL · WATER
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => void refreshWaterSync()}
+                    className="rounded border border-cyan-500/50 bg-cyan-950/60 px-2 py-0.5 text-[10px] text-cyan-200 hover:bg-cyan-900"
+                  >
+                    Refresh Sync
+                  </button>
+                </div>
+                <div className="mt-2 space-y-1 text-[11px] text-slate-300">
+                  <div>
+                    Status:{' '}
+                    <strong className={waterSync?.status === 'VERIFIED' ? 'text-emerald-300' : 'text-amber-300'}>
+                      {waterSync?.status ?? 'UNKNOWN'}
+                    </strong>{' '}
+                    · {waterSync?.water?.stagesCount ?? 0}-stage Formless Flow
+                  </div>
+                  {Array.isArray(waterSync?.organs) && waterSync.organs.length > 0 && (
+                    <div className="text-[10px] text-slate-400">
+                      {waterSync.organs.map((o) => `${o.id.toUpperCase()}=${o.status}`).join(' · ')}
+                    </div>
+                  )}
+                  {waterSync?.waterSyncDigest && (
+                    <div className="text-[10px] text-cyan-400/80">
+                      Digest: {waterSync.waterSyncDigest.slice(0, 14)}… (read-only)
+                    </div>
+                  )}
+                </div>
+              </div>
+
               <div className="rounded-lg border border-cyan-500/30 bg-[#081218] p-4">
                 <h2 className="text-xs font-bold tracking-wider text-cyan-300">SIMULATED ARTIFACTS</h2>
                 <div className="mt-2.5 flex flex-col gap-2">

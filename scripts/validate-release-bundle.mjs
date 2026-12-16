@@ -39,6 +39,7 @@ if (!fs.existsSync(releaseDir) || !fs.statSync(releaseDir).isDirectory()) {
 
 const manifestPath = path.join(releaseDir, 'release-manifest.json');
 const manifest = readJson(manifestPath);
+const targetAttestation = readJson(path.join(releaseDir, 'deployment-target-attestation.json'));
 
 if (!/^[0-9a-f]{7,64}$/i.test(manifest.commit || '')) {
   fail('manifest.commit must be a hexadecimal commit identifier');
@@ -55,6 +56,22 @@ if (manifest.status !== 'VERIFIED') {
 if (manifest.deployment !== 'STAGED_ONLY') {
   fail(`manifest.deployment must remain STAGED_ONLY, received ${manifest.deployment}`);
 }
+if (manifest.deploymentTargetAttestation !== 'deployment-target-attestation.json') {
+  fail('manifest.deploymentTargetAttestation must reference deployment-target-attestation.json');
+}
+if (targetAttestation.status !== 'VERIFIED') {
+  fail(`deployment target attestation status must be VERIFIED, received ${targetAttestation.status}`);
+}
+if (targetAttestation.environment !== manifest.environment) {
+  fail(
+    `deployment target attestation environment ${targetAttestation.environment} does not match manifest environment ${manifest.environment}`,
+  );
+}
+if (targetAttestation.deployment !== 'STAGED_ONLY') {
+  fail(
+    `deployment target attestation must remain STAGED_ONLY, received ${targetAttestation.deployment}`,
+  );
+}
 if (!Array.isArray(manifest.limitations) || manifest.limitations.length === 0) {
   fail('manifest.limitations must preserve explicit non-empty boundaries');
 }
@@ -64,6 +81,7 @@ if (typeof manifest.builtAt !== 'string' || Number.isNaN(Date.parse(manifest.bui
 
 for (const file of [
   'release-manifest.json',
+  'deployment-target-attestation.json',
   'api/package.json',
   'web/package.json',
   'package.json',
@@ -84,7 +102,7 @@ console.log(
       commit: manifest.commit,
       environment: manifest.environment,
       deployment: manifest.deployment,
-      requiredFiles: 6,
+      requiredFiles: 7,
       requiredDirectories: 2,
       limitations: manifest.limitations.length,
     },

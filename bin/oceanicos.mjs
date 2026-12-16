@@ -61,11 +61,12 @@ const ANSI = {
   red: '\x1b[31m',
 };
 
-async function omegaRequest(pathname, method = 'GET', body) {
+async function omegaRequest(pathname, method = 'GET', body, timeoutMs = 20_000) {
   const response = await fetch(`${apiBase}${pathname}`, {
     method,
     headers: body ? { 'content-type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const payload = await response.json();
   if (!response.ok) throw new Error(payload.error || `Ω API request failed (${response.status})`);
@@ -343,17 +344,27 @@ async function handleDav(argsAfterCommand) {
   return output.success ? 0 : 1;
 }
 
+function printProjection360(p) {
+  if (!p) return;
+  const rt = p.roundTrip?.status ?? 'UNKNOWN';
+  console.log(
+    `  [360° 4⁴]: ${p.records ?? 0} limbs · ${p.filled ?? 0}/${p.capacity ?? 256} cells · reverse=${rt} (lossless=${Boolean(p.roundTrip?.lossless)}) · ${ANSI.dim}${p.compressionDigest ?? 'none'}${ANSI.reset}`,
+  );
+}
+
 async function handleHouse(argsAfterCommand) {
   const jsonFlag = argsAfterCommand.includes('--json') || args.includes('--json');
   const useExternalModel = argsAfterCommand.includes('--ollama');
   const bodyOnly = argsAfterCommand.includes('--body');
+  const waterOnly = argsAfterCommand.includes('--water');
+  const llmOnly = argsAfterCommand.includes('--llm');
   let browseUrl = null;
   let organ = 'Soul AI';
   const promptParts = [];
 
   for (let i = 0; i < argsAfterCommand.length; i += 1) {
     const token = argsAfterCommand[i];
-    if (token === '--json' || token === '--ollama' || token === '--pidgin' || token === '--body') continue;
+    if (token === '--json' || token === '--ollama' || token === '--pidgin' || token === '--body' || token === '--water' || token === '--llm') continue;
     if (token === '--browse' && i + 1 < argsAfterCommand.length) {
       browseUrl = argsAfterCommand[i + 1];
       i += 1;
@@ -384,12 +395,28 @@ async function handleHouse(argsAfterCommand) {
           })
         : null;
       payload = { mode: 'browse', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, browse: browseRes, execution: intentRes };
+    } else if (waterOnly) {
+      const waterRes = await omegaRequest(
+        `/v1/house/water-sync${intent ? `?intent=${encodeURIComponent(intent)}` : ''}`,
+        'GET',
+      );
+      payload = { mode: 'water', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, waterSync: waterRes };
+    } else if (llmOnly) {
+      const llmRes = await fetch(`${apiBase}/v1/llm/health`, {
+        signal: AbortSignal.timeout(5_000),
+      });
+      const llmHealth = await llmRes.json();
+      payload = {
+        mode: 'llm',
+        dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+        llmHealth: { ...llmHealth, httpStatus: llmRes.status },
+      };
     } else if (intent) {
       const bridgeRes = await omegaRequest('/v1/presence/bridge', 'POST', {
         intent,
         organ,
         useExternalModel,
-      });
+      }, useExternalModel ? 35_000 : 20_000);
       payload = { mode: 'bridge', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, bridge: bridgeRes };
     } else if (bodyOnly) {
       const houseBody = await omegaRequest('/v1/house/body', 'GET');
@@ -399,7 +426,7 @@ async function handleHouse(argsAfterCommand) {
         intent: 'CLI 5-phase House continuum check',
         organ,
         useExternalModel,
-      });
+      }, useExternalModel ? 35_000 : 20_000);
       payload = { mode: 'continuum', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, continuum: continuumRes };
     }
 
@@ -421,12 +448,35 @@ async function handleHouse(argsAfterCommand) {
       const b = payload.bridge;
       console.log(`  Action   : ${b.actionId} · Status: ${b.status} · Engine: ${b.engine ?? 'none'} (${b.provenance ?? 'N/A'})`);
       console.log(`  Hash     : ${ANSI.dim}${b.hash ?? 'null'}${ANSI.reset}`);
-      console.log(`\n${b.output ?? b.reason ?? 'NO_OUTPUT'}\n`);
+      if (b.modelError) {
+        console.log(`  ModelErr : ${ANSI.yellow}${b.modelError}${ANSI.reset}`);
+      }
+      console.log(`\n${b.output ?? b.reason ?? b.modelError ?? 'NO_OUTPUT'}\n`);
+    } else if (payload.mode === 'water') {
+      const w = payload.waterSync;
+      console.log(`  Entity   : ${ANSI.cyan}${w.identity?.house ?? 'ΔVRØ HOUSE'}${ANSI.reset} · ${w.mode}`);
+      console.log(`  Status   : ${w.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${w.status}${ANSI.reset} · Digest: ${ANSI.dim}${w.waterSyncDigest}${ANSI.reset}`);
+      console.log(`  Write    : ledgerMutation=${w.ledgerMutation} · execution=${w.execution}`);
+      for (const o of w.organs ?? []) {
+        console.log(`  [${o.status}] ${o.id.toUpperCase()}: ${o.detail}`);
+      }
+      console.log(`  [WATER]  : ${w.water?.law} · ${w.water?.stagesCount} stages (incompressibility=${w.water?.properties?.incompressibility})`);
+      printProjection360(w.projection360);
+    } else if (payload.mode === 'llm') {
+      const l = payload.llmHealth;
+      console.log(`  Brain    : ${ANSI.cyan}${l.model ?? 'UNKNOWN'}${ANSI.reset} (${l.provider ?? 'UNKNOWN'})`);
+      console.log(`  Status   : ${l.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${l.status ?? 'UNKNOWN'}${ANSI.reset} · ${l.detail ?? l.error ?? 'unprobed'}`);
+      console.log(`  Models   : installed=${JSON.stringify(l.installedModels ?? [])} · warm=${JSON.stringify(l.warmModels ?? [])}`);
+      console.log(`  Flags    : modelPresent=${String(l.modelPresent ?? null)} · runnerLoaded=${String(l.runnerLoaded ?? null)}`);
+      if (l.lastObservation) {
+        console.log(`  LastRun  : ${l.lastObservation.status} · ${l.lastObservation.error ?? 'ok'} @ ${l.lastObservation.observedAt}`);
+      }
     } else if (payload.mode === 'body') {
       const house = payload.houseBody;
       console.log(`  Entity   : ${ANSI.cyan}${house.identity?.house ?? 'ΔVRØ HOUSE'}${ANSI.reset} · count ${house.entityCount}`);
       console.log(`  Status   : ${house.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${house.status}${ANSI.reset} · Digest: ${ANSI.dim}${house.bodyDigest}${ANSI.reset}`);
       console.log(`  Write    : ledgerMutation=${house.ledgerMutation} · execution=${house.execution}`);
+      printProjection360(house.projection360);
       for (const limb of house.limbs ?? []) {
         console.log(`  [${limb.status}] ${limb.id}: ${limb.detail}`);
       }
@@ -466,6 +516,53 @@ async function handleHouse(argsAfterCommand) {
   }
 }
 
+async function handleSync(argsAfterCommand) {
+  const jsonFlag = argsAfterCommand.includes('--json') || args.includes('--json');
+  const intent = argsAfterCommand.filter((item) => item !== '--json' && item !== '--pidgin').join(' ').trim();
+  const dav8 = createTensorDav(8);
+
+  try {
+    const query = intent ? `?intent=${encodeURIComponent(intent)}` : '';
+    const syncPayload = await omegaRequest(`/v1/house/sync${query}`, 'GET');
+    if (jsonFlag) {
+      console.log(JSON.stringify(syncPayload, null, 2));
+      return syncPayload.success ? 0 : 1;
+    }
+    console.log('```text');
+    console.log(syncPayload.syncBlock);
+    console.log('```');
+    console.log(`\nSYNC_DIGEST: ${syncPayload.syncDigest}`);
+    return syncPayload.success ? 0 : 1;
+  } catch (err) {
+    const fallbackBlock = [
+      '# OCEANICOS::SYNC [ENTITY]',
+      `INTENT: ${intent || 'Preserve ΔVRØ HOUSE × OCEANICOS state while API spine is unreachable.'}`,
+      'PHASE: Debug',
+      'STACK: Node.js 22+, Fastify :5000 (UNKNOWN), Vite/React :3000, Python :8088, Ollama :11434, pnpm',
+      `ANCHORS: ΔVRØ HOUSE (UNKNOWN); DAV N=8=${dav8.payload?.invariants?.checksum ?? 'ERR'}; API_UNREACHABLE=${apiBase}`,
+      'AVOID: Claiming online 5-port runtime while spine is offline',
+      'TARGET: API_UNREACHABLE:5000',
+      '1%_STRIKE: pnpm dev:house',
+      'BOOT: Reply "OceanicOS synced. Executing [pnpm dev:house]." and start the runtime before re-syncing.',
+    ].join('\n');
+    const offline = {
+      success: false,
+      status: 'UNKNOWN',
+      error: err instanceof Error ? err.message : 'HOUSE_API_UNREACHABLE',
+      syncBlock: fallbackBlock,
+      dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+    };
+    if (jsonFlag) {
+      console.log(JSON.stringify(offline, null, 2));
+    } else {
+      console.log('```text');
+      console.log(fallbackBlock);
+      console.log('```');
+    }
+    return 1;
+  }
+}
+
 function handleHelp() {
   printBanner();
   console.log(`
@@ -473,7 +570,8 @@ ${ANSI.bold}USAGE:${ANSI.reset}
   node bin/oceanicos.mjs <command> [options]
 
 ${ANSI.bold}COMMANDS:${ANSI.reset}
-  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Add --body to read the single ΔVRØ house body (no ledger write)
+  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Add --body or --water (Brain·Mind·Soul·Water)
+  ${ANSI.green}sync${ANSI.reset}        Emit lossless # OCEANICOS::SYNC [ENTITY] teleportation snapshot (live or offline UNKNOWN)
   ${ANSI.green}dav${ANSI.reset}         Compute & verify local 4D hypercube DAV tensor invariants (N=4, 6, 8) offline
   ${ANSI.green}status${ANSI.reset}      Show system health, telemetry, genesis anchor, and live API status
   ${ANSI.green}cycle${ANSI.reset}       Execute and cryptographically commit a new consensus block (PoW)
@@ -525,6 +623,9 @@ switch (command) {
     break;
   case 'house':
     process.exitCode = await handleHouse(args.slice(1));
+    break;
+  case 'sync':
+    process.exitCode = await handleSync(args.slice(1));
     break;
   case 'help':
   case '--help':

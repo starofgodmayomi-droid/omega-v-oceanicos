@@ -150,7 +150,12 @@ export class ComposioGateway {
         }),
         signal: AbortSignal.timeout(timeoutMs),
       });
-      if (!response.ok) return { success: false, error: 'COMPOSIO_HTTP_' + response.status };
+      if (!response.ok) {
+        const status = Number.isInteger(response.status) && response.status >= 100 && response.status <= 599
+          ? Math.trunc(response.status)
+          : 0;
+        return { success: false, error: 'COMPOSIO_HTTP_' + status };
+      }
       const raw = await response.text();
       if (Buffer.byteLength(raw, 'utf8') > MAX_RESPONSE_BYTES) return { success: false, error: 'COMPOSIO_RESPONSE_TOO_LARGE' };
       let payload: unknown;

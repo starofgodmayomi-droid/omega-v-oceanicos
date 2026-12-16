@@ -69,6 +69,7 @@ The API manifest declares these workspace dependencies. The list alone does not 
 | `webhook` | `@omega-v/webhook` | Webhooks |
 | `worker` | `@omega-v/worker` | Fail-closed local worker pool |
 | `pipeline` | `@omega-v/pipeline` | Stage graph over the worker pool |
+| `paper-trading` | `@oceanicos/paper-trading` | Deterministic paper-only risk and fill simulation; no broker connectivity |
 
 These packages are explicit workspace members, but are not direct API workspace dependencies. That does not prove whether another package uses them or whether a specific build/test ran.
 
@@ -84,6 +85,7 @@ The following are examples, not an exhaustive package list: `policy`, `registry`
 
 - `@oceanicos/*` — types, observer, verification, remember, mini, attestation.
 - `@omega-v/*` — kernel, oreade, mood, gateway, ir, compiler, evolution, coordination, auth, webhook, worker, pipeline, plus source-only packages.
+- `@oceanicos/paper-trading` — local paper-only simulation; it is not a live trading capability.
 
 Unresolved naming edge. Do not silently rename packages.
 
@@ -91,9 +93,9 @@ Unresolved naming edge. Do not silently rename packages.
 
 | Category | Count | Action |
 |---|---:|---|
-| Workspace members | 20 (18 packages + 2 apps) | Membership only; do not infer capability |
+| Workspace members | 21 (19 packages + 2 apps) | Membership only; do not infer capability |
 | API-declared | 9 packages | Direct manifest dependencies; verify actual use separately |
-| Workspace-only | 9 packages | Not direct API dependencies |
+| Workspace-only | 10 packages | Not direct API dependencies |
 | On-disk, off-workspace | Non-exhaustive | Promote only when earned |
 
 ## Test and CI evidence
