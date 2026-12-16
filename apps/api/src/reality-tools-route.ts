@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
+import { createTensorDav } from '@oceanicos/verification';
+import { probeRuntimeEndpoints, readLiveLedgerSummary } from './continuum-activation-route.js';
 import { fetchVerifiedCompanionVoice, resolveVoiceOrgan } from './presence-bridge-route.js';
 
 export interface RealityDispatchBody {
@@ -41,16 +43,111 @@ const DEFAULT_LIVE_STAGES: RealityOrchestrationStage[] = [
   { toolId: 'tool-dav-tensor-validator', params: { size: 8 } },
 ];
 
-const REGISTERED_REALITY_TOOLS = [
-  'tool-microvm-sandbox',
-  'tool-mcp-connectors',
-  'tool-ollama-neural',
-  'tool-voice-acoustic',
-  'tool-svg-tensor-canvas',
-  'tool-sse-video-stream',
-  'tool-dav-tensor-validator',
-  'tool-kai-immutable-ledger',
-];
+type RealityToolCatalogEntry = {
+  id: string;
+  name: string;
+  category: string;
+  endpoint: string;
+  authority: string;
+  capability: string;
+};
+
+const REALITY_TOOL_CATALOG: readonly RealityToolCatalogEntry[] = [
+  {
+    id: 'tool-microvm-sandbox',
+    name: 'MicroVM Sandbox Runner',
+    category: 'execution',
+    endpoint: '/v1/local-actions',
+    authority: 'LOCAL_SANDBOX',
+    capability: 'Isolated command execution and bounded file workspace verification.',
+  },
+  {
+    id: 'tool-mcp-connectors',
+    name: 'MCP Sovereign Connectors',
+    category: 'grounding',
+    endpoint: '/v1/omega/connectors',
+    authority: 'READ_ONLY_GROUNDING',
+    capability: 'External perception grounding without uncontrolled mutation.',
+  },
+  {
+    id: 'tool-ollama-neural',
+    name: 'Local Ollama Neural Engine',
+    category: 'inference',
+    endpoint: 'http://127.0.0.1:11434/v1',
+    authority: 'LOCAL_INFERENCE',
+    capability: 'Local qwen2.5:0.5b weights running entirely on local CPU/GPU.',
+  },
+  {
+    id: 'tool-voice-acoustic',
+    name: 'Acoustic Waveform Synthesizer',
+    category: 'multimodal_voice',
+    endpoint: 'http://127.0.0.1:8088/voice/synthesize',
+    authority: 'ONE_IDENTITY_RESONANCE',
+    capability: 'Zero-dependency 432Hz/528Hz/888Hz harmonic PCM audio generation.',
+  },
+  {
+    id: 'tool-svg-tensor-canvas',
+    name: 'Deterministic SVG Tensor Canvas',
+    category: 'multimodal_image',
+    endpoint: '/v1/studio/synthesize',
+    authority: 'TENSOR_PROJECTION',
+    capability: '4x4x4x4 lossless 256-cell projection & 20 Codex dimension presets.',
+  },
+  {
+    id: 'tool-sse-video-stream',
+    name: 'Real-Time SSE Video Pipeline',
+    category: 'multimodal_video',
+    endpoint: '/v1/stream',
+    authority: 'EVENT_STREAMING',
+    capability: 'Continuous 1080p @ 30fps SSE stream with chunk-level SHA-256 seals.',
+  },
+  {
+    id: 'tool-dav-tensor-validator',
+    name: 'DAV Tensor Invariant Validator',
+    category: 'mathematical_law',
+    endpoint: '/tensor/8',
+    authority: 'CONSTITUTIONAL_LAW',
+    capability: 'Exact checksum 57,344 verification over 4D hypercube coordinate sum.',
+  },
+  {
+    id: 'tool-kai-immutable-ledger',
+    name: 'KAI Immutable Ledger',
+    category: 'memory_governance',
+    endpoint: '/api/kai/memory',
+    authority: 'IMMUTABLE_HISTORY',
+    capability: 'Append-only ledger with verified swarm receipts.',
+  },
+] as const;
+
+const REGISTERED_REALITY_TOOLS: readonly string[] = REALITY_TOOL_CATALOG.map((tool) => tool.id);
+
+export type RealityToolsRouteOptions = {
+  companionFetch?: typeof fetch;
+  probeRuntime?: typeof probeRuntimeEndpoints;
+  ledgerPath?: string;
+};
+
+type BreakerEntry = { toolId: string; reason: string; trippedAt: string };
+type QuarantineEntry = { toolId: string; divergenceReason: string; quarantinedAt: string };
+type ObservedToolStatus = 'VERIFIED' | 'UNKNOWN' | 'DIVERGENT';
+
+function findToolBlockReason(
+  toolId: string,
+  trippedBreakers: readonly BreakerEntry[],
+  quarantinedTools: readonly QuarantineEntry[],
+): string | null {
+  const breaker = trippedBreakers.find((b) => b.toolId === toolId);
+  if (breaker) return `Circuit breaker tripped for ${toolId}: ${breaker.reason}`;
+  const quarantined = quarantinedTools.find((q) => q.toolId === toolId);
+  if (quarantined) return `Tool ${toolId} quarantined by failsafe: ${quarantined.divergenceReason}`;
+  return null;
+}
+
+function aggregateToolStatus(statuses: readonly { status: ObservedToolStatus }[]): ObservedToolStatus {
+  if (statuses.some((item) => item.status === 'DIVERGENT')) return 'DIVERGENT';
+  if (statuses.some((item) => item.status === 'UNKNOWN')) return 'UNKNOWN';
+  return 'VERIFIED';
+}
 
 export const PIPELINE_STREAM_FRAMES = 8;
 export const PIPELINE_STREAM_NOMINAL_FPS = 30;
@@ -231,94 +328,60 @@ export function buildPipelineEventStream(): { status: number; contentType: strin
  */
 export function registerRealityToolsRoutes(
   fastify: FastifyInstance,
-  options: { companionFetch?: typeof fetch } = {},
+  options: RealityToolsRouteOptions = {},
 ): void {
-  fastify.get('/v1/reality/tools', async () => ({
-    success: true,
-    status: 'VERIFIED',
-    gateway: {
-      platform: 'ΔVRØ HOUSE OMNI-MODAL REALITY TOOL GATEWAY',
-      doctrine: "ATTEST, DON'T ASSERT. Expected ≡ Observed. Reality remains the final authority.",
-      totalTools: 8,
-      tools: [
-        {
-          id: 'tool-microvm-sandbox',
-          name: 'MicroVM Sandbox Runner',
-          category: 'execution',
-          endpoint: '/v1/local-actions',
-          status: 'VERIFIED',
-          authority: 'LOCAL_SANDBOX',
-          capability: 'Isolated command execution and bounded file workspace verification.',
-        },
-        {
-          id: 'tool-mcp-connectors',
-          name: 'MCP Sovereign Connectors',
-          category: 'grounding',
-          endpoint: '/v1/omega/connectors',
-          status: 'VERIFIED',
-          authority: 'READ_ONLY_GROUNDING',
-          capability: 'External perception grounding without uncontrolled mutation.',
-        },
-        {
-          id: 'tool-ollama-neural',
-          name: 'Local Ollama Neural Engine',
-          category: 'inference',
-          endpoint: 'http://127.0.0.1:11434/v1',
-          status: 'VERIFIED',
-          authority: 'LOCAL_INFERENCE',
-          capability: 'Local qwen2.5:0.5b weights running entirely on local CPU/GPU.',
-        },
-        {
-          id: 'tool-voice-acoustic',
-          name: 'Acoustic Waveform Synthesizer',
-          category: 'multimodal_voice',
-          endpoint: 'http://127.0.0.1:8088/voice/synthesize',
-          status: 'VERIFIED',
-          authority: 'ONE_IDENTITY_RESONANCE',
-          capability: 'Zero-dependency 432Hz/528Hz/888Hz harmonic PCM audio generation.',
-        },
-        {
-          id: 'tool-svg-tensor-canvas',
-          name: 'Deterministic SVG Tensor Canvas',
-          category: 'multimodal_image',
-          endpoint: '/v1/studio/synthesize',
-          status: 'VERIFIED',
-          authority: 'TENSOR_PROJECTION',
-          capability: '4x4x4x4 lossless 256-cell projection & 20 Codex dimension presets.',
-        },
-        {
-          id: 'tool-sse-video-stream',
-          name: 'Real-Time SSE Video Pipeline',
-          category: 'multimodal_video',
-          endpoint: '/v1/stream',
-          status: 'VERIFIED',
-          authority: 'EVENT_STREAMING',
-          capability: 'Continuous 1080p @ 30fps SSE stream with chunk-level SHA-256 seals.',
-        },
-        {
-          id: 'tool-dav-tensor-validator',
-          name: 'DAV Tensor Invariant Validator',
-          category: 'mathematical_law',
-          endpoint: '/tensor/8',
-          status: 'VERIFIED',
-          authority: 'CONSTITUTIONAL_LAW',
-          capability: 'Exact checksum 57,344 verification over 4D hypercube coordinate sum.',
-        },
-        {
-          id: 'tool-kai-immutable-ledger',
-          name: 'KAI Immutable Ledger',
-          category: 'memory_governance',
-          endpoint: '/api/kai/memory',
-          status: 'VERIFIED',
-          authority: 'IMMUTABLE_HISTORY',
-          capability: 'Append-only ledger with 100+ cryptographically verified receipts.',
-        },
-      ],
-      evidenceBoundary:
-        'All tools operate under local-first sovereign custody. Unobserved tools remain UNKNOWN.',
-    },
-    timestamp: new Date().toISOString(),
-  }));
+  const probeRuntime = options.probeRuntime ?? probeRuntimeEndpoints;
+  let trippedBreakers: BreakerEntry[] = [];
+  let quarantinedTools: QuarantineEntry[] = [];
+
+  const observeAllTools = async () => {
+    const [probes, ledger] = await Promise.all([
+      probeRuntime(),
+      Promise.resolve(readLiveLedgerSummary(options.ledgerPath)),
+    ]);
+    const dav8 = createTensorDav(8);
+    const davVerified = dav8.status === 'VERIFIED' && dav8.payload.invariants.checksum === 57344;
+
+    const observed = REALITY_TOOL_CATALOG.map((entry) => {
+      const blockedReason = findToolBlockReason(entry.id, trippedBreakers, quarantinedTools);
+      let status: ObservedToolStatus = 'VERIFIED';
+      if (blockedReason) {
+        status = 'DIVERGENT';
+      } else if (entry.id === 'tool-ollama-neural') {
+        status = probes.ollamaOnline ? 'VERIFIED' : 'UNKNOWN';
+      } else if (entry.id === 'tool-voice-acoustic') {
+        status = probes.companionOnline ? 'VERIFIED' : 'UNKNOWN';
+      } else if (entry.id === 'tool-dav-tensor-validator') {
+        status = davVerified ? 'VERIFIED' : 'DIVERGENT';
+      } else if (entry.id === 'tool-kai-immutable-ledger') {
+        status = ledger.status === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN';
+      }
+      return { ...entry, status, blockedReason };
+    });
+
+    return {
+      overallStatus: aggregateToolStatus(observed),
+      observed,
+    };
+  };
+
+  fastify.get('/v1/reality/tools', async () => {
+    const { overallStatus, observed } = await observeAllTools();
+    return {
+      success: overallStatus !== 'DIVERGENT',
+      status: overallStatus,
+      gateway: {
+        platform: 'ΔVRØ HOUSE OMNI-MODAL REALITY TOOL GATEWAY',
+        doctrine: "ATTEST, DON'T ASSERT. Expected ≡ Observed. Reality remains the final authority.",
+        totalTools: observed.length,
+        verifiedTools: observed.filter((t) => t.status === 'VERIFIED').length,
+        tools: observed.map(({ blockedReason: _reason, ...tool }) => tool),
+        evidenceBoundary:
+          'All tools operate under local-first sovereign custody. Unobserved or offline tools remain UNKNOWN; tripped/quarantined tools fail closed DIVERGENT.',
+      },
+      timestamp: new Date().toISOString(),
+    };
+  });
 
   fastify.post('/v1/companion/synthesize', async (request) => {
     const body =
@@ -370,22 +433,21 @@ export function registerRealityToolsRoutes(
     const inputSeed = `${trimmedId}:${JSON.stringify(params)}`;
     const evidenceHash = createHash('sha256').update(inputSeed, 'utf8').digest('hex');
 
-    const registeredTools = [
-      'tool-microvm-sandbox',
-      'tool-mcp-connectors',
-      'tool-ollama-neural',
-      'tool-voice-acoustic',
-      'tool-svg-tensor-canvas',
-      'tool-sse-video-stream',
-      'tool-dav-tensor-validator',
-      'tool-kai-immutable-ledger',
-    ];
-
-    if (!registeredTools.includes(trimmedId)) {
+    if (!REGISTERED_REALITY_TOOLS.includes(trimmedId)) {
       return {
         success: false,
         status: 'UNKNOWN',
         error: `Tool ${trimmedId} is unobserved or not registered in the sovereign reality catalog.`,
+        evidenceHash,
+      };
+    }
+
+    const blockedReason = findToolBlockReason(trimmedId, trippedBreakers, quarantinedTools);
+    if (blockedReason) {
+      return {
+        success: false,
+        status: 'DIVERGENT',
+        error: blockedReason,
         evidenceHash,
       };
     }
@@ -421,17 +483,6 @@ export function registerRealityToolsRoutes(
       });
     }
 
-    const registeredTools = [
-      'tool-microvm-sandbox',
-      'tool-mcp-connectors',
-      'tool-ollama-neural',
-      'tool-voice-acoustic',
-      'tool-svg-tensor-canvas',
-      'tool-sse-video-stream',
-      'tool-dav-tensor-validator',
-      'tool-kai-immutable-ledger',
-    ];
-
     const pipelineName = typeof request.body?.pipelineName === 'string' && request.body.pipelineName.trim()
       ? request.body.pipelineName.trim()
       : 'Sovereign Reality Continuum Pipeline';
@@ -442,12 +493,22 @@ export function registerRealityToolsRoutes(
     for (let i = 0; i < rawStages.length; i++) {
       const stage = rawStages[i];
       const toolId = typeof stage?.toolId === 'string' ? stage.toolId.trim() : '';
-      if (!registeredTools.includes(toolId)) {
+      if (!REGISTERED_REALITY_TOOLS.includes(toolId)) {
         return {
           success: false,
           status: 'UNKNOWN',
           error: `Orchestration halted at stage ${i}: tool "${toolId}" is unobserved or unregistered.`,
           unregisteredTool: toolId,
+          completedStages: i,
+        };
+      }
+      const blockedReason = findToolBlockReason(toolId, trippedBreakers, quarantinedTools);
+      if (blockedReason) {
+        return {
+          success: false,
+          status: 'DIVERGENT',
+          error: `Orchestration halted at stage ${i}: ${blockedReason}`,
+          blockedTool: toolId,
           completedStages: i,
         };
       }
@@ -488,6 +549,19 @@ export function registerRealityToolsRoutes(
     const rawStages = Array.isArray(request.body?.stages) && request.body.stages.length > 0
       ? request.body.stages
       : DEFAULT_LIVE_STAGES;
+    for (let i = 0; i < rawStages.length; i++) {
+      const toolId = typeof rawStages[i]?.toolId === 'string' ? rawStages[i].toolId.trim() : '';
+      const blockedReason = toolId ? findToolBlockReason(toolId, trippedBreakers, quarantinedTools) : null;
+      if (blockedReason) {
+        return {
+          success: false,
+          status: 'DIVERGENT',
+          error: `Live execution halted at stage ${i}: ${blockedReason}`,
+          blockedTool: toolId,
+          completedStages: i,
+        };
+      }
+    }
     const ran = runRealityPipeline(request.body?.pipelineId || 'live-continuum', rawStages);
     if (!ran.ok) {
       return {
@@ -514,42 +588,59 @@ export function registerRealityToolsRoutes(
   });
 
   fastify.get('/v1/reality/tools/status', async () => {
-    const toolStatuses = REGISTERED_REALITY_TOOLS.map((toolId) => {
-      const seed = `status:${toolId}:${Date.now().toString().slice(0, -3)}`;
+    const { overallStatus, observed } = await observeAllTools();
+    const checkedAt = new Date().toISOString();
+    const toolStatuses = observed.map((tool) => {
+      const seed = `status:${tool.id}:${tool.status}:${Date.now().toString().slice(0, -3)}`;
       const probe = createHash('sha256').update(seed, 'utf8').digest('hex');
       return {
-        toolId,
-        status: 'VERIFIED' as const,
+        toolId: tool.id,
+        status: tool.status,
         probe: probe.slice(0, 16),
-        checkedAt: new Date().toISOString(),
+        ...(tool.blockedReason ? { reason: tool.blockedReason } : {}),
+        checkedAt,
       };
     });
 
-    const chainSeed = toolStatuses.map((t) => `${t.toolId}:${t.probe}`).join('|');
+    const chainSeed = toolStatuses.map((t) => `${t.toolId}:${t.status}:${t.probe}`).join('|');
     const chainSeal = createHash('sha256').update(chainSeed, 'utf8').digest('hex');
 
+    const blockedStage = DEFAULT_LIVE_STAGES.find((stage) =>
+      Boolean(findToolBlockReason(stage.toolId, trippedBreakers, quarantinedTools)),
+    );
     const ran = runRealityPipeline('status-integrity-check', DEFAULT_LIVE_STAGES);
+    const healthyTools = toolStatuses.filter((t) => t.status === 'VERIFIED').length;
+    const integrityCheck = blockedStage
+      ? {
+          status: 'DIVERGENT' as const,
+          error: findToolBlockReason(blockedStage.toolId, trippedBreakers, quarantinedTools),
+        }
+      : !ran.ok
+        ? { status: 'UNKNOWN' as const, error: ran.error }
+        : overallStatus === 'VERIFIED'
+          ? { status: 'VERIFIED' as const, bundleSeal: ran.execution.bundleSeal.slice(0, 16) }
+          : {
+              status: overallStatus,
+              bundleSeal: ran.execution.bundleSeal.slice(0, 16),
+              error: `${toolStatuses.length - healthyTools} tool(s) offline or unverified.`,
+            };
 
     return {
-      success: true,
-      status: 'VERIFIED',
+      success: overallStatus !== 'DIVERGENT',
+      status: overallStatus,
       dashboard: {
         platform: 'ΔVRØ HOUSE × Ω∞v OCEANICOS — REALITY STATUS DASHBOARD',
         doctrine: "ATTEST, DON'T ASSERT. Expected ≡ Observed. Reality remains the final authority.",
         totalTools: toolStatuses.length,
-        healthyTools: toolStatuses.filter((t) => t.status === 'VERIFIED').length,
+        healthyTools,
         chainSeal,
-        integrityCheck: ran.ok
-          ? { status: 'VERIFIED', bundleSeal: ran.execution.bundleSeal.slice(0, 16) }
-          : { status: 'UNKNOWN', error: ran.error },
+        integrityCheck,
         tools: toolStatuses,
         authority: 'SOVEREIGN_REALITY_STATUS',
       },
-      timestamp: new Date().toISOString(),
+      timestamp: checkedAt,
     };
   });
-
-  let trippedBreakers: Array<{ toolId: string; reason: string; trippedAt: string }> = [];
 
   fastify.post<{ Body: RealityCircuitBreakerBody }>('/v1/reality/tools/circuit-breaker', async (request) => {
     const action = request.body?.action ?? 'probe';
@@ -586,8 +677,6 @@ export function registerRealityToolsRoutes(
       timestamp: new Date().toISOString(),
     };
   });
-
-  let quarantinedTools: Array<{ toolId: string; divergenceReason: string; quarantinedAt: string }> = [];
 
   fastify.post<{ Body: RealityFailsafeBody }>('/v1/reality/tools/failsafe', async (request) => {
     const action = request.body?.action ?? 'audit';

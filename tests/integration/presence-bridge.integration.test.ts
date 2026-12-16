@@ -397,3 +397,125 @@ test('Voice synthesis routes fail closed to UNKNOWN when :8088 offline and DIVER
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('Reality tools catalog, status dashboard, circuit breaker, and failsafe enforce live truth & block tripped tools', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'omega-reality-tools-truth-'));
+  let ollamaOnline = false;
+  let companionOnline = false;
+
+  const app = createApp(join(dir, 'ledger.db'), false, {
+    allowUnsignedCycle: true,
+    saosOptions: {
+      probeRuntime: async () => ({
+        ollamaOnline,
+        companionOnline,
+        companionUrl: 'http://127.0.0.1:8088',
+        llmBaseUrl: 'http://127.0.0.1:11434',
+      }),
+    },
+  });
+
+  try {
+    await app.ready();
+
+    // 1. Offline :11434 & :8088 -> UNKNOWN (6/8 healthy, not hardcoded 8/8 VERIFIED)
+    const offlineCatalog = (await app.inject({ method: 'GET', url: '/v1/reality/tools' })).json();
+    assert.equal(offlineCatalog.status, 'UNKNOWN');
+    assert.equal(offlineCatalog.gateway.verifiedTools, 6);
+    assert.equal(
+      offlineCatalog.gateway.tools.find((t: any) => t.id === 'tool-ollama-neural')?.status,
+      'UNKNOWN',
+    );
+    assert.equal(
+      offlineCatalog.gateway.tools.find((t: any) => t.id === 'tool-voice-acoustic')?.status,
+      'UNKNOWN',
+    );
+
+    const offlineStatus = (await app.inject({ method: 'GET', url: '/v1/reality/tools/status' })).json();
+    assert.equal(offlineStatus.status, 'UNKNOWN');
+    assert.equal(offlineStatus.dashboard.healthyTools, 6);
+    assert.equal(offlineStatus.dashboard.integrityCheck.status, 'UNKNOWN');
+
+    // 2. Online :11434 & :8088 -> VERIFIED (8/8)
+    ollamaOnline = true;
+    companionOnline = true;
+    const onlineStatus = (await app.inject({ method: 'GET', url: '/v1/reality/tools/status' })).json();
+    assert.equal(onlineStatus.status, 'VERIFIED');
+    assert.equal(onlineStatus.dashboard.healthyTools, 8);
+    assert.equal(onlineStatus.dashboard.integrityCheck.status, 'VERIFIED');
+
+    // 3. Trip circuit breaker on tool-voice-acoustic -> status becomes DIVERGENT & execution blocked
+    const tripRes = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/reality/tools/circuit-breaker',
+        payload: { action: 'trip', toolId: 'tool-voice-acoustic', reason: 'Pitch drift detected' },
+      })
+    ).json();
+    assert.equal(tripRes.circuitBreaker.status, 'TRIPPED');
+    assert.equal(tripRes.circuitBreaker.tripsCount, 1);
+
+    const trippedStatus = (await app.inject({ method: 'GET', url: '/v1/reality/tools/status' })).json();
+    assert.equal(trippedStatus.status, 'DIVERGENT');
+    assert.equal(trippedStatus.dashboard.healthyTools, 7);
+    assert.equal(trippedStatus.dashboard.integrityCheck.status, 'DIVERGENT');
+
+    const blockedDispatch = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/reality/dispatch',
+        payload: { toolId: 'tool-voice-acoustic', params: {} },
+      })
+    ).json();
+    assert.equal(blockedDispatch.success, false);
+    assert.equal(blockedDispatch.status, 'DIVERGENT');
+    assert.match(blockedDispatch.error, /Circuit breaker tripped/);
+
+    const blockedPipeline = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/reality/pipeline/execute',
+        payload: { pipelineId: 'blocked-test' },
+      })
+    ).json();
+    assert.equal(blockedPipeline.success, false);
+    assert.equal(blockedPipeline.status, 'DIVERGENT');
+    assert.equal(blockedPipeline.blockedTool, 'tool-voice-acoustic');
+
+    // 4. Reset breaker -> restored to VERIFIED
+    await app.inject({
+      method: 'POST',
+      url: '/v1/reality/tools/circuit-breaker',
+      payload: { action: 'reset', toolId: 'tool-voice-acoustic' },
+    });
+
+    // 5. Quarantine tool-svg-tensor-canvas via failsafe -> DIVERGENT until restored
+    await app.inject({
+      method: 'POST',
+      url: '/v1/reality/tools/failsafe',
+      payload: { action: 'quarantine', toolId: 'tool-svg-tensor-canvas', divergenceReason: 'Canvas hash mismatch' },
+    });
+    const quarantinedOrchestrate = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/reality/orchestrate',
+        payload: { stages: [{ toolId: 'tool-svg-tensor-canvas', params: {} }] },
+      })
+    ).json();
+    assert.equal(quarantinedOrchestrate.success, false);
+    assert.equal(quarantinedOrchestrate.status, 'DIVERGENT');
+    assert.match(quarantinedOrchestrate.error, /quarantined by failsafe/);
+
+    await app.inject({
+      method: 'POST',
+      url: '/v1/reality/tools/failsafe',
+      payload: { action: 'restore', toolId: 'tool-svg-tensor-canvas' },
+    });
+    const restoredStatus = (await app.inject({ method: 'GET', url: '/v1/reality/tools/status' })).json();
+    assert.equal(restoredStatus.status, 'VERIFIED');
+    assert.equal(restoredStatus.dashboard.healthyTools, 8);
+  } finally {
+    await app.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
