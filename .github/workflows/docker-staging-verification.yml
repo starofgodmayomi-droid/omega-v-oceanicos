@@ -150,6 +150,35 @@ jobs:
           console.log(`Captured durable tip ${tip.tip.hash}.`);
           NODE
 
+      - name: Seed encrypted runtime and event envelopes
+        run: |
+          docker exec -i "$API_CONTAINER" node --input-type=module <<'NODE'
+          import { appendEvent, saveSnapshot } from '/app/apps/api/dist/persistence.js';
+          const snapshot = {
+            events: [],
+            runs: [],
+            actions: [],
+            learnings: [],
+            recompilations: [],
+          };
+          const snapshotWritten = saveSnapshot(
+            process.env.OMEGA_RUNTIME_STORE_PATH,
+            snapshot,
+            true,
+            process.env.OMEGA_PERSISTENCE_KEY,
+          );
+          const eventWritten = appendEvent(
+            process.env.OMEGA_EVENT_LOG_PATH,
+            { type: 'staging.encryption.fixture', blockHeight: 1 },
+            true,
+            process.env.OMEGA_PERSISTENCE_KEY,
+          );
+          if (!snapshotWritten || !eventWritten.appended) {
+            throw new Error(`encrypted persistence fixture failed: snapshot=${snapshotWritten} event=${eventWritten.appended}`);
+          }
+          console.log('Seeded encrypted runtime and event envelopes.');
+          NODE
+
       - name: Confirm encrypted envelopes exist in the volume
         run: |
           docker run --rm -v "$DATA_VOLUME":/data alpine:3.20 sh -ec '

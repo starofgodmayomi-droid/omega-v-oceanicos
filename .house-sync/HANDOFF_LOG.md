@@ -98,3 +98,7 @@ The latest PR #796 run at `2d5bdcd3` passed readiness and authenticated persiste
 ## 2026-12-11 — Docker staging envelope-marker correction
 
 The latest PR #796 run at `dbc324ec` passed readiness, authenticated status, and the admin-authenticated cycle mint, then failed only because the volume check searched for a JSON `algorithm` field. The persistence implementation writes authenticated AES-256-GCM records as the `omega-v1:<iv>:<tag>:<ciphertext>` format, one full record for the runtime snapshot and one per event-log line. The staging volume gate now checks the actual `^omega-v1:` marker for both files; the deployment contract protects this marker. No persistence implementation or production behavior changed.
+
+## 2026-12-11 — Docker staging persistence-write fixture
+
+The latest PR #796 run at `2a645f02` passed readiness, authenticated status, block mint, and durable tip capture, then exposed that `/v1/cycle` writes the hash-chain ledger but does not write the separate runtime snapshot/event log. The staged workflow now runs the already-built `/app/apps/api/dist/persistence.js` implementation inside the authenticated API container to seed one AES-256-GCM runtime snapshot and one event-log envelope using the configured staging key. The following volume, restart, wrong-key, and cleanup gates remain the independent evidence checks. No production API behavior changed; this is a non-production Docker verification fixture.
