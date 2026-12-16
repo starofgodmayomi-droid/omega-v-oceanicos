@@ -182,10 +182,12 @@ export function registerNotionUnificationRoutes(
       waterCompression: NOTION_WATER_COMPRESSION,
     });
     const evidenceHash = createHash('sha256').update(raw).digest('hex');
+    const storeIntegrity = observationStore ? observationStore.verifyIntegrity() : null;
+    const integrityDegraded = observationStore !== undefined && storeIntegrity === false;
 
     return {
-      success: true,
-      status: 'VERIFIED',
+      success: !integrityDegraded,
+      status: integrityDegraded ? 'DIVERGENT' : 'VERIFIED',
       unification: {
         id: NOTION_OMEGA_UNIFICATION_ID,
         doctrine: NOTION_OMEGA_DOCTRINE,
@@ -201,6 +203,7 @@ export function registerNotionUnificationRoutes(
         evidenceMaturity: NOTION_EVIDENCE_MATURITY,
         singularityCluster: NOTION_SINGULARITY_CLUSTER,
         crawlLedger: NOTION_CRAWL_LEDGER,
+        observationIntegrity: storeIntegrity,
         authority: 'SOVEREIGN_NOTION_UNIFICATION',
         evidenceHash,
       },
@@ -241,8 +244,9 @@ export function registerNotionUnificationRoutes(
       liveNotionObserved: notionObservations.length > 0,
     };
 
+    const integrityDegraded = observationStore !== undefined && observationSummary.integrity === false;
     const timestamp = new Date().toISOString();
-    if (expectedChecksum && expectedChecksum !== schemaHash) {
+    if (integrityDegraded || (expectedChecksum && expectedChecksum !== schemaHash)) {
       return {
         success: false,
         status: 'DIVERGENT',
@@ -252,9 +256,9 @@ export function registerNotionUnificationRoutes(
           properties,
           rolesCount: NOTION_CANONICAL_ROLES.length,
           schemaHash,
-          expectedChecksum,
-          observedChecksum: schemaHash,
+          ...(expectedChecksum ? { expectedChecksum, observedChecksum: schemaHash } : {}),
           eventLogVerified: false,
+          ...(integrityDegraded ? { integrityReason: 'Connector observation journal integrity verification failed.' } : {}),
           observationSummary,
           doctrine: NOTION_OMEGA_DOCTRINE,
           authority: 'BOUNDED_SCHEMA_SYNC',
@@ -273,7 +277,7 @@ export function registerNotionUnificationRoutes(
         properties,
         rolesCount: NOTION_CANONICAL_ROLES.length,
         schemaHash,
-        eventLogVerified: true,
+        eventLogVerified: observationStore ? observationSummary.integrity === true : false,
         observationSummary,
         doctrine: NOTION_OMEGA_DOCTRINE,
         authority: 'BOUNDED_SCHEMA_SYNC',

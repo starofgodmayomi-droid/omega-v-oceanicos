@@ -320,11 +320,19 @@ export function createApp(
   registerEvalsStatusRoutes(fastify);
   registerEdgeFinopsRoutes(fastify);
   const belvilleStore = registerBelvilleRoutes(fastify, dbPath);
-  registerContinuumAuditRoutes(fastify, belvilleStore);
-  registerContinuumActivationRoutes(fastify);
+  const continuumOptions = {
+    probeRuntime: options.saosOptions?.probeRuntime,
+    probeUrl: options.presenceOptions?.probeUrl,
+    ledgerPath: options.saosOptions?.ledgerPath,
+  };
+  registerContinuumAuditRoutes(fastify, belvilleStore, continuumOptions);
+  registerContinuumActivationRoutes(fastify, continuumOptions);
   registerEcosystemReleaseRoutes(fastify);
   registerSaosFlowRoutes(fastify, options.saosOptions);
-  registerStudioRoutes(fastify);
+  registerStudioRoutes(fastify, {
+    probeRuntime: options.saosOptions?.probeRuntime,
+    authMode,
+  });
   registerRealityToolsRoutes(fastify, {
     companionFetch: options.presenceOptions?.companionFetch,
     probeRuntime: options.saosOptions?.probeRuntime,

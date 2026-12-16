@@ -101,7 +101,27 @@ export async function probeRuntimeEndpoints(): Promise<{
   return { companionOnline, ollamaOnline, companionUrl, llmBaseUrl };
 }
 
-export function registerContinuumActivationRoutes(fastify: FastifyInstance): void {
+export async function probeWebEndpoint(
+  probeUrl: (url: string) => Promise<boolean> = probeLocalEndpoint,
+): Promise<{ webOnline: boolean; webUrl: string }> {
+  const webUrl = (process.env.OMEGA_WEB_URL || 'http://127.0.0.1:3000').replace(/\/$/, '');
+  const webOnline = await probeUrl(`${webUrl}/`);
+  return { webOnline, webUrl };
+}
+
+export type ContinuumRouteOptions = {
+  probeRuntime?: typeof probeRuntimeEndpoints;
+  probeUrl?: (url: string) => Promise<boolean>;
+  ledgerPath?: string;
+};
+
+export function registerContinuumActivationRoutes(
+  fastify: FastifyInstance,
+  options: ContinuumRouteOptions = {},
+): void {
+  const probeRuntime = options.probeRuntime ?? probeRuntimeEndpoints;
+  const probeUrlFn = options.probeUrl ?? probeLocalEndpoint;
+
   const handler = async () => {
     const dav4 = createTensorDav(4);
     const dav6 = createTensorDav(6);
@@ -114,8 +134,11 @@ export function registerContinuumActivationRoutes(fastify: FastifyInstance): voi
       dav8.status === 'VERIFIED' &&
       dav8.payload.invariants.checksum === 57344;
 
-    const ledger = readLiveLedgerSummary();
-    const { companionOnline: voiceOnline, ollamaOnline } = await probeRuntimeEndpoints();
+    const ledger = readLiveLedgerSummary(options.ledgerPath);
+    const [{ companionOnline: voiceOnline, ollamaOnline }, { webOnline }] = await Promise.all([
+      probeRuntime(),
+      probeWebEndpoint(probeUrlFn),
+    ]);
 
     const layers: LayerObservation[] = [
       {
@@ -150,8 +173,8 @@ export function registerContinuumActivationRoutes(fastify: FastifyInstance): voi
         layer: 5,
         symbol: 'Ω',
         name: 'The Liquid Skin (React / Vite :3000)',
-        status: 'VERIFIED',
-        detail: 'VibeOS 8K Wave Front · 4D DAV Hypercube Inspector · 432Hz Resonance',
+        status: webOnline ? 'VERIFIED' : 'UNKNOWN',
+        detail: `VibeOS 8K Wave Front (${webOnline ? 'ONLINE' : 'UNKNOWN'}) · 4D DAV Hypercube Inspector · 432Hz Resonance`,
       },
     ];
 

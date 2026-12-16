@@ -113,4 +113,27 @@ describe('StudioSettingsModal', () => {
       HTMLMediaElement.prototype.play = originalPlay;
     }
   });
+
+  it('surfaces DIVERGENT status when KAI Shield blocks studio synthesis', async () => {
+    const user = userEvent.setup();
+    installFetch({
+      '/api/v1/presence/state': () => json({ success: true, status: 'VERIFIED', ports: [] }),
+      '/api/v1/studio/synthesize': () =>
+        json({
+          success: false,
+          status: 'DIVERGENT',
+          reason: 'KAI Shield blocked studio synthesis prompt.',
+        }),
+    });
+
+    render(<StudioSettingsModal onClose={jest.fn()} />);
+
+    await user.click(screen.getByRole('tab', { name: /Image Studio/i }));
+    await user.click(screen.getByRole('button', { name: /Render Canvas/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Evidence Seal:/i).closest('span')).toHaveTextContent(/DIVERGENT/i);
+      expect(screen.getByText(/Asset ID:/i).closest('span')).toHaveTextContent(/unrendered/i);
+    });
+  });
 });

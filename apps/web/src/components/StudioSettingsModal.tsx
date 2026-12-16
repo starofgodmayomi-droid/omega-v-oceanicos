@@ -115,7 +115,10 @@ export function StudioSettingsModal({
           loading: false,
         });
       } else {
-        setSynthesisState({ status: 'UNKNOWN', loading: false });
+        setSynthesisState({
+          status: data?.status === 'DIVERGENT' ? 'DIVERGENT' : 'UNKNOWN',
+          loading: false,
+        });
       }
     } catch {
       setSynthesisState({ status: 'UNKNOWN', loading: false });
@@ -141,7 +144,7 @@ export function StudioSettingsModal({
             const audio = new Audio(data.synthesis.audioDataUri);
             const playback = typeof audio.play === 'function' ? audio.play() : undefined;
             if (playback && typeof playback.catch === 'function') {
-              playback.catch(() => {});
+              playback.catch(() => { });
             }
           } catch {
             // Non-blocking audio playback in headless or jsdom environments
@@ -223,10 +226,13 @@ export function StudioSettingsModal({
           loading: false,
         });
       } else {
-        setOrchestrationState({ loading: false });
+        setOrchestrationState({
+          status: data?.status === 'DIVERGENT' ? 'DIVERGENT' : 'UNKNOWN',
+          loading: false,
+        });
       }
     } catch {
-      setOrchestrationState({ loading: false });
+      setOrchestrationState({ status: 'UNKNOWN', loading: false });
     }
   };
 
@@ -257,10 +263,13 @@ export function StudioSettingsModal({
           loading: false,
         });
       } else {
-        setPipelineExecutionState({ loading: false });
+        setPipelineExecutionState({
+          status: data?.status === 'DIVERGENT' ? 'DIVERGENT' : 'UNKNOWN',
+          loading: false,
+        });
       }
     } catch {
-      setPipelineExecutionState({ loading: false });
+      setPipelineExecutionState({ status: 'UNKNOWN', loading: false });
     }
   };
 
@@ -575,6 +584,9 @@ export function StudioSettingsModal({
                   <p className="studio-status-text">
                     Current Frequency: <strong>{frequencyHz} Hz</strong> · Status: <strong>{acousticState.status}</strong>
                     {acousticState.detail ? ` (${acousticState.detail})` : ''}
+                    {synthesisState.status && synthesisState.status !== 'NOT_EXECUTED'
+                      ? ` · Probe: ${synthesisState.status}`
+                      : ''}
                   </p>
                 </div>
                 <div className="studio-card">
@@ -762,6 +774,11 @@ export function StudioSettingsModal({
                     ? '⏳ Orchestrating Multi-Tool Pipeline...'
                     : '🧬 Run Multi-Tool Continuum Pipeline (Acoustic ⊕ SVG ⊕ DAV)'}
                 </button>
+                {orchestrationState.status && !orchestrationState.chainSeal && (
+                  <div className="canvas-meta" style={{ marginTop: '0.75rem' }}>
+                    <span>Orchestration Status: <strong>{orchestrationState.status}</strong></span>
+                  </div>
+                )}
                 {orchestrationState.chainSeal && (
                   <div className="canvas-meta" style={{ marginTop: '0.75rem' }}>
                     <span>Pipeline ID: <strong>{orchestrationState.orchestrationId}</strong></span>
@@ -786,6 +803,11 @@ export function StudioSettingsModal({
                     ? '⏳ Executing Live Continuum Across House...'
                     : '⚡ Execute Real-Time Live Pipeline (Audio ⊕ SVG ⊕ DAV)'}
                 </button>
+                {pipelineExecutionState.status && !pipelineExecutionState.bundleSeal && (
+                  <div className="canvas-meta" style={{ marginTop: '0.75rem' }}>
+                    <span>Pipeline Status: <strong>{pipelineExecutionState.status}</strong></span>
+                  </div>
+                )}
                 {pipelineExecutionState.bundleSeal && (
                   <div className="canvas-meta" style={{ marginTop: '0.75rem' }}>
                     <span>Execution ID: <strong>{pipelineExecutionState.executionId}</strong></span>
