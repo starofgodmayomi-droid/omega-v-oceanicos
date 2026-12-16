@@ -604,7 +604,7 @@ ${ANSI.bold}USAGE:${ANSI.reset}
   node bin/oceanicos.mjs <command> [options]
 
 ${ANSI.bold}COMMANDS:${ANSI.reset}
-  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Add --body or --water (Brain·Mind·Soul·Water)
+  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --body [--expand], --water, --llm
   ${ANSI.green}sync${ANSI.reset}        Emit lossless # OCEANICOS::SYNC [ENTITY] teleportation snapshot (live or offline UNKNOWN)
   ${ANSI.green}dav${ANSI.reset}         Compute & verify local 4D hypercube DAV tensor invariants (N=4, 6, 8) offline
   ${ANSI.green}status${ANSI.reset}      Show system health, telemetry, genesis anchor, and live API status

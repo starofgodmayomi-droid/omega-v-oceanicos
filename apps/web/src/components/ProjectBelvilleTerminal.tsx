@@ -46,6 +46,34 @@ interface WaterSyncSummary {
   organs: Array<{ id: string; status: string }>;
   stagesCount: number;
   waterSyncDigest: string | null;
+  projection360?: {
+    filled: number;
+    capacity: number;
+    roundTripStatus: string;
+  } | null;
+}
+
+function parseWaterSyncSummary(payload: any): WaterSyncSummary | null {
+  if (typeof payload?.water?.stagesCount !== 'number' || !Array.isArray(payload?.organs)) {
+    return null;
+  }
+  const p = payload?.projection360;
+  return {
+    status: payload.status === 'VERIFIED' || payload.status === 'DIVERGENT' ? payload.status : 'UNKNOWN',
+    organs: payload.organs
+      .filter((o: any) => typeof o?.id === 'string' && typeof o?.status === 'string')
+      .map((o: any) => ({ id: o.id as string, status: o.status as string })),
+    stagesCount: payload.water.stagesCount,
+    waterSyncDigest: typeof payload.waterSyncDigest === 'string' ? payload.waterSyncDigest : null,
+    projection360:
+      p && typeof p.filled === 'number' && typeof p.capacity === 'number'
+        ? {
+            filled: p.filled,
+            capacity: p.capacity,
+            roundTripStatus: typeof p.roundTrip?.status === 'string' ? p.roundTrip.status : 'UNKNOWN',
+          }
+        : null,
+  };
 }
 
 interface KaiAttestationReceipt {
@@ -143,16 +171,9 @@ export function ProjectBelvilleTerminal({ onExit }: ProjectBelvilleTerminalProps
           if (active) setWaterSync(null);
           return;
         }
-        const w = await waterRes.json();
-        if (active && typeof w?.water?.stagesCount === 'number' && Array.isArray(w?.organs)) {
-          setWaterSync({
-            status: w.status === 'VERIFIED' || w.status === 'DIVERGENT' ? w.status : 'UNKNOWN',
-            organs: w.organs
-              .filter((o: any) => typeof o?.id === 'string' && typeof o?.status === 'string')
-              .map((o: any) => ({ id: o.id as string, status: o.status as string })),
-            stagesCount: w.water.stagesCount,
-            waterSyncDigest: typeof w.waterSyncDigest === 'string' ? w.waterSyncDigest : null,
-          });
+        const parsedSync = parseWaterSyncSummary(await waterRes.json());
+        if (active && parsedSync) {
+          setWaterSync(parsedSync);
         }
       } catch {
         // Offline / unmocked stays fail-closed
@@ -319,16 +340,9 @@ export function ProjectBelvilleTerminal({ onExit }: ProjectBelvilleTerminalProps
         }),
       });
       const payload = await res.json();
-      const ws = payload?.waterSync;
-      if (ws && typeof ws?.water?.stagesCount === 'number' && Array.isArray(ws?.organs)) {
-        setWaterSync({
-          status: ws.status === 'VERIFIED' || ws.status === 'DIVERGENT' ? ws.status : 'UNKNOWN',
-          organs: ws.organs
-            .filter((o: any) => typeof o?.id === 'string' && typeof o?.status === 'string')
-            .map((o: any) => ({ id: o.id as string, status: o.status as string })),
-          stagesCount: ws.water.stagesCount,
-          waterSyncDigest: typeof ws.waterSyncDigest === 'string' ? ws.waterSyncDigest : null,
-        });
+      const parsedSync = parseWaterSyncSummary(payload?.waterSync);
+      if (parsedSync) {
+        setWaterSync(parsedSync);
       }
       const rawHash = payload?.hash ?? payload?.evidence_hash;
       setKaiReceipt({
@@ -615,6 +629,9 @@ export function ProjectBelvilleTerminal({ onExit }: ProjectBelvilleTerminalProps
                   <span>
                     💧 ΔVRØ Water Sync (<strong style={{ color: waterSync.status === 'VERIFIED' ? '#5eead4' : '#fde68a' }}>{waterSync.status}</strong>):{' '}
                     {waterSync.organs.map((o) => `${o.id}=${o.status}`).join(' · ')} · {waterSync.stagesCount}-stage flow
+                    {waterSync.projection360
+                      ? ` · 360° 4⁴ ${waterSync.projection360.filled}/${waterSync.projection360.capacity} (${waterSync.projection360.roundTripStatus})`
+                      : ''}
                     {waterSync.waterSyncDigest ? ` · ${waterSync.waterSyncDigest.slice(0, 10)}…` : ''}
                   </span>
                 ) : (
