@@ -6,7 +6,12 @@ import { readLiveLedgerSummary } from './continuum-activation-route.js';
 import { extractOllamaModelNames, matchesOllamaModel, resolveConfiguredLlm } from './llm-health.js';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
 import type { KaiMemoryStore } from './kai-memory.js';
-import { foldBrainMindSoulWaterSync, foldSingleHouseBody, formatOceanicosSyncBlock } from './single-house-body.js';
+import {
+  expandCompressedSingleBodyPayload,
+  foldBrainMindSoulWaterSync,
+  foldSingleHouseBody,
+  formatOceanicosSyncBlock,
+} from './single-house-body.js';
 import {
   authoritySatisfies,
   deriveAuthorityLevel,
@@ -713,6 +718,31 @@ export function registerPresenceBridgeRoutes(
 
   for (const path of ['/v1/house/body', '/api/v1/house/body']) {
     fastify.get(path, houseBodyHandler);
+  }
+
+  const houseBodyExpandHandler = async (request: any, reply: any) => {
+    const result = expandCompressedSingleBodyPayload(request.body);
+    if (!result.ok) {
+      return reply.status(400).send({
+        success: false,
+        status: 'INVALID',
+        issues: result.issues,
+      });
+    }
+    return {
+      success: true,
+      status: result.status,
+      entries: result.entries,
+      digest: result.digest,
+      digestMatches: result.digestMatches,
+      evidence: result.evidence,
+      ledgerMutation: false as const,
+      execution: 'NOT_EXECUTED' as const,
+    };
+  };
+
+  for (const path of ['/v1/house/body/expand', '/api/v1/house/body/expand']) {
+    fastify.post(path, houseBodyExpandHandler);
   }
 
   const houseSyncHandler = async (request: any) => {

@@ -45,6 +45,7 @@ import { registerStudioRoutes } from './studio-route.js';
 import { registerRealityToolsRoutes } from './reality-tools-route.js';
 import { registerRealityBrowserRoutes } from './reality-browser-route.js';
 import { registerPresenceBridgeRoutes, type PresenceRouteOptions } from './presence-bridge-route.js';
+import { expandCompressedSingleBodyPayload } from './single-house-body.js';
 import { registerNotionUnificationRoutes } from './notion-route.js';
 import { registerBelvilleRoutes } from './belville-route.js';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
@@ -549,18 +550,17 @@ export function createApp(
     };
   });
   fastify.post('/v1/ecosystem/body/expand', { preHandler: requireReadAccess }, async (request: any, reply) => {
-    const body = request.body && typeof request.body === 'object' && !Array.isArray(request.body) ? request.body as Record<string, unknown> : {};
-    const expanded = expandSingleBody(body.compression ?? body);
-    if (expanded.status !== 'EXPANDED') {
-      return reply.status(400).send({ success: false, status: 'INVALID', issues: expanded.issues });
+    const result = expandCompressedSingleBodyPayload(request.body);
+    if (!result.ok) {
+      return reply.status(400).send({ success: false, status: 'INVALID', issues: result.issues });
     }
     return {
       success: true,
-      status: 'EXPANDED',
-      entries: expanded.entries,
-      digest: expanded.bodyDigest,
-      digestMatches: expanded.digestMatches,
-      evidence: expanded.evidence,
+      status: result.status,
+      entries: result.entries,
+      digest: result.digest,
+      digestMatches: result.digestMatches,
+      evidence: result.evidence,
     };
   });
   fastify.get('/v1/ecosystem/equation', async () => {

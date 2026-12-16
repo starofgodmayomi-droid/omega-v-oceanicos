@@ -208,6 +208,8 @@ describe('PresenceBridgeModal', () => {
     let memoryFetches = 0;
     let waterFetches = 0;
     let llmFetches = 0;
+    let houseBodyFetches = 0;
+    let expandFetches = 0;
     installFetch({
       '/api/v1/llm/health': () => {
         llmFetches += 1;
@@ -236,8 +238,9 @@ describe('PresenceBridgeModal', () => {
           evidenceBoundary: 'Direct local probes only.',
           observedAt: '2026-12-14T22:50:00.000Z',
         }),
-      '/api/v1/house/body': () =>
-        json({
+      '/api/v1/house/body': () => {
+        houseBodyFetches += 1;
+        return json({
           success: true,
           status: 'VERIFIED',
           synchronization: { mode: 'SINGLE_HOUSE_BODY', aligned: true, verifiedLimbs: ['api'], unknownLimbs: [] },
@@ -249,10 +252,37 @@ describe('PresenceBridgeModal', () => {
             empty: 248,
             compressionDigest: 'a'.repeat(64),
             roundTrip: { status: 'VERIFIED', lossless: true, digestMatches: true, reverseExpandedCount: 8 },
+            coordinates: [
+              { id: 'web', name: 'VibeOS', source: 'PORT', status: 'VERIFIED', key: 'reality/sense/runtime/VERIFIED', address: [0, 0, 0, 0] },
+            ],
+            compression: { digest: 'a'.repeat(64), cells: [] },
           },
           ledgerMutation: false,
           execution: 'NOT_EXECUTED',
-        }),
+        });
+      },
+      '/api/v1/house/body/expand': () => {
+        expandFetches += 1;
+        if (expandFetches === 1) {
+          return json({
+            success: true,
+            status: 'EXPANDED',
+            digestMatches: true,
+            entries: [
+              { id: 'web', name: 'VibeOS', source: 'PORT', status: 'VERIFIED', layer: 'reality', organ: 'sense', form: 'runtime', evidence: 'VERIFIED' },
+              { id: 'api', name: 'Fastify API Spine', source: 'PORT', status: 'VERIFIED', layer: 'authority', organ: 'verify', form: 'boundary', evidence: 'VERIFIED' },
+            ],
+          });
+        }
+        return json(
+          {
+            success: false,
+            status: 'INVALID',
+            issues: [{ code: 'DIGEST_MISMATCH', field: 'digest', message: 'compressed digest mismatch' }],
+          },
+          { status: 400 },
+        );
+      },
       '/api/v1/house/water-sync': () => {
         waterFetches += 1;
         return json({
@@ -298,6 +328,7 @@ describe('PresenceBridgeModal', () => {
       },
     });
 
+    const user = userEvent.setup();
     const previous = globalThis.EventSource;
     globalThis.EventSource = MockEventSource as unknown as typeof EventSource;
     try {
@@ -308,6 +339,11 @@ describe('PresenceBridgeModal', () => {
       expect(await screen.findByLabelText(/Local Brain LLM telemetry/i)).toHaveTextContent(/cold runner/i);
       expect(screen.getByText(/360° 4⁴ Projection: 8\/256 cells · 8 limbs · reverse VERIFIED/i)).toBeInTheDocument();
       expect(latestSource).not.toBeNull();
+
+      await user.click(screen.getByRole('button', { name: /Reverse-Expand 4⁴/i }));
+      expect(await screen.findByLabelText(/Expanded 4x4x4x4 House Limbs/i)).toHaveTextContent(
+        /EXPANDED · 2 limbs · digestMatches=true: web\(reality\/sense\/runtime\/VERIFIED\) · api\(authority\/verify\/boundary\/VERIFIED\)/i,
+      );
 
       act(() => {
         latestSource?.onmessage?.({
@@ -328,6 +364,10 @@ describe('PresenceBridgeModal', () => {
       expect(await screen.findByText(/KAI Continuity Memory \(2\)/i)).toBeInTheDocument();
       expect(await screen.findByText(/Water 8-stage current/i)).toBeInTheDocument();
       expect(await screen.findByLabelText(/Local Brain LLM telemetry/i)).toHaveTextContent(/warm runner/i);
+      expect(houseBodyFetches).toBeGreaterThanOrEqual(2);
+
+      await user.click(screen.getByRole('button', { name: /Reverse-Expand 4⁴/i }));
+      expect(await screen.findByText(/Expansion refused · compressed digest mismatch/i)).toBeInTheDocument();
     } finally {
       globalThis.EventSource = previous;
     }

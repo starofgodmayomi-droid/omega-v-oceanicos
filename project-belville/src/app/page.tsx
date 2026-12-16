@@ -25,6 +25,13 @@ type WaterSyncTelemetry = {
   status: string;
   organs?: Array<{ id: string; status: string }>;
   water?: { stagesCount?: number; law?: string };
+  projection360?: {
+    notation?: string;
+    filled?: number;
+    capacity?: number;
+    roundTrip?: { status?: string; lossless?: boolean };
+    compressionDigest?: string | null;
+  };
   waterSyncDigest?: string;
 };
 
@@ -319,6 +326,12 @@ export default function Home() {
                   {Array.isArray(waterSync?.organs) && waterSync.organs.length > 0 && (
                     <div className="text-[10px] text-slate-400">
                       {waterSync.organs.map((o) => `${o.id.toUpperCase()}=${o.status}`).join(' · ')}
+                    </div>
+                  )}
+                  {waterSync?.projection360 && typeof waterSync.projection360.filled === 'number' && (
+                    <div className="text-[10px] text-slate-400">
+                      360° 4⁴: {waterSync.projection360.filled}/{waterSync.projection360.capacity ?? 256} · reverse{' '}
+                      {waterSync.projection360.roundTrip?.status ?? 'UNKNOWN'}
                     </div>
                   )}
                   {waterSync?.waterSyncDigest && (

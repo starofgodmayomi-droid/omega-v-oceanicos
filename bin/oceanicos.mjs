@@ -350,12 +350,19 @@ function printProjection360(p) {
   console.log(
     `  [360° 4⁴]: ${p.records ?? 0} limbs · ${p.filled ?? 0}/${p.capacity ?? 256} cells · reverse=${rt} (lossless=${Boolean(p.roundTrip?.lossless)}) · ${ANSI.dim}${p.compressionDigest ?? 'none'}${ANSI.reset}`,
   );
+  if (Array.isArray(p.coordinates)) {
+    for (const coord of p.coordinates) {
+      const addr = Array.isArray(coord.address) ? `[${coord.address.join(',')}]` : '';
+      console.log(`    [coord] ${coord.id} -> ${coord.key} ${addr} (${coord.status})`);
+    }
+  }
 }
 
 async function handleHouse(argsAfterCommand) {
   const jsonFlag = argsAfterCommand.includes('--json') || args.includes('--json');
   const useExternalModel = argsAfterCommand.includes('--ollama');
   const bodyOnly = argsAfterCommand.includes('--body');
+  const expandFlag = argsAfterCommand.includes('--expand');
   const waterOnly = argsAfterCommand.includes('--water');
   const llmOnly = argsAfterCommand.includes('--llm');
   let browseUrl = null;
@@ -364,7 +371,17 @@ async function handleHouse(argsAfterCommand) {
 
   for (let i = 0; i < argsAfterCommand.length; i += 1) {
     const token = argsAfterCommand[i];
-    if (token === '--json' || token === '--ollama' || token === '--pidgin' || token === '--body' || token === '--water' || token === '--llm') continue;
+    if (
+      token === '--json' ||
+      token === '--ollama' ||
+      token === '--pidgin' ||
+      token === '--body' ||
+      token === '--expand' ||
+      token === '--water' ||
+      token === '--llm'
+    ) {
+      continue;
+    }
     if (token === '--browse' && i + 1 < argsAfterCommand.length) {
       browseUrl = argsAfterCommand[i + 1];
       i += 1;
@@ -420,7 +437,18 @@ async function handleHouse(argsAfterCommand) {
       payload = { mode: 'bridge', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, bridge: bridgeRes };
     } else if (bodyOnly) {
       const houseBody = await omegaRequest('/v1/house/body', 'GET');
-      payload = { mode: 'body', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, houseBody };
+      let apiReverseExpand = null;
+      if (expandFlag) {
+        apiReverseExpand = await omegaRequest('/v1/house/body/expand', 'POST', {
+          compression: houseBody.projection360?.compression ?? null,
+        });
+      }
+      payload = {
+        mode: 'body',
+        dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+        houseBody,
+        ...(expandFlag ? { apiReverseExpand } : {}),
+      };
     } else {
       const continuumRes = await omegaRequest('/v1/presence/continuum-run', 'POST', {
         intent: 'CLI 5-phase House continuum check',
@@ -477,6 +505,12 @@ async function handleHouse(argsAfterCommand) {
       console.log(`  Status   : ${house.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${house.status}${ANSI.reset} · Digest: ${ANSI.dim}${house.bodyDigest}${ANSI.reset}`);
       console.log(`  Write    : ledgerMutation=${house.ledgerMutation} · execution=${house.execution}`);
       printProjection360(house.projection360);
+      if (payload.apiReverseExpand) {
+        const exp = payload.apiReverseExpand;
+        console.log(
+          `  [EXPAND] : status=${exp.status} · entries=${Array.isArray(exp.entries) ? exp.entries.length : 0} · digestMatches=${Boolean(exp.digestMatches)}`,
+        );
+      }
       for (const limb of house.limbs ?? []) {
         console.log(`  [${limb.status}] ${limb.id}: ${limb.detail}`);
       }

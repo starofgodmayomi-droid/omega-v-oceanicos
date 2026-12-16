@@ -185,6 +185,40 @@ test('Presence AI routes expose 5-port state, voice bridge synthesis, bounded ac
     assert.equal(houseBody.projection360.roundTrip.digestMatches, true);
     assert.equal(houseBody.projection360.roundTrip.reverseExpandedCount, 8);
     assert.match(houseBody.projection360.compressionDigest, /^[0-9a-f]{64}$/);
+    assert.equal(houseBody.projection360.coordinates.length, 8);
+    assert.equal(houseBody.projection360.coordinates[0].id, 'web');
+    assert.equal(houseBody.projection360.coordinates[0].key, 'reality/sense/runtime/VERIFIED');
+    assert.deepEqual(houseBody.projection360.coordinates[0].address, [0, 0, 0, 0]);
+    assert.equal(houseBody.projection360.coordinates[1].id, 'belville');
+    assert.equal(houseBody.projection360.coordinates[1].status, 'UNKNOWN');
+    assert.equal(houseBody.projection360.compression.count, 8);
+
+    const expandHouseRes = await app.inject({
+      method: 'POST',
+      url: '/v1/house/body/expand',
+      payload: { compression: houseBody.projection360.compression },
+    });
+    assert.equal(expandHouseRes.statusCode, 200);
+    const expandHouseBody = expandHouseRes.json();
+    assert.equal(expandHouseBody.success, true);
+    assert.equal(expandHouseBody.status, 'EXPANDED');
+    assert.equal(expandHouseBody.digestMatches, true);
+    assert.equal(expandHouseBody.entries.length, 8);
+    assert.equal(expandHouseBody.entries[1].id, 'belville');
+    assert.equal(expandHouseBody.entries[1].status, 'UNKNOWN');
+    assert.equal(expandHouseBody.ledgerMutation, false);
+
+    const tamperedCompression = structuredClone(houseBody.projection360.compression);
+    tamperedCompression.cells[0].entries[0].status = 'TAMPERED';
+    const tamperedExpandRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/house/body/expand',
+      payload: { compression: tamperedCompression },
+    });
+    assert.equal(tamperedExpandRes.statusCode, 400);
+    const tamperedExpandBody = tamperedExpandRes.json();
+    assert.equal(tamperedExpandBody.status, 'INVALID');
+    assert.ok(tamperedExpandBody.issues.some((i: { code: string }) => i.code === 'DIGEST_MISMATCH'));
 
     const houseAlias = await app.inject({ method: 'GET', url: '/api/v1/house/body' });
     assert.equal(houseAlias.statusCode, 200);
@@ -215,6 +249,8 @@ test('Presence AI routes expose 5-port state, voice bridge synthesis, bounded ac
     assert.match(teleportBody.syncDigest, /^[0-9a-f]{64}$/);
     assert.ok(teleportBody.syncBlock.includes('# OCEANICOS::SYNC [ENTITY]'));
     assert.ok(teleportBody.syncBlock.includes('INTENT: Teleport into next agent'));
+    assert.ok(teleportBody.syncBlock.includes('4x4x4x4='));
+    assert.equal(teleportBody.projection360.roundTrip.status, 'VERIFIED');
 
     // 11. Brain · Mind · Soul · Water Formless Intelligence sync route & inferred action
     const waterRouteRes = await app.inject({

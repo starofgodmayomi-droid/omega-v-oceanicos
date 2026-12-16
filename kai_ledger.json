@@ -3160,6 +3160,29 @@
       "evidence_hash": "3b3c280358401eb60ae8f73293562ec639977c513de336047f3904a947250735",
       "next_delta": "Watch Order 125 PR CI/CodeQL pass, merge to main, build monorepo + Belville, launch all 5 live ports, and verify totality + 360° 4⁴ reverse round trip.",
       "timestamp": "2026-12-15T10:59:25.815Z"
+    },
+    {
+      "agent_id": "agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui",
+      "branch": "agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/index.ts",
+        "apps/api/src/presence-bridge-route.ts",
+        "apps/api/src/route-contract.ts",
+        "apps/api/src/single-house-body.ts",
+        "apps/web/src/__tests__/dom/PresenceBridgeModal.test.tsx",
+        "apps/web/src/components/PresenceBridgeModal.tsx",
+        "bin/oceanicos.mjs",
+        "kai_ledger.json",
+        "project-belville/src/app/page.tsx",
+        "tests/integration/oceanicos-house-cli.integration.test.ts",
+        "tests/integration/presence-bridge.integration.test.ts",
+        "ΩVØØS/ASSIGNMENTS/126-beta-house-360-expand-coordinates-and-belville-ui.md"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "c072da3fe25151bf22e5b24f190b9489f373f5f62de7c5f73cc5c4c5d0ad05d8",
+      "next_delta": "Open Order 126 PR, verify CI and CodeQL pass, merge to main, rebuild stack, launch live 5-port runtime, and run full verification.",
+      "timestamp": "2026-12-16T20:52:23.110Z"
     }
   ]
 }
