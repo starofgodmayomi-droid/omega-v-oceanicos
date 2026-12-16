@@ -56,16 +56,40 @@ function isLoopbackHost(host) {
   return host === "localhost" || host === "127.0.0.1" || host === "::1";
 }
 
+function authorizeApiRequest(request, syncToken) {
+  return !syncToken || request.headers.authorization === `Bearer ${syncToken}`;
+}
+
 function createServer(repository = ROOT, options = {}) {
   const repo = path.resolve(repository);
-  const initialState = inspectRepository(repo);
+  const host = options.host || process.env.HOST || "127.0.0.1";
+  const allowRemote = options.allowRemote ?? process.env.OCEANICOS_ALLOW_REMOTE === "1";
+  const syncToken = options.syncToken || process.env.OCEANICOS_SYNC_TOKEN;
+
+  if (!isLoopbackHost(host) && (!allowRemote || !syncToken)) {
+    throw new Error(
+      "Remote binding requires OCEANICOS_ALLOW_REMOTE=1 and OCEANICOS_SYNC_TOKEN",
+    );
+  }
+
+  let initialState;
+  try {
+    initialState = inspectRepository(repo);
+  } catch (error) {
+    if (error.code !== "NOT_GIT_REPOSITORY") throw error;
+  }
   const store = new LocalStore(options.dataDirectory);
-  store.addWorkspace(initialState.repo);
+  if (initialState) store.addWorkspace(initialState.repo);
 
   const server = http.createServer(async (request, response) => {
     const url = new URL(request.url, "http://localhost");
 
     try {
+      if (url.pathname.startsWith("/api/") && !authorizeApiRequest(request, syncToken)) {
+        sendJson(response, 401, { error: "Unauthorized" });
+        return;
+      }
+
       if (request.method === "GET" && url.pathname === "/api/health") {
         sendJson(response, 200, { status: "online", entity: "OceanicOS" });
         return;
@@ -194,11 +218,11 @@ function createServer(repository = ROOT, options = {}) {
             ? 404
             : error.code === "LAST_WORKSPACE"
               ? 409
-            : error.code === "BODY_TOO_LARGE"
-              ? 413
-              : ["INVALID_JSON", "INVALID_WORKSPACE_PATH", "INVALID_WORKSPACE_ID"].includes(error.code)
-                ? 400
-          : 500;
+              : error.code === "BODY_TOO_LARGE"
+                ? 413
+                : ["INVALID_JSON", "INVALID_WORKSPACE_PATH", "INVALID_WORKSPACE_ID"].includes(error.code)
+                  ? 400
+                  : 500;
       sendJson(response, status, { error: error.message });
     }
   });
@@ -209,14 +233,14 @@ function createServer(repository = ROOT, options = {}) {
 if (require.main === module) {
   const port = Number.parseInt(process.env.PORT || "8080", 10);
   const host = process.env.HOST || "127.0.0.1";
-  if (!isLoopbackHost(host)) {
-    console.error("OceanicOS local-first mode only listens on localhost, 127.0.0.1, or ::1.");
-    process.exitCode = 1;
-  } else {
+  try {
     const displayHost = host.includes(":") ? `[${host}]` : host;
-    createServer().listen(port, host, () => {
+    createServer(ROOT, { host }).listen(port, host, () => {
       console.log(`OceanicOS listening at http://${displayHost}:${port}`);
     });
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
   }
 }
 

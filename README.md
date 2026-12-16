@@ -1,15 +1,18 @@
 # OCEANICOS
 
 OceanicOS is a local-first AI workspace shell with portable agent instructions,
-Git snapshots, a multi-workspace dashboard, and a loopback-only HTTP API.
+Git snapshots, a multi-workspace dashboard, and a loopback-first HTTP API.
 
 ## Install
 
 From the host repository:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/droidplay0000-cpu/OCEANICOS/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/droidplay0000-cpu/OCEANICOS/8bf999ea4b5c226c5658d398c1fda8e3ee572ae9/install.sh | sh
 ```
+
+The fallback installer source is pinned to the audited commit above. Set
+`OCEANICOS_SOURCE_COMMIT` when selecting a different reviewed commit.
 
 Or clone this repository and run:
 
@@ -40,8 +43,9 @@ OceanicOS-managed adapters can be refreshed by rerunning the installer.
 Requires Node.js 22.5 or later. From this repository run `npm start`; from an
 injected repository run `node src/server.js`. Open
 `http://127.0.0.1:8080`. The unauthenticated service only binds to loopback.
-Set `PORT` to change the listening port; `HOST` may only be set to
-`localhost`, `127.0.0.1`, or `::1`.
+Set `PORT` to change the listening port. Remote binding additionally requires
+`OCEANICOS_ALLOW_REMOTE=1` and `OCEANICOS_SYNC_TOKEN`. API requests require
+`Authorization: Bearer $OCEANICOS_SYNC_TOKEN` when a token is configured.
 
 Workspace metadata is stored in built-in SQLite under `~/.oceanicos`. Override
 the location with `OCEANICOS_DATA_DIR`; on POSIX the directory must be private

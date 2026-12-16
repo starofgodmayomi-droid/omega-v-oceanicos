@@ -360,3 +360,36 @@ test("HTTP server serves the dashboard", async (context) => {
     });
   }
 });
+
+test("remote binding fails closed and requires a bearer token", async (context) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "oceanicos-remote-"));
+  context.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  assert.throws(
+    () => createServer(directory, { host: "0.0.0.0" }),
+    /Remote binding requires OCEANICOS_ALLOW_REMOTE=1 and OCEANICOS_SYNC_TOKEN/,
+  );
+
+  const server = createServer(directory, {
+    host: "0.0.0.0",
+    allowRemote: true,
+    syncToken: "test-token",
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+  try {
+    const unauthorized = await fetch(`${baseUrl}/api/health`);
+    assert.equal(unauthorized.status, 401);
+    const unauthorizedSync = await fetch(`${baseUrl}/api/sync`, { method: "POST" });
+    assert.equal(unauthorizedSync.status, 401);
+    assert.equal(listSnapshots(directory).length, 0);
+    const authorized = await fetch(`${baseUrl}/api/health`, {
+      headers: { Authorization: "Bearer test-token" },
+    });
+    assert.equal(authorized.status, 200);
+  } finally {
+    await new Promise((resolve, reject) => {
+      server.close((error) => error ? reject(error) : resolve());
+    });
+  }
+});

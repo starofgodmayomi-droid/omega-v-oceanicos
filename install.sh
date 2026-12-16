@@ -3,7 +3,8 @@ set -eu
 
 SOURCE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 TARGET=${1:-.}
-RAW_BASE=${OCEANICOS_RAW_BASE:-https://raw.githubusercontent.com/droidplay0000-cpu/OCEANICOS/main}
+SOURCE_COMMIT=${OCEANICOS_SOURCE_COMMIT:-8bf999ea4b5c226c5658d398c1fda8e3ee572ae9}
+RAW_BASE=${OCEANICOS_RAW_BASE:-https://raw.githubusercontent.com/droidplay0000-cpu/OCEANICOS/$SOURCE_COMMIT}
 LOCAL_SOURCE=0
 
 if [ -f "$SOURCE/package.json" ] \
