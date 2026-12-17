@@ -3301,6 +3301,23 @@
       "evidence_hash": "dd19714c3f345f6c1d654c9dcf141a459c7bf9ae1e632f8f44b38bce284a770d",
       "next_delta": "Commit+push Order 131b, launch :5000 API alongside :3000/:3001/:8088/:11434, verify 5 ports & 10/10 verifiedLayers live, and await PR review.",
       "timestamp": "2026-12-16T23:59:33.699Z"
+    },
+    {
+      "agent_id": "agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui",
+      "branch": "agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui",
+      "status": "VERIFIED",
+      "files_touched": [
+        "kai_ledger.json",
+        "package.json",
+        "pnpm.cmd",
+        "pnpm.ps1",
+        "tests/integration/windows-pnpm-shims.integration.test.ts",
+        "ΩVØØS/ASSIGNMENTS/132-alpha-windows-pnpm-shims-fail-closed.md"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "f52e15b9392cf4ac9fc7822c3115d4f1b5a9ac4e6d5ed7dfd056177808d5c0c0",
+      "next_delta": "Commit+push Order 132, restart all 5 live House ports (:3000/:3001/:5000/:8088/:11434), verify live endpoints, and await PR review/CI/CodeQL.",
+      "timestamp": "2026-12-17T12:34:40.936Z"
     }
   ]
 }
