@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { createTensorDav } from '@oceanicos/verification';
 import { createMoodContext, proposeMoodCodex } from '@omega-v/mood';
-import { readLiveLedgerSummary } from './continuum-activation-route.js';
+import { probeLocalEndpoint, readLiveLedgerSummary } from './continuum-activation-route.js';
 import { extractOllamaModelNames, matchesOllamaModel, resolveConfiguredLlm } from './llm-health.js';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
 import type { KaiMemoryStore } from './kai-memory.js';
@@ -150,17 +150,7 @@ export type PortPresenceObservation = {
 
 type ProbeFetcher = (url: string, timeoutMs?: number) => Promise<boolean>;
 
-async function defaultProbeUrl(url: string, timeoutMs = 800): Promise<boolean> {
-  try {
-    const response = await fetch(url, {
-      headers: { accept: 'application/json,text/html' },
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    return response.ok;
-  } catch {
-    return false;
-  }
-}
+const defaultProbeUrl: ProbeFetcher = probeLocalEndpoint;
 
 export function resolveVoiceOrgan(rawOrgan?: unknown): VoiceOrganSpec {
   const normalized = typeof rawOrgan === 'string' ? rawOrgan.trim().toLowerCase() : '';

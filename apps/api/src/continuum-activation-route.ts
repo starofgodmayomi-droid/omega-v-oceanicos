@@ -74,11 +74,11 @@ export function readLiveLedgerSummary(ledgerPath?: string): LedgerSummary {
   return { status: 'UNKNOWN', count: 0, latestHash: null, integrity: 'unknown', reason: 'ledger-not-found' };
 }
 
-export async function probeLocalEndpoint(url: string): Promise<boolean> {
+export async function probeLocalEndpoint(url: string, timeoutMs = 800): Promise<boolean> {
   try {
     const response = await fetch(url, {
-      headers: { accept: 'application/json' },
-      signal: AbortSignal.timeout(800),
+      headers: { accept: 'application/json,text/html' },
+      signal: AbortSignal.timeout(timeoutMs),
     });
     return response.ok;
   } catch {

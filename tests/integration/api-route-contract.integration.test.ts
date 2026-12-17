@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -9,7 +10,7 @@ import {
   parseApiRouteContract,
   validateApiRouteInventory,
 } from '../../apps/api/src/route-contract.ts';
-import { readLiveLedgerSummary } from '../../apps/api/dist/continuum-activation-route.js';
+import { probeLocalEndpoint, readLiveLedgerSummary } from '../../apps/api/dist/continuum-activation-route.js';
 
 test('compiled API registers every inventoried method/path pair', async () => {
   validateApiRouteInventory();
@@ -407,5 +408,26 @@ test('continuum audit/activation, studio, and notion routes reflect live probes 
   } finally {
     await app.close();
     rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('probeLocalEndpoint includes text/html Accept header so Vite :3000 root resolves 200', async () => {
+  const srv = createServer((req, res) => {
+    const accept = String(req.headers.accept ?? '');
+    if (accept.includes('text/html')) {
+      res.writeHead(200, { 'content-type': 'text/html' });
+      res.end('<html></html>');
+      return;
+    }
+    res.writeHead(404);
+    res.end('Not found');
+  });
+  await new Promise<void>((resolveListen) => srv.listen(0, '127.0.0.1', () => resolveListen()));
+  try {
+    const addr = srv.address();
+    const port = typeof addr === 'object' && addr ? addr.port : 0;
+    assert.equal(await probeLocalEndpoint(`http://127.0.0.1:${port}/`), true);
+  } finally {
+    await new Promise<void>((resolveClose) => srv.close(() => resolveClose()));
   }
 });
