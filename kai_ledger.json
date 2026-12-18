@@ -3160,6 +3160,19 @@
       "evidence_hash": "3b3c280358401eb60ae8f73293562ec639977c513de336047f3904a947250735",
       "next_delta": "Watch Order 125 PR CI/CodeQL pass, merge to main, build monorepo + Belville, launch all 5 live ports, and verify totality + 360° 4⁴ reverse round trip.",
       "timestamp": "2026-12-15T10:59:25.815Z"
+    },
+    {
+      "agent_id": "manus",
+      "branch": "agent/manus/readme-image-asset-integrity",
+      "status": "VERIFIED",
+      "files_touched": [
+        "tests/integration/repo-inventory-contract.integration.test.ts",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "20a4eaaea0429cadb167edfe1a2df0c89099567d6eaf0bb7c291474cf3356eef",
+      "next_delta": "Human-review the pull request; do not merge from this worker. Keep production admission fail-closed until its trusted authority and policy source is approved.",
+      "timestamp": "2026-12-18T16:23:11Z"
     }
   ]
 }
