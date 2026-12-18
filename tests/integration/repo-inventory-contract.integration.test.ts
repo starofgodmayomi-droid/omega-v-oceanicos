@@ -53,6 +53,111 @@ type ReadmeImage = { alt: string; destination: string };
 const normalizeReferenceLabel = (label: string): string =>
   label.trim().replace(/[ \t]+/g, ' ').toLowerCase();
 
+const findUnescapedCharacter = (text: string, start: number, character: string): number => {
+  for (let index = start; index < text.length; index += 1) {
+    if (text[index] === '\\') {
+      index += 1;
+    } else if (text[index] === character) {
+      return index;
+    }
+  }
+  return -1;
+};
+
+const findInlineImageEnd = (markdown: string, openingParenthesis: number): number => {
+  let depth = 1;
+  let quote: '"' | "'" | null = null;
+  let inAngleDestination = false;
+  for (let index = openingParenthesis + 1; index < markdown.length; index += 1) {
+    const character = markdown[index];
+    if (character === '\\') {
+      index += 1;
+      continue;
+    }
+    if (quote !== null) {
+      if (character === quote) quote = null;
+      continue;
+    }
+    if (inAngleDestination) {
+      if (character === '>') inAngleDestination = false;
+      continue;
+    }
+    if (character === '<') {
+      inAngleDestination = true;
+    } else if (character === '"' || character === "'") {
+      quote = character;
+    } else if (character === '(') {
+      depth += 1;
+    } else if (character === ')') {
+      depth -= 1;
+      if (depth === 0) return index;
+    }
+  }
+  return -1;
+};
+
+const extractInlineDestination = (content: string): string | null => {
+  let start = 0;
+  while (/\s/.test(content[start] ?? '') && start < content.length) start += 1;
+  if (content[start] === '<') {
+    const end = findUnescapedCharacter(content, start + 1, '>');
+    return end === -1 ? null : content.slice(start + 1, end);
+  }
+
+  let depth = 0;
+  let end = start;
+  while (end < content.length) {
+    const character = content[end];
+    if (character === '\\') {
+      end += 2;
+      continue;
+    }
+    if (character === '(') {
+      depth += 1;
+    } else if (character === ')') {
+      if (depth === 0) break;
+      depth -= 1;
+    } else if (/\s/.test(character) && depth === 0) {
+      break;
+    }
+    end += 1;
+  }
+  return content.slice(start, end);
+};
+
+const extractInlineMarkdownImages = (markdown: string): ReadmeImage[] => {
+  const images: ReadmeImage[] = [];
+  let cursor = 0;
+  while (cursor < markdown.length) {
+    const imageStart = markdown.indexOf('![', cursor);
+    if (imageStart === -1) break;
+    const altStart = imageStart + 2;
+    const altEnd = findUnescapedCharacter(markdown, altStart, ']');
+    if (altEnd === -1) break;
+    const openingParenthesis = altEnd + 1;
+    if (markdown[openingParenthesis] !== '(') {
+      cursor = altEnd + 1;
+      continue;
+    }
+    const imageEnd = findInlineImageEnd(markdown, openingParenthesis);
+    if (imageEnd === -1) {
+      cursor = openingParenthesis + 1;
+      continue;
+    }
+    const destination = extractInlineDestination(
+      markdown.slice(openingParenthesis + 1, imageEnd)
+    );
+    if (destination !== null) {
+      images.push({
+        alt: markdown.slice(altStart, altEnd).trim(),
+        destination,
+      });
+    }
+    cursor = imageEnd + 1;
+  }
+  return images;
+};
+
 const extractMarkdownImages = (markdown: string): ReadmeImage[] => {
   const references = new Map<string, string>();
   for (const match of markdown.matchAll(
@@ -61,10 +166,7 @@ const extractMarkdownImages = (markdown: string): ReadmeImage[] => {
     references.set(normalizeReferenceLabel(match[1]), match[2] ?? match[3]);
   }
 
-  const inlineImages = Array.from(
-    markdown.matchAll(/!\[([^\]]*)\]\(\s*(?:<([^>\n]+)>|([^\s)]+))(?:[ \t]+[^)]*)?\s*\)/g),
-    (match) => ({ alt: match[1].trim(), destination: match[2] ?? match[3] })
-  );
+  const inlineImages = extractInlineMarkdownImages(markdown);
   const referenceImages = Array.from(
     markdown.matchAll(/!\[([^\]]*)\](?:[ \t]*\[([^\]]*)\])?/g),
     (match) => {
@@ -102,6 +204,8 @@ test('README image parser handles reference-style Markdown images', () => {
       '![Explicit][Brand Logo]',
       '![Collapsed][]',
       '![Shortcut]',
+      '![Nested](assets/chart_(dark).svg)',
+      '![Nested with title](assets/chart_(light).svg "chart (light)")',
       '',
       '[brand logo]: assets/brand.svg',
       '[collapsed]: assets/collapsed.svg',
@@ -110,6 +214,8 @@ test('README image parser handles reference-style Markdown images', () => {
   );
 
   assert.deepEqual(images, [
+    { alt: 'Nested', destination: 'assets/chart_(dark).svg' },
+    { alt: 'Nested with title', destination: 'assets/chart_(light).svg' },
     { alt: 'Explicit', destination: 'assets/brand.svg' },
     { alt: 'Collapsed', destination: 'assets/collapsed.svg' },
     { alt: 'Shortcut', destination: 'assets/shortcut logo.svg' },
