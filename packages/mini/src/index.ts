@@ -147,6 +147,25 @@ export type {
 } from './single-body.js';
 export type { TotalCompressionIssueCode, TotalCompressionPackage, TotalCompressionRequest, TotalCompressionScope, TotalCompressionValidationIssue, TotalCompressionValidationResult } from './total-compress.js';
 export {
+  LocalSenderbox,
+  LOCAL_SENDERBOX_DELIVERY,
+  LOCAL_SENDERBOX_LAW,
+  LOCAL_SENDERBOX_TRANSPORT,
+  MAX_BODY_LENGTH,
+  MAX_DRAFT_ID_LENGTH,
+  MAX_RECIPIENT_LABEL_LENGTH,
+  MAX_SENDERBOX_DRAFTS,
+  MAX_SUBJECT_LENGTH,
+} from './local-senderbox.js';
+export type {
+  LocalSenderboxCreateResult,
+  LocalSenderboxDeliveryResult,
+  LocalSenderboxDraft,
+  LocalSenderboxDraftInput,
+  LocalSenderboxIssue,
+  LocalSenderboxIssueCode,
+} from './local-senderbox.js';
+export {
   MAX_NEXT_CANDIDATES,
   NEXT_SELECTOR_EPSILON,
   selectAuthorizedNext,
