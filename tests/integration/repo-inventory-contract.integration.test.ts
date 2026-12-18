@@ -85,10 +85,10 @@ const extractHtmlImages = (markup: string): ReadmeImage[] =>
     for (const match of attributeText.matchAll(
       /([^\s=/>]+)(?:[ \t]*=[ \t]*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g
     )) {
-      attributes.set(
-        match[1].toLowerCase(),
-        (match[2] ?? match[3] ?? match[4] ?? '').trim()
-      );
+      const name = match[1].toLowerCase();
+      if (!attributes.has(name)) {
+        attributes.set(name, (match[2] ?? match[3] ?? match[4] ?? '').trim());
+      }
     }
     return {
       alt: attributes.get('alt') ?? '',
@@ -122,6 +122,7 @@ test('README HTML image parser reads real attributes, not quoted lookalikes', ()
       '<img title="alt=deceptive src=assets/hidden.svg">',
       '<img title="quoted > remains inside" alt="Real alt" src="assets/real.svg">',
       '<img alt=Plain src=assets/plain.svg>',
+      '<img alt="" alt="Later alt" src="assets/first.svg" src="assets/later.svg">',
     ].join('\n')
   );
 
@@ -129,6 +130,7 @@ test('README HTML image parser reads real attributes, not quoted lookalikes', ()
     { alt: '', destination: '' },
     { alt: 'Real alt', destination: 'assets/real.svg' },
     { alt: 'Plain', destination: 'assets/plain.svg' },
+    { alt: '', destination: 'assets/first.svg' },
   ]);
 });
 
