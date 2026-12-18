@@ -78,6 +78,24 @@ const extractMarkdownImages = (markdown: string): ReadmeImage[] => {
   return [...inlineImages, ...referenceImages];
 };
 
+const extractHtmlImages = (markup: string): ReadmeImage[] =>
+  Array.from(markup.matchAll(/<img\b(?:"[^"]*"|'[^']*'|[^'">])*>/gi), ([tag]) => {
+    const attributeText = tag.match(/^<img\b([\s\S]*?)\/?>$/i)?.[1] ?? '';
+    const attributes = new Map<string, string>();
+    for (const match of attributeText.matchAll(
+      /([^\s=/>]+)(?:[ \t]*=[ \t]*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g
+    )) {
+      attributes.set(
+        match[1].toLowerCase(),
+        (match[2] ?? match[3] ?? match[4] ?? '').trim()
+      );
+    }
+    return {
+      alt: attributes.get('alt') ?? '',
+      destination: attributes.get('src') ?? '',
+    };
+  });
+
 test('README image parser handles reference-style Markdown images', () => {
   const images = extractMarkdownImages(
     [
@@ -95,6 +113,22 @@ test('README image parser handles reference-style Markdown images', () => {
     { alt: 'Explicit', destination: 'assets/brand.svg' },
     { alt: 'Collapsed', destination: 'assets/collapsed.svg' },
     { alt: 'Shortcut', destination: 'assets/shortcut logo.svg' },
+  ]);
+});
+
+test('README HTML image parser reads real attributes, not quoted lookalikes', () => {
+  const images = extractHtmlImages(
+    [
+      '<img title="alt=deceptive src=assets/hidden.svg">',
+      '<img title="quoted > remains inside" alt="Real alt" src="assets/real.svg">',
+      '<img alt=Plain src=assets/plain.svg>',
+    ].join('\n')
+  );
+
+  assert.deepEqual(images, [
+    { alt: '', destination: '' },
+    { alt: 'Real alt', destination: 'assets/real.svg' },
+    { alt: 'Plain', destination: 'assets/plain.svg' },
   ]);
 });
 
@@ -118,16 +152,7 @@ test('inventory API-declared and workspace-only tables match current manifests',
 test('README images have alt text and local targets resolve to files', () => {
   const readme = read('README.md');
   const markdownImages = extractMarkdownImages(readme);
-  const htmlAttribute = (tag: string, name: 'alt' | 'src'): string => {
-    const match = tag.match(
-      new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i')
-    );
-    return (match?.[1] ?? match?.[2] ?? match?.[3] ?? '').trim();
-  };
-  const htmlImages = Array.from(readme.matchAll(/<img\b[^>]*>/gi), ([tag]) => ({
-    alt: htmlAttribute(tag, 'alt'),
-    destination: htmlAttribute(tag, 'src'),
-  }));
+  const htmlImages = extractHtmlImages(readme);
   const images = [...markdownImages, ...htmlImages];
   const localImages = images.filter(
     ({ destination }) => !/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(destination)

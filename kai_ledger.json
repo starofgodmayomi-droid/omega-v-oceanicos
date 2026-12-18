@@ -3186,6 +3186,19 @@
       "evidence_hash": "1b7e29e06a4dbd30c2544ffc631cbd53fec91733eacc364e3e38f17cf56317e8",
       "next_delta": "Human/Auditor review of the updated PR after hosted checks; this worker must not merge.",
       "timestamp": "2026-12-18T16:52:24Z"
+    },
+    {
+      "agent_id": "manus",
+      "branch": "agent/manus/readme-image-asset-integrity",
+      "status": "VERIFIED",
+      "files_touched": [
+        "tests/integration/repo-inventory-contract.integration.test.ts",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "23059afd883f3c48cc743fa4917b0e4bb05bf930d4f8bbf298b854d630af2022",
+      "next_delta": "Human/Auditor review of the current PR after hosted checks; this worker must not merge.",
+      "timestamp": "2026-12-18T17:05:17Z"
     }
   ]
 }
