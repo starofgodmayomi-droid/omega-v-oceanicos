@@ -1671,6 +1671,14 @@ export function VibeOS({
       setWaterFrames(generateWaterFlowFrames('VERIFIED', intent));
       setWaterOpen(true);
     }
+    if (lower.includes('okun kernel') || lower.includes('okun state') || lower.includes('okun v14')) {
+      await runOkunKernelCheck();
+      return;
+    }
+    if (lower.includes('whole house matrix') || lower.includes('house matrix')) {
+      await runWholeHouseMatrixCheck();
+      return;
+    }
 
     const receipt = await submitIntent(intent, undefined, useExternalModel);
     setKaiStatus(receipt.status);
@@ -3670,6 +3678,134 @@ export function VibeOS({
         verified: false,
         status: 'UNKNOWN',
         detail: `GET /v1/ecosystem/century unavailable${error instanceof Error ? ` · ${error.message}` : ''}`,
+      };
+    }
+    setMessages((previous) => [...previous, result]);
+    setVerifying(false);
+  };
+
+  const runOkunKernelCheck = async () => {
+    if (verifying) return;
+    beginQuickAction('Inspect & Run Òkun.OS v14 Kernel');
+    let result: ChatMessage;
+    try {
+      const [stateRes, execRes] = await Promise.all([
+        fetch(apiUrl('/v1/okun/state'), { headers: { accept: 'application/json' } }),
+        fetch(apiUrl('/v1/okun/execute'), {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', accept: 'application/json' },
+          body: JSON.stringify({
+            intent: 'Inspect Òkun.OS basins and run bounded local software verification',
+            basin: 'water',
+            domain: 'software',
+            mode: 'verified_local',
+            artifactKind: 'audit_log',
+          }),
+        }),
+      ]);
+      const statePayload = await stateRes.json().catch(() => null);
+      const execPayload = await execRes.json().catch(() => null);
+      if (!stateRes.ok || !execRes.ok || !statePayload?.kernel || !execPayload?.status) {
+        result = {
+          role: 'ai',
+          content: '[UNKNOWN]',
+          verified: false,
+          status: 'UNKNOWN',
+          detail: `Òkun.OS v14 probe failed (state HTTP ${stateRes.status}, execute HTTP ${execRes.status}).`,
+        };
+      } else {
+        const k = statePayload.kernel;
+        const mem = statePayload.olokunMemory ?? {};
+        const basins = Array.isArray(k.basins) ? k.basins.join(' | ') : 'water | oil | money';
+        const domainsCount = Array.isArray(k.domains) ? k.domains.length : 0;
+        const execStatus: Verdict =
+          execPayload.status === 'VERIFIED' ||
+          execPayload.status === 'DIVERGENT' ||
+          execPayload.status === 'NOT_EXECUTED'
+            ? execPayload.status
+            : 'UNKNOWN';
+        const verified = execStatus === 'VERIFIED' && execPayload.tensorChecksumN4 === 1536;
+        result = {
+          role: 'ai',
+          content: `${execPayload.stamp ?? `mode: "${execPayload.mode ?? 'verified_local'}" | basin: "water" | domain: "software" | active_ui_cards: 0`}\n🌊 Òkun.OS v14 (${k.contract}): ${basins} × ${domainsCount} domains · DAV N=4 ${execPayload.tensorChecksumN4 ?? '—'} · Cycle ${execStatus} (${execPayload.code ?? 'OBSERVED'}) · OlokunMemory: ${mem.memoryCount ?? 0} memories / ${mem.ledgerEntryCount ?? 0} ledger entries · Gate: ${execPayload.gate ?? 'clear'}.`,
+          verified,
+          status: verified ? 'VERIFIED' : execStatus,
+          hash: typeof execPayload.cycleDigest === 'string' ? execPayload.cycleDigest : undefined,
+          engine: 'okun-os-v14',
+          detail: `GET /v1/okun/state + POST /v1/okun/execute · OjuOmiSurface dissolved (active_ui_cards: ${execPayload.active_ui_cards ?? 0}).`,
+        };
+      }
+    } catch (error) {
+      result = {
+        role: 'ai',
+        content: '[UNKNOWN]',
+        verified: false,
+        status: 'UNKNOWN',
+        detail: `Òkun.OS v14 unavailable${error instanceof Error ? ` · ${error.message}` : ''}`,
+      };
+    }
+    setMessages((previous) => [...previous, result]);
+    setVerifying(false);
+  };
+
+  const runWholeHouseMatrixCheck = async () => {
+    if (verifying) return;
+    beginQuickAction('Probe Whole House Synchronization & Capability Matrix');
+    let result: ChatMessage;
+    try {
+      const [houseRes, auditRes, evalsRes, okunRes] = await Promise.all([
+        fetch(apiUrl('/v1/house/body'), { headers: { accept: 'application/json' } }),
+        fetch(apiUrl('/v1/continuum/audit'), { headers: { accept: 'application/json' } }),
+        fetch(apiUrl('/v1/evals/status'), { headers: { accept: 'application/json' } }),
+        fetch(apiUrl('/v1/okun/state'), { headers: { accept: 'application/json' } }),
+      ]);
+      const [houseData, auditData, evalsData, okunData] = await Promise.all([
+        houseRes.json().catch(() => null),
+        auditRes.json().catch(() => null),
+        evalsRes.json().catch(() => null),
+        okunRes.json().catch(() => null),
+      ]);
+      if (!houseRes.ok || !auditRes.ok || !houseData?.synchronization || !auditData?.continuum) {
+        result = {
+          role: 'ai',
+          content: '[UNKNOWN]',
+          verified: false,
+          status: 'UNKNOWN',
+          detail: `Whole House Matrix incomplete (house HTTP ${houseRes.status}, continuum HTTP ${auditRes.status}).`,
+        };
+      } else {
+        const verifiedLimbs: string[] = Array.isArray(houseData.synchronization.verifiedLimbs)
+          ? houseData.synchronization.verifiedLimbs
+          : [];
+        const unknownLimbs: string[] = Array.isArray(houseData.synchronization.unknownLimbs)
+          ? houseData.synchronization.unknownLimbs
+          : [];
+        const layersVerified = auditData.continuum.verifiedLayers ?? 0;
+        const layersTotal = auditData.continuum.totalLayers ?? 10;
+        const evals = evalsData?.evals ?? {};
+        const okunContract = okunData?.kernel?.contract ?? 'okun.os.v14';
+        const aligned = houseData.status === 'VERIFIED' && unknownLimbs.length === 0;
+        result = {
+          role: 'ai',
+          content: [
+            `🏠 Whole House Capability & Sync Matrix [${houseData.status ?? 'UNKNOWN'}]:`,
+            `• Limbs VERIFIED (${verifiedLimbs.length}): ${verifiedLimbs.join(', ') || 'none'} · UNKNOWN (${unknownLimbs.length}): ${unknownLimbs.join(', ') || 'none'}.`,
+            `• 10-Layer Continuum: ${layersVerified}/${layersTotal} verified · Single Body: ${houseData.projection360?.filled ?? 8}/${houseData.projection360?.capacity ?? 256} (reverse=${houseData.projection360?.roundTrip?.status ?? 'UNKNOWN'}).`,
+            `• Òkun.OS (${okunContract}): ${Array.isArray(okunData?.kernel?.basins) ? okunData.kernel.basins.join('|') : 'water|oil|money'} × ${Array.isArray(okunData?.kernel?.domains) ? okunData.kernel.domains.length : 6} domains · Receipt Ledger: ${evals.swarmReceipts ?? 0} (${evals.swarmProtocol ?? 'UNKNOWN'}) · Config Specs: ${evals.domTests ?? 0} DOM / ${evals.integrationSuites ?? 0} integration.`,
+          ].join('\n'),
+          verified: aligned,
+          status: aligned ? 'VERIFIED' : houseData.status === 'DIVERGENT' ? 'DIVERGENT' : 'OBSERVED',
+          engine: 'whole-house-sync-matrix',
+          detail: 'Live read across /v1/house/body, /v1/continuum/audit, /v1/evals/status, and /v1/okun/state (no ledger mutation).',
+        };
+      }
+    } catch (error) {
+      result = {
+        role: 'ai',
+        content: '[UNKNOWN]',
+        verified: false,
+        status: 'UNKNOWN',
+        detail: `Whole House Matrix unavailable${error instanceof Error ? ` · ${error.message}` : ''}`,
       };
     }
     setMessages((previous) => [...previous, result]);
@@ -5760,6 +5896,12 @@ export function VibeOS({
               </button>
               <button type="button" className="vibe-action" onClick={() => void runCenturyMilestoneCheck()} disabled={verifying}>
                 💯 Century Milestone
+              </button>
+              <button type="button" className="vibe-action" onClick={() => void runOkunKernelCheck()} disabled={verifying}>
+                🌊 Òkun.OS v14
+              </button>
+              <button type="button" className="vibe-action" onClick={() => void runWholeHouseMatrixCheck()} disabled={verifying}>
+                🏠 Whole House Matrix
               </button>
               <button type="button" className="vibe-action" onClick={() => void runRealityToolsGatewayCheck()} disabled={verifying}>
                 🛠️ Reality Tools

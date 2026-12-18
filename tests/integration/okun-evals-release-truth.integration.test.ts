@@ -340,6 +340,19 @@ test('Òkun.OS kernel enforces Sync.Wu redaction, idempotency, balanced debit_mi
     assert.equal(finalState.olokunMemory.ledgerEntryCount, 2);
     assert.equal(finalState.olokunMemory.idempotencyCount, 2);
     assert.equal(existsSync(join(directory, 'okun.db.okun.db')), true);
+
+    const chatRes = await app.inject({
+      method: 'POST',
+      url: '/api/chat',
+      payload: { intent: 'What can the whole house do across all ports?' },
+    });
+    assert.equal(chatRes.statusCode, 200);
+    const chatBody = chatRes.json();
+    assert.equal(chatBody.status, 'VERIFIED');
+    assert.match(chatBody.response, /5-Port Sovereign Mesh/i);
+    assert.match(chatBody.response, /Òkun\.OS v14/i);
+    assert.match(chatBody.response, /:3000.*:3001.*:5000.*:8088.*:11434/);
+    assert.match(chatBody.evidence_hash, /^[0-9a-f]{64}$/);
   } finally {
     await app.close();
     rmSync(directory, { recursive: true, force: true });

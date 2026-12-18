@@ -3169,4 +3169,54 @@ describe('Vibe OS surface', () => {
     });
     expect(screen.getByLabelText('Local LLM · 11434 status')).toHaveTextContent(/MODEL_NOT_INSTALLED/i);
   });
+
+  it('probes Òkun.OS v14 kernel and fails closed to UNKNOWN when /v1/okun/execute returns 503', async () => {
+    const user = userEvent.setup();
+    installFetch();
+    render(<VibeOS />);
+
+    const okunBtn = screen.getByRole('button', { name: /🌊 Òkun\.OS v14/i });
+    await user.click(okunBtn);
+
+    expect(
+      await screen.findByText(/🌊 Òkun\.OS v14 \(okun\.os\.v14\): water \| oil \| money × 6 domains/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/ATTESTED_LOCAL/i)).toBeInTheDocument();
+
+    installFetch({
+      '/api/v1/okun/execute': () => json({ error: 'OKUN_UNAVAILABLE' }, { status: 503 }),
+    });
+    const okunBtnFail = screen.getAllByRole('button', { name: /🌊 Òkun\.OS v14/i })[1];
+    await user.click(okunBtnFail);
+    expect(await screen.findByText(/Òkun\.OS v14 probe failed/i)).toBeInTheDocument();
+  });
+
+  it('probes Whole House Matrix and surfaces verified vs unknown limbs honestly', async () => {
+    const user = userEvent.setup();
+    installFetch({
+      '/api/v1/house/body': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          synchronization: {
+            mode: 'SINGLE_HOUSE_BODY',
+            aligned: true,
+            verifiedLimbs: ['web', 'belville', 'api', 'voice', 'ollama', 'dav', 'ledger', 'voice-organs'],
+            unknownLimbs: [],
+          },
+          projection360: {
+            notation: '4×4×4×4',
+            capacity: 256,
+            filled: 8,
+            roundTrip: { status: 'VERIFIED' },
+          },
+        }),
+    });
+    render(<VibeOS />);
+
+    await user.click(screen.getByRole('button', { name: /🏠 Whole House Matrix/i }));
+    expect(await screen.findByText(/🏠 Whole House Capability & Sync Matrix \[VERIFIED\]/i)).toBeInTheDocument();
+    expect(screen.getByText(/Limbs VERIFIED \(8\): web, belville, api, voice, ollama, dav, ledger, voice-organs/i)).toBeInTheDocument();
+    expect(screen.getByText(/Òkun\.OS \(okun\.os\.v14\): water\|oil\|money × 6 domains/i)).toBeInTheDocument();
+  });
 });

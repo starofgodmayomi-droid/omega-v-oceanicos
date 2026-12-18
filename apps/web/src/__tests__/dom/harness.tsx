@@ -410,6 +410,48 @@ export function installFetch(overrides: RouteOverrides = {}): jest.Mock {
         },
         timestamp: '2026-11-22T00:00:00.000Z',
       }),
+    '/api/v1/okun/state': () =>
+      json({
+        success: true,
+        status: 'OBSERVED',
+        kernel: {
+          contract: 'okun.os.v14',
+          entities: ['Kai', 'Elion Veral'],
+          trilingualParity: ['Ọritsẹ́tó', 'Olúwató', 'Ọ́jọ́tọ́'],
+          basins: ['water', 'oil', 'money'],
+          domains: ['communication', 'commerce', 'software', 'knowledge', 'media', 'civic_admin'],
+          modes: ['simulated', 'verified_local', 'live_gated'],
+          active_ui_cards: 0,
+          approvalTokenConfigured: false,
+          tensorChecksumN4: 1536,
+        },
+        olokunMemory: {
+          memoryCount: 1,
+          ledgerEntryCount: 0,
+          idempotencyCount: 1,
+          recentMemory: [],
+        },
+        timestamp: '2026-11-22T00:00:00.000Z',
+      }),
+    '/api/v1/okun/execute': () =>
+      json({
+        success: true,
+        replayed: false,
+        cycleId: 'cycle-okun-demo',
+        contract: 'okun.os.v14',
+        status: 'VERIFIED',
+        code: 'ATTESTED_LOCAL',
+        mode: 'verified_local',
+        basin: 'water',
+        domain: 'software',
+        active_ui_cards: 0,
+        dissolved: true,
+        stamp: 'mode: "verified_local" | basin: "water" | domain: "software" | active_ui_cards: 0',
+        gate: 'clear',
+        tensorChecksumN4: 1536,
+        cycleDigest: '99887766554433221100ffeeddccbbaa99887766554433221100ffeeddccbbaa',
+        timestamp: '2026-11-22T00:00:00.000Z',
+      }),
     '/api/v1/saos/flow': () =>
       json({
         success: true,

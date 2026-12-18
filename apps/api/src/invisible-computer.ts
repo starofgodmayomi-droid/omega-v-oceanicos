@@ -317,6 +317,15 @@ export function composeLocalElionResponse(intent: string, authorityLevel: Author
   if (isGreeting) {
     coreAnswer =
       "Wetin dey / Hello! House Intelligence is awake across all 5 ports (:3000 VibeOS & Reality Browser, :3001 Project Belville, :5000 Fastify Spine, :8088 Python Companion, :11434 Ollama). Pick any intent or URL and we go flow step by step with SHA-256 verification.";
+  } else if (/\b(whole\s+house|what\b[^?]{0,30}\bhouse\b[^?]{0,20}\bdo|senderbox|house\s+capabilit|all\s+ports|ecosystem\s+do)/i.test(lower)) {
+    coreAnswer =
+      '• 5-Port Sovereign Mesh: :3000 VibeOS & Reality Browser ⊕ :3001 Project Belville Continuity ⊕ :5000 Fastify Spine & KAI Shield ⊕ :8088 Python 432–741 Hz Voice Companion ⊕ :11434 Ollama Local Brain.\n' +
+      '• Execution & Verification: KAI -> ELION -> OMEGA SHA-256 memory (/api/execute, /api/chat), Òkun.OS v14 Sync.Wu -> Sync/Kai -> Sync/Compress -> Sync/Drop (/v1/okun/execute across water|oil|money basins & 6 domains gated by X-Approval-Token), and 8 Sovereign Reality Tools (/v1/reality/dispatch).\n' +
+      '• Invariants & Projections: DAV Tensor T[i,j,k,l] (N4=1536, N6=12960, N8=57344), Single Body 4x4x4x4 compression, Reality Browser SSRF-pinned HTTPS fetch, and immutable swarm ledger kai_ledger.json.';
+  } else if (/\b(okun|olokun|ojuomi|approval_token|debit_minor|basin)\b/i.test(lower)) {
+    coreAnswer =
+      '• Òkun.OS v14 Kernel: GET /v1/okun/state & POST /v1/okun/execute run Sync.Wu (secret redaction + Idempotency-Key), Sync/Kai (3 basins water|oil|money × 6 domains + balanced debit_minor == credit_minor), Sync/Compress (DAV N=4 = 1536), and Sync/Drop (active_ui_cards = 0).\n' +
+      '• Reality Gate (Àṣẹ): live_gated high-impact mutations fail closed as NOT_EXECUTED without a timing-safe X-Approval-Token matching OCEANIC_APPROVAL_TOKEN.';
   } else if (/\b(dav|tensor|hypercube|checksum|invariant|1536|12960|57344|666)\b/i.test(lower)) {
     coreAnswer =
       '• Formula: T[i,j,k,l] = i + j + k + l over 0..N-1 sums strictly to 2N^4(N-1) (origin = 0).\n' +
