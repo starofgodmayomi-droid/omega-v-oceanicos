@@ -48,6 +48,56 @@ const tableRows = (text: string): string[] =>
 const packageRowsAsStrings = (rows: Array<{ path: string; name: string }>): string[] =>
   rows.map((row) => `${row.path}\t${row.name}`).sort();
 
+type ReadmeImage = { alt: string; destination: string };
+
+const normalizeReferenceLabel = (label: string): string =>
+  label.trim().replace(/[ \t]+/g, ' ').toLowerCase();
+
+const extractMarkdownImages = (markdown: string): ReadmeImage[] => {
+  const references = new Map<string, string>();
+  for (const match of markdown.matchAll(
+    /^[ \t]{0,3}\[([^\]\n]+)\]:[ \t]*(?:<([^>\n]+)>|(\S+))(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'|\([^\)\n]*\)))?[ \t]*$/gm
+  )) {
+    references.set(normalizeReferenceLabel(match[1]), match[2] ?? match[3]);
+  }
+
+  const inlineImages = Array.from(
+    markdown.matchAll(/!\[([^\]]*)\]\(\s*(?:<([^>\n]+)>|([^\s)]+))(?:[ \t]+[^)]*)?\s*\)/g),
+    (match) => ({ alt: match[1].trim(), destination: match[2] ?? match[3] })
+  );
+  const referenceImages = Array.from(
+    markdown.matchAll(/!\[([^\]]*)\](?:[ \t]*\[([^\]]*)\])?/g),
+    (match) => {
+      const next = markdown.slice((match.index ?? 0) + match[0].length);
+      if (/^[ \t]*\(/.test(next)) return null;
+      const label = normalizeReferenceLabel(match[2] || match[1]);
+      return { alt: match[1].trim(), destination: references.get(label) ?? '' };
+    }
+  ).filter((image): image is ReadmeImage => image !== null);
+
+  return [...inlineImages, ...referenceImages];
+};
+
+test('README image parser handles reference-style Markdown images', () => {
+  const images = extractMarkdownImages(
+    [
+      '![Explicit][Brand Logo]',
+      '![Collapsed][]',
+      '![Shortcut]',
+      '',
+      '[brand logo]: assets/brand.svg',
+      '[collapsed]: assets/collapsed.svg',
+      '[shortcut]: <assets/shortcut logo.svg>',
+    ].join('\n')
+  );
+
+  assert.deepEqual(images, [
+    { alt: 'Explicit', destination: 'assets/brand.svg' },
+    { alt: 'Collapsed', destination: 'assets/collapsed.svg' },
+    { alt: 'Shortcut', destination: 'assets/shortcut logo.svg' },
+  ]);
+});
+
 test('inventory API-declared and workspace-only tables match current manifests', () => {
   const workspaceNames = new Set(packageRows.map((row) => row.name));
   assert.deepEqual([...apiWorkspaceNames].filter((name) => !workspaceNames.has(name)), []);
@@ -67,10 +117,7 @@ test('inventory API-declared and workspace-only tables match current manifests',
 
 test('README images have alt text and local targets resolve to files', () => {
   const readme = read('README.md');
-  const markdownImages = Array.from(
-    readme.matchAll(/!\[([^\]]*)\]\(([^)\s]+)\)/g),
-    (match) => ({ alt: match[1].trim(), destination: match[2] })
-  );
+  const markdownImages = extractMarkdownImages(readme);
   const htmlAttribute = (tag: string, name: 'alt' | 'src'): string => {
     const match = tag.match(
       new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i')
@@ -90,6 +137,7 @@ test('README images have alt text and local targets resolve to files', () => {
   assert.ok(localImages.length > 0, 'README should include at least one local image');
   for (const { alt, destination } of images) {
     assert.ok(alt.length > 0, `README image must have alt text: ${destination}`);
+    assert.ok(destination.length > 0, `README image must resolve to a target: ${alt}`);
   }
   for (const { destination } of localImages) {
     const target = destination.replace(/^<|>$/g, '').split(/[?#]/, 1)[0].replace(/^\/+/, '');

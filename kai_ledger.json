@@ -3173,6 +3173,19 @@
       "evidence_hash": "20a4eaaea0429cadb167edfe1a2df0c89099567d6eaf0bb7c291474cf3356eef",
       "next_delta": "Human-review the pull request; do not merge from this worker. Keep production admission fail-closed until its trusted authority and policy source is approved.",
       "timestamp": "2026-12-18T16:23:11Z"
+    },
+    {
+      "agent_id": "manus",
+      "branch": "agent/manus/readme-image-asset-integrity",
+      "status": "VERIFIED",
+      "files_touched": [
+        "tests/integration/repo-inventory-contract.integration.test.ts",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "1b7e29e06a4dbd30c2544ffc631cbd53fec91733eacc364e3e38f17cf56317e8",
+      "next_delta": "Human/Auditor review of the updated PR after hosted checks; this worker must not merge.",
+      "timestamp": "2026-12-18T16:52:24Z"
     }
   ]
 }
