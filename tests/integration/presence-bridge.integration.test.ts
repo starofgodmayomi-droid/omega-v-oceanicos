@@ -20,20 +20,29 @@ test('validateHandoffTargetUrl permits safe HTTPS and allowlisted local ports wh
 test('Presence AI routes expose 5-port state, voice bridge synthesis, bounded actions, and authority/KAI gates', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'omega-presence-bridge-'));
   const emittedEvents: string[] = [];
+  const voiceUrls: string[] = [];
   const app = createApp(join(dir, 'ledger.db'), false, {
     allowUnsignedCycle: true,
     presenceOptions: {
       probeUrl: async (url) => url.includes(':3000') || url.includes(':8088') || url.includes(':11434'),
-      companionFetch: async () =>
-        new Response(
+      companionFetch: async (input) => {
+        const url = String(input);
+        voiceUrls.push(url);
+        const parsed = new URL(url);
+        const organ = parsed.searchParams.get('organ') ?? 'Soul AI';
+        const frequencyHz = Number(parsed.searchParams.get('frequencyHz') ?? '432');
+        return new Response(
           JSON.stringify({
             success: true,
             status: 'VERIFIED',
+            organ,
+            frequencyHz,
             sha256: 'e'.repeat(64),
             audioDataUri: 'data:audio/wav;base64,UklGRg==',
           }),
           { status: 200, headers: { 'content-type': 'application/json' } },
-        ),
+        );
+      },
       onEvent: (eventName) => {
         emittedEvents.push(eventName);
       },
@@ -53,7 +62,7 @@ test('Presence AI routes expose 5-port state, voice bridge synthesis, bounded ac
     assert.match(stateBody.presenceDigest, /^[0-9a-f]{64}$/);
     assert.equal(stateBody.ports.find((p: any) => p.port === 3001)?.online, false);
 
-    // 2. Voice Bridge organ synthesis (:8088 companion + fallback path)
+    // 2. Voice Bridge organ synthesis (:8088 companion + /v1/companion/synthesize parity)
     const voiceRes = await app.inject({
       method: 'POST',
       url: '/v1/presence/voice-synth',
@@ -61,10 +70,26 @@ test('Presence AI routes expose 5-port state, voice bridge synthesis, bounded ac
     });
     assert.equal(voiceRes.statusCode, 200);
     const voiceBody = voiceRes.json();
+    assert.equal(voiceBody.status, 'VERIFIED');
+    assert.equal(voiceBody.verified, true);
     assert.equal(voiceBody.frequencyHz, 528);
     assert.equal(voiceBody.bridgeMode, 'COMPANION_8088_WAV');
     assert.equal(voiceBody.companionOnline, true);
     assert.match(voiceBody.sha256, /^[0-9a-f]{64}$/);
+    assert.ok(voiceUrls.some((u) => u.includes('organ=Truth+Weaver') && u.includes('frequencyHz=528')));
+
+    const companionRes = await app.inject({
+      method: 'POST',
+      url: '/v1/companion/synthesize',
+      payload: { organ: 'Human Root', frequencyHz: 888 },
+    });
+    assert.equal(companionRes.statusCode, 200);
+    const companionBody = companionRes.json();
+    assert.equal(companionBody.status, 'VERIFIED');
+    assert.equal(companionBody.organ, 'Human Root');
+    assert.equal(companionBody.frequencyHz, 888);
+    assert.equal(companionBody.synthesis.frequencyHz, 888);
+    assert.ok(voiceUrls.some((u) => u.includes('organ=Human+Root') && u.includes('frequencyHz=888')));
 
     // 3. KAI Shield blocks scam intent -> DIVERGENT
     const scamRes = await app.inject({
@@ -185,6 +210,40 @@ test('Presence AI routes expose 5-port state, voice bridge synthesis, bounded ac
     assert.equal(houseBody.projection360.roundTrip.digestMatches, true);
     assert.equal(houseBody.projection360.roundTrip.reverseExpandedCount, 8);
     assert.match(houseBody.projection360.compressionDigest, /^[0-9a-f]{64}$/);
+    assert.equal(houseBody.projection360.coordinates.length, 8);
+    assert.equal(houseBody.projection360.coordinates[0].id, 'web');
+    assert.equal(houseBody.projection360.coordinates[0].key, 'reality/sense/runtime/VERIFIED');
+    assert.deepEqual(houseBody.projection360.coordinates[0].address, [0, 0, 0, 0]);
+    assert.equal(houseBody.projection360.coordinates[1].id, 'belville');
+    assert.equal(houseBody.projection360.coordinates[1].status, 'UNKNOWN');
+    assert.equal(houseBody.projection360.compression.count, 8);
+
+    const expandHouseRes = await app.inject({
+      method: 'POST',
+      url: '/v1/house/body/expand',
+      payload: { compression: houseBody.projection360.compression },
+    });
+    assert.equal(expandHouseRes.statusCode, 200);
+    const expandHouseBody = expandHouseRes.json();
+    assert.equal(expandHouseBody.success, true);
+    assert.equal(expandHouseBody.status, 'EXPANDED');
+    assert.equal(expandHouseBody.digestMatches, true);
+    assert.equal(expandHouseBody.entries.length, 8);
+    assert.equal(expandHouseBody.entries[1].id, 'belville');
+    assert.equal(expandHouseBody.entries[1].status, 'UNKNOWN');
+    assert.equal(expandHouseBody.ledgerMutation, false);
+
+    const tamperedCompression = structuredClone(houseBody.projection360.compression);
+    tamperedCompression.cells[0].entries[0].status = 'TAMPERED';
+    const tamperedExpandRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/house/body/expand',
+      payload: { compression: tamperedCompression },
+    });
+    assert.equal(tamperedExpandRes.statusCode, 400);
+    const tamperedExpandBody = tamperedExpandRes.json();
+    assert.equal(tamperedExpandBody.status, 'INVALID');
+    assert.ok(tamperedExpandBody.issues.some((i: { code: string }) => i.code === 'DIGEST_MISMATCH'));
 
     const houseAlias = await app.inject({ method: 'GET', url: '/api/v1/house/body' });
     assert.equal(houseAlias.statusCode, 200);
@@ -215,6 +274,8 @@ test('Presence AI routes expose 5-port state, voice bridge synthesis, bounded ac
     assert.match(teleportBody.syncDigest, /^[0-9a-f]{64}$/);
     assert.ok(teleportBody.syncBlock.includes('# OCEANICOS::SYNC [ENTITY]'));
     assert.ok(teleportBody.syncBlock.includes('INTENT: Teleport into next agent'));
+    assert.ok(teleportBody.syncBlock.includes('4x4x4x4='));
+    assert.equal(teleportBody.projection360.roundTrip.status, 'VERIFIED');
 
     // 11. Brain · Mind · Soul · Water Formless Intelligence sync route & inferred action
     const waterRouteRes = await app.inject({
@@ -245,6 +306,214 @@ test('Presence AI routes expose 5-port state, voice bridge synthesis, bounded ac
     assert.equal(waterBridgeBody.reason, null);
     assert.equal(waterBridgeBody.waterSync.water.stagesCount, 8);
     assert.equal(waterBridgeBody.waterSync.ledgerMutation, false);
+  } finally {
+    await app.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Voice synthesis routes fail closed to UNKNOWN when :8088 offline and DIVERGENT on organ/frequency mismatch', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'omega-voice-failclosed-'));
+  let mode: 'offline' | 'mismatch' = 'offline';
+  const app = createApp(join(dir, 'ledger.db'), false, {
+    allowUnsignedCycle: true,
+    presenceOptions: {
+      probeUrl: async () => true,
+      companionFetch: async () => {
+        if (mode === 'offline') {
+          throw new Error('ECONNREFUSED');
+        }
+        return new Response(
+          JSON.stringify({
+            success: true,
+            status: 'VERIFIED',
+            organ: 'Soul AI',
+            frequencyHz: 432,
+            sha256: 'e'.repeat(64),
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      },
+    },
+  });
+
+  try {
+    await app.ready();
+
+    const offlineVoice = await app.inject({
+      method: 'POST',
+      url: '/v1/presence/voice-synth',
+      payload: { organ: 'Truth Weaver', text: 'Offline check' },
+    });
+    assert.equal(offlineVoice.statusCode, 200);
+    assert.equal(offlineVoice.json().status, 'UNKNOWN');
+    assert.equal(offlineVoice.json().verified, false);
+    assert.equal(offlineVoice.json().bridgeMode, 'WEB_AUDIO_SYNTH_FALLBACK');
+
+    const offlineCompanion = await app.inject({
+      method: 'POST',
+      url: '/v1/companion/synthesize',
+      payload: { organ: 'Truth Weaver', frequencyHz: 528 },
+    });
+    assert.equal(offlineCompanion.statusCode, 200);
+    assert.equal(offlineCompanion.json().status, 'UNKNOWN');
+    assert.equal(offlineCompanion.json().success, false);
+
+    mode = 'mismatch';
+
+    const mismatchVoice = await app.inject({
+      method: 'POST',
+      url: '/v1/presence/voice-synth',
+      payload: { organ: 'Truth Weaver', frequencyHz: 528 },
+    });
+    assert.equal(mismatchVoice.statusCode, 200);
+    assert.equal(mismatchVoice.json().status, 'DIVERGENT');
+    assert.equal(mismatchVoice.json().verified, false);
+    assert.match(mismatchVoice.json().reason, /Companion mismatch/);
+
+    const mismatchCompanion = await app.inject({
+      method: 'POST',
+      url: '/v1/companion/synthesize',
+      payload: { organ: 'Human Root', frequencyHz: 741 },
+    });
+    assert.equal(mismatchCompanion.statusCode, 200);
+    assert.equal(mismatchCompanion.json().status, 'DIVERGENT');
+    assert.equal(mismatchCompanion.json().success, false);
+
+    const mismatchContinuum = await app.inject({
+      method: 'POST',
+      url: '/v1/presence/continuum-run',
+      payload: { organ: 'Human Root', intent: 'Check organ identity' },
+    });
+    assert.equal(mismatchContinuum.statusCode, 200);
+    assert.equal(mismatchContinuum.json().status, 'DIVERGENT');
+    assert.equal(mismatchContinuum.json().verified, false);
+    assert.equal(
+      mismatchContinuum.json().phases.find((p: any) => p.name === 'VOICE_BRIDGE_SYNC')?.status,
+      'DIVERGENT',
+    );
+  } finally {
+    await app.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Reality tools catalog, status dashboard, circuit breaker, and failsafe enforce live truth & block tripped tools', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'omega-reality-tools-truth-'));
+  let ollamaOnline = false;
+  let companionOnline = false;
+
+  const app = createApp(join(dir, 'ledger.db'), false, {
+    allowUnsignedCycle: true,
+    saosOptions: {
+      probeRuntime: async () => ({
+        ollamaOnline,
+        companionOnline,
+        companionUrl: 'http://127.0.0.1:8088',
+        llmBaseUrl: 'http://127.0.0.1:11434',
+      }),
+    },
+  });
+
+  try {
+    await app.ready();
+
+    // 1. Offline :11434 & :8088 -> UNKNOWN (6/8 healthy, not hardcoded 8/8 VERIFIED)
+    const offlineCatalog = (await app.inject({ method: 'GET', url: '/v1/reality/tools' })).json();
+    assert.equal(offlineCatalog.status, 'UNKNOWN');
+    assert.equal(offlineCatalog.gateway.verifiedTools, 6);
+    assert.equal(
+      offlineCatalog.gateway.tools.find((t: any) => t.id === 'tool-ollama-neural')?.status,
+      'UNKNOWN',
+    );
+    assert.equal(
+      offlineCatalog.gateway.tools.find((t: any) => t.id === 'tool-voice-acoustic')?.status,
+      'UNKNOWN',
+    );
+
+    const offlineStatus = (await app.inject({ method: 'GET', url: '/v1/reality/tools/status' })).json();
+    assert.equal(offlineStatus.status, 'UNKNOWN');
+    assert.equal(offlineStatus.dashboard.healthyTools, 6);
+    assert.equal(offlineStatus.dashboard.integrityCheck.status, 'UNKNOWN');
+
+    // 2. Online :11434 & :8088 -> VERIFIED (8/8)
+    ollamaOnline = true;
+    companionOnline = true;
+    const onlineStatus = (await app.inject({ method: 'GET', url: '/v1/reality/tools/status' })).json();
+    assert.equal(onlineStatus.status, 'VERIFIED');
+    assert.equal(onlineStatus.dashboard.healthyTools, 8);
+    assert.equal(onlineStatus.dashboard.integrityCheck.status, 'VERIFIED');
+
+    // 3. Trip circuit breaker on tool-voice-acoustic -> status becomes DIVERGENT & execution blocked
+    const tripRes = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/reality/tools/circuit-breaker',
+        payload: { action: 'trip', toolId: 'tool-voice-acoustic', reason: 'Pitch drift detected' },
+      })
+    ).json();
+    assert.equal(tripRes.circuitBreaker.status, 'TRIPPED');
+    assert.equal(tripRes.circuitBreaker.tripsCount, 1);
+
+    const trippedStatus = (await app.inject({ method: 'GET', url: '/v1/reality/tools/status' })).json();
+    assert.equal(trippedStatus.status, 'DIVERGENT');
+    assert.equal(trippedStatus.dashboard.healthyTools, 7);
+    assert.equal(trippedStatus.dashboard.integrityCheck.status, 'DIVERGENT');
+
+    const blockedDispatch = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/reality/dispatch',
+        payload: { toolId: 'tool-voice-acoustic', params: {} },
+      })
+    ).json();
+    assert.equal(blockedDispatch.success, false);
+    assert.equal(blockedDispatch.status, 'DIVERGENT');
+    assert.match(blockedDispatch.error, /Circuit breaker tripped/);
+
+    const blockedPipeline = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/reality/pipeline/execute',
+        payload: { pipelineId: 'blocked-test' },
+      })
+    ).json();
+    assert.equal(blockedPipeline.success, false);
+    assert.equal(blockedPipeline.status, 'DIVERGENT');
+    assert.equal(blockedPipeline.blockedTool, 'tool-voice-acoustic');
+
+    // 4. Reset breaker -> restored to VERIFIED
+    await app.inject({
+      method: 'POST',
+      url: '/v1/reality/tools/circuit-breaker',
+      payload: { action: 'reset', toolId: 'tool-voice-acoustic' },
+    });
+
+    // 5. Quarantine tool-svg-tensor-canvas via failsafe -> DIVERGENT until restored
+    await app.inject({
+      method: 'POST',
+      url: '/v1/reality/tools/failsafe',
+      payload: { action: 'quarantine', toolId: 'tool-svg-tensor-canvas', divergenceReason: 'Canvas hash mismatch' },
+    });
+    const quarantinedOrchestrate = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/reality/orchestrate',
+        payload: { stages: [{ toolId: 'tool-svg-tensor-canvas', params: {} }] },
+      })
+    ).json();
+    assert.equal(quarantinedOrchestrate.success, false);
+    assert.equal(quarantinedOrchestrate.status, 'DIVERGENT');
+    assert.match(quarantinedOrchestrate.error, /quarantined by failsafe/);
+
+    await app.inject({
+      method: 'POST',
+      url: '/v1/reality/tools/failsafe',
+      payload: { action: 'restore', toolId: 'tool-svg-tensor-canvas' },
+    });
+    const restoredStatus = (await app.inject({ method: 'GET', url: '/v1/reality/tools/status' })).json();
+    assert.equal(restoredStatus.status, 'VERIFIED');
+    assert.equal(restoredStatus.dashboard.healthyTools, 8);
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });

@@ -20,16 +20,25 @@ export function StudioSettingsModal({
   const [imagePrompt, setImagePrompt] = useState<string>('Sacred Water Intelligence & DAV Tensor (57,344)');
   const [renderedPreview, setRenderedPreview] = useState<boolean>(true);
   const [playingTone, setPlayingTone] = useState<boolean>(false);
+  const [portTopology, setPortTopology] = useState<
+    Array<{ id: string; port: number; label: string; status: 'VERIFIED' | 'UNKNOWN' }>
+  >([
+    { id: 'web', port: 3000, label: 'Frontend Web UI (VibeOS)', status: 'UNKNOWN' },
+    { id: 'belville', port: 3001, label: 'Project Belville Terminal', status: 'UNKNOWN' },
+    { id: 'api', port: 5000, label: 'Fastify Spine API', status: 'UNKNOWN' },
+    { id: 'voice', port: 8088, label: 'Voice Daemon & DAV Tensor', status: 'UNKNOWN' },
+    { id: 'ollama', port: 11434, label: 'Local Ollama (qwen2.5:0.5b)', status: 'UNKNOWN' },
+  ]);
+  const [acousticState, setAcousticState] = useState<{
+    status: 'NOT_EXECUTED' | 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN';
+    detail?: string;
+  }>({ status: 'NOT_EXECUTED' });
   const [synthesisState, setSynthesisState] = useState<{
     assetId?: string;
     evidenceHash?: string;
     status?: string;
     loading?: boolean;
-  }>({
-    assetId: 'asset-7a42b109c8e1',
-    evidenceHash: 'c4e976db57fcb5961e938927429be97520e0ffb0870ecfe1a6df8c29188f6b21',
-    status: 'VERIFIED',
-  });
+  }>({ status: 'NOT_EXECUTED' });
   const [dispatchState, setDispatchState] = useState<{
     toolId?: string;
     dispatchId?: string;
@@ -77,6 +86,7 @@ export function StudioSettingsModal({
   const [canvasSeal, setCanvasSeal] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<EventSource | null>(null);
+  const toneTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const apiUrl = (path: string) => {
     const base = (import.meta as any).env?.VITE_API_URL || '/api';
@@ -101,14 +111,17 @@ export function StudioSettingsModal({
         setSynthesisState({
           assetId: data.synthesis.assetId,
           evidenceHash: data.synthesis.evidenceHash,
-          status: data.status,
+          status: data.status ?? 'VERIFIED',
           loading: false,
         });
       } else {
-        setSynthesisState((s) => ({ ...s, loading: false }));
+        setSynthesisState({
+          status: data?.status === 'DIVERGENT' ? 'DIVERGENT' : 'UNKNOWN',
+          loading: false,
+        });
       }
     } catch {
-      setSynthesisState((s) => ({ ...s, loading: false }));
+      setSynthesisState({ status: 'UNKNOWN', loading: false });
     }
   };
 
@@ -117,19 +130,37 @@ export function StudioSettingsModal({
     try {
       const response = await fetch(apiUrl('/v1/companion/synthesize'), {
         method: 'POST',
-        headers: { accept: 'application/json' },
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ organ: selectedVoice, frequencyHz }),
       });
       const data = await response.json();
-      if (data?.success && data?.synthesis?.audioDataUri) {
+      if (data?.success && data?.synthesis?.audioDataUri && data?.status === 'VERIFIED') {
+        setAcousticState({
+          status: 'VERIFIED',
+          detail: `${data.synthesis.organ ?? selectedVoice} @ ${data.synthesis.frequencyHz ?? frequencyHz} Hz · ${String(data.synthesis.sha256 ?? '').slice(0, 10)}…`,
+        });
         if (typeof Audio !== 'undefined') {
-          const audio = new Audio(data.synthesis.audioDataUri);
-          audio.play().catch(() => {});
+          try {
+            const audio = new Audio(data.synthesis.audioDataUri);
+            const playback = typeof audio.play === 'function' ? audio.play() : undefined;
+            if (playback && typeof playback.catch === 'function') {
+              playback.catch(() => { });
+            }
+          } catch {
+            // Non-blocking audio playback in headless or jsdom environments
+          }
         }
+      } else {
+        setAcousticState({
+          status: data?.status === 'DIVERGENT' ? 'DIVERGENT' : 'UNKNOWN',
+          detail: typeof data?.error === 'string' ? data.error : 'Companion :8088 unavailable',
+        });
       }
     } catch {
-      // safe fallback
+      setAcousticState({ status: 'UNKNOWN', detail: 'Companion request failed' });
     } finally {
-      setTimeout(() => setPlayingTone(false), 600);
+      if (toneTimerRef.current) clearTimeout(toneTimerRef.current);
+      toneTimerRef.current = setTimeout(() => setPlayingTone(false), 600);
     }
   };
 
@@ -178,7 +209,7 @@ export function StudioSettingsModal({
         body: JSON.stringify({
           pipelineName: 'Sovereign Reality Continuum Pipeline',
           stages: [
-            { toolId: 'tool-voice-acoustic', params: { frequencyHz: 432 } },
+            { toolId: 'tool-voice-acoustic', params: { frequencyHz, organ: selectedVoice } },
             { toolId: 'tool-svg-tensor-canvas', params: { dimensions: 20 } },
             { toolId: 'tool-dav-tensor-validator', params: { size: 8 } },
           ],
@@ -195,10 +226,13 @@ export function StudioSettingsModal({
           loading: false,
         });
       } else {
-        setOrchestrationState({ loading: false });
+        setOrchestrationState({
+          status: data?.status === 'DIVERGENT' ? 'DIVERGENT' : 'UNKNOWN',
+          loading: false,
+        });
       }
     } catch {
-      setOrchestrationState({ loading: false });
+      setOrchestrationState({ status: 'UNKNOWN', loading: false });
     }
   };
 
@@ -211,7 +245,7 @@ export function StudioSettingsModal({
         body: JSON.stringify({
           pipelineId: 'live-continuum-runner',
           stages: [
-            { toolId: 'tool-voice-acoustic', params: { frequencyHz: 432 } },
+            { toolId: 'tool-voice-acoustic', params: { frequencyHz, organ: selectedVoice } },
             { toolId: 'tool-svg-tensor-canvas', params: { dimensions: 20 } },
             { toolId: 'tool-dav-tensor-validator', params: { size: 8 } },
           ],
@@ -229,10 +263,13 @@ export function StudioSettingsModal({
           loading: false,
         });
       } else {
-        setPipelineExecutionState({ loading: false });
+        setPipelineExecutionState({
+          status: data?.status === 'DIVERGENT' ? 'DIVERGENT' : 'UNKNOWN',
+          loading: false,
+        });
       }
     } catch {
-      setPipelineExecutionState({ loading: false });
+      setPipelineExecutionState({ status: 'UNKNOWN', loading: false });
     }
   };
 
@@ -335,6 +372,37 @@ export function StudioSettingsModal({
   };
 
   useEffect(() => {
+    const controller = new AbortController();
+    const probePorts = async () => {
+      try {
+        const res = await fetch(apiUrl('/v1/presence/state'), {
+          headers: { accept: 'application/json' },
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          ports?: Array<{ id?: string; port?: number; label?: string; online?: boolean; status?: string }>;
+        };
+        if (controller.signal.aborted || !Array.isArray(data.ports)) return;
+        setPortTopology((prev) =>
+          prev.map((item) => {
+            const matched = data.ports?.find((p) => p.port === item.port || p.id === item.id);
+            if (!matched) return item;
+            return {
+              ...item,
+              status: matched.status === 'VERIFIED' || matched.online === true ? 'VERIFIED' : 'UNKNOWN',
+            };
+          }),
+        );
+      } catch {
+        // Keep unprobed/offline ports marked UNKNOWN
+      }
+    };
+    void probePorts();
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
     };
@@ -342,6 +410,7 @@ export function StudioSettingsModal({
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       streamRef.current?.close();
+      if (toneTimerRef.current) clearTimeout(toneTimerRef.current);
     };
   }, [onClose]);
 
@@ -453,11 +522,12 @@ export function StudioSettingsModal({
               <div className="studio-grid">
                 <div className="studio-card">
                   <h4>Local Ports Topology</h4>
-                  <ul className="studio-port-list">
-                    <li><span className="port-pill">3000</span> Frontend Web UI (VibeOS) · <strong>VERIFIED</strong></li>
-                    <li><span className="port-pill">5000</span> Fastify Spine API · <strong>VERIFIED</strong></li>
-                    <li><span className="port-pill">8088</span> Voice Daemon &amp; DAV Tensor · <strong>VERIFIED</strong></li>
-                    <li><span className="port-pill">11434</span> Local Ollama (qwen2.5:0.5b) · <strong>VERIFIED</strong></li>
+                  <ul className="studio-port-list" aria-label="Local Ports Topology">
+                    {portTopology.map((item) => (
+                      <li key={item.id}>
+                        <span className="port-pill">{item.port}</span> {item.label} · <strong>{item.status}</strong>
+                      </li>
+                    ))}
                   </ul>
                 </div>
                 <div className="studio-card">
@@ -512,7 +582,11 @@ export function StudioSettingsModal({
                     </button>
                   </div>
                   <p className="studio-status-text">
-                    Current Frequency: <strong>{frequencyHz} Hz</strong> · Status: <strong>VERIFIED</strong>
+                    Current Frequency: <strong>{frequencyHz} Hz</strong> · Status: <strong>{acousticState.status}</strong>
+                    {acousticState.detail ? ` (${acousticState.detail})` : ''}
+                    {synthesisState.status && synthesisState.status !== 'NOT_EXECUTED'
+                      ? ` · Probe: ${synthesisState.status}`
+                      : ''}
                   </p>
                 </div>
                 <div className="studio-card">
@@ -598,8 +672,14 @@ export function StudioSettingsModal({
                     </text>
                   </svg>
                   <div className="canvas-meta">
-                    <span>Evidence Seal: <strong>{synthesisState.status ?? 'VERIFIED'} (SHA: {(synthesisState.evidenceHash || 'c4e976db57fc').slice(0, 12)})</strong></span>
-                    <span>Asset ID: <strong>{synthesisState.assetId || 'asset-7a42b109c8e1'}</strong></span>
+                    <span>
+                      Evidence Seal:{' '}
+                      <strong>
+                        {synthesisState.status ?? 'NOT_EXECUTED'}
+                        {synthesisState.evidenceHash ? ` (SHA: ${synthesisState.evidenceHash.slice(0, 12)})` : ''}
+                      </strong>
+                    </span>
+                    <span>Asset ID: <strong>{synthesisState.assetId || 'unrendered'}</strong></span>
                     <span>Preset: <strong>Dimension 04 · Glowing Droplet</strong></span>
                   </div>
                 </div>
@@ -694,10 +774,15 @@ export function StudioSettingsModal({
                     ? '⏳ Orchestrating Multi-Tool Pipeline...'
                     : '🧬 Run Multi-Tool Continuum Pipeline (Acoustic ⊕ SVG ⊕ DAV)'}
                 </button>
+                {orchestrationState.status && !orchestrationState.chainSeal && (
+                  <div className="canvas-meta" style={{ marginTop: '0.75rem' }}>
+                    <span>Orchestration Status: <strong>{orchestrationState.status}</strong></span>
+                  </div>
+                )}
                 {orchestrationState.chainSeal && (
                   <div className="canvas-meta" style={{ marginTop: '0.75rem' }}>
                     <span>Pipeline ID: <strong>{orchestrationState.orchestrationId}</strong></span>
-                    <span>Stages: <strong>{orchestrationState.completedStages}/{orchestrationState.totalStages} VERIFIED</strong></span>
+                    <span>Stages: <strong>{orchestrationState.completedStages}/{orchestrationState.totalStages} {orchestrationState.status ?? 'UNKNOWN'}</strong></span>
                     <span>Chain Seal: <strong>{(orchestrationState.chainSeal || '').slice(0, 16)}…</strong></span>
                   </div>
                 )}
@@ -718,6 +803,11 @@ export function StudioSettingsModal({
                     ? '⏳ Executing Live Continuum Across House...'
                     : '⚡ Execute Real-Time Live Pipeline (Audio ⊕ SVG ⊕ DAV)'}
                 </button>
+                {pipelineExecutionState.status && !pipelineExecutionState.bundleSeal && (
+                  <div className="canvas-meta" style={{ marginTop: '0.75rem' }}>
+                    <span>Pipeline Status: <strong>{pipelineExecutionState.status}</strong></span>
+                  </div>
+                )}
                 {pipelineExecutionState.bundleSeal && (
                   <div className="canvas-meta" style={{ marginTop: '0.75rem' }}>
                     <span>Execution ID: <strong>{pipelineExecutionState.executionId}</strong></span>

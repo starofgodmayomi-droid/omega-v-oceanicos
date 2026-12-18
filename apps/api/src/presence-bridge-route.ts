@@ -2,11 +2,16 @@ import { createHash } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { createTensorDav } from '@oceanicos/verification';
 import { createMoodContext, proposeMoodCodex } from '@omega-v/mood';
-import { readLiveLedgerSummary } from './continuum-activation-route.js';
+import { probeLocalEndpoint, readLiveLedgerSummary } from './continuum-activation-route.js';
 import { extractOllamaModelNames, matchesOllamaModel, resolveConfiguredLlm } from './llm-health.js';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
 import type { KaiMemoryStore } from './kai-memory.js';
-import { foldBrainMindSoulWaterSync, foldSingleHouseBody, formatOceanicosSyncBlock } from './single-house-body.js';
+import {
+  expandCompressedSingleBodyPayload,
+  foldBrainMindSoulWaterSync,
+  foldSingleHouseBody,
+  formatOceanicosSyncBlock,
+} from './single-house-body.js';
 import {
   authoritySatisfies,
   deriveAuthorityLevel,
@@ -145,17 +150,7 @@ export type PortPresenceObservation = {
 
 type ProbeFetcher = (url: string, timeoutMs?: number) => Promise<boolean>;
 
-async function defaultProbeUrl(url: string, timeoutMs = 800): Promise<boolean> {
-  try {
-    const response = await fetch(url, {
-      headers: { accept: 'application/json,text/html' },
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    return response.ok;
-  } catch {
-    return false;
-  }
-}
+const defaultProbeUrl: ProbeFetcher = probeLocalEndpoint;
 
 export function resolveVoiceOrgan(rawOrgan?: unknown): VoiceOrganSpec {
   const normalized = typeof rawOrgan === 'string' ? rawOrgan.trim().toLowerCase() : '';
@@ -163,6 +158,129 @@ export function resolveVoiceOrgan(rawOrgan?: unknown): VoiceOrganSpec {
     VOICE_BRIDGE_ORGANS.find((organ) => organ.id.toLowerCase() === normalized) ??
     VOICE_BRIDGE_ORGANS[0]
   );
+}
+
+export type CompanionVoiceResult = {
+  companionOnline: boolean;
+  verified: boolean;
+  status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN';
+  bridgeMode: 'COMPANION_8088_WAV' | 'WEB_AUDIO_SYNTH_FALLBACK';
+  organ: VoiceOrganSpec;
+  frequencyHz: number;
+  companionSha256: string | null;
+  audioDataUri: string | null;
+  payload: Record<string, unknown> | null;
+  reason: string | null;
+};
+
+/**
+ * Fetch acoustic WAV synthesis from Python Companion :8088 with requested organ
+ * and frequency parameters, failing closed to UNKNOWN (offline) or DIVERGENT
+ * (organ/frequency identity mismatch).
+ */
+export async function fetchVerifiedCompanionVoice(options: {
+  organ: VoiceOrganSpec;
+  frequencyHz?: number;
+  companionFetch?: typeof fetch;
+  companionUrl?: string;
+}): Promise<CompanionVoiceResult> {
+  const organ = options.organ;
+  const requestedFreq =
+    typeof options.frequencyHz === 'number' && Number.isFinite(options.frequencyHz)
+      ? Math.max(110, Math.min(963, Math.round(options.frequencyHz)))
+      : organ.frequencyHz;
+  const companionBase = (options.companionUrl ?? process.env.OMEGA_COMPANION_URL ?? 'http://127.0.0.1:8088').replace(
+    /\/$/,
+    '',
+  );
+  const fetcher = options.companionFetch ?? fetch;
+  const query = new URLSearchParams({
+    organ: organ.id,
+    frequencyHz: String(requestedFreq),
+  });
+
+  try {
+    const res = await fetcher(`${companionBase}/voice/synthesize?${query.toString()}`, {
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(1500),
+    });
+    if (!res.ok) {
+      return {
+        companionOnline: false,
+        verified: false,
+        status: 'UNKNOWN',
+        bridgeMode: 'WEB_AUDIO_SYNTH_FALLBACK',
+        organ,
+        frequencyHz: requestedFreq,
+        companionSha256: null,
+        audioDataUri: null,
+        payload: null,
+        reason: `Companion status HTTP ${res.status}`,
+      };
+    }
+    const payload = (await res.json()) as Record<string, unknown>;
+    const sha = typeof payload?.sha256 === 'string' && payload.sha256.trim().length > 0 ? payload.sha256 : null;
+    if (payload?.success !== true || !sha) {
+      return {
+        companionOnline: false,
+        verified: false,
+        status: 'UNKNOWN',
+        bridgeMode: 'WEB_AUDIO_SYNTH_FALLBACK',
+        organ,
+        frequencyHz: requestedFreq,
+        companionSha256: null,
+        audioDataUri: null,
+        payload: null,
+        reason: 'Companion response missing success flag or sha256.',
+      };
+    }
+
+    const returnedOrgan = typeof payload.organ === 'string' ? payload.organ.trim() : null;
+    const returnedFreq = typeof payload.frequencyHz === 'number' ? payload.frequencyHz : null;
+    if (
+      (returnedOrgan !== null && returnedOrgan.toLowerCase() !== organ.id.toLowerCase()) ||
+      (returnedFreq !== null && returnedFreq !== requestedFreq)
+    ) {
+      return {
+        companionOnline: true,
+        verified: false,
+        status: 'DIVERGENT',
+        bridgeMode: 'WEB_AUDIO_SYNTH_FALLBACK',
+        organ,
+        frequencyHz: requestedFreq,
+        companionSha256: null,
+        audioDataUri: null,
+        payload: null,
+        reason: `Companion mismatch: expected ${organ.id}@${requestedFreq}Hz, observed ${returnedOrgan ?? 'unspecified'}@${returnedFreq ?? 'unspecified'}Hz.`,
+      };
+    }
+
+    return {
+      companionOnline: true,
+      verified: true,
+      status: 'VERIFIED',
+      bridgeMode: 'COMPANION_8088_WAV',
+      organ,
+      frequencyHz: requestedFreq,
+      companionSha256: sha,
+      audioDataUri: typeof payload.audioDataUri === 'string' ? payload.audioDataUri : null,
+      payload,
+      reason: null,
+    };
+  } catch (err) {
+    return {
+      companionOnline: false,
+      verified: false,
+      status: 'UNKNOWN',
+      bridgeMode: 'WEB_AUDIO_SYNTH_FALLBACK',
+      organ,
+      frequencyHz: requestedFreq,
+      companionSha256: null,
+      audioDataUri: null,
+      payload: null,
+      reason: err instanceof Error ? err.message : String(err),
+    };
+  }
 }
 
 export function validateHandoffTargetUrl(rawUrl: string): {
@@ -406,54 +524,42 @@ export function registerPresenceBridgeRoutes(
         : organ.frequencyHz;
     const text = typeof body.text === 'string' ? body.text.trim().slice(0, 500) : '';
 
-    const companionBase = (process.env.OMEGA_COMPANION_URL || 'http://127.0.0.1:8088').replace(/\/$/, '');
-    let companionOnline = false;
-    let companionSha256: string | null = null;
-    let audioDataUri: string | null = null;
-
-    try {
-      const res = await companionFetch(`${companionBase}/voice/synthesize`, {
-        headers: { accept: 'application/json' },
-        signal: AbortSignal.timeout(1500),
-      });
-      if (res.ok) {
-        const payload = (await res.json()) as Record<string, unknown>;
-        if (payload?.success === true && typeof payload?.sha256 === 'string') {
-          companionOnline = true;
-          companionSha256 = payload.sha256;
-          audioDataUri = typeof payload.audioDataUri === 'string' ? payload.audioDataUri : null;
-        }
-      }
-    } catch {
-      companionOnline = false;
-    }
+    const voiceResult = await fetchVerifiedCompanionVoice({
+      organ,
+      frequencyHz: requestedFreq,
+      companionFetch,
+    });
 
     const digest = sha256Hex(
       JSON.stringify({
         organ: organ.id,
-        frequencyHz: requestedFreq,
+        frequencyHz: voiceResult.frequencyHz,
         text,
-        companionOnline,
-        companionSha256,
+        companionOnline: voiceResult.companionOnline,
+        companionSha256: voiceResult.companionSha256,
+        status: voiceResult.status,
       }),
     );
 
     onEvent?.('VOICE_SYNTH', {
       organ: organ.id,
-      frequencyHz: requestedFreq,
-      bridgeMode: companionOnline ? 'COMPANION_8088_WAV' : 'WEB_AUDIO_SYNTH_FALLBACK',
+      frequencyHz: voiceResult.frequencyHz,
+      bridgeMode: voiceResult.bridgeMode,
+      status: voiceResult.status,
       hashPrefix: digest.slice(0, 12),
     });
 
     return reply.status(200).send({
-      success: true,
-      status: 'VERIFIED',
+      success: voiceResult.verified,
+      status: voiceResult.status,
+      verified: voiceResult.verified,
       organ,
-      frequencyHz: requestedFreq,
-      bridgeMode: companionOnline ? 'COMPANION_8088_WAV' : 'WEB_AUDIO_SYNTH_FALLBACK',
-      companionOnline,
-      companionSha256,
-      audioDataUri,
+      frequencyHz: voiceResult.frequencyHz,
+      bridgeMode: voiceResult.bridgeMode,
+      companionOnline: voiceResult.companionOnline,
+      companionSha256: voiceResult.companionSha256,
+      audioDataUri: voiceResult.audioDataUri,
+      reason: voiceResult.reason,
       sha256: digest,
       doctrine: "ATTEST, DON'T ASSERT. Acoustic synthesis mirrors House telemetry honestly.",
     });
@@ -715,6 +821,31 @@ export function registerPresenceBridgeRoutes(
     fastify.get(path, houseBodyHandler);
   }
 
+  const houseBodyExpandHandler = async (request: any, reply: any) => {
+    const result = expandCompressedSingleBodyPayload(request.body);
+    if (!result.ok) {
+      return reply.status(400).send({
+        success: false,
+        status: 'INVALID',
+        issues: result.issues,
+      });
+    }
+    return {
+      success: true,
+      status: result.status,
+      entries: result.entries,
+      digest: result.digest,
+      digestMatches: result.digestMatches,
+      evidence: result.evidence,
+      ledgerMutation: false as const,
+      execution: 'NOT_EXECUTED' as const,
+    };
+  };
+
+  for (const path of ['/v1/house/body/expand', '/api/v1/house/body/expand']) {
+    fastify.post(path, houseBodyExpandHandler);
+  }
+
   const houseSyncHandler = async (request: any) => {
     const snapshot = await collectHousePresenceSnapshot(probeFn);
     const body = foldSingleHouseBody(snapshot);
@@ -777,24 +908,11 @@ export function registerPresenceBridgeRoutes(
 
     const snapshot = await collectHousePresenceSnapshot(probeFn);
 
-    let companionVoiceVerified = false;
-    let companionMode: 'COMPANION_8088_WAV' | 'WEB_AUDIO_SYNTH_FALLBACK' = 'WEB_AUDIO_SYNTH_FALLBACK';
-    const companionBase = (process.env.OMEGA_COMPANION_URL || 'http://127.0.0.1:8088').replace(/\/$/, '');
-    try {
-      const voiceRes = await companionFetch(`${companionBase}/voice/synthesize`, {
-        headers: { accept: 'application/json' },
-        signal: AbortSignal.timeout(1200),
-      });
-      if (voiceRes.ok) {
-        const vp = (await voiceRes.json()) as Record<string, unknown>;
-        if (vp?.success === true && typeof vp?.sha256 === 'string') {
-          companionVoiceVerified = true;
-          companionMode = 'COMPANION_8088_WAV';
-        }
-      }
-    } catch {
-      companionVoiceVerified = false;
-    }
+    const companionVoice = await fetchVerifiedCompanionVoice({
+      organ,
+      companionFetch,
+    });
+    const companionMode = companionVoice.bridgeMode;
 
     let modelSummary: string | null = null;
     let modelStatus: 'VERIFIED' | 'SKIPPED' | 'UNKNOWN' = 'SKIPPED';
@@ -837,8 +955,11 @@ export function registerPresenceBridgeRoutes(
       {
         order: 4,
         name: 'VOICE_BRIDGE_SYNC',
-        status: companionVoiceVerified ? 'VERIFIED' : 'UNKNOWN',
-        detail: `${organ.id} @ ${organ.frequencyHz} Hz (${companionMode})`,
+        status: companionVoice.status,
+        detail:
+          companionVoice.status === 'DIVERGENT' && companionVoice.reason
+            ? `${organ.id} @ ${organ.frequencyHz} Hz (${companionVoice.reason})`
+            : `${organ.id} @ ${organ.frequencyHz} Hz (${companionMode})`,
       },
       {
         order: 5,
@@ -848,11 +969,12 @@ export function registerPresenceBridgeRoutes(
       },
     ];
 
-    const overallStatus = !snapshot.davInvariants.verified
-      ? 'DIVERGENT'
-      : useExternalModel && modelStatus === 'UNKNOWN'
-        ? 'UNKNOWN'
-        : snapshot.status;
+    const overallStatus =
+      !snapshot.davInvariants.verified || companionVoice.status === 'DIVERGENT'
+        ? 'DIVERGENT'
+        : useExternalModel && modelStatus === 'UNKNOWN'
+          ? 'UNKNOWN'
+          : snapshot.status;
 
     const runPayload = {
       intent,

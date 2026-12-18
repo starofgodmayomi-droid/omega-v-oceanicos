@@ -3,8 +3,12 @@ import {
   buildOmegaWaterFlow,
   compressSingleBody,
   expandSingleBody,
+  SINGLE_BODY_AXES,
+  type CompressedSingleBody,
+  type SingleBodyAddress,
   type SingleBodyEntry,
   type SingleBodyForm,
+  type SingleBodyIssue,
   type SingleBodyLayer,
   type SingleBodyOrgan,
 } from '@oceanicos/mini';
@@ -73,6 +77,15 @@ const LIMB_COORDINATES: Record<string, { layer: SingleBodyLayer; organ: SingleBo
   'voice-organs': { layer: 'authority', organ: 'express', form: 'contract' },
 };
 
+export type SingleHouseCoordinate360 = {
+  id: string;
+  name: string;
+  source: string;
+  status: string;
+  key: string;
+  address: SingleBodyAddress;
+};
+
 export type SingleHouseProjection360 = {
   notation: '4×4×4×4';
   capacity: 256;
@@ -86,9 +99,53 @@ export type SingleHouseProjection360 = {
     digestMatches: boolean;
     reverseExpandedCount: number;
   };
+  coordinates: readonly SingleHouseCoordinate360[];
+  compression: CompressedSingleBody | null;
   evidence: 'LOCAL_REPRESENTATION';
   projectionBoundary: string;
 };
+
+export type ExpandedSingleBodyHttpResult =
+  | {
+      ok: true;
+      status: 'EXPANDED';
+      entries: readonly SingleBodyEntry[];
+      digest: string;
+      digestMatches: true;
+      evidence: 'LOCAL_ROUND_TRIP_ONLY';
+    }
+  | {
+      ok: false;
+      status: 'INVALID';
+      issues: readonly SingleBodyIssue[];
+    };
+
+/**
+ * Shared request-unwrapping reverse expansion helper for `/v1/ecosystem/body/expand`
+ * and `/v1/house/body/expand`. Refuses tampered digests or invalid cells fail-closed.
+ */
+export function expandCompressedSingleBodyPayload(rawBody: unknown): ExpandedSingleBodyHttpResult {
+  const body =
+    rawBody && typeof rawBody === 'object' && !Array.isArray(rawBody)
+      ? (rawBody as Record<string, unknown>)
+      : {};
+  const expanded = expandSingleBody(body.compression ?? body);
+  if (expanded.status !== 'EXPANDED') {
+    return {
+      ok: false,
+      status: 'INVALID',
+      issues: expanded.issues,
+    };
+  }
+  return {
+    ok: true,
+    status: 'EXPANDED',
+    entries: expanded.entries,
+    digest: expanded.bodyDigest,
+    digestMatches: expanded.digestMatches,
+    evidence: expanded.evidence,
+  };
+}
 
 /**
  * Forward-compress the 8 live House limbs into the 4×4×4×4 (256-cell) Single Body matrix
@@ -124,6 +181,8 @@ export function projectSingleHouse360(limbs: readonly HouseLimb[]): SingleHouseP
         digestMatches: false,
         reverseExpandedCount: 0,
       },
+      coordinates: [],
+      compression: null,
       evidence: 'LOCAL_REPRESENTATION',
       projectionBoundary: 'Coordinates declare one local projection of live House limbs; never inferred deployment truth.',
     };
@@ -131,6 +190,22 @@ export function projectSingleHouse360(limbs: readonly HouseLimb[]): SingleHouseP
 
   const expansion = expandSingleBody(compression.body);
   const expandedOk = expansion.status === 'EXPANDED' && expansion.digestMatches;
+  const coordinates: SingleHouseCoordinate360[] = expandedOk
+    ? expansion.entries.map((entry) => ({
+        id: entry.id,
+        name: entry.name,
+        source: entry.source,
+        status: entry.status,
+        key: `${entry.layer}/${entry.organ}/${entry.form}/${entry.evidence}`,
+        address: [
+          SINGLE_BODY_AXES.layer.indexOf(entry.layer),
+          SINGLE_BODY_AXES.organ.indexOf(entry.organ),
+          SINGLE_BODY_AXES.form.indexOf(entry.form),
+          SINGLE_BODY_AXES.evidence.indexOf(entry.evidence),
+        ] as SingleBodyAddress,
+      }))
+    : [];
+
   return {
     notation: '4×4×4×4',
     capacity: compression.body.space.capacity as 256,
@@ -144,6 +219,8 @@ export function projectSingleHouse360(limbs: readonly HouseLimb[]): SingleHouseP
       digestMatches: expandedOk,
       reverseExpandedCount: expandedOk ? expansion.entries.length : 0,
     },
+    coordinates,
+    compression: compression.body,
     evidence: 'LOCAL_REPRESENTATION',
     projectionBoundary: 'Coordinates declare one local projection of live House limbs; never inferred deployment truth.',
   };
@@ -265,7 +342,7 @@ export function formatOceanicosSyncBlock(
     `INTENT: ${intent}`,
     `PHASE: ${phase}`,
     'STACK: Node.js 22+, Fastify :5000, Vite/React :3000, Next :3001, Python :8088, Ollama :11434, pnpm',
-    `ANCHORS: ΔVRØ HOUSE (${body.status}); DAV N=4/6/8=${body.davInvariants.n4}/${body.davInvariants.n6}/${body.davInvariants.n8}; ${ledgerLabel}; bodyDigest=${body.bodyDigest.slice(0, 12)}`,
+    `ANCHORS: ΔVRØ HOUSE (${body.status}); DAV N=4/6/8=${body.davInvariants.n4}/${body.davInvariants.n6}/${body.davInvariants.n8}; ${ledgerLabel}; 4x4x4x4=${body.projection360.filled}/${body.projection360.capacity}(${body.projection360.roundTrip.status}); bodyDigest=${body.bodyDigest.slice(0, 12)}`,
     'AVOID: Unverified claims; silent fallback masking UNKNOWN; un-gated consequential mutation',
     `TARGET: ${target}`,
     `1%_STRIKE: ${strike}`,
@@ -284,6 +361,7 @@ export function formatOceanicosSyncBlock(
     syncBlock,
     syncDigest,
     bodyDigest: body.bodyDigest,
+    projection360: body.projection360,
     verifiedLimbs: body.synchronization.verifiedLimbs,
     unknownLimbs,
     ledgerMutation: false as const,

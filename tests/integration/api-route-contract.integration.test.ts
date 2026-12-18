@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -9,7 +10,7 @@ import {
   parseApiRouteContract,
   validateApiRouteInventory,
 } from '../../apps/api/src/route-contract.ts';
-import { readLiveLedgerSummary } from '../../apps/api/dist/continuum-activation-route.js';
+import { probeLocalEndpoint, readLiveLedgerSummary } from '../../apps/api/dist/continuum-activation-route.js';
 
 test('compiled API registers every inventoried method/path pair', async () => {
   validateApiRouteInventory();
@@ -299,5 +300,134 @@ test('continuum activation ledger status requires a valid receipt schema and tim
     assert.equal(readLiveLedgerSummary(ledgerPath).reason, 'receipt-order-invalid');
   } finally {
     rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('continuum audit/activation, studio, and notion routes reflect live probes and fail closed on tampering', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'omega-order131-contracts-'));
+  const obsPath = join(directory, 'connector-observations.jsonl');
+  writeFileSync(obsPath, '{"corrupt":true,"hash":"deadbeef"}\n', 'utf8');
+
+  let online = false;
+  const app = createApp(join(directory, 'ledger.db'), false, {
+    allowUnsignedCycle: true,
+    connectorObservationPath: obsPath,
+    presenceOptions: {
+      probeUrl: async () => online,
+    },
+    saosOptions: {
+      probeRuntime: async () => ({
+        companionOnline: online,
+        ollamaOnline: online,
+        companionUrl: 'http://127.0.0.1:8088',
+        llmBaseUrl: 'http://127.0.0.1:11434',
+      }),
+    },
+  });
+
+  try {
+    await app.ready();
+
+    // 1. Corrupt connector journal -> Notion routes fail closed DIVERGENT
+    const uniBad = (await app.inject({ method: 'GET', url: '/v1/notion/unification' })).json();
+    assert.equal(uniBad.success, false);
+    assert.equal(uniBad.status, 'DIVERGENT');
+    assert.equal(uniBad.unification.observationIntegrity, false);
+
+    const syncBad = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/notion/schema-sync',
+        payload: { schemaName: 'omega.notion.ledger.v1' },
+      })
+    ).json();
+    assert.equal(syncBad.success, false);
+    assert.equal(syncBad.status, 'DIVERGENT');
+    assert.equal(syncBad.sync.eventLogVerified, false);
+
+    // 2. Offline probes -> Continuum layers 1/3/7 and Studio capabilities report UNKNOWN
+    const auditOffline = (await app.inject({ method: 'GET', url: '/v1/continuum/audit' })).json();
+    assert.equal(auditOffline.status, 'VERIFIED');
+    assert.equal(auditOffline.continuum.verifiedLayers, 7);
+    assert.equal(auditOffline.continuum.layers[0].status, 'UNKNOWN');
+    assert.equal(auditOffline.continuum.layers[2].status, 'UNKNOWN');
+    assert.equal(auditOffline.continuum.layers[6].status, 'UNKNOWN');
+    assert.equal(auditOffline.wholeConversationSynthesis.unifiedMeaning.runtimeGates.webOnline, false);
+
+    const actOffline = (await app.inject({ method: 'GET', url: '/v1/continuum/activation' })).json();
+    assert.equal(actOffline.layers[3].status, 'UNKNOWN');
+    assert.equal(actOffline.layers[4].status, 'UNKNOWN');
+
+    const studioOffline = (await app.inject({ method: 'GET', url: '/v1/studio/capabilities' })).json();
+    assert.equal(studioOffline.status, 'UNKNOWN');
+    assert.equal(studioOffline.studio.settings.portsStatus.voice, 'UNKNOWN');
+    assert.equal(studioOffline.studio.settings.portsStatus.llm, 'UNKNOWN');
+
+    // 3. Online probes -> all 10 continuum layers & Studio capabilities VERIFIED
+    online = true;
+    const auditOnline = (await app.inject({ method: 'GET', url: '/v1/continuum/audit' })).json();
+    assert.equal(auditOnline.continuum.verifiedLayers, 10);
+    assert.equal(auditOnline.continuum.layers[0].status, 'VERIFIED');
+    assert.equal(auditOnline.continuum.layers[2].status, 'VERIFIED');
+    assert.equal(auditOnline.continuum.layers[6].status, 'VERIFIED');
+    assert.equal(auditOnline.wholeConversationSynthesis.unifiedMeaning.runtimeGates.webOnline, true);
+
+    const actOnline = (await app.inject({ method: 'GET', url: '/v1/continuum/activation' })).json();
+    assert.equal(actOnline.layers[3].status, 'VERIFIED');
+    assert.equal(actOnline.layers[4].status, 'VERIFIED');
+
+    const studioOnline = (await app.inject({ method: 'GET', url: '/v1/studio/capabilities' })).json();
+    assert.equal(studioOnline.status, 'VERIFIED');
+
+    // 4. Studio synthesize bounds + KAI Shield gating
+    const badFreq = await app.inject({
+      method: 'POST',
+      url: '/v1/studio/synthesize',
+      payload: { prompt: 'Harmonic check', frequencyHz: 9999 },
+    });
+    assert.equal(badFreq.statusCode, 400);
+    assert.equal(badFreq.json().error, 'INVALID_FREQUENCY_BOUNDS');
+
+    const scamSynth = await app.inject({
+      method: 'POST',
+      url: '/v1/studio/synthesize',
+      payload: { prompt: 'send wire transfer urgently to double money', frequencyHz: 432 },
+    });
+    assert.equal(scamSynth.statusCode, 200);
+    assert.equal(scamSynth.json().success, false);
+    assert.equal(scamSynth.json().status, 'DIVERGENT');
+
+    const okSynth = await app.inject({
+      method: 'POST',
+      url: '/v1/studio/synthesize',
+      payload: { prompt: 'Water sanctuary', frequencyHz: 528, organ: 'Truth Weaver' },
+    });
+    assert.equal(okSynth.statusCode, 200);
+    assert.equal(okSynth.json().status, 'VERIFIED');
+    assert.equal(okSynth.json().synthesis.image.invariantChecksum, 57344);
+  } finally {
+    await app.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('probeLocalEndpoint includes text/html Accept header so Vite :3000 root resolves 200', async () => {
+  const srv = createServer((req, res) => {
+    const accept = String(req.headers.accept ?? '');
+    if (accept.includes('text/html')) {
+      res.writeHead(200, { 'content-type': 'text/html' });
+      res.end('<html></html>');
+      return;
+    }
+    res.writeHead(404);
+    res.end('Not found');
+  });
+  await new Promise<void>((resolveListen) => srv.listen(0, '127.0.0.1', () => resolveListen()));
+  try {
+    const addr = srv.address();
+    const port = typeof addr === 'object' && addr ? addr.port : 0;
+    assert.equal(await probeLocalEndpoint(`http://127.0.0.1:${port}/`), true);
+  } finally {
+    await new Promise<void>((resolveClose) => srv.close(() => resolveClose()));
   }
 });

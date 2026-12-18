@@ -95,6 +95,40 @@ type KaiMemoryRecord = {
   timestamp: string;
 };
 
+type HouseCoordinate360 = {
+  id: string;
+  name: string;
+  source: string;
+  status: string;
+  key: string;
+  address: number[];
+};
+
+type HouseExpandedEntry = {
+  id: string;
+  name: string;
+  source: string;
+  status: string;
+  layer: string;
+  organ: string;
+  form: string;
+  evidence: string;
+};
+
+type HouseProjection360State = {
+  filled: number;
+  capacity: number;
+  records: number;
+  roundTripStatus: string;
+  digest: string | null;
+  coordinates: HouseCoordinate360[];
+  compression: unknown | null;
+};
+
+type HouseExpandReceipt =
+  | { status: 'EXPANDED'; entries: HouseExpandedEntry[]; digestMatches: boolean }
+  | { status: 'INVALID'; error: string };
+
 const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
 
 function apiPath(path: string): string {
@@ -166,14 +200,10 @@ export function PresenceBridgeModal({
     status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN';
     aligned: boolean | null;
     unknownLimbs: number;
-    projection360?: {
-      filled: number;
-      capacity: number;
-      records: number;
-      roundTripStatus: string;
-      digest: string | null;
-    } | null;
+    projection360?: HouseProjection360State | null;
   }>({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0, projection360: null });
+  const [expandingHouseBody, setExpandingHouseBody] = useState(false);
+  const [houseExpandReceipt, setHouseExpandReceipt] = useState<HouseExpandReceipt | null>(null);
   const [waterSync, setWaterSync] = useState<{
     status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN';
     organs: Array<{ id: string; status: string }>;
@@ -238,6 +268,8 @@ export function PresenceBridgeModal({
           records?: number;
           compressionDigest?: string | null;
           roundTrip?: { status?: string };
+          coordinates?: HouseCoordinate360[];
+          compression?: unknown;
         };
       };
       const status =
@@ -260,6 +292,8 @@ export function PresenceBridgeModal({
                 records: typeof p.records === 'number' ? p.records : 0,
                 roundTripStatus: typeof p.roundTrip?.status === 'string' ? p.roundTrip.status : 'UNKNOWN',
                 digest: typeof p.compressionDigest === 'string' ? p.compressionDigest : null,
+                coordinates: Array.isArray(p.coordinates) ? p.coordinates : [],
+                compression: p.compression ?? null,
               }
             : null,
       });
@@ -317,9 +351,11 @@ export function PresenceBridgeModal({
     const timer = window.setInterval(() => {
       void refreshPresenceState();
       void refreshLlmHealth();
+      void refreshHouseBody();
+      void refreshWaterSync();
     }, 10_000);
     return () => window.clearInterval(timer);
-  }, [autoPulse, refreshPresenceState, refreshLlmHealth]);
+  }, [autoPulse, refreshPresenceState, refreshLlmHealth, refreshHouseBody, refreshWaterSync]);
 
   useEffect(() => {
     if (typeof EventSource === 'undefined') return;
@@ -340,13 +376,49 @@ export function PresenceBridgeModal({
       if (frame.liveRefreshWorthy) {
         void refreshKaiMemory();
         void refreshWaterSync();
+        void refreshHouseBody();
+        void refreshPresenceState();
         void refreshLlmHealth();
       }
     };
     return () => {
       source.close();
     };
-  }, [refreshKaiMemory, refreshWaterSync, refreshLlmHealth]);
+  }, [refreshKaiMemory, refreshWaterSync, refreshHouseBody, refreshPresenceState, refreshLlmHealth]);
+
+  const expandHouseProjection = async () => {
+    const compression = houseSync.projection360?.compression;
+    if (!compression || expandingHouseBody) return;
+    setExpandingHouseBody(true);
+    try {
+      const response = await fetch(apiPath('/v1/house/body/expand'), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ compression }),
+      });
+      const payload = (await response.json()) as {
+        status?: string;
+        entries?: HouseExpandedEntry[];
+        digestMatches?: boolean;
+        issues?: Array<{ message?: string }>;
+      };
+      if (!response.ok || payload?.status !== 'EXPANDED') {
+        throw new Error(payload?.issues?.[0]?.message || `HTTP ${response.status}`);
+      }
+      setHouseExpandReceipt({
+        status: 'EXPANDED',
+        entries: Array.isArray(payload.entries) ? payload.entries : [],
+        digestMatches: Boolean(payload.digestMatches),
+      });
+    } catch (err) {
+      setHouseExpandReceipt({
+        status: 'INVALID',
+        error: err instanceof Error ? err.message : 'expansion unavailable',
+      });
+    } finally {
+      setExpandingHouseBody(false);
+    }
+  };
 
   const emitVoiceBridgeTone = async (organId: VoiceOrganSpec['id'] = selectedOrgan) => {
     try {
@@ -356,14 +428,21 @@ export function PresenceBridgeModal({
         body: JSON.stringify({ organ: organId, text: intentDraft || 'House Presence Sync' }),
       });
       const payload = (await res.json()) as {
+        status?: string;
         frequencyHz?: number;
         bridgeMode?: string;
         sha256?: string;
+        reason?: string | null;
       };
       const freq = typeof payload.frequencyHz === 'number' ? payload.frequencyHz : 432;
       playSafeToneHz(freq);
+      const statusTag =
+        payload.status === 'VERIFIED' || payload.status === 'DIVERGENT' || payload.status === 'UNKNOWN'
+          ? ` · ${payload.status}`
+          : '';
+      const reasonNote = payload.reason ? ` (${payload.reason})` : '';
       setVoiceNote(
-        `🔊 ${organId} @ ${freq} Hz · ${payload.bridgeMode ?? 'SYNTH'} · SHA ${String(payload.sha256 ?? '').slice(0, 10)}…`,
+        `🔊 ${organId} @ ${freq} Hz · ${payload.bridgeMode ?? 'SYNTH'}${statusTag}${reasonNote} · SHA ${String(payload.sha256 ?? '').slice(0, 10)}…`,
       );
     } catch {
       playSafeToneHz(432);
@@ -943,6 +1022,32 @@ node bin/oceanicos.mjs house --browse https://example.com/ "Summarize safely"`}
                   {houseSync.projection360.records} limbs · reverse {houseSync.projection360.roundTripStatus}
                   {houseSync.projection360.digest ? ` · ${houseSync.projection360.digest.slice(0, 12)}…` : ''}
                 </span>
+                {Boolean(houseSync.projection360.compression) && (
+                  <button
+                    type="button"
+                    className="presence-btn"
+                    disabled={expandingHouseBody}
+                    onClick={() => void expandHouseProjection()}
+                  >
+                    {expandingHouseBody ? 'Expanding 4⁴…' : 'Reverse-Expand 4⁴'}
+                  </button>
+                )}
+              </div>
+            )}
+            {houseExpandReceipt?.status === 'EXPANDED' && (
+              <div className="presence-stream-item" role="status" aria-label="Expanded 4x4x4x4 House Limbs">
+                <span>
+                  EXPANDED · {houseExpandReceipt.entries.length} limbs · digestMatches=
+                  {String(houseExpandReceipt.digestMatches)}:{' '}
+                  {houseExpandReceipt.entries
+                    .map((e) => `${e.id}(${e.layer}/${e.organ}/${e.form}/${e.evidence})`)
+                    .join(' · ')}
+                </span>
+              </div>
+            )}
+            {houseExpandReceipt?.status === 'INVALID' && (
+              <div className="presence-stream-item" role="status">
+                <span>Expansion refused · {houseExpandReceipt.error}</span>
               </div>
             )}
           </div>

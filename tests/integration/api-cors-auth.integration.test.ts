@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -8,7 +9,10 @@ import { createApp, operatorIdentityAllowed, parseCorsOrigins } from '../../apps
 test('production readiness fails closed without attestation and encrypted persistence', async (t) => {
   const originalEnvironment = { ...process.env };
   const directory = mkdtempSync(join(tmpdir(), 'omega-production-readiness-'));
-  t.after(() => {
+  let app: ReturnType<typeof createApp> | null = null;
+  // Close SQLite handles before rmSync so Windows does not EPERM on open file descriptors.
+  t.after(async () => {
+    await app?.close();
     process.env = originalEnvironment;
     rmSync(directory, { recursive: true, force: true });
   });
@@ -21,8 +25,7 @@ test('production readiness fails closed without attestation and encrypted persis
   delete process.env.OMEGA_SIGNING_KEY;
   delete process.env.OMEGA_PERSISTENCE_KEY;
 
-  const app = createApp(join(directory, 'ledger.db'), false);
-  t.after(async () => app.close());
+  app = createApp(join(directory, 'ledger.db'), false);
 
   const health = await app.inject({ method: 'GET', url: '/health' });
   assert.equal(health.statusCode, 503);
@@ -34,7 +37,10 @@ test('production readiness fails closed without attestation and encrypted persis
 test('production readiness is ready with required auth, attestation, and encryption', async (t) => {
   const originalEnvironment = { ...process.env };
   const directory = mkdtempSync(join(tmpdir(), 'omega-production-ready-'));
-  t.after(() => {
+  let app: ReturnType<typeof createApp> | null = null;
+  // Close SQLite handles before rmSync so Windows does not EPERM on open file descriptors.
+  t.after(async () => {
+    await app?.close();
     process.env = originalEnvironment;
     rmSync(directory, { recursive: true, force: true });
   });
@@ -47,8 +53,7 @@ test('production readiness is ready with required auth, attestation, and encrypt
   process.env.OMEGA_PERSISTENCE = 'on';
   process.env.OMEGA_PERSISTENCE_KEY = 'persistence-key-012345678901234567890123456789';
 
-  const app = createApp(join(directory, 'ledger.db'), false);
-  t.after(async () => app.close());
+  app = createApp(join(directory, 'ledger.db'), false);
 
   const health = await app.inject({ method: 'GET', url: '/health' });
   assert.equal(health.statusCode, 200);
@@ -294,4 +299,51 @@ test('required authentication enforces read vs admin boundaries on /v1/omega/* r
   });
   assert.equal(inspectedAfterDenied.statusCode, 200);
   assert.equal(inspectedAfterDenied.json().command.status, 'PROPOSED');
+});
+
+test('SAOS flow route reflects live ledger count and marks offline runtimes UNKNOWN', async (t) => {
+  const ledger = JSON.parse(readFileSync('kai_ledger.json', 'utf8')) as { entries: unknown[] };
+  const offlineApp = createApp(':memory:', false, {
+    saosOptions: {
+      probeRuntime: async () => ({
+        companionOnline: false,
+        ollamaOnline: false,
+        companionUrl: 'http://127.0.0.1:8088',
+        llmBaseUrl: 'http://127.0.0.1:11434',
+      }),
+    },
+  });
+  t.after(async () => offlineApp.close());
+
+  const offlineRes = await offlineApp.inject({ method: 'GET', url: '/v1/saos/flow' });
+  assert.equal(offlineRes.statusCode, 200);
+  const offlineBody = offlineRes.json();
+  assert.equal(offlineBody.status, 'UNKNOWN');
+  const offlineEnv = new Map<string, any>(offlineBody.saos.topology.environments.map((e: any) => [e.id, e]));
+  assert.equal(offlineEnv.get('llm').status, 'UNKNOWN');
+  assert.equal(offlineEnv.get('bridges').status, 'UNKNOWN');
+  assert.equal(offlineEnv.get('ledger').status, 'VERIFIED');
+  assert.ok(offlineEnv.get('ledger').target.includes(`${ledger.entries.length} receipts`));
+  assert.equal(offlineBody.saos.housePositioning.find((h: any) => h.tier === 'Breath').status, 'UNKNOWN');
+
+  const onlineApp = createApp(':memory:', false, {
+    saosOptions: {
+      probeRuntime: async () => ({
+        companionOnline: true,
+        ollamaOnline: true,
+        companionUrl: 'http://127.0.0.1:8088',
+        llmBaseUrl: 'http://127.0.0.1:11434',
+      }),
+    },
+  });
+  t.after(async () => onlineApp.close());
+
+  const onlineRes = await onlineApp.inject({ method: 'GET', url: '/v1/saos/flow' });
+  assert.equal(onlineRes.statusCode, 200);
+  const onlineBody = onlineRes.json();
+  assert.equal(onlineBody.status, 'VERIFIED');
+  const onlineEnv = new Map<string, any>(onlineBody.saos.topology.environments.map((e: any) => [e.id, e]));
+  assert.equal(onlineEnv.get('llm').status, 'VERIFIED');
+  assert.equal(onlineEnv.get('bridges').status, 'VERIFIED');
+  assert.equal(onlineBody.saos.housePositioning.find((h: any) => h.tier === 'Breath').status, 'VERIFIED');
 });

@@ -1,0 +1,360 @@
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import test from 'node:test';
+import { REPO_OUTWARD_RING } from '../../packages/mini/dist/index.js';
+import { createApp } from '../../apps/api/dist/index.js';
+
+function makeValidLedger(count: number): {
+  protocol: string;
+  entries: Array<{
+    timestamp: string;
+    agent_id: string;
+    branch: string;
+    status: 'VERIFIED';
+    files_touched: string[];
+    tests_passed: boolean;
+    evidence_hash: string;
+    next_delta: string;
+  }>;
+} {
+  const baseMs = Date.parse('2026-10-01T00:00:00.000Z');
+  const entries = Array.from({ length: count }, (_, idx) => ({
+    timestamp: new Date(baseMs + idx * 1000).toISOString(),
+    agent_id: `worker-${idx + 1}`,
+    branch: 'agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui',
+    status: 'VERIFIED' as const,
+    files_touched: ['README.md'],
+    tests_passed: true,
+    evidence_hash: `${String(idx + 1).padStart(8, '0')}${'a'.repeat(56)}`,
+    next_delta: `delta-${idx + 1}`,
+  }));
+  return {
+    protocol: 'ΩVØØS-SWARM/1',
+    entries,
+  };
+}
+
+test('evals, release, and century routes read live repo ledger, outward ring, and manifests cleanly', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'omega-live-truth-'));
+  const app = createApp(join(directory, 'ledger.db'), false, { allowUnsignedCycle: true });
+  const rootLedger = JSON.parse(readFileSync(resolve(process.cwd(), 'kai_ledger.json'), 'utf8')) as {
+    entries: Array<{ evidence_hash: string | null }>;
+  };
+
+  try {
+    await app.ready();
+
+    const evalsRes = await app.inject({ method: 'GET', url: '/v1/evals/status' });
+    assert.equal(evalsRes.statusCode, 200);
+    const evalsBody = evalsRes.json();
+    assert.equal(evalsBody.status, 'OBSERVED');
+    assert.equal(evalsBody.evals.evalRunObserved, false);
+    assert.equal(evalsBody.evals.evidenceBoundary, 'CONFIG_AND_LEDGER_OBSERVED_NOT_LIVE_TEST_EXECUTION');
+    assert.ok(evalsBody.evals.domSuites >= 11, `expected >= 11 DOM suites, got ${evalsBody.evals.domSuites}`);
+    assert.ok(evalsBody.evals.domTests >= 130, `expected >= 130 DOM tests, got ${evalsBody.evals.domTests}`);
+    assert.ok(
+      evalsBody.evals.integrationSuites >= 47,
+      `expected >= 47 integration suites, got ${evalsBody.evals.integrationSuites}`,
+    );
+    assert.equal(evalsBody.evals.swarmReceipts, rootLedger.entries.length);
+    assert.equal(evalsBody.evals.swarmProtocol, 'VERIFIED');
+
+    const releaseRes = await app.inject({ method: 'GET', url: '/v1/ecosystem/release' });
+    assert.equal(releaseRes.statusCode, 200);
+    const releaseBody = releaseRes.json();
+    assert.equal(releaseBody.status, 'VERIFIED');
+    assert.equal(releaseBody.attestation.equations.davChecksumN8, 57344);
+    assert.equal(releaseBody.attestation.seal.algorithm, 'SHA256-LEDGER-LINKED');
+    assert.equal(releaseBody.attestation.seal.evidenceHash, rootLedger.entries.at(-1)?.evidence_hash);
+    assert.equal(releaseBody.attestation.seal.verdict, 'VERIFIED');
+    assert.match(
+      releaseBody.attestation.convergence.outwardRingCompressed,
+      new RegExp(`^${REPO_OUTWARD_RING.length}/${REPO_OUTWARD_RING.length} files \\(digest: [0-9a-f]{64}\\)$`),
+    );
+
+    const centuryRes = await app.inject({ method: 'GET', url: '/v1/ecosystem/century' });
+    assert.equal(centuryRes.statusCode, 200);
+    const centuryBody = centuryRes.json();
+    assert.equal(centuryBody.status, 'VERIFIED');
+    assert.equal(centuryBody.century.proofs.totalReceipts, rootLedger.entries.length);
+    assert.equal(centuryBody.century.proofs.davInvariantN8, 57344);
+    assert.equal(centuryBody.century.seal.verdict, 'VERIFIED');
+  } finally {
+    await app.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('evals, release, and century fail closed on corrupt ledger and under-100 receipt counts', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'omega-corrupt-truth-'));
+  const corruptLedgerPath = join(directory, 'corrupt-ledger.json');
+  writeFileSync(corruptLedgerPath, '{ invalid json');
+
+  const smallLedgerPath = join(directory, 'small-ledger.json');
+  writeFileSync(smallLedgerPath, JSON.stringify(makeValidLedger(2), null, 2));
+
+  const corruptApp = createApp(join(directory, 'corrupt.db'), false, {
+    allowUnsignedCycle: true,
+    saosOptions: { ledgerPath: corruptLedgerPath },
+  });
+  const smallApp = createApp(join(directory, 'small.db'), false, {
+    allowUnsignedCycle: true,
+    saosOptions: { ledgerPath: smallLedgerPath },
+  });
+
+  try {
+    await corruptApp.ready();
+    const corruptEvals = (await corruptApp.inject({ method: 'GET', url: '/v1/evals/status' })).json();
+    assert.equal(corruptEvals.status, 'UNKNOWN');
+    assert.equal(corruptEvals.evals.swarmProtocol, 'UNKNOWN');
+    assert.equal(corruptEvals.evals.swarmReceipts, 0);
+
+    const corruptRelease = (await corruptApp.inject({ method: 'GET', url: '/v1/ecosystem/release' })).json();
+    assert.equal(corruptRelease.status, 'UNKNOWN');
+    assert.equal(corruptRelease.attestation.seal.verdict, 'UNKNOWN');
+    assert.equal(corruptRelease.attestation.seal.evidenceHash, null);
+
+    const corruptCentury = (await corruptApp.inject({ method: 'GET', url: '/v1/ecosystem/century' })).json();
+    assert.equal(corruptCentury.status, 'UNKNOWN');
+    assert.equal(corruptCentury.century.seal.verdict, 'UNKNOWN');
+
+    await smallApp.ready();
+    const smallRelease = (await smallApp.inject({ method: 'GET', url: '/v1/ecosystem/release' })).json();
+    assert.equal(smallRelease.status, 'VERIFIED');
+    assert.match(smallRelease.attestation.convergence.swarmLedgerReceipts, /^2 verified/);
+
+    const smallCentury = (await smallApp.inject({ method: 'GET', url: '/v1/ecosystem/century' })).json();
+    assert.equal(smallCentury.status, 'UNKNOWN');
+    assert.equal(smallCentury.century.proofs.totalReceipts, 2);
+    assert.equal(smallCentury.century.seal.verdict, 'UNKNOWN');
+  } finally {
+    await corruptApp.close();
+    await smallApp.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('edge status reflects live OMEGA_REDIS_URL and OCEANIC_APPROVAL_TOKEN without leaking secret values', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'omega-edge-config-'));
+  const prevRedis = process.env.OMEGA_REDIS_URL;
+  const prevApproval = process.env.OCEANIC_APPROVAL_TOKEN;
+  process.env.OMEGA_REDIS_URL = 'redis://secret-pass@127.0.0.1:6379';
+  process.env.OCEANIC_APPROVAL_TOKEN = 'okun-top-secret-token-value';
+  const app = createApp(join(directory, 'edge.db'), false, { allowUnsignedCycle: true });
+
+  try {
+    await app.ready();
+    const res = await app.inject({ method: 'GET', url: '/v1/edge/status' });
+    assert.equal(res.statusCode, 200);
+    const body = res.json();
+    assert.equal(body.status, 'OBSERVED');
+    assert.equal(body.edge.semanticCache.provider, 'redis-configured');
+    assert.equal(body.edge.semanticCache.redisConfigured, true);
+    assert.equal(body.edge.finOps.approvalTokenConfigured, true);
+    assert.equal(JSON.stringify(body).includes('secret-pass'), false);
+    assert.equal(JSON.stringify(body).includes('okun-top-secret-token-value'), false);
+  } finally {
+    if (prevRedis === undefined) delete process.env.OMEGA_REDIS_URL;
+    else process.env.OMEGA_REDIS_URL = prevRedis;
+    if (prevApproval === undefined) delete process.env.OCEANIC_APPROVAL_TOKEN;
+    else process.env.OCEANIC_APPROVAL_TOKEN = prevApproval;
+    await app.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('Òkun.OS kernel enforces Sync.Wu redaction, idempotency, balanced debit_minor, Àṣẹ gate, and Sync/Drop cleanup', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'omega-okun-os-'));
+  mkdirSync(directory, { recursive: true });
+  let configuredApprovalToken = 'ase-live-approval-2026-token';
+  const app = createApp(join(directory, 'okun.db'), false, {
+    allowUnsignedCycle: true,
+    okunOptions: {
+      approvalTokenResolver: () => configuredApprovalToken,
+    },
+  });
+
+  try {
+    await app.ready();
+
+    const initialState = (await app.inject({ method: 'GET', url: '/v1/okun/state' })).json();
+    assert.equal(initialState.status, 'OBSERVED');
+    assert.equal(initialState.kernel.contract, 'okun.os.v14');
+    assert.deepEqual(initialState.kernel.basins, ['water', 'oil', 'money']);
+    assert.equal(initialState.kernel.domains.length, 6);
+    assert.equal(initialState.kernel.active_ui_cards, 0);
+    assert.equal(initialState.kernel.tensorChecksumN4, 1536);
+
+    const simRes = await app.inject({
+      method: 'POST',
+      url: '/v1/okun/execute',
+      headers: { 'idempotency-key': 'okun-key-1' },
+      payload: {
+        intent: 'Inspect water routing with sk-1234567890abcd and Bearer tok_secret999',
+        basin: 'water',
+        domain: 'software',
+        mode: 'simulated',
+        artifactKind: 'spec',
+      },
+    });
+    assert.equal(simRes.statusCode, 200);
+    const simBody = simRes.json();
+    assert.equal(simBody.status, 'OBSERVED');
+    assert.equal(simBody.replayed, false);
+    assert.equal(simBody.redactedCount, 2);
+    assert.equal(simBody.sanitizedIntent.includes('sk-1234567890abcd'), false);
+    assert.equal(simBody.sanitizedIntent.includes('tok_secret999'), false);
+    assert.equal(simBody.active_ui_cards, 0);
+    assert.equal(simBody.dissolved, true);
+    assert.equal(simBody.stamp, 'mode: "simulated" | basin: "water" | domain: "software" | active_ui_cards: 0');
+
+    const replayBody = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/okun/execute',
+        headers: { 'idempotency-key': 'okun-key-1' },
+        payload: {
+          intent: 'Inspect water routing with sk-1234567890abcd and Bearer tok_secret999',
+          basin: 'water',
+          domain: 'software',
+          mode: 'simulated',
+          artifactKind: 'spec',
+        },
+      })
+    ).json();
+    assert.equal(replayBody.replayed, true);
+    assert.equal(replayBody.cycleId, simBody.cycleId);
+
+    const conflictRes = await app.inject({
+      method: 'POST',
+      url: '/v1/okun/execute',
+      headers: { 'idempotency-key': 'okun-key-1' },
+      payload: {
+        intent: 'Different mutated intent',
+        basin: 'water',
+        domain: 'software',
+        mode: 'simulated',
+      },
+    });
+    assert.equal(conflictRes.statusCode, 409);
+    assert.equal(conflictRes.json().error, 'IDEMPOTENCY_CONFLICT');
+
+    const unbalancedBody = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/okun/execute',
+        payload: {
+          intent: 'Attempt unbalanced treasury posting',
+          basin: 'money',
+          domain: 'commerce',
+          mode: 'verified_local',
+          ledgerEntries: [
+            { account: 'cash_ngn', debit_minor: 5000, credit_minor: 0, currency: 'NGN' },
+            { account: 'revenue', debit_minor: 0, credit_minor: 4500, currency: 'NGN' },
+          ],
+        },
+      })
+    ).json();
+    assert.equal(unbalancedBody.success, false);
+    assert.equal(unbalancedBody.status, 'DIVERGENT');
+    assert.equal(unbalancedBody.code, 'UNBALANCED_LEDGER');
+
+    const unapprovedBody = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/okun/execute',
+        payload: {
+          intent: 'Settle balanced supplier invoice',
+          basin: 'money',
+          domain: 'commerce',
+          mode: 'live_gated',
+          impact: 'high_impact',
+          ledgerEntries: [
+            { account: 'treasury_ngn', debit_minor: 250000, credit_minor: 0, currency: 'NGN' },
+            { account: 'supplier_payable', debit_minor: 0, credit_minor: 250000, currency: 'NGN' },
+          ],
+        },
+      })
+    ).json();
+    assert.equal(unapprovedBody.success, false);
+    assert.equal(unapprovedBody.status, 'NOT_EXECUTED');
+    assert.equal(unapprovedBody.code, 'AWAITING_APPROVAL');
+    assert.equal(unapprovedBody.gate, 'awaiting_approval');
+
+    const wrongTokenBody = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/okun/execute',
+        headers: { 'x-approval-token': 'wrong-token' },
+        payload: {
+          intent: 'Settle balanced supplier invoice',
+          basin: 'money',
+          domain: 'commerce',
+          mode: 'live_gated',
+          impact: 'high_impact',
+          ledgerEntries: [
+            { account: 'treasury_ngn', debit_minor: 250000, credit_minor: 0, currency: 'NGN' },
+            { account: 'supplier_payable', debit_minor: 0, credit_minor: 250000, currency: 'NGN' },
+          ],
+        },
+      })
+    ).json();
+    assert.equal(wrongTokenBody.status, 'NOT_EXECUTED');
+    assert.equal(wrongTokenBody.code, 'AWAITING_APPROVAL');
+
+    const approvedBody = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/okun/execute',
+        headers: {
+          'idempotency-key': 'okun-live-approved-1',
+          'x-approval-token': configuredApprovalToken,
+        },
+        payload: {
+          intent: 'Settle balanced supplier invoice',
+          basin: 'money',
+          domain: 'commerce',
+          mode: 'live_gated',
+          impact: 'high_impact',
+          artifactKind: 'audit_log',
+          ledgerEntries: [
+            { account: 'treasury_ngn', debit_minor: 250000, credit_minor: 0, currency: 'NGN' },
+            { account: 'supplier_payable', debit_minor: 0, credit_minor: 250000, currency: 'NGN' },
+          ],
+        },
+      })
+    ).json();
+    assert.equal(approvedBody.success, true);
+    assert.equal(approvedBody.status, 'VERIFIED');
+    assert.equal(approvedBody.gate, 'clear');
+    assert.equal(approvedBody.ledger.totalDebitMinor, 250000);
+    assert.equal(approvedBody.ledger.totalCreditMinor, 250000);
+    assert.equal(approvedBody.tensorChecksumN4, 1536);
+    assert.equal(approvedBody.active_ui_cards, 0);
+    assert.equal(approvedBody.stamp, 'mode: "live_gated" | basin: "money" | domain: "commerce" | active_ui_cards: 0');
+
+    const finalState = (await app.inject({ method: 'GET', url: '/v1/okun/state' })).json();
+    assert.equal(finalState.olokunMemory.memoryCount, 2);
+    assert.equal(finalState.olokunMemory.ledgerEntryCount, 2);
+    assert.equal(finalState.olokunMemory.idempotencyCount, 2);
+    assert.equal(existsSync(join(directory, 'okun.db.okun.db')), true);
+
+    const chatRes = await app.inject({
+      method: 'POST',
+      url: '/api/chat',
+      payload: { intent: 'What can the whole house do across all ports?' },
+    });
+    assert.equal(chatRes.statusCode, 200);
+    const chatBody = chatRes.json();
+    assert.equal(chatBody.status, 'VERIFIED');
+    assert.match(chatBody.response, /5-Port Sovereign Mesh/i);
+    assert.match(chatBody.response, /Òkun\.OS v14/i);
+    assert.match(chatBody.response, /:3000.*:3001.*:5000.*:8088.*:11434/);
+    assert.match(chatBody.evidence_hash, /^[0-9a-f]{64}$/);
+  } finally {
+    await app.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

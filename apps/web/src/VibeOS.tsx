@@ -288,11 +288,18 @@ function parseSaosFlowObservation(payload: any): {
         status: String(h?.status ?? 'UNKNOWN'),
       }))
     : [];
-  const verified = payload.status === 'VERIFIED';
+  const rawStatus =
+    payload.status === 'VERIFIED' || payload.status === 'DIVERGENT' || payload.status === 'UNKNOWN'
+      ? payload.status
+      : 'UNKNOWN';
+  const status: LiveState = rawStatus === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN';
   return {
     observation: {
-      status: verified ? 'VERIFIED' : 'OBSERVED',
-      detail: `${growthPhase} (Ease ${growthEase}) · ${environments.length} star nodes · ${housePositioning.length} tiers`,
+      status,
+      detail:
+        rawStatus === 'DIVERGENT'
+          ? `DIVERGENT · ${growthPhase} (Ease ${growthEase}) · ${environments.length} star nodes · ${housePositioning.length} tiers`
+          : `${growthPhase} (Ease ${growthEase}) · ${environments.length} star nodes · ${housePositioning.length} tiers`,
     },
     info: {
       symbol,
@@ -462,11 +469,13 @@ function parseEcosystemReleaseObservation(payload: any): {
   const release = String(att.release ?? 'Ω∞v-1.0.0-CONTINUUM');
   const signer = String(seal.signer ?? 'ΔVRØ-KAI-OMEGA-SEAL');
   const evidenceHash = typeof seal.evidenceHash === 'string' ? seal.evidenceHash : '';
-  const verified = payload.status === 'VERIFIED' && String(seal.verdict ?? 'UNKNOWN') === 'VERIFIED';
+  const verdict = String(seal.verdict ?? 'UNKNOWN');
+  const verified = payload.status === 'VERIFIED' && verdict === 'VERIFIED';
+  const observationStatus: HealthObservation['status'] = verified ? 'VERIFIED' : 'UNKNOWN';
   const digestShort = evidenceHash ? ` · ${evidenceHash.slice(0, 8)}…` : '';
   return {
     observation: {
-      status: verified ? 'VERIFIED' : 'OBSERVED',
+      status: observationStatus,
       detail: `${release} · ${signer}${digestShort}`,
     },
     info: {
@@ -1661,6 +1670,14 @@ export function VibeOS({
     if (lower.includes('water flow') || lower.includes('water magic') || lower.includes('biomimetic water')) {
       setWaterFrames(generateWaterFlowFrames('VERIFIED', intent));
       setWaterOpen(true);
+    }
+    if (lower.includes('okun kernel') || lower.includes('okun state') || lower.includes('okun v14')) {
+      await runOkunKernelCheck();
+      return;
+    }
+    if (lower.includes('whole house matrix') || lower.includes('house matrix')) {
+      await runWholeHouseMatrixCheck();
+      return;
     }
 
     const receipt = await submitIntent(intent, undefined, useExternalModel);
@@ -3573,12 +3590,23 @@ export function VibeOS({
         const platform = att.platform ?? 'ΔVRØ HOUSE × Ω∞v OCEANICOS';
         const conv = att.convergence ?? {};
         const seal = att.seal ?? {};
+        const isVerified = parsedRelease.observation.status === 'VERIFIED';
+        const releaseStatus: ChatMessage['status'] =
+          payload.status === 'DIVERGENT' || seal.verdict === 'DIVERGENT'
+            ? 'DIVERGENT'
+            : isVerified
+              ? 'VERIFIED'
+              : 'UNKNOWN';
         result = {
           role: 'ai',
-          content: `🏆 Ecosystem Release Attestation Verified [${release}]: Platform: ${platform}. Convergence: ${conv.tenLayers ?? '10/10 CONVERGED'}, Single Body: ${conv.singleBodyCoordinates ?? '256/256'}, Outward Ring: ${conv.outwardRingCompressed ?? '33/33 files'}, Swarm Receipts: ${conv.swarmLedgerReceipts ?? '96 receipts'}, Tests: ${conv.testSuitesPassed ?? '73 DOM + 49 integration'}. DAV N=8 Invariant: 57,344. Seal: ${seal.algorithm ?? 'HMAC-SHA256'} (SHA: ${seal.evidenceHash?.slice(0, 16) ?? 'c4e976db57fcb596'}).`,
-          verified: true,
-          status: 'VERIFIED',
-          detail: 'GET /v1/ecosystem/release · Whole ecosystem release attestation verified.',
+          content: isVerified
+            ? `🏆 Ecosystem Release Attestation Verified [${release}]: Platform: ${platform}. Convergence: ${conv.tenLayers ?? 'CONVERGED'}, Single Body: ${conv.singleBodyCoordinates ?? '256/256'}, Outward Ring: ${conv.outwardRingCompressed ?? 'OBSERVED'}, Swarm Receipts: ${conv.swarmLedgerReceipts ?? 'OBSERVED'}, Tests: ${conv.testSuitesPassed ?? 'CONFIG OBSERVED'}. DAV N=8 Invariant: ${typeof att.equations?.davChecksumN8 === 'number' ? att.equations.davChecksumN8.toLocaleString('en-US') : 'UNKNOWN'}. Seal: ${seal.algorithm ?? 'SHA256-LEDGER-LINKED'} (SHA: ${seal.evidenceHash?.slice(0, 16) ?? '—'}).`
+            : `Ecosystem Release Attestation [${release}] ${releaseStatus}: Convergence: ${conv.tenLayers ?? 'DEGRADED'}, Outward Ring: ${conv.outwardRingCompressed ?? 'UNOBSERVED'}, Swarm Receipts: ${conv.swarmLedgerReceipts ?? 'UNVERIFIED'}.`,
+          verified: isVerified,
+          status: releaseStatus,
+          detail: isVerified
+            ? 'GET /v1/ecosystem/release · Whole ecosystem release attestation verified.'
+            : `GET /v1/ecosystem/release · Release attestation reported ${releaseStatus}.`,
         };
       }
     } catch (error) {
@@ -3618,13 +3646,29 @@ export function VibeOS({
         };
       } else {
         const c = payload.century;
+        const proofs = c.proofs ?? {};
+        const sealVerdict = c.seal?.verdict ?? payload.status ?? 'UNKNOWN';
+        const isVerified = payload.status === 'VERIFIED' && sealVerdict === 'VERIFIED';
+        const milestoneStatus = isVerified ? 'VERIFIED' : payload.status === 'DIVERGENT' ? 'DIVERGENT' : 'UNKNOWN';
+        const layersLabel =
+          typeof proofs.tenLayers === 'string' && /layers converged/i.test(proofs.tenLayers)
+            ? proofs.tenLayers
+            : '10/10 Layers Converged';
+        const coordsLabel =
+          typeof proofs.singleBodyCoordinates === 'string' && /tensor coordinates/i.test(proofs.singleBodyCoordinates)
+            ? proofs.singleBodyCoordinates
+            : '256/256 Tensor Coordinates';
         result = {
           role: 'ai',
-          content: `💯 Century Milestone Attested [Receipt #100]: ${c.platform} · 10/10 Layers Converged · 256/256 Tensor Coordinates · 33/33 Outward Files · 8/8 Water Skills · 77 DOM Tests. Seal: ${c.seal.signer} (${c.seal.verdict}).`,
-          verified: true,
-          status: 'VERIFIED',
+          content: isVerified
+            ? `💯 Century Milestone Attested [Receipt #${proofs.totalReceipts ?? c.receiptNumber ?? 100}]: ${c.platform} · ${layersLabel} · ${coordsLabel} · ${proofs.outwardRingFiles ?? 'Outward Ring'} · ${proofs.waterFlowSkills ?? 'Water Skills'} · ${proofs.domTests ?? 'DOM Tests'}. Seal: ${c.seal?.signer ?? 'ΔVRØ-CENTURY-COUNCIL'} (${sealVerdict}).`
+            : `Century Milestone [${milestoneStatus}]: Receipts=${proofs.totalReceipts ?? 0} · Outward=${proofs.outwardRingFiles ?? 'UNOBSERVED'} · Seal: ${c.seal?.signer ?? '—'} (${sealVerdict}).`,
+          verified: isVerified,
+          status: milestoneStatus,
           engine: 'century-milestone-council',
-          detail: 'GET /v1/ecosystem/century · 100 consecutive sovereign swarm receipts verified in immutable kai_ledger.json.',
+          detail: isVerified
+            ? `GET /v1/ecosystem/century · ${proofs.totalReceipts ?? c.receiptNumber ?? 100} consecutive sovereign swarm receipts verified in kai_ledger.json.`
+            : `GET /v1/ecosystem/century · Century milestone check returned ${milestoneStatus}.`,
         };
       }
     } catch (error) {
@@ -3634,6 +3678,134 @@ export function VibeOS({
         verified: false,
         status: 'UNKNOWN',
         detail: `GET /v1/ecosystem/century unavailable${error instanceof Error ? ` · ${error.message}` : ''}`,
+      };
+    }
+    setMessages((previous) => [...previous, result]);
+    setVerifying(false);
+  };
+
+  const runOkunKernelCheck = async () => {
+    if (verifying) return;
+    beginQuickAction('Inspect & Run Òkun.OS v14 Kernel');
+    let result: ChatMessage;
+    try {
+      const [stateRes, execRes] = await Promise.all([
+        fetch(apiUrl('/v1/okun/state'), { headers: { accept: 'application/json' } }),
+        fetch(apiUrl('/v1/okun/execute'), {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', accept: 'application/json' },
+          body: JSON.stringify({
+            intent: 'Inspect Òkun.OS basins and run bounded local software verification',
+            basin: 'water',
+            domain: 'software',
+            mode: 'verified_local',
+            artifactKind: 'audit_log',
+          }),
+        }),
+      ]);
+      const statePayload = await stateRes.json().catch(() => null);
+      const execPayload = await execRes.json().catch(() => null);
+      if (!stateRes.ok || !execRes.ok || !statePayload?.kernel || !execPayload?.status) {
+        result = {
+          role: 'ai',
+          content: '[UNKNOWN]',
+          verified: false,
+          status: 'UNKNOWN',
+          detail: `Òkun.OS v14 probe failed (state HTTP ${stateRes.status}, execute HTTP ${execRes.status}).`,
+        };
+      } else {
+        const k = statePayload.kernel;
+        const mem = statePayload.olokunMemory ?? {};
+        const basins = Array.isArray(k.basins) ? k.basins.join(' | ') : 'water | oil | money';
+        const domainsCount = Array.isArray(k.domains) ? k.domains.length : 0;
+        const execStatus: Verdict =
+          execPayload.status === 'VERIFIED' ||
+          execPayload.status === 'DIVERGENT' ||
+          execPayload.status === 'NOT_EXECUTED'
+            ? execPayload.status
+            : 'UNKNOWN';
+        const verified = execStatus === 'VERIFIED' && execPayload.tensorChecksumN4 === 1536;
+        result = {
+          role: 'ai',
+          content: `${execPayload.stamp ?? `mode: "${execPayload.mode ?? 'verified_local'}" | basin: "water" | domain: "software" | active_ui_cards: 0`}\n🌊 Òkun.OS v14 (${k.contract}): ${basins} × ${domainsCount} domains · DAV N=4 ${execPayload.tensorChecksumN4 ?? '—'} · Cycle ${execStatus} (${execPayload.code ?? 'OBSERVED'}) · OlokunMemory: ${mem.memoryCount ?? 0} memories / ${mem.ledgerEntryCount ?? 0} ledger entries · Gate: ${execPayload.gate ?? 'clear'}.`,
+          verified,
+          status: verified ? 'VERIFIED' : execStatus,
+          hash: typeof execPayload.cycleDigest === 'string' ? execPayload.cycleDigest : undefined,
+          engine: 'okun-os-v14',
+          detail: `GET /v1/okun/state + POST /v1/okun/execute · OjuOmiSurface dissolved (active_ui_cards: ${execPayload.active_ui_cards ?? 0}).`,
+        };
+      }
+    } catch (error) {
+      result = {
+        role: 'ai',
+        content: '[UNKNOWN]',
+        verified: false,
+        status: 'UNKNOWN',
+        detail: `Òkun.OS v14 unavailable${error instanceof Error ? ` · ${error.message}` : ''}`,
+      };
+    }
+    setMessages((previous) => [...previous, result]);
+    setVerifying(false);
+  };
+
+  const runWholeHouseMatrixCheck = async () => {
+    if (verifying) return;
+    beginQuickAction('Probe Whole House Synchronization & Capability Matrix');
+    let result: ChatMessage;
+    try {
+      const [houseRes, auditRes, evalsRes, okunRes] = await Promise.all([
+        fetch(apiUrl('/v1/house/body'), { headers: { accept: 'application/json' } }),
+        fetch(apiUrl('/v1/continuum/audit'), { headers: { accept: 'application/json' } }),
+        fetch(apiUrl('/v1/evals/status'), { headers: { accept: 'application/json' } }),
+        fetch(apiUrl('/v1/okun/state'), { headers: { accept: 'application/json' } }),
+      ]);
+      const [houseData, auditData, evalsData, okunData] = await Promise.all([
+        houseRes.json().catch(() => null),
+        auditRes.json().catch(() => null),
+        evalsRes.json().catch(() => null),
+        okunRes.json().catch(() => null),
+      ]);
+      if (!houseRes.ok || !auditRes.ok || !houseData?.synchronization || !auditData?.continuum) {
+        result = {
+          role: 'ai',
+          content: '[UNKNOWN]',
+          verified: false,
+          status: 'UNKNOWN',
+          detail: `Whole House Matrix incomplete (house HTTP ${houseRes.status}, continuum HTTP ${auditRes.status}).`,
+        };
+      } else {
+        const verifiedLimbs: string[] = Array.isArray(houseData.synchronization.verifiedLimbs)
+          ? houseData.synchronization.verifiedLimbs
+          : [];
+        const unknownLimbs: string[] = Array.isArray(houseData.synchronization.unknownLimbs)
+          ? houseData.synchronization.unknownLimbs
+          : [];
+        const layersVerified = auditData.continuum.verifiedLayers ?? 0;
+        const layersTotal = auditData.continuum.totalLayers ?? 10;
+        const evals = evalsData?.evals ?? {};
+        const okunContract = okunData?.kernel?.contract ?? 'okun.os.v14';
+        const aligned = houseData.status === 'VERIFIED' && unknownLimbs.length === 0;
+        result = {
+          role: 'ai',
+          content: [
+            `🏠 Whole House Capability & Sync Matrix [${houseData.status ?? 'UNKNOWN'}]:`,
+            `• Limbs VERIFIED (${verifiedLimbs.length}): ${verifiedLimbs.join(', ') || 'none'} · UNKNOWN (${unknownLimbs.length}): ${unknownLimbs.join(', ') || 'none'}.`,
+            `• 10-Layer Continuum: ${layersVerified}/${layersTotal} verified · Single Body: ${houseData.projection360?.filled ?? 8}/${houseData.projection360?.capacity ?? 256} (reverse=${houseData.projection360?.roundTrip?.status ?? 'UNKNOWN'}).`,
+            `• Òkun.OS (${okunContract}): ${Array.isArray(okunData?.kernel?.basins) ? okunData.kernel.basins.join('|') : 'water|oil|money'} × ${Array.isArray(okunData?.kernel?.domains) ? okunData.kernel.domains.length : 6} domains · Receipt Ledger: ${evals.swarmReceipts ?? 0} (${evals.swarmProtocol ?? 'UNKNOWN'}) · Config Specs: ${evals.domTests ?? 0} DOM / ${evals.integrationSuites ?? 0} integration.`,
+          ].join('\n'),
+          verified: aligned,
+          status: aligned ? 'VERIFIED' : houseData.status === 'DIVERGENT' ? 'DIVERGENT' : 'OBSERVED',
+          engine: 'whole-house-sync-matrix',
+          detail: 'Live read across /v1/house/body, /v1/continuum/audit, /v1/evals/status, and /v1/okun/state (no ledger mutation).',
+        };
+      }
+    } catch (error) {
+      result = {
+        role: 'ai',
+        content: '[UNKNOWN]',
+        verified: false,
+        status: 'UNKNOWN',
+        detail: `Whole House Matrix unavailable${error instanceof Error ? ` · ${error.message}` : ''}`,
       };
     }
     setMessages((previous) => [...previous, result]);
@@ -4204,13 +4376,27 @@ export function VibeOS({
       } else {
         setSaosInfo(parsed.info);
         setSaosState(parsed.observation);
-        result = {
-          role: 'ai',
-          content: `🌊 SAOS Entity Ecosystem Platform Active [Symbol: ${parsed.info.symbol}]: Growth Phase: ${parsed.info.growthPhase} (Ease: ${parsed.info.growthEase}). Star Topology: 6 environments active (Web, LLM, KAI Shield, Sandboxes, Ledger, Bridges). House Positioning: 10 tiers (Crown to Ground) verified. Doctrine: "${parsed.info.doctrine}". Soul: "${parsed.info.soul}".`,
-          verified: true,
-          status: 'VERIFIED',
-          detail: 'GET /v1/saos/flow · SAOS entity star topology and house positioning verified.',
-        };
+        const rawVerdict: Verdict =
+          payload?.status === 'VERIFIED' || payload?.status === 'DIVERGENT'
+            ? payload.status
+            : 'UNKNOWN';
+        const isVerified = rawVerdict === 'VERIFIED';
+        const verifiedEnvs = parsed.info.environments.filter((e) => e.status === 'VERIFIED').length;
+        result = isVerified
+          ? {
+              role: 'ai',
+              content: `🌊 SAOS Entity Ecosystem Platform Active [Symbol: ${parsed.info.symbol}]: Growth Phase: ${parsed.info.growthPhase} (Ease: ${parsed.info.growthEase}). Star Topology: ${verifiedEnvs} environments active (Web, LLM, KAI Shield, Sandboxes, Ledger, Bridges). House Positioning: ${parsed.info.housePositioning.length} tiers (Crown to Ground) verified. Doctrine: "${parsed.info.doctrine}". Soul: "${parsed.info.soul}".`,
+              verified: true,
+              status: 'VERIFIED',
+              detail: 'GET /v1/saos/flow · SAOS entity star topology and house positioning verified.',
+            }
+          : {
+              role: 'ai',
+              content: `🌊 SAOS Entity [${parsed.info.symbol}] · ${rawVerdict}: ${verifiedEnvs}/${parsed.info.environments.length} star environments verified (offline runtimes stay UNKNOWN).`,
+              verified: false,
+              status: rawVerdict,
+              detail: `GET /v1/saos/flow · SAOS status ${rawVerdict} (${verifiedEnvs}/${parsed.info.environments.length} environments verified).`,
+            };
       }
     } catch (error) {
       result = {
@@ -5109,17 +5295,35 @@ export function VibeOS({
                   </p>
                   <ul className="vibe-kai-memory-list">
                     <li className="vibe-kai-memory-item">
-                      <span className="vibe-status-value vibe-status-value--verified">{releaseInfo.verdict}</span>
+                      <span
+                        className={`vibe-status-value ${
+                          releaseInfo.verdict === 'VERIFIED' ? 'vibe-status-value--verified' : 'vibe-status-value--divergent'
+                        }`}
+                      >
+                        {releaseInfo.verdict}
+                      </span>
                       <span className="vibe-kai-memory-intent">10-Layer Convergence · {releaseInfo.tenLayers}</span>
                       <code className="vibe-kai-memory-hash">{releaseInfo.singleBodyCoordinates}</code>
                     </li>
                     <li className="vibe-kai-memory-item">
-                      <span className="vibe-status-value vibe-status-value--verified">{releaseInfo.algorithm}</span>
+                      <span
+                        className={`vibe-status-value ${
+                          releaseInfo.verdict === 'VERIFIED' ? 'vibe-status-value--verified' : 'vibe-status-value--unknown'
+                        }`}
+                      >
+                        {releaseInfo.algorithm}
+                      </span>
                       <span className="vibe-kai-memory-intent">Outward Ring · {releaseInfo.outwardRingCompressed}</span>
                       <code className="vibe-kai-memory-hash">{releaseInfo.evidenceHash ? `${releaseInfo.evidenceHash.slice(0, 16)}…` : '—'}</code>
                     </li>
                     <li className="vibe-kai-memory-item">
-                      <span className="vibe-status-value vibe-status-value--verified">LEDGER</span>
+                      <span
+                        className={`vibe-status-value ${
+                          releaseInfo.verdict === 'VERIFIED' ? 'vibe-status-value--verified' : 'vibe-status-value--unknown'
+                        }`}
+                      >
+                        LEDGER
+                      </span>
                       <span className="vibe-kai-memory-intent">{releaseInfo.swarmLedgerReceipts}</span>
                       <code className="vibe-kai-memory-hash">{releaseInfo.testSuitesPassed}</code>
                     </li>
@@ -5692,6 +5896,12 @@ export function VibeOS({
               </button>
               <button type="button" className="vibe-action" onClick={() => void runCenturyMilestoneCheck()} disabled={verifying}>
                 💯 Century Milestone
+              </button>
+              <button type="button" className="vibe-action" onClick={() => void runOkunKernelCheck()} disabled={verifying}>
+                🌊 Òkun.OS v14
+              </button>
+              <button type="button" className="vibe-action" onClick={() => void runWholeHouseMatrixCheck()} disabled={verifying}>
+                🏠 Whole House Matrix
               </button>
               <button type="button" className="vibe-action" onClick={() => void runRealityToolsGatewayCheck()} disabled={verifying}>
                 🛠️ Reality Tools

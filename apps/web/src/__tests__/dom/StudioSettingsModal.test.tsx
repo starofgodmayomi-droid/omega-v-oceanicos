@@ -1,0 +1,139 @@
+import { describe, expect, it, jest } from '@jest/globals';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { StudioSettingsModal } from '../../components/StudioSettingsModal';
+import { installFetch, json } from './harness';
+
+describe('StudioSettingsModal', () => {
+  it('displays live observed port status (mixed VERIFIED/UNKNOWN) without static fake VERIFIED claims', async () => {
+    installFetch({
+      '/api/v1/presence/state': () =>
+        json({
+          success: true,
+          status: 'UNKNOWN',
+          ports: [
+            { id: 'web', port: 3000, online: true, status: 'VERIFIED' },
+            { id: 'belville', port: 3001, online: true, status: 'VERIFIED' },
+            { id: 'api', port: 5000, online: true, status: 'VERIFIED' },
+            { id: 'voice', port: 8088, online: false, status: 'UNKNOWN' },
+            { id: 'ollama', port: 11434, online: false, status: 'UNKNOWN' },
+          ],
+        }),
+    });
+
+    render(<StudioSettingsModal onClose={jest.fn()} />);
+
+    const topology = await screen.findByLabelText(/Local Ports Topology/i);
+    await waitFor(() => {
+      expect(topology).toHaveTextContent(/3000.*VERIFIED/i);
+      expect(topology).toHaveTextContent(/5000.*VERIFIED/i);
+      expect(topology).toHaveTextContent(/8088.*UNKNOWN/i);
+      expect(topology).toHaveTextContent(/11434.*UNKNOWN/i);
+    });
+  });
+
+  it('starts voice & image synthesis as NOT_EXECUTED, forwards organ/frequencyHz, and surfaces offline UNKNOWN', async () => {
+    const user = userEvent.setup();
+    let acousticMode: 'verified' | 'offline' = 'verified';
+    let lastRequested: { organ?: string; frequencyHz?: number } = { organ: 'Truth Weaver', frequencyHz: 888 };
+    const originalPlay = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = jest.fn(async () => undefined);
+
+    try {
+      const fetchMock = installFetch({
+        '/api/v1/presence/state': () =>
+          json({
+            success: true,
+            status: 'VERIFIED',
+            ports: [
+              { id: 'web', port: 3000, online: true, status: 'VERIFIED' },
+              { id: 'belville', port: 3001, online: true, status: 'VERIFIED' },
+              { id: 'api', port: 5000, online: true, status: 'VERIFIED' },
+              { id: 'voice', port: 8088, online: true, status: 'VERIFIED' },
+              { id: 'ollama', port: 11434, online: true, status: 'VERIFIED' },
+            ],
+          }),
+        '/api/v1/companion/synthesize': () => {
+          if (acousticMode === 'offline') {
+            return json({
+              success: false,
+              status: 'UNKNOWN',
+              organ: lastRequested.organ,
+              frequencyHz: lastRequested.frequencyHz,
+              error: 'Companion status HTTP 503',
+            });
+          }
+          return json({
+            success: true,
+            status: 'VERIFIED',
+            organ: lastRequested.organ,
+            frequencyHz: lastRequested.frequencyHz,
+            synthesis: {
+              organ: lastRequested.organ,
+              frequencyHz: lastRequested.frequencyHz,
+              audioDataUri: 'data:audio/wav;base64,UklGRg==',
+              sha256: 'a'.repeat(64),
+            },
+          });
+        },
+      });
+
+      render(<StudioSettingsModal onClose={jest.fn()} />);
+
+      await user.click(screen.getByRole('tab', { name: /Voice Studio/i }));
+      expect(screen.getByText(/Current Frequency:/i).closest('p')).toHaveTextContent(/Status:\s*NOT_EXECUTED/i);
+
+      await user.click(screen.getByRole('button', { name: /888 Hz/i }));
+      await user.click(screen.getByRole('button', { name: /Truth Weaver/i }));
+      await user.click(screen.getByRole('button', { name: /Play Harmonic Tone/i }));
+
+      await waitFor(() => {
+        expect(screen.getByText(/Current Frequency:/i).closest('p')).toHaveTextContent(
+          /888 Hz · Status: VERIFIED \(Truth Weaver @ 888 Hz/i,
+        );
+      });
+      const synthCall = fetchMock.mock.calls.find(([url]) => url === '/api/v1/companion/synthesize');
+      expect(synthCall?.[1]).toMatchObject({
+        method: 'POST',
+        body: JSON.stringify({ organ: 'Truth Weaver', frequencyHz: 888 }),
+      });
+
+      acousticMode = 'offline';
+      await user.click(await screen.findByRole('button', { name: /Play Harmonic Tone/i }, { timeout: 2000 }));
+      await waitFor(() => {
+        expect(screen.getByText(/Current Frequency:/i).closest('p')).toHaveTextContent(
+          /Status: UNKNOWN \(Companion status HTTP 503\)/i,
+        );
+      });
+
+      await user.click(screen.getByRole('tab', { name: /Image Studio/i }));
+      expect(screen.getByText(/Evidence Seal:/i).closest('span')).toHaveTextContent(/NOT_EXECUTED/i);
+      expect(screen.getByText(/Asset ID:/i).closest('span')).toHaveTextContent(/unrendered/i);
+    } finally {
+      HTMLMediaElement.prototype.play = originalPlay;
+    }
+  });
+
+  it('surfaces DIVERGENT status when KAI Shield blocks studio synthesis', async () => {
+    const user = userEvent.setup();
+    installFetch({
+      '/api/v1/presence/state': () => json({ success: true, status: 'VERIFIED', ports: [] }),
+      '/api/v1/studio/synthesize': () =>
+        json({
+          success: false,
+          status: 'DIVERGENT',
+          reason: 'KAI Shield blocked studio synthesis prompt.',
+        }),
+    });
+
+    render(<StudioSettingsModal onClose={jest.fn()} />);
+
+    await user.click(screen.getByRole('tab', { name: /Image Studio/i }));
+    await user.click(screen.getByRole('button', { name: /Render Canvas/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Evidence Seal:/i).closest('span')).toHaveTextContent(/DIVERGENT/i);
+      expect(screen.getByText(/Asset ID:/i).closest('span')).toHaveTextContent(/unrendered/i);
+    });
+  });
+});

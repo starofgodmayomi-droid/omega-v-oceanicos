@@ -246,6 +246,41 @@ export type {
   TokenizerConfig,
 } from './minbpe.js';
 
+export {
+  OKUN_OS_CONTRACT,
+  OKUN_ENTITY_NAMES,
+  OKUN_TRILINGUAL_PARITY,
+  OKUN_PARITY_AXIOM,
+  OKUN_BASINS,
+  OKUN_DOMAINS,
+  OKUN_MODES,
+  OKUN_ARTIFACT_KINDS,
+  OKUN_IMPACTS,
+  isOkunBasin,
+  isOkunDomain,
+  isOkunMode,
+  isOkunArtifactKind,
+  isOkunImpact,
+  redactOkunSecrets,
+  validateOkunLedgerEntries,
+  verifyOkunApprovalToken,
+  evaluateOkunCycle,
+} from './okun-os.js';
+export type {
+  OkunBasin,
+  OkunDomain,
+  OkunMode,
+  OkunArtifactKind,
+  OkunImpact,
+  OkunLedgerEntryInput,
+  NormalizedOkunLedgerEntry,
+  OkunCycleInput,
+  OkunCycleOptions,
+  OkunStepStatus,
+  OkunPhaseTrace,
+  OkunCycleResult,
+} from './okun-os.js';
+
 export function executeOceanicosMaxExpansion(): CryptographicBlock {
   const kernelChain = new PluralisticHashChain();
   const telemetry = observePlanetaryBase();

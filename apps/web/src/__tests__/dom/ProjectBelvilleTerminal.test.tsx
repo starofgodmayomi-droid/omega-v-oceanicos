@@ -215,6 +215,12 @@ describe('ProjectBelvilleTerminal', () => {
             { id: 'soul', status: 'VERIFIED' },
           ],
           water: { stagesCount: 8 },
+          projection360: {
+            notation: '4×4×4×4',
+            filled: 8,
+            capacity: 256,
+            roundTrip: { status: 'VERIFIED', lossless: true },
+          },
           waterSyncDigest: '1e48174b91b5939d66cc3329eb4110fca9efd5a2970e19e09dcbf00ec206d996',
         });
       }
@@ -277,6 +283,7 @@ describe('ProjectBelvilleTerminal', () => {
 
     expect(await screen.findByText(/37\/37 surfaces · 10 organs/i)).toBeInTheDocument();
     expect(await screen.findByText(/brain=VERIFIED · mind=VERIFIED · soul=VERIFIED · 8-stage flow/i)).toBeInTheDocument();
+    expect(screen.getByText(/360° 4⁴ 8\/256 \(VERIFIED\)/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Sync Brain · Mind · Soul · Water/i }));
     expect(await screen.findByText(/8bb09aee9206/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Attest Discovery -> KAI Memory/i }));
