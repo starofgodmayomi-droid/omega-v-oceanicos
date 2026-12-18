@@ -469,11 +469,13 @@ function parseEcosystemReleaseObservation(payload: any): {
   const release = String(att.release ?? 'Ω∞v-1.0.0-CONTINUUM');
   const signer = String(seal.signer ?? 'ΔVRØ-KAI-OMEGA-SEAL');
   const evidenceHash = typeof seal.evidenceHash === 'string' ? seal.evidenceHash : '';
-  const verified = payload.status === 'VERIFIED' && String(seal.verdict ?? 'UNKNOWN') === 'VERIFIED';
+  const verdict = String(seal.verdict ?? 'UNKNOWN');
+  const verified = payload.status === 'VERIFIED' && verdict === 'VERIFIED';
+  const observationStatus: HealthObservation['status'] = verified ? 'VERIFIED' : 'UNKNOWN';
   const digestShort = evidenceHash ? ` · ${evidenceHash.slice(0, 8)}…` : '';
   return {
     observation: {
-      status: verified ? 'VERIFIED' : 'OBSERVED',
+      status: observationStatus,
       detail: `${release} · ${signer}${digestShort}`,
     },
     info: {
@@ -3580,12 +3582,23 @@ export function VibeOS({
         const platform = att.platform ?? 'ΔVRØ HOUSE × Ω∞v OCEANICOS';
         const conv = att.convergence ?? {};
         const seal = att.seal ?? {};
+        const isVerified = parsedRelease.observation.status === 'VERIFIED';
+        const releaseStatus: ChatMessage['status'] =
+          payload.status === 'DIVERGENT' || seal.verdict === 'DIVERGENT'
+            ? 'DIVERGENT'
+            : isVerified
+              ? 'VERIFIED'
+              : 'UNKNOWN';
         result = {
           role: 'ai',
-          content: `🏆 Ecosystem Release Attestation Verified [${release}]: Platform: ${platform}. Convergence: ${conv.tenLayers ?? '10/10 CONVERGED'}, Single Body: ${conv.singleBodyCoordinates ?? '256/256'}, Outward Ring: ${conv.outwardRingCompressed ?? '33/33 files'}, Swarm Receipts: ${conv.swarmLedgerReceipts ?? '96 receipts'}, Tests: ${conv.testSuitesPassed ?? '73 DOM + 49 integration'}. DAV N=8 Invariant: 57,344. Seal: ${seal.algorithm ?? 'HMAC-SHA256'} (SHA: ${seal.evidenceHash?.slice(0, 16) ?? 'c4e976db57fcb596'}).`,
-          verified: true,
-          status: 'VERIFIED',
-          detail: 'GET /v1/ecosystem/release · Whole ecosystem release attestation verified.',
+          content: isVerified
+            ? `🏆 Ecosystem Release Attestation Verified [${release}]: Platform: ${platform}. Convergence: ${conv.tenLayers ?? 'CONVERGED'}, Single Body: ${conv.singleBodyCoordinates ?? '256/256'}, Outward Ring: ${conv.outwardRingCompressed ?? 'OBSERVED'}, Swarm Receipts: ${conv.swarmLedgerReceipts ?? 'OBSERVED'}, Tests: ${conv.testSuitesPassed ?? 'CONFIG OBSERVED'}. DAV N=8 Invariant: ${typeof att.equations?.davChecksumN8 === 'number' ? att.equations.davChecksumN8.toLocaleString('en-US') : 'UNKNOWN'}. Seal: ${seal.algorithm ?? 'SHA256-LEDGER-LINKED'} (SHA: ${seal.evidenceHash?.slice(0, 16) ?? '—'}).`
+            : `Ecosystem Release Attestation [${release}] ${releaseStatus}: Convergence: ${conv.tenLayers ?? 'DEGRADED'}, Outward Ring: ${conv.outwardRingCompressed ?? 'UNOBSERVED'}, Swarm Receipts: ${conv.swarmLedgerReceipts ?? 'UNVERIFIED'}.`,
+          verified: isVerified,
+          status: releaseStatus,
+          detail: isVerified
+            ? 'GET /v1/ecosystem/release · Whole ecosystem release attestation verified.'
+            : `GET /v1/ecosystem/release · Release attestation reported ${releaseStatus}.`,
         };
       }
     } catch (error) {
@@ -3625,13 +3638,29 @@ export function VibeOS({
         };
       } else {
         const c = payload.century;
+        const proofs = c.proofs ?? {};
+        const sealVerdict = c.seal?.verdict ?? payload.status ?? 'UNKNOWN';
+        const isVerified = payload.status === 'VERIFIED' && sealVerdict === 'VERIFIED';
+        const milestoneStatus = isVerified ? 'VERIFIED' : payload.status === 'DIVERGENT' ? 'DIVERGENT' : 'UNKNOWN';
+        const layersLabel =
+          typeof proofs.tenLayers === 'string' && /layers converged/i.test(proofs.tenLayers)
+            ? proofs.tenLayers
+            : '10/10 Layers Converged';
+        const coordsLabel =
+          typeof proofs.singleBodyCoordinates === 'string' && /tensor coordinates/i.test(proofs.singleBodyCoordinates)
+            ? proofs.singleBodyCoordinates
+            : '256/256 Tensor Coordinates';
         result = {
           role: 'ai',
-          content: `💯 Century Milestone Attested [Receipt #100]: ${c.platform} · 10/10 Layers Converged · 256/256 Tensor Coordinates · 33/33 Outward Files · 8/8 Water Skills · 77 DOM Tests. Seal: ${c.seal.signer} (${c.seal.verdict}).`,
-          verified: true,
-          status: 'VERIFIED',
+          content: isVerified
+            ? `💯 Century Milestone Attested [Receipt #${proofs.totalReceipts ?? c.receiptNumber ?? 100}]: ${c.platform} · ${layersLabel} · ${coordsLabel} · ${proofs.outwardRingFiles ?? 'Outward Ring'} · ${proofs.waterFlowSkills ?? 'Water Skills'} · ${proofs.domTests ?? 'DOM Tests'}. Seal: ${c.seal?.signer ?? 'ΔVRØ-CENTURY-COUNCIL'} (${sealVerdict}).`
+            : `Century Milestone [${milestoneStatus}]: Receipts=${proofs.totalReceipts ?? 0} · Outward=${proofs.outwardRingFiles ?? 'UNOBSERVED'} · Seal: ${c.seal?.signer ?? '—'} (${sealVerdict}).`,
+          verified: isVerified,
+          status: milestoneStatus,
           engine: 'century-milestone-council',
-          detail: 'GET /v1/ecosystem/century · 100 consecutive sovereign swarm receipts verified in immutable kai_ledger.json.',
+          detail: isVerified
+            ? `GET /v1/ecosystem/century · ${proofs.totalReceipts ?? c.receiptNumber ?? 100} consecutive sovereign swarm receipts verified in kai_ledger.json.`
+            : `GET /v1/ecosystem/century · Century milestone check returned ${milestoneStatus}.`,
         };
       }
     } catch (error) {
@@ -5130,17 +5159,35 @@ export function VibeOS({
                   </p>
                   <ul className="vibe-kai-memory-list">
                     <li className="vibe-kai-memory-item">
-                      <span className="vibe-status-value vibe-status-value--verified">{releaseInfo.verdict}</span>
+                      <span
+                        className={`vibe-status-value ${
+                          releaseInfo.verdict === 'VERIFIED' ? 'vibe-status-value--verified' : 'vibe-status-value--divergent'
+                        }`}
+                      >
+                        {releaseInfo.verdict}
+                      </span>
                       <span className="vibe-kai-memory-intent">10-Layer Convergence · {releaseInfo.tenLayers}</span>
                       <code className="vibe-kai-memory-hash">{releaseInfo.singleBodyCoordinates}</code>
                     </li>
                     <li className="vibe-kai-memory-item">
-                      <span className="vibe-status-value vibe-status-value--verified">{releaseInfo.algorithm}</span>
+                      <span
+                        className={`vibe-status-value ${
+                          releaseInfo.verdict === 'VERIFIED' ? 'vibe-status-value--verified' : 'vibe-status-value--unknown'
+                        }`}
+                      >
+                        {releaseInfo.algorithm}
+                      </span>
                       <span className="vibe-kai-memory-intent">Outward Ring · {releaseInfo.outwardRingCompressed}</span>
                       <code className="vibe-kai-memory-hash">{releaseInfo.evidenceHash ? `${releaseInfo.evidenceHash.slice(0, 16)}…` : '—'}</code>
                     </li>
                     <li className="vibe-kai-memory-item">
-                      <span className="vibe-status-value vibe-status-value--verified">LEDGER</span>
+                      <span
+                        className={`vibe-status-value ${
+                          releaseInfo.verdict === 'VERIFIED' ? 'vibe-status-value--verified' : 'vibe-status-value--unknown'
+                        }`}
+                      >
+                        LEDGER
+                      </span>
                       <span className="vibe-kai-memory-intent">{releaseInfo.swarmLedgerReceipts}</span>
                       <code className="vibe-kai-memory-hash">{releaseInfo.testSuitesPassed}</code>
                     </li>

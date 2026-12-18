@@ -53,7 +53,7 @@ const UNIFIED_DROP_SURFACES = [
   'docs/PROJECT-BELVILLE.md',
 ] as const;
 
-function resolveCheckoutRoot(): string | null {
+export function resolveCheckoutRoot(): string | null {
   const candidates = [process.cwd(), resolve(process.cwd(), '../..'), resolve(process.cwd(), '..')];
   for (const candidate of candidates) {
     if (existsSync(resolve(candidate, 'kai_ledger.json'))) {

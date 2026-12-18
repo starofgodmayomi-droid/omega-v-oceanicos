@@ -40,6 +40,7 @@ import { registerEdgeFinopsRoutes } from './edge-finops-route.js';
 import { registerContinuumAuditRoutes } from './continuum-audit-route.js';
 import { registerContinuumActivationRoutes } from './continuum-activation-route.js';
 import { registerEcosystemReleaseRoutes } from './ecosystem-release-route.js';
+import { OlokunMemoryStore, registerOkunRoutes, type OkunRouteOptions } from './okun-os-route.js';
 import { registerSaosFlowRoutes, type SaosRuntimeProbe } from './saos-flow-route.js';
 import { registerStudioRoutes } from './studio-route.js';
 import { registerRealityToolsRoutes } from './reality-tools-route.js';
@@ -89,6 +90,7 @@ export type CreateAppOptions = {
   composioFetch?: typeof fetch;
   browserFetch?: typeof fetch;
   presenceOptions?: PresenceRouteOptions;
+  okunOptions?: OkunRouteOptions;
   saosOptions?: {
     probeRuntime?: SaosRuntimeProbe;
     ledgerPath?: string;
@@ -209,11 +211,14 @@ export function createApp(
   const connectorObservationStore = new FileConnectorObservationStore(connectorObservationPath);
   const kaiMemoryPath = dbPath === ':memory:' ? ':memory:' : `${dbPath}.kai.db`;
   const kaiMemory = new KaiMemoryStore(kaiMemoryPath);
+  const okunMemoryPath = dbPath === ':memory:' ? ':memory:' : `${dbPath}.okun.db`;
+  const okunMemory = new OlokunMemoryStore(okunMemoryPath);
 
   fastify.addHook('onClose', async () => {
     ledgerMemory.close();
     omegaCommands.close();
     kaiMemory.close();
+    okunMemory.close();
   });
 
   type RevocationRecord = { id: string; attestationId: string; reason: string; revokedBy: string; revokedAt: string };
@@ -317,7 +322,7 @@ export function createApp(
     };
   });
   registerLocalActionsStatusRoutes(fastify);
-  registerEvalsStatusRoutes(fastify);
+  registerEvalsStatusRoutes(fastify, { ledgerPath: options.saosOptions?.ledgerPath });
   registerEdgeFinopsRoutes(fastify);
   const belvilleStore = registerBelvilleRoutes(fastify, dbPath);
   const continuumOptions = {
@@ -327,7 +332,8 @@ export function createApp(
   };
   registerContinuumAuditRoutes(fastify, belvilleStore, continuumOptions);
   registerContinuumActivationRoutes(fastify, continuumOptions);
-  registerEcosystemReleaseRoutes(fastify);
+  registerEcosystemReleaseRoutes(fastify, { ledgerPath: options.saosOptions?.ledgerPath });
+  registerOkunRoutes(fastify, okunMemory, jsonError, options.okunOptions);
   registerSaosFlowRoutes(fastify, options.saosOptions);
   registerStudioRoutes(fastify, {
     probeRuntime: options.saosOptions?.probeRuntime,

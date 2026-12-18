@@ -27,6 +27,8 @@ export const API_ROUTE_INVENTORY = [
   'GET /api/v1/continuum/activation',
   'GET /v1/ecosystem/release',
   'GET /v1/ecosystem/century',
+  'GET /v1/okun/state',
+  'POST /v1/okun/execute',
   'GET /v1/saos/flow',
   'GET /v1/studio/capabilities',
   'POST /v1/studio/synthesize',
