@@ -268,10 +268,10 @@ export function registerRealityToolsRoutes(fastify: FastifyInstance): void {
           id: 'tool-voice-acoustic',
           name: 'Acoustic Waveform Synthesizer',
           category: 'multimodal_voice',
-          endpoint: 'http://127.0.0.1:8088/voice/synthesize',
-          status: 'VERIFIED',
-          authority: 'ONE_IDENTITY_RESONANCE',
-          capability: 'Zero-dependency 432Hz/528Hz/888Hz harmonic PCM audio generation.',
+          endpoint: '/v1/presence/voice-synth',
+          status: 'SUPPORTED',
+          authority: 'BROWSER_AUDIO_FALLBACK',
+          capability: 'Bounded browser-side harmonic audio fallback; the Python companion does not synthesize voice.',
         },
         {
           id: 'tool-svg-tensor-canvas',
@@ -316,34 +316,13 @@ export function registerRealityToolsRoutes(fastify: FastifyInstance): void {
     timestamp: new Date().toISOString(),
   }));
 
-  fastify.post('/v1/companion/synthesize', async () => {
-    const companionUrl = process.env.OMEGA_COMPANION_URL || 'http://localhost:8088';
-    try {
-      const response = await fetch(`${companionUrl}/voice/synthesize`, {
-        headers: { accept: 'application/json' },
-      });
-      if (!response.ok) {
-        return {
-          success: false,
-          status: 'UNKNOWN',
-          error: `Companion status HTTP ${response.status}`,
-        };
-      }
-      const data = await response.json();
-      return {
-        success: true,
-        status: 'VERIFIED',
-        synthesis: data,
-        timestamp: new Date().toISOString(),
-      };
-    } catch (err) {
-      return {
-        success: false,
-        status: 'UNKNOWN',
-        error: err instanceof Error ? err.message : String(err),
-      };
-    }
-  });
+  fastify.post('/v1/companion/synthesize', async () => ({
+    success: false,
+    status: 'NOT_EXECUTED',
+    error: 'TENSOR_ONLY_COMPANION',
+    detail: 'The Python companion exposes tensor verification only; browser audio fallback remains separate.',
+    timestamp: new Date().toISOString(),
+  }));
 
   fastify.post<{ Body: RealityDispatchBody }>('/v1/reality/dispatch', async (request, reply) => {
     const toolId = request.body?.toolId;

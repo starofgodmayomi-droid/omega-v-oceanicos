@@ -561,17 +561,15 @@ test('ELION connects to local Ollama on port 11434 when configured without requi
   }
 });
 
-test('Spine API gateways companion voice and tensor routes to port 8088', async () => {
+test('Spine API exposes the tensor-only companion surface', async () => {
   const app = createApp(':memory:', false);
   try {
     const voiceRes = await app.inject({
       method: 'GET',
       url: '/v1/companion/voice',
     });
-    assert.ok(voiceRes.statusCode === 200 || voiceRes.statusCode === 503);
-    if (voiceRes.statusCode === 200) {
-      assert.equal(voiceRes.json().status, 'VERIFIED');
-    }
+    assert.equal(voiceRes.statusCode, 404);
+    assert.equal(voiceRes.json().error, 'NOT_FOUND');
 
     const tensorRes = await app.inject({
       method: 'GET',

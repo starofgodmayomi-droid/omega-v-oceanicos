@@ -406,27 +406,11 @@ export function registerPresenceBridgeRoutes(
         : organ.frequencyHz;
     const text = typeof body.text === 'string' ? body.text.trim().slice(0, 500) : '';
 
-    const companionBase = (process.env.OMEGA_COMPANION_URL || 'http://127.0.0.1:8088').replace(/\/$/, '');
-    let companionOnline = false;
-    let companionSha256: string | null = null;
-    let audioDataUri: string | null = null;
-
-    try {
-      const res = await companionFetch(`${companionBase}/voice/synthesize`, {
-        headers: { accept: 'application/json' },
-        signal: AbortSignal.timeout(1500),
-      });
-      if (res.ok) {
-        const payload = (await res.json()) as Record<string, unknown>;
-        if (payload?.success === true && typeof payload?.sha256 === 'string') {
-          companionOnline = true;
-          companionSha256 = payload.sha256;
-          audioDataUri = typeof payload.audioDataUri === 'string' ? payload.audioDataUri : null;
-        }
-      }
-    } catch {
-      companionOnline = false;
-    }
+    // The Python companion is tensor-only. Voice remains a browser fallback and
+    // is never synthesized or claimed as observed by the API.
+    const companionOnline = false;
+    const companionSha256: string | null = null;
+    const audioDataUri: string | null = null;
 
     const digest = sha256Hex(
       JSON.stringify({
@@ -777,24 +761,10 @@ export function registerPresenceBridgeRoutes(
 
     const snapshot = await collectHousePresenceSnapshot(probeFn);
 
-    let companionVoiceVerified = false;
-    let companionMode: 'COMPANION_8088_WAV' | 'WEB_AUDIO_SYNTH_FALLBACK' = 'WEB_AUDIO_SYNTH_FALLBACK';
-    const companionBase = (process.env.OMEGA_COMPANION_URL || 'http://127.0.0.1:8088').replace(/\/$/, '');
-    try {
-      const voiceRes = await companionFetch(`${companionBase}/voice/synthesize`, {
-        headers: { accept: 'application/json' },
-        signal: AbortSignal.timeout(1200),
-      });
-      if (voiceRes.ok) {
-        const vp = (await voiceRes.json()) as Record<string, unknown>;
-        if (vp?.success === true && typeof vp?.sha256 === 'string') {
-          companionVoiceVerified = true;
-          companionMode = 'COMPANION_8088_WAV';
-        }
-      }
-    } catch {
-      companionVoiceVerified = false;
-    }
+    // The companion no longer synthesizes voice; keep the browser fallback
+    // explicit and do not represent an unobserved waveform as verified.
+    const companionVoiceVerified = false;
+    const companionMode: 'COMPANION_8088_WAV' | 'WEB_AUDIO_SYNTH_FALLBACK' = 'WEB_AUDIO_SYNTH_FALLBACK';
 
     let modelSummary: string | null = null;
     let modelStatus: 'VERIFIED' | 'SKIPPED' | 'UNKNOWN' = 'SKIPPED';

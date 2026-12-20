@@ -24,16 +24,7 @@ test('Presence AI routes expose 5-port state, voice bridge synthesis, bounded ac
     allowUnsignedCycle: true,
     presenceOptions: {
       probeUrl: async (url) => url.includes(':3000') || url.includes(':8088') || url.includes(':11434'),
-      companionFetch: async () =>
-        new Response(
-          JSON.stringify({
-            success: true,
-            status: 'VERIFIED',
-            sha256: 'e'.repeat(64),
-            audioDataUri: 'data:audio/wav;base64,UklGRg==',
-          }),
-          { status: 200, headers: { 'content-type': 'application/json' } },
-        ),
+      companionFetch: async () => new Response('', { status: 404 }),
       onEvent: (eventName) => {
         emittedEvents.push(eventName);
       },
@@ -62,8 +53,8 @@ test('Presence AI routes expose 5-port state, voice bridge synthesis, bounded ac
     assert.equal(voiceRes.statusCode, 200);
     const voiceBody = voiceRes.json();
     assert.equal(voiceBody.frequencyHz, 528);
-    assert.equal(voiceBody.bridgeMode, 'COMPANION_8088_WAV');
-    assert.equal(voiceBody.companionOnline, true);
+    assert.equal(voiceBody.bridgeMode, 'WEB_AUDIO_SYNTH_FALLBACK');
+    assert.equal(voiceBody.companionOnline, false);
     assert.match(voiceBody.sha256, /^[0-9a-f]{64}$/);
 
     // 3. KAI Shield blocks scam intent -> DIVERGENT
