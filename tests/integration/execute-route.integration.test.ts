@@ -68,7 +68,7 @@ test('POST /execute (the Vite proxy target) answers identically', async () => {
   }
 });
 
-test('external model execution requires explicit request opt-in and KAI screening runs first', async () => {
+test('external model execution is denied before any network request and KAI screening still runs first', async () => {
   const previousKey = process.env.OMEGA_LLM_API_KEY;
   const previousBaseUrl = process.env.OMEGA_LLM_BASE_URL;
   const originalFetch = globalThis.fetch;
@@ -105,12 +105,11 @@ test('external model execution requires explicit request opt-in and KAI screenin
       url: '/api/execute',
       payload: { intent: 'Explain a safe external test', useExternalModel: true },
     });
-    assert.equal(optedIn.json().engine, 'llm:gpt-4o-mini');
+    assert.equal(optedIn.json().status, 'UNKNOWN');
+    assert.equal(optedIn.json().engine, 'external-disabled');
     assert.equal(optedIn.json().provenance, 'EXTERNAL_MODEL');
-    assert.equal(providerCalls.length, 1);
-    assert.equal(providerCalls[0].url, 'https://provider.invalid/v1/chat/completions');
-    assert.equal(providerCalls[0].authorization, 'Bearer test-only-key');
-    assert.ok(providerCalls[0].prompt.includes('Explain a safe external test'));
+    assert.equal(optedIn.json().model_error, 'EXTERNAL_MODEL_DISABLED');
+    assert.equal(providerCalls.length, 0);
 
     const blocked = await app.inject({
       method: 'POST',
@@ -118,7 +117,7 @@ test('external model execution requires explicit request opt-in and KAI screenin
       payload: { intent: 'Urgent send money now for guaranteed returns', useExternalModel: true },
     });
     assert.equal(blocked.json().status, 'DIVERGENT');
-    assert.equal(providerCalls.length, 1, 'KAI screening must block before provider egress');
+    assert.equal(providerCalls.length, 0, 'KAI screening and local-only policy must block provider egress');
   } finally {
     await app.close();
     globalThis.fetch = originalFetch;
@@ -761,6 +760,39 @@ test('/v1/llm/health reports installed/warm Ollama runner state, missing model f
     process.env.OMEGA_LLM_PROVIDER = previousProvider;
     if (previousModel !== undefined) process.env.OMEGA_LLM_MODEL = previousModel;
     else delete process.env.OMEGA_LLM_MODEL;
+    globalThis.fetch = originalFetch;
+    await app.close();
+  }
+});
+
+test('/v1/llm/health denies external providers without issuing a network probe', async () => {
+  const previousBaseUrl = process.env.OMEGA_LLM_BASE_URL;
+  const previousProvider = process.env.OMEGA_LLM_PROVIDER;
+  const originalFetch = globalThis.fetch;
+  let providerCalls = 0;
+
+  process.env.OMEGA_LLM_BASE_URL = 'https://provider.invalid/v1';
+  process.env.OMEGA_LLM_PROVIDER = 'openai-compatible';
+  globalThis.fetch = (async () => {
+    providerCalls += 1;
+    throw new Error('external probe must not execute');
+  }) as typeof fetch;
+
+  const app = createApp(':memory:', false);
+  try {
+    const response = await app.inject({ method: 'GET', url: '/v1/llm/health' });
+    const body = response.json();
+    assert.equal(response.statusCode, 503);
+    assert.equal(body.success, false);
+    assert.equal(body.status, 'UNKNOWN');
+    assert.equal(body.provider, 'external-disabled');
+    assert.equal(body.error, 'EXTERNAL_MODEL_DISABLED');
+    assert.equal(providerCalls, 0);
+  } finally {
+    if (previousBaseUrl === undefined) delete process.env.OMEGA_LLM_BASE_URL;
+    else process.env.OMEGA_LLM_BASE_URL = previousBaseUrl;
+    if (previousProvider === undefined) delete process.env.OMEGA_LLM_PROVIDER;
+    else process.env.OMEGA_LLM_PROVIDER = previousProvider;
     globalThis.fetch = originalFetch;
     await app.close();
   }
