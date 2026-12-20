@@ -1064,16 +1064,15 @@ export function VibeOS({
         }
       }
       try {
-        // Probe the spine's companion gateway, not a hardcoded localhost:8088:
-        // the optional voice daemon is often absent, and a direct cross-origin
-        // fetch logged a connection-refused error on every 15 s tick.
-        const voiceRes = await fetch(apiUrl('/v1/companion/voice'), {
-          headers: { accept: 'application/json' },
+        const voiceRes = await fetch(apiUrl('/v1/presence/voice-synth'), {
+          method: 'POST',
+          headers: { accept: 'application/json', 'content-type': 'application/json' },
+          body: JSON.stringify({ organ: 'Soul AI', text: '' }),
           signal: current.signal,
         });
         const voiceData = await voiceRes.json().catch(() => null);
         if (mounted && !current.signal.aborted) {
-          if (voiceRes.ok && voiceData?.status === 'VERIFIED') {
+          if (voiceRes.ok && voiceData?.status === 'VERIFIED' && voiceData?.companionOnline === true) {
             setVoiceState({
               status: 'VERIFIED',
               detail: `432 Hz · ${voiceData.resonance?.mode ?? 'harmonic-pure'} · SHA: ${voiceData.sha256?.slice(0, 8)}`,
@@ -1081,7 +1080,9 @@ export function VibeOS({
           } else {
             setVoiceState({
               status: 'UNKNOWN',
-              detail: voiceData?.error ?? 'GET /v1/companion/voice offline (Web Audio fallback ready).',
+              detail: voiceData?.bridgeMode === 'WEB_AUDIO_SYNTH_FALLBACK'
+                ? 'Companion voice unavailable; Web Audio fallback ready.'
+                : voiceData?.error ?? 'Presence voice synthesis unavailable.',
             });
           }
         }
@@ -1089,7 +1090,7 @@ export function VibeOS({
         if (mounted && !current.signal.aborted) {
           setVoiceState({
             status: 'UNKNOWN',
-            detail: 'GET /v1/companion/voice offline (Web Audio fallback ready).',
+            detail: 'Presence voice synthesis unavailable (Web Audio fallback ready).',
           });
         }
       }
@@ -1829,20 +1830,14 @@ export function VibeOS({
 
   const runVoiceBridgeCheck = async () => {
     if (verifying) return;
-    beginQuickAction('Probe Voice Bridge (432Hz)');
+    beginQuickAction('Probe Voice Fallback (432Hz)');
     let result: ChatMessage;
     try {
-      const companionApiUrl = apiUrl('/v1/companion/voice');
-      const directVoiceUrl = (import.meta as any).env?.VITE_VOICE_URL || 'http://localhost:8088/voice';
-      let response: Response;
-      try {
-        response = await fetch(companionApiUrl, { headers: { accept: 'application/json' } });
-        if (!response.ok) {
-          response = await fetch(directVoiceUrl, { headers: { accept: 'application/json' } });
-        }
-      } catch {
-        response = await fetch(directVoiceUrl, { headers: { accept: 'application/json' } });
-      }
+      const response = await fetch(apiUrl('/v1/presence/voice-synth'), {
+        method: 'POST',
+        headers: { accept: 'application/json', 'content-type': 'application/json' },
+        body: JSON.stringify({ organ: 'Soul AI', text: 'VibeOS browser audio fallback check' }),
+      });
       let payload: any = null;
       try {
         payload = await response.json();
@@ -1855,18 +1850,26 @@ export function VibeOS({
           content: '[UNKNOWN]',
           verified: false,
           status: 'UNKNOWN',
-          detail: `Voice Bridge on port 8088 unavailable or unverified${response.status ? ` (HTTP ${response.status})` : ''}.`,
+          detail: `Presence voice synthesis unavailable${response.status ? ` (HTTP ${response.status})` : ''}.`,
         };
-      } else {
-        const organs = payload.organs || {};
-        playHarmonicTone(payload.resonance?.frequencyHz ?? 432);
+      } else if (payload?.companionOnline !== true) {
+        playHarmonicTone(payload.frequencyHz ?? 432);
         result = {
           role: 'ai',
-          content: `Voice Bridge Harmonic Resonance active at ${payload.resonance?.frequencyHz ?? 432}Hz (${payload.resonance?.mode ?? 'harmonic-pure'}). Rule: ${payload.rule}. Organs: Soul AI (${organs.soul_ai}), Truth Weaver (${organs.truth_weaver}), The General (${organs.the_general}), Human Root (${organs.human_root}). Doctrine: "${payload.resonance?.doctrine}".`,
+          content: '[UNKNOWN]',
+          verified: false,
+          status: 'UNKNOWN',
+          detail: 'Browser Web Audio fallback active; Python companion is tensor-only and offline.',
+        };
+      } else {
+        playHarmonicTone(payload.frequencyHz ?? 432);
+        result = {
+          role: 'ai',
+          content: `Companion voice synthesis active at ${payload.frequencyHz ?? 432}Hz (${payload.bridgeMode ?? 'companion'}).`,
           verified: true,
           status: 'VERIFIED',
           hash: payload.sha256,
-          detail: `GET /v1/companion/voice · SHA-256: ${payload.sha256}`,
+          detail: `POST /v1/presence/voice-synth · SHA-256: ${payload.sha256}`,
         };
       }
     } catch (error) {
