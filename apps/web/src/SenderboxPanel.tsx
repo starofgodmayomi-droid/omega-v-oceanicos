@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 type Draft = {
   draftId: string;
@@ -17,20 +17,26 @@ export function SenderboxPanel() {
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [message, setMessage] = useState('Loading local drafts…');
+  const mountedRef = useRef(true);
 
   const loadDrafts = async () => {
     try {
       const response = await fetch('/v1/senderbox/drafts', { headers: { accept: 'application/json' } });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.error ?? `HTTP ${response.status}`);
+      if (!mountedRef.current) return;
       setDrafts(Array.isArray(payload.drafts) ? payload.drafts : []);
       setMessage(`${payload.total ?? 0}/64 in-memory drafts · no transport`);
     } catch (error) {
+      if (!mountedRef.current) return;
       setMessage(`Senderbox unavailable: ${String(error instanceof Error ? error.message : error)}`);
     }
   };
 
-  useEffect(() => { void loadDrafts(); }, []);
+  useEffect(() => {
+    void loadDrafts();
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -42,10 +48,13 @@ export function SenderboxPanel() {
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.error ?? 'Draft rejected');
+      if (!mountedRef.current) return;
       setDraftId(''); setRecipientLabel(''); setSubject(''); setBody('');
       await loadDrafts();
+      if (!mountedRef.current) return;
       setMessage(`${payload.status} · LOCAL_ONLY · NOT_EXECUTED`);
     } catch (error) {
+      if (!mountedRef.current) return;
       setMessage(`Draft not stored: ${String(error instanceof Error ? error.message : error)}`);
     }
   };

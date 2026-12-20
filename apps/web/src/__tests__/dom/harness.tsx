@@ -208,6 +208,8 @@ export const agreedDissensus = () => ({
 
 export function installFetch(overrides: RouteOverrides = {}): jest.Mock {
   const defaults: RouteOverrides = {
+    '/v1/senderbox/drafts': () =>
+      json({ success: true, total: 0, drafts: [], persistence: 'IN_MEMORY_ONLY' }),
     '/api/health': () =>
       json({
         data: {

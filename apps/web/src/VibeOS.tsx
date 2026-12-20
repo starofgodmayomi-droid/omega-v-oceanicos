@@ -5490,9 +5490,11 @@ export function VibeOS({
             )}
           </section>
 
-          <Suspense fallback={<LazyFeatureFallback label="Loading Local Senderbox…" />}>
-            <LazySenderboxPanel />
-          </Suspense>
+          {active && (
+            <Suspense fallback={<LazyFeatureFallback label="Loading Local Senderbox…" />}>
+              <LazySenderboxPanel />
+            </Suspense>
+          )}
 
           {codexOpen && (
             <Suspense fallback={<LazyFeatureFallback label="Loading Living Codex…" />}>
