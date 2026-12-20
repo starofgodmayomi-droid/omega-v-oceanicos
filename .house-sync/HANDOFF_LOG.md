@@ -102,3 +102,19 @@ The latest PR #796 run at `dbc324ec` passed readiness, authenticated status, and
 ## 2026-12-11 — Docker staging persistence-write fixture
 
 The latest PR #796 run at `2a645f02` passed readiness, authenticated status, block mint, and durable tip capture, then exposed that `/v1/cycle` writes the hash-chain ledger but does not write the separate runtime snapshot/event log. The staged workflow now runs the already-built `/app/apps/api/dist/persistence.js` implementation inside the authenticated API container to seed one AES-256-GCM runtime snapshot and one event-log envelope using the configured staging key. The following volume, restart, wrong-key, and cleanup gates remain the independent evidence checks. No production API behavior changed; this is a non-production Docker verification fixture.
+
+
+## 2026-12-20 — Web async act warning cleanup
+
+- Owner: Manus
+- Repository: `starofgodmayomi-droid/omega-v-oceanicos`
+- Scope: SenderboxPanel and VibeOS DOM async lifecycle/test warning cleanup.
+- Changes: SenderboxPanel now guards post-await state commits after unmount; VibeOS inactive mounts do not start the lazy Senderbox request; the DOM harness supplies a deterministic Senderbox fixture; probe assertions explicitly opt into `active={true}` and unrelated UI tests use passive mounts. The temporary custom teardown drain was removed.
+- Verification: affected SenderboxPanel/VibeOS suites passed `2/2` suites and `107/107` tests with no React `act(...)` warnings; `pnpm test:web` passed `11/11` suites and `136/136` tests with no React `act(...)` warnings; `pnpm --filter web build` passed TypeScript compilation and Vite production bundling; `git diff --check` passed.
+- Status: lock released. No commit, push, merge, or production deployment performed.
+- Next: review the scoped diff, then commit/push through the protected-branch workflow if authorized and appropriate.
+
+
+## 2026-12-20 — full-stack verification after Web async cleanup
+
+The complete root `pnpm test` gate passed with exit code 0: the focused Web DOM suite passed 11/11 suites and 136/136 tests, the main integration batch passed 271/271 tests, and the additional contract/verification batches passed 6/6, 4/4, and 6/6 tests respectively. The canonical `pnpm dev` orchestrator then completed its predev recursive build and served Web on port 3000 and API on port 5000. Direct runtime observations returned Web HTTP 200 with 1423 bytes, API `/health` HTTP 200 with `status: ok` and `readiness: ready`, and `/v1/block/tip` HTTP 200. The observed local API state remains development-scoped: attestation is `degraded`, persistence encryption is `disabled`, persistence/event-log sources are missing, and the coordination policy explicitly does not prove distributed consistency. The temporary service was stopped cleanly. No commit, push, merge, or production deployment was performed; the working tree remains intentionally modified with the scoped cleanup and house evidence files.
