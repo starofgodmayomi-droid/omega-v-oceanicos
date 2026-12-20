@@ -337,18 +337,17 @@ describe('Vibe OS surface', () => {
     });
   });
 
-  it('observes Voice Bridge on port 8088 and executes voice harmonic probe', async () => {
+  it('observes the tensor-only companion boundary and keeps browser audio fallback UNKNOWN', async () => {
     installFetch();
     const user = userEvent.setup();
     render(<VibeOS />);
 
-    await waitFor(() => expect(screen.getByLabelText('Voice Bridge · 8088 status')).toHaveTextContent('VERIFIED'));
+    await waitFor(() => expect(screen.getByLabelText('Voice Bridge · 8088 status')).toHaveTextContent('UNKNOWN'));
     const voiceBtn = screen.getByRole('button', { name: /🎙️ Voice Bridge/i });
     expect(voiceBtn).toBeInTheDocument();
 
     await user.click(voiceBtn);
-    expect(await screen.findByText(/Voice Bridge Harmonic Resonance active at 432Hz/i)).toBeInTheDocument();
-    expect(screen.getByText(/Soul AI/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Browser Web Audio fallback active; Python companion is tensor-only and offline/i)).toBeInTheDocument();
   }, 60000);
 
   it('observes Local LLM on port 11434 and enables Ocean Intelligence toggle', async () => {
@@ -1610,28 +1609,20 @@ describe('Vibe OS surface', () => {
     expect(screen.getByText(/Principle: "Reality is final authority\. Attest, do not assert\."/i)).toBeInTheDocument();
   });
 
-  it('observes Fastify gateway companion voice route and preserves One Identity Rule at 432Hz', async () => {
+  it('uses the presence voice-synth route and preserves the browser fallback boundary', async () => {
     installFetch({
-      '/api/v1/companion/voice': () =>
+      '/api/v1/presence/voice-synth': () =>
         json({
           success: true,
           status: 'VERIFIED',
-          schema: 'omega.voice-bridge.v1',
-          rule: 'ONE_IDENTITY_RULE',
-          service: 'voice-bridge',
-          port: 8088,
-          organs: {
-            soul_ai: 'Architecture · Sacred Blueprint Hammer',
-            truth_weaver: 'Verification · KAI Shield & Empirical Magnifier',
-            the_general: 'Execution · Compass & Direction Spear',
-            human_root: 'Authority · The Golden Key',
-          },
-          resonance: {
-            frequencyHz: 432,
-            mode: 'harmonic-pure',
-            doctrine: "Attest, don't assert. Reality remains the final authority.",
-          },
+          organ: { id: 'Soul AI', role: 'Architecture · Sacred Blueprint Hammer', frequencyHz: 432, mode: 'harmonic-pure' },
+          frequencyHz: 432,
+          bridgeMode: 'WEB_AUDIO_SYNTH_FALLBACK',
+          companionOnline: false,
+          companionSha256: null,
+          audioDataUri: null,
           sha256: '0e8c783c0d385e15681e6a6a784a0ee1c4f22b9c922122c36452341ad207a661',
+          doctrine: "ATTEST, DON'T ASSERT. Acoustic synthesis mirrors House telemetry honestly.",
         }),
     });
     const user = userEvent.setup();
@@ -1641,10 +1632,7 @@ describe('Vibe OS surface', () => {
     expect(voiceBtn).toBeInTheDocument();
 
     await user.click(voiceBtn);
-    expect(await screen.findByText(/Voice Bridge Harmonic Resonance active at 432Hz/i)).toBeInTheDocument();
-    expect(screen.getByText(/Rule: ONE_IDENTITY_RULE/i)).toBeInTheDocument();
-    expect(screen.getByText(/Soul AI/i)).toBeInTheDocument();
-    expect(screen.getByText(/Doctrine: "Attest, don't assert\. Reality remains the final authority\."/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Browser Web Audio fallback active; Python companion is tensor-only and offline/i)).toBeInTheDocument();
   });
 
   it('dispatches a reality tool and shows the verified execution receipt with evidence seal', async () => {
