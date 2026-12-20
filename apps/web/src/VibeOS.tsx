@@ -27,6 +27,9 @@ const LazyWaterFlowPanel = lazy(() =>
 const LazySingleBodyPanel = lazy(() =>
   import('./SingleBodyPanel').then(({ SingleBodyPanel }) => ({ default: SingleBodyPanel }))
 );
+const LazySenderboxPanel = lazy(() =>
+  import('./SenderboxPanel').then(({ SenderboxPanel }) => ({ default: SenderboxPanel }))
+);
 const LazyDivineMirror = lazy(() =>
   import('./DivineMirror').then(({ DivineMirror }) => ({ default: DivineMirror }))
 );
@@ -5483,6 +5486,10 @@ export function VibeOS({
               </div>
             )}
           </section>
+
+          <Suspense fallback={<LazyFeatureFallback label="Loading Local Senderbox…" />}>
+            <LazySenderboxPanel />
+          </Suspense>
 
           {codexOpen && (
             <Suspense fallback={<LazyFeatureFallback label="Loading Living Codex…" />}>
