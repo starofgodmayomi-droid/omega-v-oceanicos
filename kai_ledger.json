@@ -3378,6 +3378,26 @@
       "evidence_hash": "9cdd160d9dfc2f468739d16ab3de4148d8aa6a69e08eb39a6009587444ac5e20",
       "next_delta": "Commit+push Order 135, restart :5000 API daemon with live /v1/dependencies scanner, verify all 5 House ports + CLI, and await PR review.",
       "timestamp": "2026-12-21T00:58:29.331Z"
+    },
+    {
+      "agent_id": "agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui",
+      "branch": "agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/presence-bridge-route.ts",
+        "apps/api/src/route-contract.ts",
+        "apps/web/src/VibeOS.tsx",
+        "apps/web/src/__tests__/dom/VibeOS.test.tsx",
+        "apps/web/src/__tests__/dom/harness.tsx",
+        "apps/web/src/lib/stream-events.ts",
+        "kai_ledger.json",
+        "tests/integration/okun-evals-release-truth.integration.test.ts",
+        "ΩVØØS/ASSIGNMENTS/136-alpha-whole-house-async-concurrent-sweep.md"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "2a1cbcb983b5e459fb98b71ad93f79f3a3cf3a100e080ac7328f4c31ba58da63",
+      "next_delta": "Commit+push Order 136, reboot all 5 live House ports (:3000/:3001/:5000/:8088/:11434), verify live GET /v1/house/async & CLI sync, and await PR review.",
+      "timestamp": "2026-12-21T01:32:56.786Z"
     }
   ]
 }

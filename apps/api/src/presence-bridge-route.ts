@@ -3,7 +3,10 @@ import type { FastifyInstance } from 'fastify';
 import { createTensorDav } from '@oceanicos/verification';
 import { createMoodContext, proposeMoodCodex } from '@omega-v/mood';
 import { probeLocalEndpoint, readLiveLedgerSummary } from './continuum-activation-route.js';
+import { inspectWorkspaceDependencyGraph } from './dependency-route.js';
+import { readWorkspaceEvalManifestCounts } from './evals-status-route.js';
 import { extractOllamaModelNames, matchesOllamaModel, resolveConfiguredLlm } from './llm-health.js';
+import { OKUN_OS_CONTRACT } from '@oceanicos/mini';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
 import type { KaiMemoryStore } from './kai-memory.js';
 import {
@@ -882,6 +885,188 @@ export function registerPresenceBridgeRoutes(
     fastify.get(path, houseWaterSyncHandler);
   }
 
+  const houseAsyncHandler = async (request: any) => {
+    const startedAt = Date.now();
+    const query = (request?.query ?? {}) as Record<string, unknown>;
+    const organ = typeof query.organ === 'string' ? resolveVoiceOrgan(query.organ) : VOICE_BRIDGE_ORGANS[0];
+    const intent =
+      typeof query.intent === 'string' && query.intent.trim().length > 0
+        ? query.intent.trim().slice(0, 500)
+        : 'Concurrent asynchronous sweep across the entire AVRØ HOUSE ecosystem';
+
+    const timedTask = async <T>(name: string, fn: () => Promise<T>) => {
+      const t0 = Date.now();
+      const value = await fn();
+      return { name, elapsedMs: Math.max(0, Date.now() - t0), value };
+    };
+
+    const settled = await Promise.allSettled([
+      timedTask('presence', () => collectHousePresenceSnapshot(probeFn)),
+      timedTask('voiceBridge', () =>
+        fetchVerifiedCompanionVoice({ organ, companionFetch }),
+      ),
+      timedTask('evals', async () => ({
+        manifests: readWorkspaceEvalManifestCounts(),
+        ledger: readLiveLedgerSummary(),
+      })),
+      timedTask('dependencies', async () => inspectWorkspaceDependencyGraph().summary),
+      timedTask('okun', async () => {
+        const dav4 = createTensorDav(4);
+        const checksumN4 = dav4.status === 'VERIFIED' ? dav4.payload.invariants.checksum : null;
+        return {
+          contract: OKUN_OS_CONTRACT,
+          tensorChecksumN4: checksumN4,
+          status: checksumN4 === 1536 ? 'VERIFIED' : 'DIVERGENT',
+        };
+      }),
+    ]);
+
+    const snapshot =
+      settled[0].status === 'fulfilled'
+        ? settled[0].value.value
+        : await collectHousePresenceSnapshot(async () => false);
+    const companionVoice =
+      settled[1].status === 'fulfilled'
+        ? settled[1].value.value
+        : {
+            verified: false,
+            status: 'UNKNOWN' as const,
+            organ,
+            frequencyHz: organ.frequencyHz,
+            bridgeMode: 'offline-unknown' as const,
+            companionOnline: false,
+            companionSha256: null,
+            audioDataUri: null,
+            reason:
+              settled[1].reason instanceof Error
+                ? settled[1].reason.message
+                : 'Companion async probe rejected',
+          };
+    const evalsSummary =
+      settled[2].status === 'fulfilled'
+        ? settled[2].value.value
+        : {
+            manifests: { manifestsObserved: false, domSuites: 0, domTests: 0, integrationSuites: 0 },
+            ledger: readLiveLedgerSummary(),
+          };
+    const depSummary =
+      settled[3].status === 'fulfilled' ? settled[3].value.value : null;
+    const okunSummary =
+      settled[4].status === 'fulfilled'
+        ? settled[4].value.value
+        : { contract: OKUN_OS_CONTRACT, tensorChecksumN4: null, status: 'UNKNOWN' as const };
+
+    const singleBody = foldSingleHouseBody(snapshot);
+    const waterSync = foldBrainMindSoulWaterSync(singleBody, { intent, organ });
+
+    const taskNames = ['presence', 'voiceBridge', 'evals', 'dependencies', 'okun'] as const;
+    const tasks = settled.map((result, idx) => {
+      const taskName = taskNames[idx];
+      if (result.status === 'rejected') {
+        return {
+          id: taskName,
+          settled: 'rejected' as const,
+          status: 'UNKNOWN' as const,
+          elapsedMs: null,
+          detail: result.reason instanceof Error ? result.reason.message : 'Async task rejected',
+        };
+      }
+      const { elapsedMs, value } = result.value;
+      const derivedStatus =
+        taskName === 'presence'
+          ? (value as typeof snapshot).overallStatus
+          : taskName === 'voiceBridge'
+            ? (value as typeof companionVoice).status
+            : taskName === 'evals'
+              ? (value as typeof evalsSummary).ledger.status === 'VERIFIED'
+                ? ('OBSERVED' as const)
+                : ('UNKNOWN' as const)
+              : taskName === 'dependencies'
+                ? (depSummary?.total ?? 0) > 0
+                  ? ('OBSERVED' as const)
+                  : ('UNKNOWN' as const)
+                : okunSummary.status;
+      return {
+        id: taskName,
+        settled: 'fulfilled' as const,
+        status: derivedStatus,
+        elapsedMs,
+        detail: `${taskName} settled in ${elapsedMs}ms (${derivedStatus})`,
+      };
+    });
+
+    const hasDivergent =
+      !snapshot.davInvariants.verified ||
+      companionVoice.status === 'DIVERGENT' ||
+      okunSummary.status === 'DIVERGENT' ||
+      singleBody.status === 'DIVERGENT';
+    const overallStatus = hasDivergent
+      ? 'DIVERGENT'
+      : snapshot.activePortsCount === snapshot.totalPorts &&
+          companionVoice.verified &&
+          evalsSummary.ledger.status === 'VERIFIED' &&
+          okunSummary.status === 'VERIFIED'
+        ? 'VERIFIED'
+        : 'UNKNOWN';
+
+    const wallClockMs = Math.max(0, Date.now() - startedAt);
+    const asyncPayload = {
+      mode: 'WHOLE_HOUSE_ASYNC_CONCURRENT_SWEEP' as const,
+      status: overallStatus,
+      intent,
+      organ: organ.id,
+      tasks,
+      activePortsCount: snapshot.activePortsCount,
+      totalPorts: snapshot.totalPorts,
+      bodyDigest: singleBody.bodyDigest,
+      waterSyncDigest: waterSync.waterSyncDigest,
+      presenceDigest: snapshot.presenceDigest,
+      okun: okunSummary,
+    };
+    const asyncDigest = sha256Hex(JSON.stringify(asyncPayload));
+
+    onEvent?.('HOUSE_ASYNC_SWEEP', {
+      organ: organ.id,
+      frequencyHz: organ.frequencyHz,
+      status: overallStatus,
+      hashPrefix: asyncDigest.slice(0, 12),
+    });
+
+    return {
+      success: overallStatus !== 'DIVERGENT',
+      status: overallStatus,
+      mode: 'WHOLE_HOUSE_ASYNC_CONCURRENT_SWEEP' as const,
+      concurrentTasks: tasks.length,
+      wallClockMs,
+      asyncDigest,
+      organ,
+      tasks,
+      presence: snapshot,
+      voiceBridge: {
+        status: companionVoice.status,
+        verified: companionVoice.verified,
+        bridgeMode: companionVoice.bridgeMode,
+        companionOnline: companionVoice.companionOnline,
+        companionSha256: companionVoice.companionSha256,
+        reason: companionVoice.reason,
+      },
+      singleBody,
+      waterSync,
+      evals: evalsSummary,
+      dependencies: depSummary,
+      okun: okunSummary,
+      ledgerMutation: false as const,
+      execution: 'NOT_EXECUTED' as const,
+      evidenceBoundary:
+        'Concurrent async fan-out measures local read-only subsystems with Promise.allSettled; offline or rejected tasks stay UNKNOWN without mutating ledgers.',
+      observedAt: new Date().toISOString(),
+    };
+  };
+
+  for (const path of ['/v1/house/async', '/api/v1/house/async']) {
+    fastify.get(path, houseAsyncHandler);
+  }
+
   const continuumRunHandler = async (request: any, reply: any) => {
     const body =
       request.body && typeof request.body === 'object' && !Array.isArray(request.body)
@@ -906,12 +1091,13 @@ export function registerPresenceBridgeRoutes(
       });
     }
 
-    const snapshot = await collectHousePresenceSnapshot(probeFn);
-
-    const companionVoice = await fetchVerifiedCompanionVoice({
-      organ,
-      companionFetch,
-    });
+    const [snapshot, companionVoice] = await Promise.all([
+      collectHousePresenceSnapshot(probeFn),
+      fetchVerifiedCompanionVoice({
+        organ,
+        companionFetch,
+      }),
+    ]);
     const companionMode = companionVoice.bridgeMode;
 
     let modelSummary: string | null = null;

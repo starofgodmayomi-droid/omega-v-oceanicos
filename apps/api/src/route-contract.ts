@@ -1,9 +1,9 @@
-export type ApiRouteMethod = 'GET' | 'POST';
+  export type ApiRouteMethod = 'GET' | 'POST';
 
-export type ParsedApiRouteContract = {
-  method: ApiRouteMethod;
-  path: string;
-};
+  export type ParsedApiRouteContract = {
+    method: ApiRouteMethod;
+    path: string;
+  };
 
 /**
  * Public HTTP contract for the API runtime.
@@ -51,6 +51,8 @@ export const API_ROUTE_INVENTORY = [
   'POST /v1/house/body/expand',
   'GET /v1/house/sync',
   'GET /v1/house/water-sync',
+  'GET /v1/house/async',
+  'GET /api/v1/house/async',
   'GET /v1/notion/unification',
   'POST /v1/notion/schema-sync',
   'GET /v1/belville/state',
@@ -146,28 +148,28 @@ export const API_ROUTE_INVENTORY = [
   'GET /assets/*',
 ] as const;
 
-export type ApiRouteContract = (typeof API_ROUTE_INVENTORY)[number];
+  export type ApiRouteContract = (typeof API_ROUTE_INVENTORY)[number];
 
-const API_ROUTE_CONTRACT_PATTERN = /^(GET|POST) (\/[^\s]*)$/;
+  const API_ROUTE_CONTRACT_PATTERN = /^(GET|POST) (\/[^\s]*)$/;
 
-/**
- * Parse one inventory entry into the exact method/path pair used by Fastify.
- * Keeping this boundary strict prevents a malformed or duplicated string from
- * weakening the compiled route parity check.
- */
-export function parseApiRouteContract(contract: string): ParsedApiRouteContract {
-  const match = API_ROUTE_CONTRACT_PATTERN.exec(contract);
-  if (!match) throw new Error(`invalid API route contract: ${contract}`);
-  return { method: match[1] as ApiRouteMethod, path: match[2] };
-}
+  /**
+   * Parse one inventory entry into the exact method/path pair used by Fastify.
+   * Keeping this boundary strict prevents a malformed or duplicated string from
+   * weakening the compiled route parity check.
+   */
+  export function parseApiRouteContract(contract: string): ParsedApiRouteContract {
+    const match = API_ROUTE_CONTRACT_PATTERN.exec(contract);
+    if (!match) throw new Error(`invalid API route contract: ${contract}`);
+    return { method: match[1] as ApiRouteMethod, path: match[2] };
+  }
 
-export function validateApiRouteInventory(inventory: readonly string[] = API_ROUTE_INVENTORY): void {
-  const seen = new Set<string>();
-  for (const contract of inventory) {
-    const parsed = parseApiRouteContract(contract);
-    const key = `${parsed.method} ${parsed.path}`;
-    if (seen.has(key)) throw new Error(`duplicate API route contract: ${key}`);
-    seen.add(key);
+  export function validateApiRouteInventory(inventory: readonly string[] = API_ROUTE_INVENTORY): void {
+    const seen = new Set<string>();
+    for (const contract of inventory) {
+      const parsed = parseApiRouteContract(contract);
+      const key = `${parsed.method} ${parsed.path}`;
+      if (seen.has(key)) throw new Error(`duplicate API route contract: ${key}`);
+      seen.add(key);
   }
 }
 

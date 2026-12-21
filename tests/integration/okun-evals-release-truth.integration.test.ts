@@ -397,3 +397,65 @@ test('GET /v1/dependencies scans live pnpm-workspace.yaml, apps/api deps, and pa
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('GET /v1/house/async fans out concurrently with Promise.allSettled and preserves UNKNOWN on offline or rejected probes', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'omega-house-async-'));
+  let online = true;
+  let rejectCompanion = false;
+
+  const app = createApp(join(directory, 'async.db'), false, {
+    allowUnsignedCycle: true,
+    presenceOptions: {
+      probeUrl: async () => online,
+      companionFetch: (async () => {
+        if (rejectCompanion) throw new Error('companion connection refused');
+        const wavStub = Buffer.from('RIFFdemoWAVEfmt ').toString('base64');
+        return new Response(
+          JSON.stringify({
+            success: true,
+            status: 'VERIFIED',
+            organ: 'Soul AI',
+            frequencyHz: 432,
+            sha256: 'b'.repeat(64),
+            audioDataUri: `data:audio/wav;base64,${wavStub}`,
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }) as typeof fetch,
+    },
+  });
+
+  try {
+    await app.ready();
+
+    const okRes = await app.inject({ method: 'GET', url: '/v1/house/async' });
+    assert.equal(okRes.statusCode, 200);
+    const okBody = okRes.json();
+    assert.equal(okBody.success, true);
+    assert.equal(okBody.status, 'VERIFIED');
+    assert.equal(okBody.mode, 'WHOLE_HOUSE_ASYNC_CONCURRENT_SWEEP');
+    assert.equal(okBody.concurrentTasks, 5);
+    assert.equal(okBody.tasks.length, 5);
+    assert.equal(okBody.presence.activePortsCount, 5);
+    assert.equal(okBody.okun.contract, 'okun.os.v14');
+    assert.equal(okBody.okun.tensorChecksumN4, 1536);
+    assert.equal(okBody.ledgerMutation, false);
+    assert.equal(okBody.execution, 'NOT_EXECUTED');
+    assert.match(okBody.asyncDigest, /^[0-9a-f]{64}$/);
+
+    online = false;
+    rejectCompanion = true;
+    const offlineRes = await app.inject({ method: 'GET', url: '/api/v1/house/async' });
+    assert.equal(offlineRes.statusCode, 200);
+    const offlineBody = offlineRes.json();
+    assert.equal(offlineBody.success, true);
+    assert.equal(offlineBody.status, 'UNKNOWN');
+    assert.equal(offlineBody.presence.activePortsCount, 1);
+    assert.equal(offlineBody.voiceBridge.status, 'UNKNOWN');
+    assert.equal(offlineBody.singleBody.synchronization.unknownLimbs.includes('web'), true);
+    assert.equal(offlineBody.singleBody.synchronization.unknownLimbs.includes('belville'), true);
+  } finally {
+    await app.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

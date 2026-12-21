@@ -452,6 +452,27 @@ export function installFetch(overrides: RouteOverrides = {}): jest.Mock {
         cycleDigest: '99887766554433221100ffeeddccbbaa99887766554433221100ffeeddccbbaa',
         timestamp: '2026-11-22T00:00:00.000Z',
       }),
+    '/api/v1/house/async': () =>
+      json({
+        success: true,
+        status: 'VERIFIED',
+        mode: 'WHOLE_HOUSE_ASYNC_CONCURRENT_SWEEP',
+        concurrentTasks: 5,
+        wallClockMs: 4,
+        asyncDigest: 'aa11bb22cc33dd44ee55ff6677889900aa11bb22cc33dd44ee55ff6677889900',
+        tasks: [
+          { id: 'presence', settled: 'fulfilled', status: 'VERIFIED', elapsedMs: 2 },
+          { id: 'voiceBridge', settled: 'fulfilled', status: 'VERIFIED', elapsedMs: 1 },
+          { id: 'evals', settled: 'fulfilled', status: 'OBSERVED', elapsedMs: 1 },
+          { id: 'dependencies', settled: 'fulfilled', status: 'OBSERVED', elapsedMs: 2 },
+          { id: 'okun', settled: 'fulfilled', status: 'VERIFIED', elapsedMs: 1 },
+        ],
+        presence: { activePortsCount: 5, totalPorts: 5 },
+        dependencies: { total: 70 },
+        okun: { contract: 'okun.os.v14', tensorChecksumN4: 1536, status: 'VERIFIED' },
+        ledgerMutation: false,
+        execution: 'NOT_EXECUTED',
+      }),
     '/api/v1/saos/flow': () =>
       json({
         success: true,

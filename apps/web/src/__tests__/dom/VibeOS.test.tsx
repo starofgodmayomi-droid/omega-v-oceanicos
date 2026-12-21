@@ -3219,4 +3219,23 @@ describe('Vibe OS surface', () => {
     expect(screen.getByText(/Limbs VERIFIED \(8\): web, belville, api, voice, ollama, dav, ledger, voice-organs/i)).toBeInTheDocument();
     expect(screen.getByText(/Òkun\.OS \(okun\.os\.v14\): water\|oil\|money × 6 domains/i)).toBeInTheDocument();
   });
+
+  it('executes Whole House Async concurrent sweep and fails closed to UNKNOWN on 503', async () => {
+    const user = userEvent.setup();
+    installFetch();
+    render(<VibeOS />);
+
+    await user.click(screen.getByRole('button', { name: /⚡ Whole House Async/i }));
+    expect(
+      await screen.findByText(/⚡ Whole House Async Sweep \[VERIFIED\] in 4ms · 5\/5 ports online · 5 concurrent tasks/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Deps: 70 · Òkun: okun\.os\.v14/i)).toBeInTheDocument();
+
+    installFetch({
+      '/api/v1/house/async': () => json({ error: 'ASYNC_UNAVAILABLE' }, { status: 503 }),
+    });
+    const asyncBtnFail = screen.getAllByRole('button', { name: /⚡ Whole House Async/i })[1];
+    await user.click(asyncBtnFail);
+    expect(await screen.findByText(/GET \/v1\/house\/async · HTTP 503/i)).toBeInTheDocument();
+  });
 });

@@ -996,39 +996,45 @@ export function VibeOS({
     includeMemory = true,
     includeWater = true
   ) => {
-    if (includeMemory) {
-      try {
-        const memRes = await fetch(apiUrl('/kai/memory?limit=5'), {
-          headers: { accept: 'application/json' },
-          signal,
-        });
-        const memData = await memRes.json();
-        if (canCommit() && memRes.ok) {
-          const parsed = parseKaiMemoryObservation(memData);
-          if (parsed) {
-            setKaiMemoryTotal(parsed.total);
-            setKaiMemoryRecords(parsed.records);
-            setKaiMemoryState(parsed.observation);
-          }
-        }
-      } catch {
-        // KAI memory probe gracefully fails closed to UNKNOWN
-      }
-    }
-    if (includeWater) {
-      try {
-        const waterRes = await fetch(apiUrl('/v1/house/water-sync'), {
-          headers: { accept: 'application/json' },
-          signal,
-        });
-        const waterData = await waterRes.json();
-        if (canCommit()) {
-          setWaterSyncState(parseWaterSyncObservation(waterRes.ok, waterRes.status, waterData));
-        }
-      } catch {
-        // Water Formless probe gracefully fails closed to UNKNOWN
-      }
-    }
+    await Promise.allSettled([
+      includeMemory
+        ? (async () => {
+            try {
+              const memRes = await fetch(apiUrl('/kai/memory?limit=5'), {
+                headers: { accept: 'application/json' },
+                signal,
+              });
+              const memData = await memRes.json();
+              if (canCommit() && memRes.ok) {
+                const parsed = parseKaiMemoryObservation(memData);
+                if (parsed) {
+                  setKaiMemoryTotal(parsed.total);
+                  setKaiMemoryRecords(parsed.records);
+                  setKaiMemoryState(parsed.observation);
+                }
+              }
+            } catch {
+              // KAI memory probe gracefully fails closed to UNKNOWN
+            }
+          })()
+        : Promise.resolve(),
+      includeWater
+        ? (async () => {
+            try {
+              const waterRes = await fetch(apiUrl('/v1/house/water-sync'), {
+                headers: { accept: 'application/json' },
+                signal,
+              });
+              const waterData = await waterRes.json();
+              if (canCommit()) {
+                setWaterSyncState(parseWaterSyncObservation(waterRes.ok, waterRes.status, waterData));
+              }
+            } catch {
+              // Water Formless probe gracefully fails closed to UNKNOWN
+            }
+          })()
+        : Promise.resolve(),
+    ]);
   };
 
   useEffect(() => {
@@ -1040,288 +1046,316 @@ export function VibeOS({
       controller?.abort();
       const current = new AbortController();
       controller = current;
-      const observation = await observeSpineHealth(current.signal);
-      if (mounted && !current.signal.aborted) {
-        setSpine(observation);
-        setSpineCheckedAt(new Date().toLocaleTimeString());
-      }
-      try {
-        const moodRes = await fetch(apiUrl('/v1/mood'), {
-          headers: { accept: 'application/json' },
-          signal: current.signal,
-        });
-        const moodData = await moodRes.json().catch(() => null);
-        if (mounted && !current.signal.aborted) {
-          if (moodRes.ok && moodData?.success) {
-            setMoodState({
-              status: moodData.evaluation?.state === 'HIGH_INTEGRITY' ? 'OBSERVED' : 'UNKNOWN',
-              detail: `${moodData.status} · ${moodData.evaluation?.description ?? 'Mood observed.'}`,
-            });
-          } else {
-            setMoodState({
-              status: 'UNKNOWN',
-              detail: moodData?.error ?? `GET /v1/mood · HTTP ${moodRes.status}.`,
-            });
+      const canCommit = () => mounted && !current.signal.aborted;
+
+      await Promise.allSettled([
+        (async () => {
+          const observation = await observeSpineHealth(current.signal);
+          if (canCommit()) {
+            setSpine(observation);
+            setSpineCheckedAt(new Date().toLocaleTimeString());
           }
-        }
-      } catch {
-        if (mounted && !current.signal.aborted) {
-          setMoodState({ status: 'UNKNOWN', detail: 'GET /v1/mood unavailable.' });
-        }
-      }
-      try {
-        // Probe the spine's companion gateway, not a hardcoded localhost:8088:
-        // the optional voice daemon is often absent, and a direct cross-origin
-        // fetch logged a connection-refused error on every 15 s tick.
-        const voiceRes = await fetch(apiUrl('/v1/companion/voice'), {
-          headers: { accept: 'application/json' },
-          signal: current.signal,
-        });
-        const voiceData = await voiceRes.json().catch(() => null);
-        if (mounted && !current.signal.aborted) {
-          if (voiceRes.ok && voiceData?.status === 'VERIFIED') {
-            setVoiceState({
-              status: 'VERIFIED',
-              detail: `432 Hz · ${voiceData.resonance?.mode ?? 'harmonic-pure'} · SHA: ${voiceData.sha256?.slice(0, 8)}`,
-            });
-          } else {
-            setVoiceState({
-              status: 'UNKNOWN',
-              detail: voiceData?.error ?? 'GET /v1/companion/voice offline (Web Audio fallback ready).',
-            });
-          }
-        }
-      } catch {
-        if (mounted && !current.signal.aborted) {
-          setVoiceState({
-            status: 'UNKNOWN',
-            detail: 'GET /v1/companion/voice offline (Web Audio fallback ready).',
-          });
-        }
-      }
-      const nextLlm = await probeLlmHealth(apiUrl('/v1/llm/health'), current.signal);
-      if (mounted && !current.signal.aborted) {
-        setLlmState(nextLlm);
-      }
-      try {
-        const davRes = await fetch(apiUrl(`/tensor/${davTensorN}`), {
-          headers: { accept: 'application/json' },
-          signal: current.signal,
-        });
-        const davData = await davRes.json();
-        const expected = davTensorN === 4 ? 1536 : davTensorN === 6 ? 12960 : 57344;
-        if (active && !current.signal.aborted && davRes.ok) {
-          if (davData?.status === 'VERIFIED' && davData?.invariants?.checksum === expected) {
-            setDavSummary({
-              status: 'VERIFIED',
-              detail: `N=${davTensorN} · checksum ${expected.toLocaleString()} · SHA: ${davData.sha256?.slice(0, 8) ?? 'verified'}`,
-            });
-          } else {
-            setDavSummary({
-              status: 'UNKNOWN',
-              detail: `DAV checksum ${davData?.invariants?.checksum ?? 'missing'} ≠ ${expected}`,
-            });
-          }
-        }
-      } catch {
-        // DAV probe gracefully fails closed to UNKNOWN
-      }
-      try {
-        const continuumRes = await fetch(apiUrl('/v1/continuum/activation'), {
-          headers: { accept: 'application/json' },
-          signal: current.signal,
-        });
-        const continuumData = await continuumRes.json();
-        if (mounted && !current.signal.aborted && continuumRes.ok) {
-          if (typeof continuumData?.ledger?.count === 'number') {
-            setLedgerCount(continuumData.ledger.count);
-          }
-          if (continuumData?.status && Array.isArray(continuumData?.layers)) {
-            const layerSummary = continuumData.layers
-              .map((l: { symbol?: string; layer?: number; status?: string }) => `L${l.layer}(${l.symbol}):${l.status}`)
-              .join(' · ');
-            setContinuumState({
-              status: continuumData.status === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN',
-              detail: `${continuumData.status} · ${layerSummary}`,
-            });
-          }
-        }
-      } catch {
-        // Continuum probe gracefully fails closed; ledgerCount retains last known value
-      }
-      await syncKaiMemoryAndWater(current.signal, () => mounted && !current.signal.aborted, true, false);
-      try {
-        const bodyRes = await fetch(apiUrl('/v1/ecosystem/body'), {
-          headers: { accept: 'application/json' },
-          signal: current.signal,
-        });
-        const bodyData = await bodyRes.json();
-        if (mounted && !current.signal.aborted && bodyRes.ok) {
-          const parsed = parseSingleBodyObservation(bodyData);
-          if (parsed) {
-            setSingleBodyPayload(bodyData);
-            setSingleBodyState(parsed.observation);
-          }
-        }
-      } catch {
-        // Single Body 4×4×4×4 probe gracefully fails closed to UNKNOWN
-      }
-      try {
-        const houseRes = await fetch(apiUrl('/v1/house/body'), {
-          headers: { accept: 'application/json' },
-          signal: current.signal,
-        });
-        const houseData = await houseRes.json();
-        if (mounted && !current.signal.aborted) {
-          if (!houseRes.ok) {
-            setHouseBodySync({
-              status: 'UNKNOWN',
-              detail: `GET /v1/house/body · HTTP ${houseRes.status}. No ledger write.`,
-            });
-          } else {
-            const raw = typeof houseData?.status === 'string' ? houseData.status : 'UNKNOWN';
-            const unknownCount = Array.isArray(houseData?.synchronization?.unknownLimbs)
-              ? houseData.synchronization.unknownLimbs.length
-              : 0;
-            const aligned = houseData?.synchronization?.aligned === true;
-            const p = houseData?.projection360;
-            const projSuffix =
-              p && typeof p.filled === 'number' && typeof p.capacity === 'number'
-                ? ` · 360° 4⁴ ${p.filled}/${p.capacity} reverse=${p.roundTrip?.status ?? 'UNKNOWN'}`
-                : '';
-            setHouseBodySync({
-              status: raw === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN',
-              detail:
-                raw === 'DIVERGENT'
-                  ? `DIVERGENT · not aligned · ${unknownCount} unknown limbs${projSuffix}. No ledger write.`
-                  : `${raw} · ${aligned ? 'aligned' : 'alignment not claimed'} · ${unknownCount} unknown limbs${projSuffix}. No ledger write.`,
-            });
-          }
-        }
-      } catch {
-        if (mounted && !current.signal.aborted) {
-          setHouseBodySync({
-            status: 'UNKNOWN',
-            detail: 'GET /v1/house/body unreachable. Offline limbs stay UNKNOWN.',
-          });
-        }
-      }
-      await syncKaiMemoryAndWater(current.signal, () => mounted && !current.signal.aborted, false, true);
-      try {
-        const eqRes = await fetch(apiUrl('/v1/ecosystem/equation'), {
-          headers: { accept: 'application/json' },
-          signal: current.signal,
-        });
-        const eqData = await eqRes.json();
-        if (mounted && !current.signal.aborted && eqRes.ok) {
-          const parsed = parseEquationObservation(eqData);
-          if (parsed) {
-            setEquationInfo(parsed.info);
-            setEquationState(parsed.observation);
-          }
-        }
-      } catch {
-        // Ecosystem equation probe gracefully fails closed to UNKNOWN
-      }
-      try {
-        const saosRes = await fetch(apiUrl('/v1/saos/flow'), {
-          headers: { accept: 'application/json' },
-          signal: current.signal,
-        });
-        const saosData = await saosRes.json();
-        if (mounted && !current.signal.aborted && saosRes.ok) {
-          const parsed = parseSaosFlowObservation(saosData);
-          if (parsed) {
-            setSaosInfo(parsed.info);
-            setSaosState(parsed.observation);
-          }
-        }
-      } catch {
-        // SAOS Entity probe gracefully fails closed to UNKNOWN
-      }
-      try {
-        const notionRes = await fetch(apiUrl('/v1/notion/unification'), {
-          headers: { accept: 'application/json' },
-          signal: current.signal,
-        });
-        const notionData = await notionRes.json();
-        if (mounted && !current.signal.aborted && notionRes.ok) {
-          const parsed = parseNotionUnificationObservation(notionData);
-          if (parsed) {
-            setNotionMeaningInfo(parsed.info);
-            setNotionMeaningState(parsed.observation);
-          }
-        }
-      } catch {
-        // Notion unification probe gracefully fails closed to UNKNOWN
-      }
-      try {
-        const relRes = await fetch(apiUrl('/v1/ecosystem/release'), {
-          headers: { accept: 'application/json' },
-          signal: current.signal,
-        });
-        const relData = await relRes.json();
-        if (mounted && !current.signal.aborted && relRes.ok) {
-          const parsed = parseEcosystemReleaseObservation(relData);
-          if (parsed) {
-            setReleaseInfo(parsed.info);
-            setReleaseState(parsed.observation);
-          }
-        }
-      } catch {
-        // Release attestation probe gracefully fails closed to UNKNOWN
-      }
-      try {
-        const [workersRes, kernelRes] = await Promise.all([
-          fetch(apiUrl('/v1/omega/workers'), { headers: { accept: 'application/json' }, signal: current.signal }),
-          fetch(apiUrl('/v1/kernel/capabilities'), { headers: { accept: 'application/json' }, signal: current.signal }).catch(() => null),
-        ]);
-        const workersData = await workersRes.json();
-        let kernelData: any = null;
-        if (kernelRes && kernelRes.ok) {
+        })(),
+        (async () => {
           try {
-            kernelData = await kernelRes.json();
+            const moodRes = await fetch(apiUrl('/v1/mood'), {
+              headers: { accept: 'application/json' },
+              signal: current.signal,
+            });
+            const moodData = await moodRes.json().catch(() => null);
+            if (canCommit()) {
+              if (moodRes.ok && moodData?.success) {
+                setMoodState({
+                  status: moodData.evaluation?.state === 'HIGH_INTEGRITY' ? 'OBSERVED' : 'UNKNOWN',
+                  detail: `${moodData.status} · ${moodData.evaluation?.description ?? 'Mood observed.'}`,
+                });
+              } else {
+                setMoodState({
+                  status: 'UNKNOWN',
+                  detail: moodData?.error ?? `GET /v1/mood · HTTP ${moodRes.status}.`,
+                });
+              }
+            }
           } catch {
-            kernelData = null;
+            if (canCommit()) {
+              setMoodState({ status: 'UNKNOWN', detail: 'GET /v1/mood unavailable.' });
+            }
           }
-        }
-        if (mounted && !current.signal.aborted && workersRes.ok) {
-          const parsed = parseCapabilityCatalogueObservation(workersData, kernelData);
-          if (parsed) {
-            setCapabilityInfo(parsed.info);
-            setCapabilityState(parsed.observation);
+        })(),
+        (async () => {
+          try {
+            const voiceRes = await fetch(apiUrl('/v1/companion/voice'), {
+              headers: { accept: 'application/json' },
+              signal: current.signal,
+            });
+            const voiceData = await voiceRes.json().catch(() => null);
+            if (canCommit()) {
+              if (voiceRes.ok && voiceData?.status === 'VERIFIED') {
+                setVoiceState({
+                  status: 'VERIFIED',
+                  detail: `432 Hz · ${voiceData.resonance?.mode ?? 'harmonic-pure'} · SHA: ${voiceData.sha256?.slice(0, 8)}`,
+                });
+              } else {
+                setVoiceState({
+                  status: 'UNKNOWN',
+                  detail: voiceData?.error ?? 'GET /v1/companion/voice offline (Web Audio fallback ready).',
+                });
+              }
+            }
+          } catch {
+            if (canCommit()) {
+              setVoiceState({
+                status: 'UNKNOWN',
+                detail: 'GET /v1/companion/voice offline (Web Audio fallback ready).',
+              });
+            }
           }
-        }
-      } catch {
-        // Capability catalogue probe gracefully fails closed to UNKNOWN
-      }
-      try {
-        const contRes = await fetch(apiUrl('/v1/continuum/audit'), {
-          headers: { accept: 'application/json' },
-          signal: current.signal,
-        });
-        let contData: any = null;
-        try {
-          contData = await contRes.json();
-        } catch {
-          contData = null;
-        }
-        if (mounted && !current.signal.aborted) {
-          const parsed = contRes.ok ? parseContinuumAuditObservation(contData) : null;
-          if (parsed) {
-            setContinuumAuditInfo(parsed.info);
-            setContinuumAuditState(parsed.observation);
-          } else {
-            setContinuumAuditInfo(null);
-            setContinuumAuditState({ status: 'UNKNOWN', detail: 'Continuum audit unavailable.' });
+        })(),
+        (async () => {
+          const nextLlm = await probeLlmHealth(apiUrl('/v1/llm/health'), current.signal);
+          if (canCommit()) {
+            setLlmState(nextLlm);
           }
-        }
-      } catch {
-        if (mounted && !current.signal.aborted) {
-          setContinuumAuditInfo(null);
-          setContinuumAuditState({ status: 'UNKNOWN', detail: 'Continuum audit unavailable.' });
-        }
-      }
+        })(),
+        (async () => {
+          try {
+            const davRes = await fetch(apiUrl(`/tensor/${davTensorN}`), {
+              headers: { accept: 'application/json' },
+              signal: current.signal,
+            });
+            const davData = await davRes.json();
+            const expected = davTensorN === 4 ? 1536 : davTensorN === 6 ? 12960 : 57344;
+            if (active && canCommit() && davRes.ok) {
+              if (davData?.status === 'VERIFIED' && davData?.invariants?.checksum === expected) {
+                setDavSummary({
+                  status: 'VERIFIED',
+                  detail: `N=${davTensorN} · checksum ${expected.toLocaleString()} · SHA: ${davData.sha256?.slice(0, 8) ?? 'verified'}`,
+                });
+              } else {
+                setDavSummary({
+                  status: 'UNKNOWN',
+                  detail: `DAV checksum ${davData?.invariants?.checksum ?? 'missing'} ≠ ${expected}`,
+                });
+              }
+            }
+          } catch {
+            // DAV probe gracefully fails closed to UNKNOWN
+          }
+        })(),
+        (async () => {
+          try {
+            const continuumRes = await fetch(apiUrl('/v1/continuum/activation'), {
+              headers: { accept: 'application/json' },
+              signal: current.signal,
+            });
+            const continuumData = await continuumRes.json();
+            if (canCommit() && continuumRes.ok) {
+              if (typeof continuumData?.ledger?.count === 'number') {
+                setLedgerCount(continuumData.ledger.count);
+              }
+              if (continuumData?.status && Array.isArray(continuumData?.layers)) {
+                const layerSummary = continuumData.layers
+                  .map((l: { symbol?: string; layer?: number; status?: string }) => `L${l.layer}(${l.symbol}):${l.status}`)
+                  .join(' · ');
+                setContinuumState({
+                  status: continuumData.status === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN',
+                  detail: `${continuumData.status} · ${layerSummary}`,
+                });
+              }
+            }
+          } catch {
+            // Continuum probe gracefully fails closed; ledgerCount retains last known value
+          }
+        })(),
+        syncKaiMemoryAndWater(current.signal, canCommit, true, true),
+        (async () => {
+          try {
+            const bodyRes = await fetch(apiUrl('/v1/ecosystem/body'), {
+              headers: { accept: 'application/json' },
+              signal: current.signal,
+            });
+            const bodyData = await bodyRes.json();
+            if (canCommit() && bodyRes.ok) {
+              const parsed = parseSingleBodyObservation(bodyData);
+              if (parsed) {
+                setSingleBodyPayload(bodyData);
+                setSingleBodyState(parsed.observation);
+              }
+            }
+          } catch {
+            // Single Body 4×4×4×4 probe gracefully fails closed to UNKNOWN
+          }
+        })(),
+        (async () => {
+          try {
+            const houseRes = await fetch(apiUrl('/v1/house/body'), {
+              headers: { accept: 'application/json' },
+              signal: current.signal,
+            });
+            const houseData = await houseRes.json();
+            if (canCommit()) {
+              if (!houseRes.ok) {
+                setHouseBodySync({
+                  status: 'UNKNOWN',
+                  detail: `GET /v1/house/body · HTTP ${houseRes.status}. No ledger write.`,
+                });
+              } else {
+                const raw = typeof houseData?.status === 'string' ? houseData.status : 'UNKNOWN';
+                const unknownCount = Array.isArray(houseData?.synchronization?.unknownLimbs)
+                  ? houseData.synchronization.unknownLimbs.length
+                  : 0;
+                const aligned = houseData?.synchronization?.aligned === true;
+                const p = houseData?.projection360;
+                const projSuffix =
+                  p && typeof p.filled === 'number' && typeof p.capacity === 'number'
+                    ? ` · 360° 4⁴ ${p.filled}/${p.capacity} reverse=${p.roundTrip?.status ?? 'UNKNOWN'}`
+                    : '';
+                setHouseBodySync({
+                  status: raw === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN',
+                  detail:
+                    raw === 'DIVERGENT'
+                      ? `DIVERGENT · not aligned · ${unknownCount} unknown limbs${projSuffix}. No ledger write.`
+                      : `${raw} · ${aligned ? 'aligned' : 'alignment not claimed'} · ${unknownCount} unknown limbs${projSuffix}. No ledger write.`,
+                });
+              }
+            }
+          } catch {
+            if (canCommit()) {
+              setHouseBodySync({
+                status: 'UNKNOWN',
+                detail: 'GET /v1/house/body unreachable. Offline limbs stay UNKNOWN.',
+              });
+            }
+          }
+        })(),
+        (async () => {
+          try {
+            const eqRes = await fetch(apiUrl('/v1/ecosystem/equation'), {
+              headers: { accept: 'application/json' },
+              signal: current.signal,
+            });
+            const eqData = await eqRes.json();
+            if (canCommit() && eqRes.ok) {
+              const parsed = parseEquationObservation(eqData);
+              if (parsed) {
+                setEquationInfo(parsed.info);
+                setEquationState(parsed.observation);
+              }
+            }
+          } catch {
+            // Ecosystem equation probe gracefully fails closed to UNKNOWN
+          }
+        })(),
+        (async () => {
+          try {
+            const saosRes = await fetch(apiUrl('/v1/saos/flow'), {
+              headers: { accept: 'application/json' },
+              signal: current.signal,
+            });
+            const saosData = await saosRes.json();
+            if (canCommit() && saosRes.ok) {
+              const parsed = parseSaosFlowObservation(saosData);
+              if (parsed) {
+                setSaosInfo(parsed.info);
+                setSaosState(parsed.observation);
+              }
+            }
+          } catch {
+            // SAOS Entity probe gracefully fails closed to UNKNOWN
+          }
+        })(),
+        (async () => {
+          try {
+            const notionRes = await fetch(apiUrl('/v1/notion/unification'), {
+              headers: { accept: 'application/json' },
+              signal: current.signal,
+            });
+            const notionData = await notionRes.json();
+            if (canCommit() && notionRes.ok) {
+              const parsed = parseNotionUnificationObservation(notionData);
+              if (parsed) {
+                setNotionMeaningInfo(parsed.info);
+                setNotionMeaningState(parsed.observation);
+              }
+            }
+          } catch {
+            // Notion unification probe gracefully fails closed to UNKNOWN
+          }
+        })(),
+        (async () => {
+          try {
+            const relRes = await fetch(apiUrl('/v1/ecosystem/release'), {
+              headers: { accept: 'application/json' },
+              signal: current.signal,
+            });
+            const relData = await relRes.json();
+            if (canCommit() && relRes.ok) {
+              const parsed = parseEcosystemReleaseObservation(relData);
+              if (parsed) {
+                setReleaseInfo(parsed.info);
+                setReleaseState(parsed.observation);
+              }
+            }
+          } catch {
+            // Release attestation probe gracefully fails closed to UNKNOWN
+          }
+        })(),
+        (async () => {
+          try {
+            const [workersRes, kernelRes] = await Promise.all([
+              fetch(apiUrl('/v1/omega/workers'), { headers: { accept: 'application/json' }, signal: current.signal }),
+              fetch(apiUrl('/v1/kernel/capabilities'), { headers: { accept: 'application/json' }, signal: current.signal }).catch(() => null),
+            ]);
+            const workersData = await workersRes.json();
+            let kernelData: any = null;
+            if (kernelRes && kernelRes.ok) {
+              try {
+                kernelData = await kernelRes.json();
+              } catch {
+                kernelData = null;
+              }
+            }
+            if (canCommit() && workersRes.ok) {
+              const parsed = parseCapabilityCatalogueObservation(workersData, kernelData);
+              if (parsed) {
+                setCapabilityInfo(parsed.info);
+                setCapabilityState(parsed.observation);
+              }
+            }
+          } catch {
+            // Capability catalogue probe gracefully fails closed to UNKNOWN
+          }
+        })(),
+        (async () => {
+          try {
+            const contRes = await fetch(apiUrl('/v1/continuum/audit'), {
+              headers: { accept: 'application/json' },
+              signal: current.signal,
+            });
+            let contData: any = null;
+            try {
+              contData = await contRes.json();
+            } catch {
+              contData = null;
+            }
+            if (canCommit()) {
+              const parsed = contRes.ok ? parseContinuumAuditObservation(contData) : null;
+              if (parsed) {
+                setContinuumAuditInfo(parsed.info);
+                setContinuumAuditState(parsed.observation);
+              } else {
+                setContinuumAuditInfo(null);
+                setContinuumAuditState({ status: 'UNKNOWN', detail: 'Continuum audit unavailable.' });
+              }
+            }
+          } catch {
+            if (canCommit()) {
+              setContinuumAuditInfo(null);
+              setContinuumAuditState({ status: 'UNKNOWN', detail: 'Continuum audit unavailable.' });
+            }
+          }
+        })(),
+      ]);
     };
     void probe();
     const interval = window.setInterval(() => void probe(), 15_000);
@@ -1673,6 +1707,10 @@ export function VibeOS({
     }
     if (lower.includes('okun kernel') || lower.includes('okun state') || lower.includes('okun v14')) {
       await runOkunKernelCheck();
+      return;
+    }
+    if (lower.includes('whole house async') || lower.includes('async sweep') || lower.includes('house async')) {
+      await runWholeHouseAsyncCheck();
       return;
     }
     if (lower.includes('whole house matrix') || lower.includes('house matrix')) {
@@ -3812,6 +3850,66 @@ export function VibeOS({
     setVerifying(false);
   };
 
+  const runWholeHouseAsyncCheck = async () => {
+    if (verifying) return;
+    beginQuickAction('Run Whole House Async Concurrent Sweep');
+    let result: ChatMessage;
+    try {
+      const response = await fetch(apiUrl('/v1/house/async'), {
+        headers: { accept: 'application/json' },
+      });
+      let payload: any = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+      if (!response.ok || typeof payload?.mode !== 'string' || !Array.isArray(payload?.tasks)) {
+        result = {
+          role: 'ai',
+          content: '[UNKNOWN]',
+          verified: false,
+          status: 'UNKNOWN',
+          detail: `GET /v1/house/async · HTTP ${response.status}`,
+        };
+      } else {
+        const statusRaw: Verdict =
+          payload.status === 'VERIFIED' || payload.status === 'DIVERGENT'
+            ? payload.status
+            : 'UNKNOWN';
+        const verified = statusRaw === 'VERIFIED';
+        const activePorts = payload.presence?.activePortsCount ?? 0;
+        const totalPorts = payload.presence?.totalPorts ?? 5;
+        const tasksSummary = payload.tasks
+          .map((t: { id?: string; status?: string; elapsedMs?: number | null }) =>
+            `${t.id ?? 'task'}=${t.status ?? 'UNKNOWN'}${typeof t.elapsedMs === 'number' ? `(${t.elapsedMs}ms)` : ''}`,
+          )
+          .join(' · ');
+        const depsTotal = payload.dependencies?.total ?? 0;
+        const okunContract = payload.okun?.contract ?? 'okun.os.v14';
+        result = {
+          role: 'ai',
+          content: `⚡ Whole House Async Sweep [${statusRaw}] in ${payload.wallClockMs ?? 0}ms · ${activePorts}/${totalPorts} ports online · ${payload.concurrentTasks ?? payload.tasks.length} concurrent tasks: ${tasksSummary} · Deps: ${depsTotal} · Òkun: ${okunContract}.`,
+          verified,
+          status: statusRaw,
+          hash: typeof payload.asyncDigest === 'string' ? payload.asyncDigest : undefined,
+          engine: 'whole-house-async-sweep',
+          detail: `GET /v1/house/async · Promise.allSettled concurrent fan-out (ledgerMutation: false, execution: ${payload.execution ?? 'NOT_EXECUTED'}).`,
+        };
+      }
+    } catch (error) {
+      result = {
+        role: 'ai',
+        content: '[UNKNOWN]',
+        verified: false,
+        status: 'UNKNOWN',
+        detail: `GET /v1/house/async unavailable${error instanceof Error ? ` · ${error.message}` : ''}`,
+      };
+    }
+    setMessages((previous) => [...previous, result]);
+    setVerifying(false);
+  };
+
   const runRealityToolsGatewayCheck = async () => {
     if (verifying) return;
     beginQuickAction('Inspect Sovereign Reality Tools Gateway');
@@ -5902,6 +6000,9 @@ export function VibeOS({
               </button>
               <button type="button" className="vibe-action" onClick={() => void runWholeHouseMatrixCheck()} disabled={verifying}>
                 🏠 Whole House Matrix
+              </button>
+              <button type="button" className="vibe-action" onClick={() => void runWholeHouseAsyncCheck()} disabled={verifying}>
+                ⚡ Whole House Async
               </button>
               <button type="button" className="vibe-action" onClick={() => void runRealityToolsGatewayCheck()} disabled={verifying}>
                 🛠️ Reality Tools
