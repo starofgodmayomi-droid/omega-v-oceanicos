@@ -365,6 +365,8 @@ async function handleHouse(argsAfterCommand) {
   const expandFlag = argsAfterCommand.includes('--expand');
   const waterOnly = argsAfterCommand.includes('--water');
   const llmOnly = argsAfterCommand.includes('--llm');
+  const asyncFlag = argsAfterCommand.includes('--async');
+  const okunFlag = argsAfterCommand.includes('--okun');
   let browseUrl = null;
   let organ = 'Soul AI';
   const promptParts = [];
@@ -378,7 +380,9 @@ async function handleHouse(argsAfterCommand) {
       token === '--body' ||
       token === '--expand' ||
       token === '--water' ||
-      token === '--llm'
+      token === '--llm' ||
+      token === '--async' ||
+      token === '--okun'
     ) {
       continue;
     }
@@ -412,6 +416,22 @@ async function handleHouse(argsAfterCommand) {
           })
         : null;
       payload = { mode: 'browse', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, browse: browseRes, execution: intentRes };
+    } else if (asyncFlag) {
+      const asyncSweep = await omegaRequest('/v1/house/async', 'GET', undefined, 25_000);
+      payload = { mode: 'async', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, asyncSweep };
+    } else if (okunFlag) {
+      if (intent) {
+        const okun = await omegaRequest('/v1/okun/execute', 'POST', {
+          intent,
+          basin: 'water',
+          domain: 'software',
+          mode: 'verified_local',
+        }, 20_000);
+        payload = { mode: 'okun', action: 'execute', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, okun };
+      } else {
+        const okun = await omegaRequest('/v1/okun/state', 'GET');
+        payload = { mode: 'okun', action: 'state', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, okun };
+      }
     } else if (waterOnly) {
       const waterRes = await omegaRequest(
         `/v1/house/water-sync${intent ? `?intent=${encodeURIComponent(intent)}` : ''}`,
@@ -480,6 +500,30 @@ async function handleHouse(argsAfterCommand) {
         console.log(`  ModelErr : ${ANSI.yellow}${b.modelError}${ANSI.reset}`);
       }
       console.log(`\n${b.output ?? b.reason ?? b.modelError ?? 'NO_OUTPUT'}\n`);
+    } else if (payload.mode === 'async') {
+      const a = payload.asyncSweep;
+      console.log(`  Mode     : ${ANSI.cyan}${a.mode ?? 'WHOLE_HOUSE_ASYNC'}${ANSI.reset} · ${a.concurrentTasks ?? 0} parallel tasks (${a.wallClockMs ?? 0}ms)`);
+      console.log(`  Status   : ${a.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${a.status}${ANSI.reset} · Ports: ${a.presence?.activePortsCount ?? 0}/5 · Digest: ${ANSI.dim}${a.asyncDigest}${ANSI.reset}`);
+      for (const task of a.tasks ?? []) {
+        console.log(`  [${task.status}] ${task.id}: ${task.elapsedMs}ms (${task.settled ? 'settled' : 'rejected'})`);
+      }
+      printProjection360(a.singleBody?.projection360);
+    } else if (payload.mode === 'okun') {
+      const o = payload.okun;
+      if (payload.action === 'execute') {
+        console.log(`  Okun.OS  : ${ANSI.cyan}${o.contract ?? 'okun.os.v14'}${ANSI.reset} · ${o.basin}/${o.domain} · Mode: ${o.mode}`);
+        console.log(`  Status   : ${o.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${o.status}${ANSI.reset} · Replayed=${Boolean(o.replayed)} · Gate=${o.gate ?? 'none'}`);
+        console.log(`  Stage    : ${o.artifact?.kind ?? 'none'} · Checksum N=4: ${o.tensorChecksumN4 ?? 1536}`);
+        if (o.artifact?.summary) {
+          console.log(`\n${o.artifact.summary}\n`);
+        }
+      } else {
+        const k = o.kernel ?? {};
+        const mem = o.olokunMemory ?? {};
+        console.log(`  Okun.OS  : ${ANSI.cyan}${k.contract ?? 'okun.os.v14'}${ANSI.reset} · Status: ${o.status ?? 'UNKNOWN'} · Checksum N=4: ${k.tensorChecksumN4 ?? 'ERR'}`);
+        console.log(`  Memory   : total=${mem.memoryCount ?? 0} ledger=${mem.ledgerEntryCount ?? 0} idempotency=${mem.idempotencyCount ?? 0}`);
+        console.log(`  Roots    : ${Array.isArray(k.trilingualParity) ? k.trilingualParity.join(' | ') : ''}`);
+      }
     } else if (payload.mode === 'water') {
       const w = payload.waterSync;
       console.log(`  Entity   : ${ANSI.cyan}${w.identity?.house ?? 'ΔVRØ HOUSE'}${ANSI.reset} · ${w.mode}`);
@@ -604,7 +648,7 @@ ${ANSI.bold}USAGE:${ANSI.reset}
   node bin/oceanicos.mjs <command> [options]
 
 ${ANSI.bold}COMMANDS:${ANSI.reset}
-  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --body [--expand], --water, --llm
+  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --async, --okun, --body [--expand], --water, --llm
   ${ANSI.green}sync${ANSI.reset}        Emit lossless # OCEANICOS::SYNC [ENTITY] teleportation snapshot (live or offline UNKNOWN)
   ${ANSI.green}dav${ANSI.reset}         Compute & verify local 4D hypercube DAV tensor invariants (N=4, 6, 8) offline
   ${ANSI.green}status${ANSI.reset}      Show system health, telemetry, genesis anchor, and live API status

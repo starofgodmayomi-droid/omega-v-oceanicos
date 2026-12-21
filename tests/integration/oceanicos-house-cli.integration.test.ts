@@ -131,6 +131,44 @@ test('oceanicos house CLI runs Continuum and Presence Bridge against live API an
     assert.ok(llmOut.llmHealth.status === 'VERIFIED' || llmOut.llmHealth.status === 'UNKNOWN');
     assert.ok(llmOut.llmHealth.httpStatus === 200 || llmOut.llmHealth.httpStatus === 503);
 
+    const { stdout: asyncRaw } = await execFileAsync(
+      process.execPath,
+      [CLI_PATH, 'house', '--async', '--json'],
+      { env: { ...process.env, OMEGA_API_URL: apiUrl } },
+    );
+    const asyncOut = JSON.parse(asyncRaw);
+    assert.equal(asyncOut.mode, 'async');
+    assert.equal(asyncOut.dav8Checksum, 57344);
+    assert.equal(asyncOut.asyncSweep.concurrentTasks, 5);
+    assert.equal(asyncOut.asyncSweep.okun.contract, 'okun.os.v14');
+    assert.match(asyncOut.asyncSweep.asyncDigest, /^[0-9a-f]{64}$/);
+
+    const { stdout: okunStateRaw } = await execFileAsync(
+      process.execPath,
+      [CLI_PATH, 'house', '--okun', '--json'],
+      { env: { ...process.env, OMEGA_API_URL: apiUrl } },
+    );
+    const okunStateOut = JSON.parse(okunStateRaw);
+    assert.equal(okunStateOut.mode, 'okun');
+    assert.equal(okunStateOut.action, 'state');
+    assert.equal(okunStateOut.okun.status, 'OBSERVED');
+    assert.equal(okunStateOut.okun.kernel.contract, 'okun.os.v14');
+    assert.equal(okunStateOut.okun.kernel.tensorChecksumN4, 1536);
+
+    const { stdout: okunExecRaw } = await execFileAsync(
+      process.execPath,
+      [CLI_PATH, 'house', '--okun', '--json', 'Execute verified water telemetry'],
+      { env: { ...process.env, OMEGA_API_URL: apiUrl } },
+    );
+    const okunExecOut = JSON.parse(okunExecRaw);
+    assert.equal(okunExecOut.mode, 'okun');
+    assert.equal(okunExecOut.action, 'execute');
+    assert.equal(okunExecOut.okun.contract, 'okun.os.v14');
+    assert.equal(okunExecOut.okun.status, 'VERIFIED');
+    assert.equal(okunExecOut.okun.basin, 'water');
+    assert.equal(okunExecOut.okun.domain, 'software');
+    assert.equal(okunExecOut.okun.tensorChecksumN4, 1536);
+
     const closedPort = await getUnusedPort();
     let offlineExitCode = 0;
     let offlineStdout = '';

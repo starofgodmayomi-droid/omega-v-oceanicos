@@ -459,3 +459,54 @@ test('GET /v1/house/async fans out concurrently with Promise.allSettled and pres
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('GET /v1/saos/flow probes :3000 via presenceOptions.probeUrl and reports Mirror manifests as OBSERVED', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'omega-saos-live-probe-'));
+  let webOnline = false;
+
+  const app = createApp(join(directory, 'saos.db'), false, {
+    allowUnsignedCycle: true,
+    saosOptions: {
+      probeRuntime: async () => ({
+        companionOnline: true,
+        ollamaOnline: true,
+        companionUrl: 'http://127.0.0.1:8088',
+        llmBaseUrl: 'http://127.0.0.1:11434',
+      }),
+    },
+    presenceOptions: {
+      probeUrl: async (url: string) => (url.includes(':3000') ? webOnline : true),
+    },
+  });
+
+  try {
+    await app.ready();
+
+    const offlineRes = await app.inject({ method: 'GET', url: '/v1/saos/flow' });
+    assert.equal(offlineRes.statusCode, 200);
+    const offlineBody = offlineRes.json();
+    assert.equal(offlineBody.status, 'UNKNOWN');
+    const offlineEnv = new Map<string, any>(offlineBody.saos.topology.environments.map((e: any) => [e.id, e]));
+    assert.equal(offlineEnv.get('web').status, 'UNKNOWN');
+    assert.ok(offlineEnv.get('web').target.includes('UNKNOWN'));
+    const offlineCrown = offlineBody.saos.housePositioning.find((h: any) => h.tier === 'Crown');
+    assert.equal(offlineCrown.status, 'UNKNOWN');
+    const mirror = offlineBody.saos.housePositioning.find((h: any) => h.tier === 'Mirror');
+    assert.equal(mirror.status, 'OBSERVED');
+    assert.ok(mirror.host.includes('manifest count'));
+    assert.equal(offlineBody.saos.equations.davInvariantN8, 57344);
+
+    webOnline = true;
+    const onlineRes = await app.inject({ method: 'GET', url: '/v1/saos/flow' });
+    assert.equal(onlineRes.statusCode, 200);
+    const onlineBody = onlineRes.json();
+    assert.equal(onlineBody.status, 'VERIFIED');
+    const onlineEnv = new Map<string, any>(onlineBody.saos.topology.environments.map((e: any) => [e.id, e]));
+    assert.equal(onlineEnv.get('web').status, 'VERIFIED');
+    assert.ok(onlineEnv.get('web').target.includes('ONLINE'));
+    assert.equal(onlineBody.saos.housePositioning.find((h: any) => h.tier === 'Crown').status, 'VERIFIED');
+  } finally {
+    await app.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

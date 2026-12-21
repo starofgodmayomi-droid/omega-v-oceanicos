@@ -334,7 +334,7 @@ export function createApp(
   registerContinuumActivationRoutes(fastify, continuumOptions);
   registerEcosystemReleaseRoutes(fastify, { ledgerPath: options.saosOptions?.ledgerPath });
   registerOkunRoutes(fastify, okunMemory, jsonError, options.okunOptions);
-  registerSaosFlowRoutes(fastify, options.saosOptions);
+  registerSaosFlowRoutes(fastify, continuumOptions);
   registerStudioRoutes(fastify, {
     probeRuntime: options.saosOptions?.probeRuntime,
     authMode,
