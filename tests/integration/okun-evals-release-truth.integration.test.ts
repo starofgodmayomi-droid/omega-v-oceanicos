@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import test from 'node:test';
 import { REPO_OUTWARD_RING } from '../../packages/mini/dist/index.js';
 import { createApp } from '../../apps/api/dist/index.js';
+import { inspectWorkspaceDependencyGraph } from '../../apps/api/dist/dependency-route.js';
 
 function makeValidLedger(count: number): {
   protocol: string;
@@ -353,6 +354,44 @@ test('Òkun.OS kernel enforces Sync.Wu redaction, idempotency, balanced debit_mi
     assert.match(chatBody.response, /Òkun\.OS v14/i);
     assert.match(chatBody.response, /:3000.*:3001.*:5000.*:8088.*:11434/);
     assert.match(chatBody.evidence_hash, /^[0-9a-f]{64}$/);
+  } finally {
+    await app.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('GET /v1/dependencies scans live pnpm-workspace.yaml, apps/api deps, and packages/* without stale 61b5fff data', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'omega-dep-map-live-'));
+  const app = createApp(join(directory, 'deps.db'), false, { allowUnsignedCycle: true });
+
+  const wsYaml = readFileSync(resolve(process.cwd(), 'pnpm-workspace.yaml'), 'utf8');
+  const expectedWsCount = Array.from(wsYaml.matchAll(/^\s*-\s*['"]?packages\/([^'"\s]+)['"]?\s*$/gm)).length;
+
+  try {
+    await app.ready();
+    const res = await app.inject({ method: 'GET', url: '/v1/dependencies' });
+    assert.equal(res.statusCode, 200);
+    const body = res.json();
+    assert.equal(body.success, true);
+    assert.equal(body.contract.schemaVersion, '3');
+    assert.equal(body.contract.evidence.includes('61b5fff'), false);
+    assert.equal(body.summary.built + body.summary.workspace, expectedWsCount);
+    assert.equal(body.summary.built, 9);
+    assert.equal(body.summary.workspace, 10);
+    assert.equal(body.summary.total, body.nodes.length);
+    assert.ok(body.summary.total >= 65, `expected >= 65 live packages on disk, got ${body.summary.total}`);
+    assert.equal(
+      body.nodes.some((n: { name: string }) => n.name === 'authorization'),
+      false,
+      'dist-only orphan cache folders must not be misclassified as packages',
+    );
+    const observerNode = body.nodes.find((n: { name: string }) => n.name === 'observer');
+    assert.equal(observerNode?.classification, 'BUILT');
+    assert.ok(observerNode && observerNode.lines < 100, `expected live observer lines < 100, got ${observerNode?.lines}`);
+
+    const emptyGraph = inspectWorkspaceDependencyGraph(null);
+    assert.equal(emptyGraph.summary.total, 0);
+    assert.equal(emptyGraph.contract.evidence, 'UNOBSERVED');
   } finally {
     await app.close();
     rmSync(directory, { recursive: true, force: true });
