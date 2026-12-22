@@ -25,6 +25,8 @@ export function HouseSurfaceDock({ active, onChange }: Props) {
           <button
             key={surface.id}
             type="button"
+            id={`house-face-${surface.id}`}
+            aria-label={surface.label}
             className="house-dock-face"
             data-active={active === surface.id}
             aria-current={active === surface.id ? 'page' : undefined}
@@ -36,9 +38,8 @@ export function HouseSurfaceDock({ active, onChange }: Props) {
           </button>
         ))}
       </div>
-      <div className="house-dock-state" aria-label="House synchronization state">
-        <span className="house-dock-state-dot" aria-hidden="true" />
-        <span>SINGLE HOUSE</span>
+      <div className="house-dock-state" aria-label="Five directly accessible House faces">
+        <span>5 FACES</span>
       </div>
     </nav>
   );

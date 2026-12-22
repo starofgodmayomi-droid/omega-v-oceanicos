@@ -3176,6 +3176,104 @@
       "evidence_hash": "0b64e2a33a0f686d48977686fce84e81df1e9630f8278bd8728adc30604c67ef",
       "next_delta": "Review and merge the unified House UI branch after CI passes, then verify the live :3000 surface.",
       "timestamp": "2026-12-22T03:51:13.998Z"
+    },
+    {
+      "agent_id": "copilot",
+      "branch": "agent/copilot/omega-full-stack-max-sync",
+      "status": "VERIFIED",
+      "files_touched": [
+        "skills/omega-full-stack-max/SKILL.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "6626953bab122af4b1c1f884fe9604ea9cc80f4608bc0e1daa38c74361a92775",
+      "next_delta": "Human review the skill-sync PR; do not merge until the required review and checks pass.",
+      "timestamp": "2026-12-22T10:25:58Z"
+    },
+    {
+      "agent_id": "copilot",
+      "branch": "agent/copilot/house-ui-modal-focus",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/src/App.css",
+        "apps/web/src/App.tsx",
+        "apps/web/src/DeepSection.tsx",
+        "apps/web/src/HouseSurfaceDock.tsx",
+        "apps/web/src/LegacyDashboard.tsx",
+        "apps/web/src/VibeOS.css",
+        "apps/web/src/VibeOS.tsx",
+        "apps/web/src/__tests__/dom/App.test.tsx",
+        "apps/web/src/__tests__/dom/CurrentAppShell.test.tsx",
+        "apps/web/src/__tests__/dom/PresenceBridgeModal.test.tsx",
+        "apps/web/src/__tests__/dom/VibeOS.test.tsx",
+        "apps/web/src/components/PresenceBridgeModal.tsx",
+        "apps/web/src/components/RealityBrowserModal.tsx",
+        "apps/web/src/components/useModalFocusTrap.ts",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "d6e8dd9bae8cf201f109689ace8de7e126fa90354f94da7a77de683a0ab92e47",
+      "next_delta": "Human review the stacked House UI PR after skill-sync PR #825; verify the live :3000 surface only after merge.",
+      "timestamp": "2026-12-22T10:35:43Z"
+    },
+    {
+      "agent_id": "copilot",
+      "branch": "agent/copilot/belville-dependency-prune",
+      "status": "VERIFIED",
+      "files_touched": [
+        "project-belville/package.json",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "a886433bc97688a3affb625e4872cd01427b7a41e5009568aa9e487b577ccc19",
+      "next_delta": "Human review the stacked Belville dependency-prune PR after the House UI PR; merge only through the protected review flow.",
+      "timestamp": "2026-12-22T10:42:44Z"
+    },
+    {
+      "agent_id": "copilot",
+      "branch": "agent/copilot/p22-house-360-presence-ui",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/src/components/PresenceBridgeModal.tsx",
+        "apps/web/src/components/PresenceBridgeModal.css",
+        "apps/web/src/__tests__/dom/PresenceBridgeModal.test.tsx",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "132ceb1eb4b14e8eaac8a63651e6c3fe62c97f930c81c2919ee6dc79d99b7439",
+      "next_delta": "Human review and merge the House 360-degree singularity UI; run the live stack preview only after protected merge approval.",
+      "timestamp": "2026-12-22T12:10:00Z"
+    },
+    {
+      "agent_id": "copilot",
+      "branch": "agent/copilot/p22-house-360-presence-ui",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/src/components/PresenceBridgeModal.tsx",
+        "apps/web/src/__tests__/dom/PresenceBridgeModal.test.tsx",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "5d03903c0f4f42bb7c4cc20d88faa984a1f3b91315eda166c9479ed6a8a654ea",
+      "next_delta": "After human review, verify a live Presence Bridge stream updates the House projection and body digest from the API.",
+      "timestamp": "2026-12-22T12:12:00Z"
+    },
+    {
+      "agent_id": "copilot",
+      "branch": "agent/copilot/p22-house-360-presence-ui",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/single-house-body.ts",
+        "apps/web/src/components/PresenceBridgeModal.tsx",
+        "apps/web/src/components/PresenceBridgeModal.css",
+        "apps/web/src/__tests__/dom/PresenceBridgeModal.test.tsx",
+        "tests/integration/presence-bridge.integration.test.ts",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "755f2166956a1c4358d1adad2256e0fa1a0b28d079e4280e697ebd7768514a25",
+      "next_delta": "Human review and merge the House reverse-expansion contract; verify expanded API payloads in the live preview after approval.",
+      "timestamp": "2026-12-22T12:14:30Z"
     }
   ]
 }

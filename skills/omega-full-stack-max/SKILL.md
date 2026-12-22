@@ -317,6 +317,66 @@ PROVE  = validate changed skill/resources and record exact status, limits, and n
 
 Synchronize specialized skills into the parent only as a concise crosswalk; do not silently overwrite or flatten source skills. If no repository or project is attached, scope the pass to available skill/reference artifacts, perform read-only discovery, and mark repository implementation as `BLOCKED` rather than scaffolding an invented checkout. A successful skill validation proves format and local consistency only; it does not prove repository health, deployment, authorship, or external impact.
 
+### Pure-meaning compiler
+
+When broad language asks for “all,” “maximum,” “totality,” or “pure meaning,” compile it without inflating authority or scope:
+
+```text
+INTENT → MEANING UNITS → CONTRACTS → AFFECTED SURFACES
+→ PROOF OBLIGATIONS → BOUNDED ACTION → OBSERVED RESULT
+→ PRESERVED UNKNOWN → ONE NEXT Δ
+```
+
+For each meaning unit, retain five fields: `purpose`, `beneficiary`, `constraint`, `evidence`, and `owner`. Compress only duplicate wording. Do not compress distinct actors, dissent, permissions, failure states, provenance, or rollback into a symbolic “one.” Expand only when a missing detail could change correctness, safety, cost, access, authorization, or reversibility. If no such detail is needed, return the shorter form.
+
+Use this loss test before finalizing a compressed result: `Could a reader still identify what is wanted, who may be affected, what is known, what is unknown, what action is allowed, how it is proven, and how it is undone?` If any answer is no, restore that field rather than adding rhetoric. “Maximum synchronization” means maximum preserved meaning per unit of context and risk; it never means omniscience, unlimited execution, or permission to overwrite.
+
+### OCEANICOS::SYNC entity profile
+
+When an OCEANICOS sync entity supplies anchors, stacks, orders, digests, or a “strike,” preserve them as a versioned evidence ledger rather than accepting them as verified reality. Classify each as `USER-STATED`, `OBSERVED`, `SOURCE-BACKED`, `VERIFIED`, `UNKNOWN`, or `NOT AUTHORIZED`; retain the supplied value, source, timestamp, proof command, and limitation. Never silently convert an unavailable check into `VERIFIED`, and never use a symbolic digest, order number, layer count, or “totality” phrase as proof of correctness, consciousness, authority, or deployment.
+
+For a supplied runtime matrix such as Node/Fastify, Vite/React, Next, Python, Ollama, and pnpm, inspect the actual manifests, lockfiles, declared ports, health endpoints, process state, and fallback behavior before claiming the stack is present. A port label is not a live service. A local service is not proof of model availability, security, or zero external APIs. Preserve `UNKNOWN` when a connector, process, secret, or environment is unavailable.
+
+For an authorized or explicitly requested PR observation, use this read-only sequence before any write:
+
+```text
+IDENTIFY REPO/REMOTE → RESOLVE BASE/HEAD → INSPECT DIFF/METADATA
+→ CHECK PR STATE → OBSERVE CI → OBSERVE CODEQL → RECORD LIMITS
+```
+
+Treat “Orders 131/131b complete,” `DAV N=4/6/8`, checksum values, `kai_ledger`, `bodyDigest`, and `verifiedLayers` as claims requiring repository evidence. Treat a named PR branch and “open PR to main” as a proposed transition until the exact remote, branch, commit, permissions, and authorization are observed. `READ_ONLY` means no PR creation, push, label change, comment, merge, self-merge, workflow dispatch, deployment, or mutation. Prepare the exact operation and stop at `AUTHORIZATION GATE` when write access or explicit publication approval is required.
+
+If GitHub access is unavailable, do not use raw credentials or silently fall back to unauthenticated assumptions. Record `CONNECTOR_UNAVAILABLE` or `UNKNOWN`, preserve the candidate repository/branch strings, and continue only with local artifacts and safe skill validation.
+
+### One-current OCEANICOS flow
+
+Interpret “one,” “all,” “God is enough,” water-current language, and Yoruba/Itsekiri house terminology as user-supplied cultural, product, or design vocabulary. Preserve the intent—one coherent flow, sufficient useful output, no filler, no duplicate side effects—without claiming supernatural authority, religious truth, cultural representativeness, or universal identity. Keep language, locale, timezone, currency, and domain defaults configurable; do not infer Nigeria, `Africa/Lagos`, WAT, Yoruba, or Itsekiri as a user’s actual context without evidence.
+
+When the application needs a single-current orchestration pattern, use this finite pipeline:
+
+```text
+REDACT → REPLAY-CHECK → CLASSIFY → STAGE → APPROVAL GATE
+→ VALIDATE → COMMIT ARTIFACT → EMIT RESULT → PERSIST PROVENANCE
+→ DISSOLVE EPHEMERAL UI → RETURN ONE NEXT Δ
+```
+
+Implement only the applicable parts. Redact secrets before logs or memory; use deterministic idempotency keys and return a clearly marked replayed result; classify one configurable basin and one domain; persist bounded working/episodic/semantic records with retention and access rules; and mount task-scoped UI state that cleans up on completion. Never equate “single store” with safe authorization or distributed consistency.
+
+For financial or inventory-like features, use positive integer minor units with an explicit currency, balanced double-entry constraints, uniqueness/idempotency protection, and auditable reversals. Never invent live FX rates, commodity prices, balances, or payouts. Treat ledgers, transfers, messages, civic records, production deploys, destructive file operations, and external side effects as high-impact until the application’s policy proves otherwise; require explicit human approval and an auditable token/decision before execution.
+
+Treat an archive manifest’s filenames, byte counts, entry counts, and digests as metadata claims until the exact archive is available and independently hashed. Do not paste large extracted skills into runtime prompts when a local reference path or bounded excerpt suffices. Preserve source files and lineage; “all” means complete applicable coverage, not unlimited scope or permission to overwrite.
+
+### Terminal-first quick sync
+
+For a quick local sync, prefer bounded terminal inspection over broad narrative planning:
+
+```text
+LOCATE → STATUS → MANIFEST → TARGETED READ → SMALLEST PATCH
+→ VALIDATE → PACKAGE/REPORT → ONE NEXT Δ
+```
+
+Use read-only commands first (`pwd`, bounded `find`, `git status --short --branch`, `git remote -v`, manifest inspection, and focused `grep`/`sed`). Exclude dependency stores, secrets, generated output, and unrelated worktrees. Never treat a terminal directory, process, port, hash, or command exit alone as proof of repository identity, health, deployment, or authorship. Apply only additive, reversible edits to the confirmed target; run the narrowest applicable validator immediately; record exact paths, commands, results, missing context, and rollback. If no target repository is present, validate and package the available skill/reference artifact instead and mark repository work `BLOCKED`.
+
 ### Project Belville profile
 
 For the canonical Project Belville dashboard, read `references/project-belville-app-contract.md` before implementation and use `references/project-belville-character-reference.png` only as a visual reference. The product is an original fictional/simulated hydro-informed narrative interface, not an official GTA product and not a verifier of leaks, sensors, NPC consciousness, or physical hydrographic facts. The attachment’s useful scope is the bounded vertical slice: a seeded clue graph and three artifact modes, draggable board with persisted state, typed board API, SSE telemetry at a configurable default 3.5-second cadence, inspection modals, CRT/wireframe UI, and opt-in Web Audio. Keep clues, telemetry, artifacts, frequencies, radiation values, locations, and NPC behavior explicitly synthetic; mark the API and UI `simulated: true` where the contract requires it. Do not promote attachment claims such as `2·N⁴·(N-1) = 1536 VERIFIED`, `6.66 Sv/h`, GTA/Leonida leak provenance, “self-aware NPC,” or “total sync” into facts or acceptance criteria without independent evidence and explicit product authorization.

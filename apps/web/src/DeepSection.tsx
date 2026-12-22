@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { theme } from './oceanicosTheme';
 
 /*
@@ -8,13 +9,12 @@ import { theme } from './oceanicosTheme';
  * machinery underneath — ecosystem contracts, reality vectors, provenance
  * trails, system controls, observation streams.
  *
- * Controlled by the parent's openSections state so the IntentFlow card can
+ * Controlled by the parent's openSectionId state so the IntentFlow card can
  * open a specific section programmatically (e.g. "View Evidence" opens
  * the Reality Verification section).
  *
- * keepMounted keeps a panel's own state and polling alive while it is
- * collapsed (hidden from layout and the accessibility tree) instead of
- * unmounting it, so compressing a background panel never discards a draft.
+ * keepMounted delays the first mount until opened, then keeps a panel's own
+ * state and polling alive while collapsed.
  */
 
 interface DeepSectionProps {
@@ -36,6 +36,12 @@ export function DeepSection({
   keepMounted = false,
   children,
 }: DeepSectionProps) {
+  const [hasBeenOpened, setHasBeenOpened] = useState(isOpen);
+
+  useEffect(() => {
+    if (isOpen) setHasBeenOpened(true);
+  }, [isOpen]);
+
   const panel = (
     <div
       id={`${id}-section`}
@@ -49,7 +55,7 @@ export function DeepSection({
         overflow: 'hidden',
       }}
     >
-      {children}
+      {isOpen || hasBeenOpened ? children : null}
     </div>
   );
 
