@@ -334,10 +334,11 @@ export function PresenceBridgeModal({
     if (!autoPulse) return;
     const timer = window.setInterval(() => {
       void refreshPresenceState();
+      void refreshHouseBody();
       void refreshLlmHealth();
     }, 10_000);
     return () => window.clearInterval(timer);
-  }, [autoPulse, refreshPresenceState, refreshLlmHealth]);
+  }, [autoPulse, refreshPresenceState, refreshHouseBody, refreshLlmHealth]);
 
   useEffect(() => {
     if (typeof EventSource === 'undefined') return;
@@ -357,6 +358,7 @@ export function PresenceBridgeModal({
       setStreamEvents((prev) => [entry, ...prev].slice(0, 12));
       if (frame.liveRefreshWorthy) {
         void refreshKaiMemory();
+        void refreshHouseBody();
         void refreshWaterSync();
         void refreshLlmHealth();
       }
@@ -364,7 +366,7 @@ export function PresenceBridgeModal({
     return () => {
       source.close();
     };
-  }, [refreshKaiMemory, refreshWaterSync, refreshLlmHealth]);
+  }, [refreshKaiMemory, refreshHouseBody, refreshWaterSync, refreshLlmHealth]);
 
   const emitVoiceBridgeTone = async (organId: VoiceOrganSpec['id'] = selectedOrgan) => {
     try {
@@ -446,6 +448,7 @@ export function PresenceBridgeModal({
         playSafeToneHz(payload.organ.frequencyHz);
       }
       void refreshKaiMemory();
+      void refreshHouseBody();
       void refreshWaterSync();
       void refreshLlmHealth();
     } catch (err) {
@@ -483,6 +486,7 @@ export function PresenceBridgeModal({
       }
       playSafeToneHz(528);
       void refreshKaiMemory();
+      void refreshHouseBody();
       void refreshWaterSync();
       void refreshLlmHealth();
     } catch {
