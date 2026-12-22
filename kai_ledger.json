@@ -3274,6 +3274,19 @@
       "evidence_hash": "755f2166956a1c4358d1adad2256e0fa1a0b28d079e4280e697ebd7768514a25",
       "next_delta": "Human review and merge the House reverse-expansion contract; verify expanded API payloads in the live preview after approval.",
       "timestamp": "2026-12-22T12:14:30Z"
+    },
+    {
+      "agent_id": "copilot",
+      "branch": "agent/copilot/belville-house-metadata",
+      "status": "VERIFIED",
+      "files_touched": [
+        "project-belville/src/app/layout.tsx",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "26da7ef6b8d6d8b6fbd54249c1322e18fd38dca67d4200ed450cf0e76616e911",
+      "next_delta": "Human review and merge the Belville House metadata slice; keep runtime verification separate from merge authorization.",
+      "timestamp": "2026-12-22T23:58:36Z"
     }
   ]
 }
