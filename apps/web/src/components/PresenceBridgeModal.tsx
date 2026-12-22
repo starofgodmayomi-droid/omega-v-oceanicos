@@ -96,6 +96,17 @@ type KaiMemoryRecord = {
   timestamp: string;
 };
 
+type HouseExpandedEntry = {
+  id: string;
+  name: string;
+  source: string;
+  status: string;
+  layer: string;
+  organ: string;
+  form: string;
+  evidence: string;
+};
+
 const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
 
 function apiPath(path: string): string {
@@ -176,6 +187,7 @@ export function PresenceBridgeModal({
       lossless: boolean;
       digestMatches: boolean;
       reverseExpandedCount: number;
+      expandedEntries: HouseExpandedEntry[];
       digest: string | null;
     } | null;
   }>({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0, projection360: null });
@@ -249,6 +261,7 @@ export function PresenceBridgeModal({
             lossless?: boolean;
             digestMatches?: boolean;
             reverseExpandedCount?: number;
+            expandedEntries?: HouseExpandedEntry[];
           };
         };
       };
@@ -277,6 +290,19 @@ export function PresenceBridgeModal({
                   typeof p.roundTrip?.reverseExpandedCount === 'number'
                     ? p.roundTrip.reverseExpandedCount
                     : 0,
+                expandedEntries: Array.isArray(p.roundTrip?.expandedEntries)
+                  ? p.roundTrip.expandedEntries.filter(
+                      (entry): entry is HouseExpandedEntry =>
+                        typeof entry?.id === 'string' &&
+                        typeof entry?.name === 'string' &&
+                        typeof entry?.source === 'string' &&
+                        typeof entry?.status === 'string' &&
+                        typeof entry?.layer === 'string' &&
+                        typeof entry?.organ === 'string' &&
+                        typeof entry?.form === 'string' &&
+                        typeof entry?.evidence === 'string',
+                    )
+                  : [],
                 digest: typeof p.compressionDigest === 'string' ? p.compressionDigest : null,
               }
             : null,
@@ -988,6 +1014,25 @@ node bin/oceanicos.mjs house --browse https://example.com/ "Summarize safely"`}
                     {houseSync.projection360.digest ? ` · ${houseSync.projection360.digest.slice(0, 12)}…` : ''}
                   </span>
                 </div>
+                {houseSync.projection360.expandedEntries.length > 0 && (
+                  <details className="presence-singularity-expanded">
+                    <summary>
+                      Reverse-expanded records ({houseSync.projection360.expandedEntries.length})
+                    </summary>
+                    <ul>
+                      {houseSync.projection360.expandedEntries.map((entry) => (
+                        <li key={entry.id}>
+                          <strong>{entry.name}</strong>
+                          <span>{entry.status} · {entry.source}</span>
+                          <small>
+                            {entry.layer} / {entry.organ} / {entry.form} / {entry.evidence}
+                          </small>
+                        </li>
+                      ))}
+                    </ul>
+                    <small>Local projection records only; not deployment or external-reality proof.</small>
+                  </details>
+                )}
                 <div
                   className="presence-singularity-cells"
                   role="img"

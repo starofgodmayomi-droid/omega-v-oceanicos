@@ -84,7 +84,22 @@ describe('PresenceBridgeModal', () => {
             filled: 8,
             empty: 248,
             compressionDigest: 'a'.repeat(64),
-            roundTrip: { status: 'VERIFIED', lossless: true, digestMatches: true, reverseExpandedCount: 8 },
+            roundTrip: {
+              status: 'VERIFIED',
+              lossless: true,
+              digestMatches: true,
+              reverseExpandedCount: 8,
+              expandedEntries: Array.from({ length: 8 }, (_, index) => ({
+                id: `limb-${index + 1}`,
+                name: `House limb ${index + 1}`,
+                source: 'PORT',
+                status: 'VERIFIED',
+                layer: 'reality',
+                organ: 'sense',
+                form: 'runtime',
+                evidence: 'VERIFIED',
+              })),
+            },
           },
           ledgerMutation: false,
           execution: 'NOT_EXECUTED',
@@ -145,6 +160,9 @@ describe('PresenceBridgeModal', () => {
     expect(screen.getByText(/8\/256 cells · 8 limbs/i)).toBeInTheDocument();
     expect(screen.getByText(/reverse VERIFIED · lossless · digest matched/i)).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /8 of 256 4 by 4 by 4 by 4 cells filled/i })).toBeInTheDocument();
+    await user.click(screen.getByText(/Reverse-expanded records \(8\)/i));
+    expect(screen.getByText('House limb 1')).toBeInTheDocument();
+    expect(screen.getByText(/Local projection records only/i)).toBeInTheDocument();
     expect(screen.getByText(/Brain · Mind · Soul · Water \(VERIFIED\): brain=VERIFIED · mind=VERIFIED · soul=VERIFIED · Water 8-stage current/i)).toBeInTheDocument();
     expect(screen.getByText(/Verify DAV N=8 invariant/i)).toBeInTheDocument();
 
@@ -208,6 +226,7 @@ describe('PresenceBridgeModal', () => {
   });
 
   it('reacts to EXECUTE_CYCLE frames on /v1/stream and refreshes KAI memory + Water Sync', async () => {
+    const user = userEvent.setup();
     let latestSource: {
       onopen: (() => void) | null;
       onmessage: ((evt: MessageEvent) => void) | null;
@@ -269,7 +288,22 @@ describe('PresenceBridgeModal', () => {
             filled,
             empty: 256 - filled,
             compressionDigest: (filled === 8 ? 'a' : 'b').repeat(64),
-            roundTrip: { status: 'VERIFIED', lossless: true, digestMatches: true, reverseExpandedCount: filled },
+            roundTrip: {
+              status: 'VERIFIED',
+              lossless: true,
+              digestMatches: true,
+              reverseExpandedCount: filled,
+              expandedEntries: Array.from({ length: filled }, (_, index) => ({
+                id: `limb-${index + 1}`,
+                name: `House limb ${index + 1}`,
+                source: 'PORT',
+                status: 'VERIFIED',
+                layer: 'reality',
+                organ: 'sense',
+                form: 'runtime',
+                evidence: 'VERIFIED',
+              })),
+            },
           },
           ledgerMutation: false,
           execution: 'NOT_EXECUTED',
@@ -335,6 +369,8 @@ describe('PresenceBridgeModal', () => {
       expect(screen.getByText(/reverse VERIFIED · lossless · digest matched/i)).toBeInTheDocument();
       expect(screen.getByRole('img', { name: /8 of 256 4 by 4 by 4 by 4 cells filled/i })).toBeInTheDocument();
       expect(latestSource).not.toBeNull();
+      await user.click(screen.getByText(/Reverse-expanded records \(8\)/i));
+      expect(screen.getByText('House limb 8')).toBeInTheDocument();
 
       act(() => {
         latestSource?.onmessage?.({
@@ -357,6 +393,8 @@ describe('PresenceBridgeModal', () => {
       expect(await screen.findByLabelText(/Local Brain LLM telemetry/i)).toHaveTextContent(/warm runner/i);
       expect(await screen.findByText(/9\/256 cells · 9 limbs/i)).toBeInTheDocument();
       expect(screen.getByRole('img', { name: /9 of 256 4 by 4 by 4 by 4 cells filled/i })).toBeInTheDocument();
+      expect(await screen.findByText(/Reverse-expanded records \(9\)/i)).toBeInTheDocument();
+      expect(screen.getByText('House limb 9')).toBeInTheDocument();
       expect(houseBodyFetches).toBe(2);
     } finally {
       globalThis.EventSource = previous;

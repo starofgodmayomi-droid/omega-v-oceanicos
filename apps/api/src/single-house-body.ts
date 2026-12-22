@@ -85,6 +85,7 @@ export type SingleHouseProjection360 = {
     lossless: boolean;
     digestMatches: boolean;
     reverseExpandedCount: number;
+    expandedEntries: readonly SingleBodyEntry[];
   };
   evidence: 'LOCAL_REPRESENTATION';
   projectionBoundary: string;
@@ -123,6 +124,7 @@ export function projectSingleHouse360(limbs: readonly HouseLimb[]): SingleHouseP
         lossless: false,
         digestMatches: false,
         reverseExpandedCount: 0,
+        expandedEntries: [],
       },
       evidence: 'LOCAL_REPRESENTATION',
       projectionBoundary: 'Coordinates declare one local projection of live House limbs; never inferred deployment truth.',
@@ -143,6 +145,7 @@ export function projectSingleHouse360(limbs: readonly HouseLimb[]): SingleHouseP
       lossless: expandedOk,
       digestMatches: expandedOk,
       reverseExpandedCount: expandedOk ? expansion.entries.length : 0,
+      expandedEntries: expandedOk ? expansion.entries : [],
     },
     evidence: 'LOCAL_REPRESENTATION',
     projectionBoundary: 'Coordinates declare one local projection of live House limbs; never inferred deployment truth.',
