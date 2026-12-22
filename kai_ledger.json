@@ -3189,6 +3189,32 @@
       "evidence_hash": "6626953bab122af4b1c1f884fe9604ea9cc80f4608bc0e1daa38c74361a92775",
       "next_delta": "Human review the skill-sync PR; do not merge until the required review and checks pass.",
       "timestamp": "2026-12-22T10:25:58Z"
+    },
+    {
+      "agent_id": "copilot",
+      "branch": "agent/copilot/house-ui-modal-focus",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/src/App.css",
+        "apps/web/src/App.tsx",
+        "apps/web/src/DeepSection.tsx",
+        "apps/web/src/HouseSurfaceDock.tsx",
+        "apps/web/src/LegacyDashboard.tsx",
+        "apps/web/src/VibeOS.css",
+        "apps/web/src/VibeOS.tsx",
+        "apps/web/src/__tests__/dom/App.test.tsx",
+        "apps/web/src/__tests__/dom/CurrentAppShell.test.tsx",
+        "apps/web/src/__tests__/dom/PresenceBridgeModal.test.tsx",
+        "apps/web/src/__tests__/dom/VibeOS.test.tsx",
+        "apps/web/src/components/PresenceBridgeModal.tsx",
+        "apps/web/src/components/RealityBrowserModal.tsx",
+        "apps/web/src/components/useModalFocusTrap.ts",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "d6e8dd9bae8cf201f109689ace8de7e126fa90354f94da7a77de683a0ab92e47",
+      "next_delta": "Human review the stacked House UI PR after skill-sync PR #825; verify the live :3000 surface only after merge.",
+      "timestamp": "2026-12-22T10:35:43Z"
     }
   ]
 }

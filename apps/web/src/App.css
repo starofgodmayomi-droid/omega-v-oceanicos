@@ -104,13 +104,6 @@ body {
   letter-spacing: 0.12em;
   white-space: nowrap;
 }
-.house-dock-state-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #8ce8c8;
-  box-shadow: 0 0 10px rgba(140, 232, 200, 0.6);
-}
 @media (max-width: 760px) {
   .house-surface-dock {
     height: 64px;
@@ -127,7 +120,13 @@ body {
     display: inline;
   }
   .house-dock-faces {
-    justify-content: flex-end;
+    justify-content: flex-start;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .house-dock-faces::-webkit-scrollbar {
+    display: none;
   }
   .house-dock-face {
     min-height: 42px;

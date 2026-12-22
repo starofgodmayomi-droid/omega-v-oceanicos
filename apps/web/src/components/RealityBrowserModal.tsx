@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { summarizeHouseStreamEvent } from '../lib/stream-events';
+import { useModalFocusTrap } from './useModalFocusTrap';
 import './RealityBrowserModal.css';
 
 const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
@@ -140,6 +141,7 @@ export function RealityBrowserModal({
   initialIntent?: string;
   onClose?: () => void;
 }) {
+  const dialogRef = useRef<HTMLDivElement>(null);
   const [presets, setPresets] = useState<readonly RealityBrowserPreset[]>(DEFAULT_PRESETS);
   const [urlInput, setUrlInput] = useState(initialUrl);
   const [history, setHistory] = useState<string[]>([initialUrl]);
@@ -159,6 +161,8 @@ export function RealityBrowserModal({
 
   const [streamEvents, setStreamEvents] = useState<string[]>([]);
   const [streamConnected, setStreamConnected] = useState(false);
+
+  useModalFocusTrap(dialogRef);
 
   const activeUrl = history[historyIndex] ?? urlInput;
   const historyIndexRef = useRef(historyIndex);
@@ -335,10 +339,12 @@ export function RealityBrowserModal({
 
   return (
     <div
+      ref={dialogRef}
       className="reality-browser-backdrop"
       role="dialog"
       aria-modal="true"
       aria-label="Ω∞v Real-Time Reality Browser"
+      tabIndex={-1}
     >
       <div className="reality-browser-chrome">
         <span className="reality-browser-brand">🌐 Ω∞v REALITY BROWSER</span>

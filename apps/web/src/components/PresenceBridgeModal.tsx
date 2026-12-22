@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { probeLlmHealth } from '../lib/llm-client';
 import { summarizeHouseStreamEvent } from '../lib/stream-events';
+import { useModalFocusTrap } from './useModalFocusTrap';
 import './PresenceBridgeModal.css';
 
 type PortObservation = {
@@ -142,6 +143,7 @@ export function PresenceBridgeModal({
   onOpenBrowser?: (initialUrl?: string, initialIntent?: string) => void;
   onOpenStudio?: () => void;
 }) {
+  const dialogRef = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<PresenceStatePayload | null>(null);
   const [loadingState, setLoadingState] = useState(true);
   const [selectedOrgan, setSelectedOrgan] = useState<VoiceOrganSpec['id']>('Soul AI');
@@ -179,6 +181,8 @@ export function PresenceBridgeModal({
     organs: Array<{ id: string; status: string }>;
     stagesCount: number;
   }>({ status: 'UNKNOWN', organs: [], stagesCount: 0 });
+
+  useModalFocusTrap(dialogRef);
   const [llmHealth, setLlmHealth] = useState<{
     status: 'VERIFIED' | 'UNKNOWN';
     detail: string;
@@ -490,7 +494,14 @@ export function PresenceBridgeModal({
   const receiptBadgeClass = `presence-badge presence-badge--${String(receipt?.status ?? 'UNKNOWN').toLowerCase()}`;
 
   return (
-    <div className="presence-backdrop" role="dialog" aria-modal="true" aria-label="House Presence AI and Voice Bridge">
+    <div
+      ref={dialogRef}
+      className="presence-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="House Presence AI and Voice Bridge"
+      tabIndex={-1}
+    >
       <header className="presence-header">
         <div className="presence-brand">
           <span>⚡ ΔVRØ HOUSE PRESENCE AI · VOICE BRIDGE · ACTION SPINE</span>

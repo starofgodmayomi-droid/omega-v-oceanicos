@@ -123,6 +123,10 @@ describe('PresenceBridgeModal', () => {
     );
 
     expect(await screen.findByText(/VERIFIED · 5\/5 PORTS/i)).toBeInTheDocument();
+    const dialog = screen.getByRole('dialog', { name: 'House Presence AI and Voice Bridge' });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    await user.tab({ shift: true });
+    expect(dialog.contains(document.activeElement)).toBe(true);
     expect(screen.getByText(/:8088 · Python Voice Bridge/i)).toBeInTheDocument();
     expect(await screen.findByText(/KAI Continuity Memory \(1\)/i)).toBeInTheDocument();
     expect(screen.getByText(/Single house body · VERIFIED/i)).toBeInTheDocument();

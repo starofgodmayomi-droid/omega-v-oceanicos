@@ -1,6 +1,7 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { readFileSync } from 'node:fs';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { act, fireEvent, render as testingRender, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from '../../App';
 import { VibeOS } from '../../VibeOS';
@@ -8,6 +9,16 @@ import { installFetch, json, type FakeResponse } from './harness';
 
 const VERIFIED_RESPONSE = 'Observed: the ledger is intact.';
 const VERIFIED_RESPONSE_SHA256 = '7e1fb64de987a8e0f7d01b596fdfe68802338fddc3c33b4fc9c4ef72b2a1124d';
+
+function render(ui: ReactElement, options?: Parameters<typeof testingRender>[1]) {
+  const result = testingRender(ui, options);
+  if (ui.type === VibeOS) {
+    const details = result.container.querySelector<HTMLDetailsElement>('.vibe-signal-details');
+    const summary = details?.querySelector('summary');
+    if (summary) act(() => summary.click());
+  }
+  return result;
+}
 
 describe('Vibe OS surface', () => {
   it('keeps the AVRØ HOUSE master poster linked in canonical docs and byte-identical in public assets', () => {
@@ -29,12 +40,97 @@ describe('Vibe OS surface', () => {
     expect(screen.getByRole('log', { name: 'Conversation' })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Intent' })).toBeInTheDocument();
     const houseFaces = screen.getByRole('navigation', { name: 'House entity faces' });
+    expect(within(houseFaces).getAllByRole('button')).toHaveLength(5);
     expect(within(houseFaces).getByRole('button', { name: 'Conversation' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('navigation', { name: 'OCEANICOS views' })).not.toBeInTheDocument();
     expect(screen.getByRole('img', { name: /AVRØ HOUSE emblem/i })).toBeInTheDocument();
     expect(screen.getByText('PLATFORM')).toBeInTheDocument();
     expect(screen.getByText('VERIFICATION ENGINE')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Invisible Online Computer' })).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
+  });
+
+  it('switches directly between the conversation and Full Stack faces', async () => {
+    installFetch();
+    const user = userEvent.setup();
+    render(<App />);
+
+    const houseFaces = screen.getByRole('navigation', { name: 'House entity faces' });
+    const fullStack = within(houseFaces).getByRole('button', { name: 'Full stack' });
+    await user.click(fullStack);
+
+    expect(fullStack).toHaveAttribute('aria-current', 'page');
+    expect(await screen.findByRole('button', { name: /open background full-stack/i })).toBeInTheDocument();
+
+    await user.click(within(houseFaces).getByRole('button', { name: 'Conversation' }));
+
+    expect(screen.getByRole('textbox', { name: 'Intent' })).toBeInTheDocument();
+    expect(within(houseFaces).getByRole('button', { name: 'Conversation' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('moves focus into the Reality Browser modal and restores the active House face on close', async () => {
+    installFetch({
+      '/api/v1/reality/browser/presets': () => json({ success: true, presets: [] }),
+      '/api/v1/reality/browser/browse': () =>
+        json({
+          success: true,
+          title: 'Local audit',
+          excerpt: 'A local browser result.',
+          links: [],
+          truncated: false,
+          entry: {
+            url: 'http://127.0.0.1:5000/v1/continuum/audit',
+            scope: 'LOCAL_ECOSYSTEM',
+            httpStatus: 200,
+            contentType: 'application/json',
+            title: 'Local audit',
+            bytes: 24,
+            contentHash: 'a'.repeat(64),
+            elapsedMs: 1,
+          },
+        }),
+    });
+    const user = userEvent.setup();
+    render(<App />);
+
+    const browserFace = screen.getByRole('button', { name: 'Reality browser' });
+    await user.click(browserFace);
+
+    const dialog = await screen.findByRole('dialog', { name: 'Ω∞v Real-Time Reality Browser' });
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    expect(document.activeElement).toBe(dialog.querySelector('button:not([disabled])'));
+
+    await user.tab({ shift: true });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    await user.tab();
+    expect(document.activeElement).toBe(dialog.querySelector('button:not([disabled])'));
+
+    await user.click(screen.getByRole('button', { name: 'Close Reality Browser' }));
+    await waitFor(() => expect(browserFace).toHaveFocus());
+
+    await user.click(browserFace);
+    await screen.findByRole('dialog', { name: 'Ω∞v Real-Time Reality Browser' });
+    const fullStackFace = screen.getByRole('button', { name: 'Full stack' });
+    fireEvent.click(fullStackFace);
+    await waitFor(() => expect(fullStackFace).toHaveFocus());
+    expect(screen.queryByRole('dialog', { name: 'Ω∞v Real-Time Reality Browser' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the home signal summary compact until detailed controls are requested', async () => {
+    installFetch();
+    const user = userEvent.setup();
+    const { container } = testingRender(<VibeOS active={false} />);
+    const details = container.querySelector<HTMLDetailsElement>('.vibe-signal-details');
+
+    expect(details).not.toBeNull();
+    expect(details?.open).toBe(false);
+    expect(screen.getByLabelText('Fastify Spine status')).toBeInTheDocument();
+    expect(details?.querySelector('[aria-label="Toggle KAI Memory live panel"]')).not.toBeNull();
+
+    await user.click(screen.getByText('Detailed signals and controls'));
+
+    expect(details?.open).toBe(true);
+    expect(screen.getByRole('button', { name: 'Toggle KAI Memory live panel' })).toBeInTheDocument();
   });
 
   it('explains the app/model boundary without claiming a live provider connection', () => {
@@ -139,24 +235,26 @@ describe('Vibe OS surface', () => {
 
     const intent = screen.getByRole('textbox', { name: 'Intent' });
     await user.type(intent, 'Carry this thought across views.');
-    const navigation = screen.getByRole('navigation', { name: 'OCEANICOS views' });
-    expect(within(navigation).getByRole('button', { name: 'Vibe OS' })).toHaveAttribute('aria-current', 'page');
+    const navigation = screen.getByRole('navigation', { name: 'House entity faces' });
+    expect(within(navigation).getByRole('button', { name: 'Conversation' })).toHaveAttribute('aria-current', 'page');
 
-    await user.click(screen.getByRole('button', { name: /full system dashboard/i }));
+    await user.click(within(navigation).getByRole('button', { name: 'Full stack' }));
 
     await waitFor(() =>
       expect(screen.getByRole('heading', { level: 1, name: /what shall we make real/i })).toBeInTheDocument()
     );
+    await user.click(await screen.findByRole('button', { name: /open background full-stack/i }));
+    await user.click(await screen.findByRole('button', { name: /invisible computer/i }));
     expect(screen.getByRole('region', { name: 'Invisible Online Computer' })).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'Intent' })).not.toBeInTheDocument();
-    const dashboardNavigation = screen.getByRole('navigation', { name: 'OCEANICOS views' });
-    expect(within(dashboardNavigation).getByRole('button', { name: 'Full system dashboard' })).toHaveAttribute('aria-current', 'page');
+    const dashboardNavigation = screen.getByRole('navigation', { name: 'House entity faces' });
+    expect(within(dashboardNavigation).getByRole('button', { name: 'Full stack' })).toHaveAttribute('aria-current', 'page');
 
-    await user.click(screen.getByRole('button', { name: /vibe os/i }));
+    await user.click(within(dashboardNavigation).getByRole('button', { name: 'Conversation' }));
     const restoredIntent = screen.getByRole('textbox', { name: 'Intent' });
     expect(restoredIntent).toHaveValue('Carry this thought across views.');
     expect(screen.getByRole('log', { name: 'Conversation' })).toBeInTheDocument();
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Vibe OS' })));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Conversation' })));
   });
 
   it('does not probe service health when the conversation surface is inactive', () => {
@@ -820,12 +918,13 @@ describe('Vibe OS surface', () => {
     ).toBeInTheDocument();
   });
 
-  it('renders the complete 10-layer living telemetry continuum status badge and grid', async () => {
+  it('renders detailed service signals without claiming aggregate convergence', async () => {
     installFetch();
     render(<VibeOS active={false} />);
 
-    expect(screen.getByLabelText('10-Layer Continuum Status')).toBeInTheDocument();
-    expect(screen.getByText(/🏛️ 10\/10 Layers Converged · VERIFY\(ΔREALITY\)/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText('10-Layer Continuum Status')).not.toBeInTheDocument();
+    expect(screen.queryByText(/10\/10 Layers Converged/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Independent observations · no aggregate health claim/i)).toBeInTheDocument();
     expect(screen.getByLabelText('Frontend Surface · 3000 status')).toHaveTextContent('SUPPORTED');
     expect(screen.getByLabelText('Sandbox Runner status')).toHaveTextContent('SUPPORTED');
     expect(screen.getByLabelText('5-Layer Continuum status')).toBeInTheDocument();
