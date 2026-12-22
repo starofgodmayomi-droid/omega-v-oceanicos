@@ -38,7 +38,7 @@ try {
   try {
     const attestPkg = require(path.join(rootDir, 'packages/attestation/dist/index.js'));
     AttestationService = attestPkg.AttestationService;
-  } catch {}
+  } catch { }
 } catch (err) {
   console.error('[\x1b[31mERROR\x1b[0m] Oceanicos packages must be compiled before running CLI:');
   console.error(err.message);
@@ -246,7 +246,7 @@ async function handleStream() {
                 `@ ${data.block.timestamp}`
               );
             }
-          } catch {}
+          } catch { }
         }
       }
     }
@@ -367,6 +367,7 @@ async function handleHouse(argsAfterCommand) {
   const llmOnly = argsAfterCommand.includes('--llm');
   const asyncFlag = argsAfterCommand.includes('--async');
   const okunFlag = argsAfterCommand.includes('--okun');
+  const chatFlag = argsAfterCommand.includes('--chat');
   let browseUrl = null;
   let organ = 'Soul AI';
   const promptParts = [];
@@ -382,7 +383,8 @@ async function handleHouse(argsAfterCommand) {
       token === '--water' ||
       token === '--llm' ||
       token === '--async' ||
-      token === '--okun'
+      token === '--okun' ||
+      token === '--chat'
     ) {
       continue;
     }
@@ -407,13 +409,13 @@ async function handleHouse(argsAfterCommand) {
       const browseRes = await omegaRequest('/v1/reality/browser/browse', 'POST', { url: browseUrl });
       const intentRes = intent
         ? await omegaRequest('/v1/reality/browser/intent', 'POST', {
-            intent,
-            url: browseRes.entry?.url ?? browseUrl,
-            pageTitle: browseRes.title ?? '',
-            pageDigest: browseRes.entry?.contentHash ?? null,
-            pageExcerpt: browseRes.excerpt ?? '',
-            useExternalModel,
-          })
+          intent,
+          url: browseRes.entry?.url ?? browseUrl,
+          pageTitle: browseRes.title ?? '',
+          pageDigest: browseRes.entry?.contentHash ?? null,
+          pageExcerpt: browseRes.excerpt ?? '',
+          useExternalModel,
+        })
         : null;
       payload = { mode: 'browse', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, browse: browseRes, execution: intentRes };
     } else if (asyncFlag) {
@@ -432,6 +434,15 @@ async function handleHouse(argsAfterCommand) {
         const okun = await omegaRequest('/v1/okun/state', 'GET');
         payload = { mode: 'okun', action: 'state', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, okun };
       }
+    } else if (chatFlag) {
+      const chatIntent = intent || 'Check the whole house across all 5 ports and summarize live verified capabilities.';
+      const chat = await omegaRequest(
+        '/chat',
+        'POST',
+        useExternalModel ? { intent: chatIntent, useExternalModel: true } : { intent: chatIntent },
+        useExternalModel ? 45_000 : 20_000,
+      );
+      payload = { mode: 'chat', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, chat };
     } else if (waterOnly) {
       const waterRes = await omegaRequest(
         `/v1/house/water-sync${intent ? `?intent=${encodeURIComponent(intent)}` : ''}`,
@@ -524,6 +535,14 @@ async function handleHouse(argsAfterCommand) {
         console.log(`  Memory   : total=${mem.memoryCount ?? 0} ledger=${mem.ledgerEntryCount ?? 0} idempotency=${mem.idempotencyCount ?? 0}`);
         console.log(`  Roots    : ${Array.isArray(k.trilingualParity) ? k.trilingualParity.join(' | ') : ''}`);
       }
+    } else if (payload.mode === 'chat') {
+      const c = payload.chat;
+      console.log(`  Chat OS  : ${ANSI.cyan}${c.engine ?? 'local-deterministic'}${ANSI.reset} (${c.provenance ?? 'UNKNOWN'})`);
+      console.log(`  Status   : ${c.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${c.status}${ANSI.reset} · Hash: ${ANSI.dim}${c.evidence_hash ?? 'null'}${ANSI.reset}`);
+      for (const s of c.steps ?? []) {
+        console.log(`  [${s.actor}] ${s.phase}: ${s.status} — ${s.detail}`);
+      }
+      console.log(`\n${c.response ?? c.reason ?? c.model_error ?? 'NO_OUTPUT'}\n`);
     } else if (payload.mode === 'water') {
       const w = payload.waterSync;
       console.log(`  Entity   : ${ANSI.cyan}${w.identity?.house ?? 'ΔVRØ HOUSE'}${ANSI.reset} · ${w.mode}`);
@@ -648,7 +667,7 @@ ${ANSI.bold}USAGE:${ANSI.reset}
   node bin/oceanicos.mjs <command> [options]
 
 ${ANSI.bold}COMMANDS:${ANSI.reset}
-  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --async, --okun, --body [--expand], --water, --llm
+  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --chat [--ollama], --async, --okun, --body [--expand], --water, --llm
   ${ANSI.green}sync${ANSI.reset}        Emit lossless # OCEANICOS::SYNC [ENTITY] teleportation snapshot (live or offline UNKNOWN)
   ${ANSI.green}dav${ANSI.reset}         Compute & verify local 4D hypercube DAV tensor invariants (N=4, 6, 8) offline
   ${ANSI.green}status${ANSI.reset}      Show system health, telemetry, genesis anchor, and live API status

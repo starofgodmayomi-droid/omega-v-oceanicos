@@ -3238,4 +3238,31 @@ describe('Vibe OS surface', () => {
     await user.click(asyncBtnFail);
     expect(await screen.findByText(/GET \/v1\/house\/async · HTTP 503/i)).toBeInTheDocument();
   });
+
+  it('keeps OS composer enabled after hypercube prompt routing so follow-up messages send normally', async () => {
+    const user = userEvent.setup();
+    installFetch({
+      '/api/chat': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          response: VERIFIED_RESPONSE,
+          evidence_hash: VERIFIED_RESPONSE_SHA256,
+          engine: 'local-deterministic',
+          provenance: 'LOCAL_DETERMINISTIC',
+        }),
+    });
+    render(<VibeOS />);
+
+    const input = screen.getByRole('textbox', { name: 'Intent' });
+    await user.type(input, 'Open hypercube inspector');
+    await user.click(screen.getByRole('button', { name: /Send intent/i }));
+
+    expect(await screen.findByText(/4D DAV Tensor Hypercube Inspector active/i)).toBeInTheDocument();
+    expect(input).not.toBeDisabled();
+
+    await user.type(input, 'Verify local ledger');
+    await user.click(screen.getByRole('button', { name: /Send intent/i }));
+    expect(await screen.findByText(VERIFIED_RESPONSE)).toBeInTheDocument();
+  });
 });

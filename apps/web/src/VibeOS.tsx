@@ -4446,6 +4446,7 @@ export function VibeOS({
         detail: 'GET /api/tensor/:size · deterministic hypercube projection inspected.',
       },
     ]);
+    setVerifying(false);
   };
 
   const runSaosFlowCheck = async () => {

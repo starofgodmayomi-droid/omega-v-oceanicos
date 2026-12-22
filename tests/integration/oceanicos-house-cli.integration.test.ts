@@ -169,6 +169,19 @@ test('oceanicos house CLI runs Continuum and Presence Bridge against live API an
     assert.equal(okunExecOut.okun.domain, 'software');
     assert.equal(okunExecOut.okun.tensorChecksumN4, 1536);
 
+    const { stdout: chatRaw } = await execFileAsync(
+      process.execPath,
+      [CLI_PATH, 'house', '--chat', '--json', 'Check the whole house across all 5 ports'],
+      { env: { ...process.env, OMEGA_API_URL: apiUrl } },
+    );
+    const chatOut = JSON.parse(chatRaw);
+    assert.equal(chatOut.mode, 'chat');
+    assert.equal(chatOut.dav8Checksum, 57344);
+    assert.equal(chatOut.chat.status, 'VERIFIED');
+    assert.equal(chatOut.chat.engine, 'local-deterministic');
+    assert.match(chatOut.chat.evidence_hash, /^[0-9a-f]{64}$/);
+    assert.ok(chatOut.chat.response.includes(':3000 VibeOS'));
+
     const closedPort = await getUnusedPort();
     let offlineExitCode = 0;
     let offlineStdout = '';

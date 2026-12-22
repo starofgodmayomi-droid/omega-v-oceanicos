@@ -505,6 +505,13 @@ test('GET /v1/saos/flow probes :3000 via presenceOptions.probeUrl and reports Mi
     assert.equal(onlineEnv.get('web').status, 'VERIFIED');
     assert.ok(onlineEnv.get('web').target.includes('ONLINE'));
     assert.equal(onlineBody.saos.housePositioning.find((h: any) => h.tier === 'Crown').status, 'VERIFIED');
+
+    const auditRes = await app.inject({ method: 'GET', url: '/v1/continuum/audit' });
+    assert.equal(auditRes.statusCode, 200);
+    const auditBody = auditRes.json();
+    const layer9 = auditBody.continuum.layers.find((l: any) => l.index === 9);
+    assert.equal(layer9.status, 'VERIFIED');
+    assert.ok(layer9.target.includes('DOM +') && layer9.target.includes('integration + validate:swarm (manifest count)'));
   } finally {
     await app.close();
     rmSync(directory, { recursive: true, force: true });

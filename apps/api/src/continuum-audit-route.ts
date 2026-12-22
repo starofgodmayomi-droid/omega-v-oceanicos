@@ -11,6 +11,7 @@ import {
   readLiveLedgerSummary,
   type ContinuumRouteOptions,
 } from './continuum-activation-route.js';
+import { readWorkspaceEvalManifestCounts } from './evals-status-route.js';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
 
 const UNIFIED_DROP_SURFACES = [
@@ -87,6 +88,7 @@ export function registerContinuumAuditRoutes(
     ]);
     const webOnline = webProbe.webOnline;
     const belvilleState = belvilleStore ? belvilleStore.getState() : null;
+    const manifests = readWorkspaceEvalManifestCounts();
     const dav4 = createTensorDav(4);
     const dav6 = createTensorDav(6);
     const dav8 = createTensorDav(8);
@@ -152,7 +154,7 @@ export function registerContinuumAuditRoutes(
           true,
           runtimeProbes.companionOnline,
           davVerified,
-          true,
+          manifests.manifestsObserved,
           true,
         ].filter(Boolean).length,
         layers: [
@@ -189,7 +191,14 @@ export function registerContinuumAuditRoutes(
             target: `DAV T[i,j,k,l]=i+j+k+l (N4=${n4Checksum ?? 'ERR'}/N6=${n6Checksum ?? 'ERR'}/N8=${n8Checksum ?? 'ERR'})`,
             status: davVerified ? 'VERIFIED' : 'DIVERGENT',
           },
-          { index: 9, name: 'Automated Evals & Continuous Flywheel', target: 'Jest DOM + node --test + validate:swarm', status: 'VERIFIED' },
+          {
+            index: 9,
+            name: 'Automated Evals & Continuous Flywheel',
+            target: manifests.manifestsObserved
+              ? `${manifests.domTests} DOM + ${manifests.integrationSuites} integration + validate:swarm (manifest count)`
+              : 'manifests unobserved',
+            status: manifests.manifestsObserved ? 'VERIFIED' : 'UNKNOWN',
+          },
           { index: 10, name: 'Edge, Caching & FinOps Infrastructure', target: 'V = (Outcome × Evidence) − (Cost + Risk)', status: 'VERIFIED' },
         ],
         invariant: 'VERIFY(ΔREALITY)',

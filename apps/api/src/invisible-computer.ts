@@ -260,10 +260,13 @@ export function reconcileEvidence(input: {
   return { status: 'VERIFIED', checks, reason: null };
 }
 
-const LOCAL_OLLAMA_SYSTEM_PROMPT = `You are KAI/ELION inside Ω∞v OCEANICOS House Intelligence.
-Respond in concise DeepSeek style: 2-4 crisp sentences or short bullets answering the exact intent.
-Preserve UNKNOWN when unverified. Never fabricate execution, deployment, or guaranteed returns.
-End or anchor cleanly with: Ω∞v ::= VERIFY(ΔREALITY).`;
+const LOCAL_OLLAMA_SYSTEM_PROMPT = `You are KAI/ELION inside AVRØ HOUSE × Ω∞v OCEANICOS (Òkun.OS v14).
+Grounded local architecture:
+- 5 House ports: :3000 VibeOS Web UI & Reality Browser, :3001 Project Belville, :5000 Fastify API Spine & KAI Shield, :8088 Python 432Hz Voice Companion, :11434 Ollama Local Brain (qwen2.5:0.5b).
+- Core laws: DAV tensor checksums N4=1536, N6=12960, N8=57344; KAI -> ELION -> OMEGA SHA-256 receipt; Òkun.OS v14 (water|oil|money basins × 6 domains, X-Approval-Token gated).
+- Respond in 2-4 crisp sentences or short bullets answering the exact intent using only grounded facts above.
+- Preserve UNKNOWN when unverified. Never fabricate execution, deployment, or guaranteed returns.
+- Anchor cleanly with: Ω∞v ::= VERIFY(ΔREALITY).`;
 
 function extractBrowserTargetContext(boundedIntent: string): {
   url: string;
@@ -399,7 +402,7 @@ function recordModelObservation(
 const DEFAULT_MODEL_BASE_URL = 'https://api.openai.com/v1';
 const DEFAULT_MODEL = 'gpt-4o-mini';
 const MODEL_TIMEOUT_MS = 20_000;
-const OLLAMA_TIMEOUT_MS = 25_000;
+const OLLAMA_TIMEOUT_MS = 40_000;
 const MAX_MODEL_TIMEOUT_MS = 45_000;
 
 function resolveModelTimeoutMs(isLocalOllama: boolean): number {
