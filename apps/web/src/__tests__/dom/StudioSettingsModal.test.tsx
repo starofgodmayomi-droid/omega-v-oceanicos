@@ -136,4 +136,25 @@ describe('StudioSettingsModal', () => {
       expect(screen.getByText(/Asset ID:/i).closest('span')).toHaveTextContent(/unrendered/i);
     });
   });
+
+  it('surfaces offline UNKNOWN dispatch error in Studio Tools tab instead of swallowing failure', async () => {
+    const user = userEvent.setup();
+    installFetch({
+      '/api/v1/presence/state': () => json({ success: true, status: 'UNKNOWN', ports: [] }),
+      '/api/v1/reality/dispatch': () =>
+        json({
+          success: false,
+          status: 'UNKNOWN',
+          error: 'Tool "tool-ollama-neural" is offline (:11434 Ollama unreachable).',
+          evidenceHash: 'f'.repeat(64),
+        }),
+    });
+
+    render(<StudioSettingsModal onClose={jest.fn()} />);
+    await user.click(screen.getByRole('tab', { name: /Reality Tools/i }));
+    await user.click(screen.getByRole('button', { name: /⚡ Dispatch Local/i }));
+
+    expect(await screen.findByText(/Tool "tool-ollama-neural" is offline \(:11434 Ollama unreachable\)\./i)).toBeInTheDocument();
+    expect(screen.getByText(/^UNKNOWN$/i)).toBeInTheDocument();
+  });
 });

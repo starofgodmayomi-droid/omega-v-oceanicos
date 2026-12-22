@@ -334,6 +334,31 @@ export function registerRealityToolsRoutes(
   let trippedBreakers: BreakerEntry[] = [];
   let quarantinedTools: QuarantineEntry[] = [];
 
+  const probeStageRuntimeFailure = (
+    toolId: string,
+    params: Record<string, unknown>,
+    probes: Awaited<ReturnType<typeof probeRuntime>>,
+  ): { status: 'UNKNOWN'; error: string } | null => {
+    if (toolId === 'tool-ollama-neural' && !probes.ollamaOnline) {
+      return { status: 'UNKNOWN', error: `Tool "${toolId}" is offline (:11434 Ollama unreachable).` };
+    }
+    if (toolId === 'tool-voice-acoustic' && !probes.companionOnline) {
+      return { status: 'UNKNOWN', error: `Tool "${toolId}" is offline (:8088 Voice Companion unreachable).` };
+    }
+    if (toolId === 'tool-dav-tensor-validator') {
+      const size = typeof params.size === 'number' && Number.isFinite(params.size) ? params.size : 8;
+      const dav = size === 4 || size === 6 || size === 8 ? createTensorDav(size) : null;
+      const checksum = dav?.status === 'VERIFIED' ? dav.payload.invariants.checksum : null;
+      if (checksum !== 57344) {
+        return {
+          status: 'UNKNOWN',
+          error: `DAV invariant diverged for N=${size} (observed checksum ${checksum ?? 'INVALID'}, expected 57344).`,
+        };
+      }
+    }
+    return null;
+  };
+
   const observeAllTools = async () => {
     const [probes, ledger] = await Promise.all([
       probeRuntime(),
@@ -452,6 +477,19 @@ export function registerRealityToolsRoutes(
       };
     }
 
+    if (trimmedId === 'tool-ollama-neural' || trimmedId === 'tool-voice-acoustic' || trimmedId === 'tool-dav-tensor-validator') {
+      const probes = await probeRuntime();
+      const failure = probeStageRuntimeFailure(trimmedId, params, probes);
+      if (failure) {
+        return {
+          success: false,
+          status: failure.status,
+          error: failure.error,
+          evidenceHash,
+        };
+      }
+    }
+
     return {
       success: true,
       status: 'VERIFIED',
@@ -487,6 +525,13 @@ export function registerRealityToolsRoutes(
       ? request.body.pipelineName.trim()
       : 'Sovereign Reality Continuum Pipeline';
 
+    const probes = rawStages.some((s) => {
+      const id = typeof s?.toolId === 'string' ? s.toolId.trim() : '';
+      return id === 'tool-ollama-neural' || id === 'tool-voice-acoustic';
+    })
+      ? await probeRuntime()
+      : { companionOnline: true, ollamaOnline: true, companionUrl: '', llmBaseUrl: '' };
+
     let runningHash = createHash('sha256').update(pipelineName, 'utf8').digest('hex');
     const executedStages = [];
 
@@ -514,6 +559,15 @@ export function registerRealityToolsRoutes(
       }
 
       const params = stage.params && typeof stage.params === 'object' ? stage.params : {};
+      const runtimeFailure = probeStageRuntimeFailure(toolId, params, probes);
+      if (runtimeFailure) {
+        return {
+          success: false,
+          status: runtimeFailure.status,
+          error: `Orchestration halted at stage ${i}: ${runtimeFailure.error}`,
+          completedStages: i,
+        };
+      }
       const stageSeed = `${i}:${toolId}:${JSON.stringify(params)}:${runningHash}`;
       const stageHash = createHash('sha256').update(stageSeed, 'utf8').digest('hex');
       runningHash = createHash('sha256').update(`${runningHash}:${stageHash}`, 'utf8').digest('hex');
@@ -549,8 +603,16 @@ export function registerRealityToolsRoutes(
     const rawStages = Array.isArray(request.body?.stages) && request.body.stages.length > 0
       ? request.body.stages
       : DEFAULT_LIVE_STAGES;
+    const probes = rawStages.some((s) => {
+      const id = typeof s?.toolId === 'string' ? s.toolId.trim() : '';
+      return id === 'tool-ollama-neural' || id === 'tool-voice-acoustic';
+    })
+      ? await probeRuntime()
+      : { companionOnline: true, ollamaOnline: true, companionUrl: '', llmBaseUrl: '' };
+
     for (let i = 0; i < rawStages.length; i++) {
-      const toolId = typeof rawStages[i]?.toolId === 'string' ? rawStages[i].toolId.trim() : '';
+      const stage = rawStages[i];
+      const toolId = typeof stage?.toolId === 'string' ? stage.toolId.trim() : '';
       const blockedReason = toolId ? findToolBlockReason(toolId, trippedBreakers, quarantinedTools) : null;
       if (blockedReason) {
         return {
@@ -558,6 +620,18 @@ export function registerRealityToolsRoutes(
           status: 'DIVERGENT',
           error: `Live execution halted at stage ${i}: ${blockedReason}`,
           blockedTool: toolId,
+          completedStages: i,
+        };
+      }
+      const params = stage?.params && typeof stage.params === 'object' ? stage.params : {};
+      const runtimeFailure = toolId === 'tool-ollama-neural' || toolId === 'tool-voice-acoustic'
+        ? probeStageRuntimeFailure(toolId, params, probes)
+        : null;
+      if (runtimeFailure) {
+        return {
+          success: false,
+          status: runtimeFailure.status,
+          error: `Live execution halted at stage ${i}: ${runtimeFailure.error}`,
           completedStages: i,
         };
       }

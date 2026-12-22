@@ -436,6 +436,50 @@ test('Reality tools catalog, status dashboard, circuit breaker, and failsafe enf
     assert.equal(offlineStatus.dashboard.healthyTools, 6);
     assert.equal(offlineStatus.dashboard.integrityCheck.status, 'UNKNOWN');
 
+    const offlineDispatch = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/reality/dispatch',
+        payload: { toolId: 'tool-ollama-neural', params: {} },
+      })
+    ).json();
+    assert.equal(offlineDispatch.success, false);
+    assert.equal(offlineDispatch.status, 'UNKNOWN');
+    assert.match(offlineDispatch.error, /:11434 Ollama unreachable/);
+
+    const badDavDispatch = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/reality/dispatch',
+        payload: { toolId: 'tool-dav-tensor-validator', params: { size: 4 } },
+      })
+    ).json();
+    assert.equal(badDavDispatch.success, false);
+    assert.equal(badDavDispatch.status, 'UNKNOWN');
+    assert.match(badDavDispatch.error, /DAV invariant diverged/);
+
+    const offlineOrchestrate = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/reality/orchestrate',
+        payload: { stages: [{ toolId: 'tool-voice-acoustic', params: {} }] },
+      })
+    ).json();
+    assert.equal(offlineOrchestrate.success, false);
+    assert.equal(offlineOrchestrate.status, 'UNKNOWN');
+    assert.match(offlineOrchestrate.error, /:8088 Voice Companion unreachable/);
+
+    const offlinePipeline = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/reality/pipeline/execute',
+        payload: { pipelineId: 'offline-check' },
+      })
+    ).json();
+    assert.equal(offlinePipeline.success, false);
+    assert.equal(offlinePipeline.status, 'UNKNOWN');
+    assert.match(offlinePipeline.error, /:8088 Voice Companion unreachable/);
+
     // 2. Online :11434 & :8088 -> VERIFIED (8/8)
     ollamaOnline = true;
     companionOnline = true;

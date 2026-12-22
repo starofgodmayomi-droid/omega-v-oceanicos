@@ -44,6 +44,7 @@ export function StudioSettingsModal({
     dispatchId?: string;
     evidenceHash?: string;
     executionStatus?: string;
+    error?: string;
     loading?: boolean;
   }>({});
   const [orchestrationState, setOrchestrationState] = useState<{
@@ -176,7 +177,7 @@ export function StudioSettingsModal({
   ];
 
   const handleDispatchTool = async (toolId: string) => {
-    setDispatchState({ loading: true });
+    setDispatchState({ toolId, loading: true });
     try {
       const response = await fetch(apiUrl('/v1/reality/dispatch'), {
         method: 'POST',
@@ -193,10 +194,21 @@ export function StudioSettingsModal({
           loading: false,
         });
       } else {
-        setDispatchState({ loading: false });
+        setDispatchState({
+          toolId,
+          executionStatus: data?.status === 'DIVERGENT' ? 'DIVERGENT' : 'UNKNOWN',
+          evidenceHash: typeof data?.evidenceHash === 'string' ? data.evidenceHash : undefined,
+          error: typeof data?.error === 'string' ? data.error : `Dispatch failed (HTTP ${response.status})`,
+          loading: false,
+        });
       }
-    } catch {
-      setDispatchState({ loading: false });
+    } catch (error) {
+      setDispatchState({
+        toolId,
+        executionStatus: 'UNKNOWN',
+        error: error instanceof Error ? error.message : 'Dispatch request unreachable',
+        loading: false,
+      });
     }
   };
 
@@ -903,10 +915,17 @@ export function StudioSettingsModal({
               </div>
               {dispatchState.executionStatus && (
                 <div className="canvas-meta" style={{ marginTop: '1rem' }}>
-                  <span>Dispatch ID: <strong>{dispatchState.dispatchId}</strong></span>
+                  {dispatchState.dispatchId && (
+                    <span>Dispatch ID: <strong>{dispatchState.dispatchId}</strong></span>
+                  )}
                   <span>Tool: <strong>{dispatchState.toolId}</strong></span>
                   <span>Status: <strong>{dispatchState.executionStatus}</strong></span>
-                  <span>Evidence: <strong>{(dispatchState.evidenceHash || '').slice(0, 16)}…</strong></span>
+                  {dispatchState.error && (
+                    <span>Detail: <strong>{dispatchState.error}</strong></span>
+                  )}
+                  {dispatchState.evidenceHash && (
+                    <span>Evidence: <strong>{dispatchState.evidenceHash.slice(0, 16)}…</strong></span>
+                  )}
                 </div>
               )}
             </section>
