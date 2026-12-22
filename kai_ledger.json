@@ -3257,6 +3257,23 @@
       "evidence_hash": "5d03903c0f4f42bb7c4cc20d88faa984a1f3b91315eda166c9479ed6a8a654ea",
       "next_delta": "After human review, verify a live Presence Bridge stream updates the House projection and body digest from the API.",
       "timestamp": "2026-12-22T12:12:00Z"
+    },
+    {
+      "agent_id": "copilot",
+      "branch": "agent/copilot/p22-house-360-presence-ui",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/single-house-body.ts",
+        "apps/web/src/components/PresenceBridgeModal.tsx",
+        "apps/web/src/components/PresenceBridgeModal.css",
+        "apps/web/src/__tests__/dom/PresenceBridgeModal.test.tsx",
+        "tests/integration/presence-bridge.integration.test.ts",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "755f2166956a1c4358d1adad2256e0fa1a0b28d079e4280e697ebd7768514a25",
+      "next_delta": "Human review and merge the House reverse-expansion contract; verify expanded API payloads in the live preview after approval.",
+      "timestamp": "2026-12-22T12:14:30Z"
     }
   ]
 }
