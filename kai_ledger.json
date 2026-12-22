@@ -3243,6 +3243,20 @@
       "evidence_hash": "132ceb1eb4b14e8eaac8a63651e6c3fe62c97f930c81c2919ee6dc79d99b7439",
       "next_delta": "Human review and merge the House 360-degree singularity UI; run the live stack preview only after protected merge approval.",
       "timestamp": "2026-12-22T12:10:00Z"
+    },
+    {
+      "agent_id": "copilot",
+      "branch": "agent/copilot/p22-house-360-presence-ui",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/src/components/PresenceBridgeModal.tsx",
+        "apps/web/src/__tests__/dom/PresenceBridgeModal.test.tsx",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "5d03903c0f4f42bb7c4cc20d88faa984a1f3b91315eda166c9479ed6a8a654ea",
+      "next_delta": "After human review, verify a live Presence Bridge stream updates the House projection and body digest from the API.",
+      "timestamp": "2026-12-22T12:12:00Z"
     }
   ]
 }
