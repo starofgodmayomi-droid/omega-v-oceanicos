@@ -137,7 +137,7 @@ describe('Vibe OS surface', () => {
 
     const intent = screen.getByRole('textbox', { name: 'Intent' });
     await user.type(intent, 'Carry this thought across views.');
-    const navigation = screen.getByRole('navigation', { name: 'OCEANICOS views' });
+    const navigation = screen.getByRole('navigation', { name: 'ÃVRØ HOUSE workspace navigation' });
     expect(within(navigation).getByRole('button', { name: 'Vibe OS' })).toHaveAttribute('aria-current', 'page');
 
     await user.click(screen.getByRole('button', { name: /full system dashboard/i }));
@@ -147,7 +147,7 @@ describe('Vibe OS surface', () => {
     );
     expect(screen.getByRole('region', { name: 'Invisible Online Computer' })).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'Intent' })).not.toBeInTheDocument();
-    const dashboardNavigation = screen.getByRole('navigation', { name: 'OCEANICOS views' });
+    const dashboardNavigation = screen.getByRole('navigation', { name: 'ÃVRØ HOUSE workspace navigation' });
     expect(within(dashboardNavigation).getByRole('button', { name: 'Full system dashboard' })).toHaveAttribute('aria-current', 'page');
 
     await user.click(screen.getByRole('button', { name: /vibe os/i }));
