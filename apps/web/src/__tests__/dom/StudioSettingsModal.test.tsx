@@ -53,27 +53,24 @@ describe('StudioSettingsModal', () => {
               { id: 'ollama', port: 11434, online: true, status: 'VERIFIED' },
             ],
           }),
-        '/api/v1/companion/synthesize': () => {
+        '/api/v1/presence/voice-synth': () => {
           if (acousticMode === 'offline') {
             return json({
               success: false,
               status: 'UNKNOWN',
-              organ: lastRequested.organ,
+              organ: { id: lastRequested.organ, frequencyHz: lastRequested.frequencyHz },
               frequencyHz: lastRequested.frequencyHz,
-              error: 'Companion status HTTP 503',
+              error: 'Presence voice service HTTP 503',
             });
           }
           return json({
             success: true,
             status: 'VERIFIED',
-            organ: lastRequested.organ,
+            organ: { id: lastRequested.organ, frequencyHz: lastRequested.frequencyHz },
             frequencyHz: lastRequested.frequencyHz,
-            synthesis: {
-              organ: lastRequested.organ,
-              frequencyHz: lastRequested.frequencyHz,
-              audioDataUri: 'data:audio/wav;base64,UklGRg==',
-              sha256: 'a'.repeat(64),
-            },
+            bridgeMode: 'WEB_AUDIO_SYNTH_FALLBACK',
+            companionOnline: false,
+            sha256: 'a'.repeat(64),
           });
         },
       });
@@ -89,10 +86,10 @@ describe('StudioSettingsModal', () => {
 
       await waitFor(() => {
         expect(screen.getByText(/Current Frequency:/i).closest('p')).toHaveTextContent(
-          /888 Hz · Status: VERIFIED \(Truth Weaver @ 888 Hz/i,
+          /888 Hz · Status: VERIFIED \(Truth Weaver @ 888 Hz · WEB_AUDIO_SYNTH_FALLBACK/i,
         );
       });
-      const synthCall = fetchMock.mock.calls.find(([url]) => url === '/api/v1/companion/synthesize');
+      const synthCall = fetchMock.mock.calls.find(([url]) => url === '/api/v1/presence/voice-synth');
       expect(synthCall?.[1]).toMatchObject({
         method: 'POST',
         body: JSON.stringify({ organ: 'Truth Weaver', frequencyHz: 888 }),
@@ -102,7 +99,7 @@ describe('StudioSettingsModal', () => {
       await user.click(await screen.findByRole('button', { name: /Play Harmonic Tone/i }, { timeout: 2000 }));
       await waitFor(() => {
         expect(screen.getByText(/Current Frequency:/i).closest('p')).toHaveTextContent(
-          /Status: UNKNOWN \(Companion status HTTP 503\)/i,
+          /Status: UNKNOWN \(Presence voice service HTTP 503\)/i,
         );
       });
 

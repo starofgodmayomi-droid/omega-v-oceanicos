@@ -13,6 +13,140 @@ body {
   min-width: 320px;
   background: #071312;
 }
+.house-app {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: #070809;
+}
+.house-app-surface {
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-top: 58px;
+}
+.house-surface-dock {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 1000;
+  height: 58px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 8px clamp(12px, 2vw, 28px);
+  border-bottom: 1px solid rgba(201, 207, 214, 0.14);
+  background: rgba(7, 8, 9, 0.94);
+  box-shadow: 0 10px 30px rgba(7, 8, 9, 0.45);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.house-dock-brand,
+.house-dock-state,
+.house-dock-faces {
+  display: flex;
+  align-items: center;
+}
+.house-dock-brand {
+  gap: 8px;
+  color: #C9CFD6;
+  font: 800 10px/1 'DM Mono', monospace;
+  letter-spacing: 0.14em;
+}
+.house-dock-mark {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid rgba(196, 162, 89, 0.38);
+  border-radius: 10px;
+  background: #101215;
+  color: #C4A259;
+  font-size: 13px;
+  letter-spacing: -0.12em;
+}
+.house-dock-name {
+  white-space: nowrap;
+}
+.house-dock-faces {
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+}
+.house-dock-face {
+  min-height: 38px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: #8E9AA6;
+  padding: 8px 12px;
+  font-size: 11px;
+  font-weight: 700;
+  transition: 160ms ease;
+  white-space: nowrap;
+}
+.house-dock-face:hover {
+  border-color: rgba(201, 207, 214, 0.18);
+  background: #101215;
+  color: #C9CFD6;
+}
+.house-dock-face[data-active='true'] {
+  border-color: rgba(196, 162, 89, 0.42);
+  background: #101215;
+  color: #C4A259;
+  box-shadow: inset 0 -2px 0 #C4A259;
+}
+.house-dock-face-short {
+  display: none;
+}
+.house-dock-state {
+  gap: 7px;
+  color: #8E9AA6;
+  font: 8px/1 'DM Mono', monospace;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+}
+.house-dock-state-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #C4A259;
+  box-shadow: 0 0 10px rgba(196, 162, 89, 0.55);
+}
+@media (max-width: 760px) {
+  .house-surface-dock {
+    height: 64px;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px;
+    padding: 7px 10px;
+  }
+  .house-dock-name,
+  .house-dock-state,
+  .house-dock-face-label {
+    display: none;
+  }
+  .house-dock-face-short {
+    display: inline;
+  }
+  .house-dock-faces {
+    justify-content: flex-end;
+  }
+  .house-dock-face {
+    min-height: 42px;
+    padding: 8px 7px;
+    font-size: 9px;
+  }
+  .house-app-surface {
+    padding-top: 64px;
+  }
+}
+@media (max-width: 420px) {
+  .house-dock-mark {
+    width: 32px;
+    height: 32px;
+  }
+  .house-dock-face {
+    max-width: 58px;
+  }
+}
 button,
 textarea {
   font: inherit;

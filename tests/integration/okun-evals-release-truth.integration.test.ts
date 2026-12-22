@@ -409,15 +409,13 @@ test('GET /v1/house/async fans out concurrently with Promise.allSettled and pres
       probeUrl: async () => online,
       companionFetch: (async () => {
         if (rejectCompanion) throw new Error('companion connection refused');
-        const wavStub = Buffer.from('RIFFdemoWAVEfmt ').toString('base64');
         return new Response(
           JSON.stringify({
             success: true,
             status: 'VERIFIED',
-            organ: 'Soul AI',
-            frequencyHz: 432,
+            size: 4,
+            invariants: { checksum: 1536 },
             sha256: 'b'.repeat(64),
-            audioDataUri: `data:audio/wav;base64,${wavStub}`,
           }),
           { status: 200, headers: { 'content-type': 'application/json' } },
         );

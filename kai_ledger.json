@@ -3419,6 +3419,22 @@
       "timestamp": "2026-12-21T01:56:41.379Z"
     },
     {
+      "agent_id": "copilot",
+      "branch": "agent/copilot/house-unified-ui",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/src/App.css",
+        "apps/web/src/App.tsx",
+        "apps/web/src/HouseSurfaceDock.tsx",
+        "apps/web/src/__tests__/dom/VibeOS.test.tsx",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "0b64e2a33a0f686d48977686fce84e81df1e9630f8278bd8728adc30604c67ef",
+      "next_delta": "Review and merge the unified House UI branch after CI passes, then verify the live :3000 surface.",
+      "timestamp": "2026-12-22T03:51:13.998Z"
+    },
+    {
       "agent_id": "agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui",
       "branch": "agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui",
       "status": "VERIFIED",
@@ -3510,6 +3526,34 @@
       "evidence_hash": "ec10846e46168abec9d188de0b0501301f30489b2e2db94c954ecd51d487c47b",
       "next_delta": "Boot and verify all 5 live House ports (:3000/:3001/:5000/:8088/:11434), reconcile PR #811 conflicts against origin/main via a clean merge/PR review, and prepare Order 143.",
       "timestamp": "2026-12-22T21:16:30.000Z"
+    },
+    {
+      "agent_id": "agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui",
+      "branch": "agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/continuum-activation-route.ts",
+        "apps/api/src/presence-bridge-route.ts",
+        "apps/api/src/reality-tools-route.ts",
+        "apps/api/src/studio-route.ts",
+        "apps/web/package.json",
+        "apps/web/src/App.css",
+        "apps/web/src/VibeOS.tsx",
+        "apps/web/src/__tests__/dom/StudioSettingsModal.test.tsx",
+        "apps/web/src/__tests__/dom/VibeOS.test.tsx",
+        "apps/web/src/__tests__/dom/harness.tsx",
+        "apps/web/src/components/StudioSettingsModal.tsx",
+        "companion/python/main.py",
+        "kai_ledger.json",
+        "packages/mini/tsconfig.json",
+        "tests/integration/okun-evals-release-truth.integration.test.ts",
+        "tests/integration/presence-bridge.integration.test.ts",
+        "ΩVØØS/ASSIGNMENTS/143-alpha-reconcile-origin-main-tensor-only-house-ui.md"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "18d149f6ec3d1c283f449bc6ebf10582ed8af52f733007e01e34aa8d318ee9c1",
+      "next_delta": "Verify clean mergeability on PR #811 against origin/main and keep live 5-port ΔVRØ House daemons healthy across :3000/:3001/:5000/:8088/:11434.",
+      "timestamp": "2026-12-22T22:45:00.000Z"
     }
   ]
 }

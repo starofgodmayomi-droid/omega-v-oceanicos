@@ -14,3 +14,5 @@
 | Docker staging encryption verification | Manus | RELEASED | 2026-12-11 | 2026-12-11 |
 | Root Dockerfile workspace install | Manus | RELEASED | 2026-12-11 | 2026-12-11 |
 | `Docker staging readiness contract` | Manus | RELEASED | 2026-12-11 | 2026-12-11 |
+
+| Web async act warning cleanup | Manus | RELEASED | 2026-12-20 | 2026-12-20 |

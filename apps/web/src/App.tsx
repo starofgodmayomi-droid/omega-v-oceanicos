@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { VibeOS } from './VibeOS';
+import { HouseSurfaceDock, type HouseSurface } from './HouseSurfaceDock';
 
 const LazyLegacyDashboard = lazy(() =>
   import('./LegacyDashboard').then(({ LegacyDashboard }) => ({ default: LegacyDashboard }))
@@ -56,6 +57,23 @@ export function App() {
   const [browserInitialIntent, setBrowserInitialIntent] = useState<string>('');
   const hasNavigated = useRef(false);
 
+  const activeSurface: HouseSurface = presenceOpen
+    ? 'presence'
+    : browserOpen
+      ? 'browser'
+      : belvilleOpen
+        ? 'belville'
+        : dashboardOpen
+          ? 'dashboard'
+          : 'conversation';
+
+  const openSurface = (surface: HouseSurface) => {
+    setDashboardOpen(surface === 'dashboard');
+    setBelvilleOpen(surface === 'belville');
+    setBrowserOpen(surface === 'browser');
+    setPresenceOpen(surface === 'presence');
+  };
+
   useEffect(() => {
     if (!hasNavigated.current) {
       hasNavigated.current = true;
@@ -71,8 +89,13 @@ export function App() {
   }, [dashboardOpen]);
 
   return (
-    <>
-      <div hidden={dashboardOpen || belvilleOpen || browserOpen || presenceOpen} aria-hidden={dashboardOpen || belvilleOpen || browserOpen || presenceOpen}>
+    <div className="house-app">
+      <HouseSurfaceDock active={activeSurface} onChange={openSurface} />
+      <div
+        className="house-app-surface"
+        hidden={dashboardOpen || belvilleOpen || browserOpen || presenceOpen}
+        aria-hidden={dashboardOpen || belvilleOpen || browserOpen || presenceOpen}
+      >
         <VibeOS
           active={!dashboardOpen && !belvilleOpen && !browserOpen && !presenceOpen}
           onOpenDashboard={() => setDashboardOpen(true)}
@@ -86,42 +109,50 @@ export function App() {
         />
       </div>
       {dashboardOpen && !belvilleOpen && !browserOpen && !presenceOpen && (
-        <Suspense fallback={<DashboardLoading />}>
-          <LazyLegacyDashboard onClose={() => setDashboardOpen(false)} />
-        </Suspense>
+        <div className="house-app-surface">
+          <Suspense fallback={<DashboardLoading />}>
+            <LazyLegacyDashboard onClose={() => setDashboardOpen(false)} />
+          </Suspense>
+        </div>
       )}
       {belvilleOpen && !browserOpen && !presenceOpen && (
-        <Suspense fallback={<DashboardLoading />}>
-          <LazyProjectBelvilleTerminal onExit={() => setBelvilleOpen(false)} />
-        </Suspense>
+        <div className="house-app-surface">
+          <Suspense fallback={<DashboardLoading />}>
+            <LazyProjectBelvilleTerminal onExit={() => setBelvilleOpen(false)} />
+          </Suspense>
+        </div>
       )}
       {browserOpen && !presenceOpen && (
-        <Suspense fallback={<DashboardLoading />}>
-          <LazyRealityBrowserModal
-            initialUrl={browserInitialUrl}
-            initialIntent={browserInitialIntent}
-            onClose={() => setBrowserOpen(false)}
-          />
-        </Suspense>
+        <div className="house-app-surface">
+          <Suspense fallback={<DashboardLoading />}>
+            <LazyRealityBrowserModal
+              initialUrl={browserInitialUrl}
+              initialIntent={browserInitialIntent}
+              onClose={() => setBrowserOpen(false)}
+            />
+          </Suspense>
+        </div>
       )}
       {presenceOpen && (
-        <Suspense fallback={<DashboardLoading />}>
-          <LazyPresenceBridgeModal
-            onClose={() => setPresenceOpen(false)}
-            onOpenBrowser={(initialUrl, initialIntent) => {
-              if (initialUrl) setBrowserInitialUrl(initialUrl);
-              if (initialIntent !== undefined) setBrowserInitialIntent(initialIntent);
-              setPresenceOpen(false);
-              setBrowserOpen(true);
-            }}
-            onOpenStudio={() => {
-              setPresenceOpen(false);
-              window.dispatchEvent(new CustomEvent('omega:open-studio'));
-            }}
-          />
-        </Suspense>
+        <div className="house-app-surface">
+          <Suspense fallback={<DashboardLoading />}>
+            <LazyPresenceBridgeModal
+              onClose={() => setPresenceOpen(false)}
+              onOpenBrowser={(initialUrl, initialIntent) => {
+                if (initialUrl) setBrowserInitialUrl(initialUrl);
+                if (initialIntent !== undefined) setBrowserInitialIntent(initialIntent);
+                setPresenceOpen(false);
+                setBrowserOpen(true);
+              }}
+              onOpenStudio={() => {
+                setPresenceOpen(false);
+                window.dispatchEvent(new CustomEvent('omega:open-studio'));
+              }}
+            />
+          </Suspense>
+        </div>
       )}
-    </>
+    </div>
   );
 }
 

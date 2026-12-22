@@ -17,32 +17,14 @@ test('validateHandoffTargetUrl permits safe HTTPS and allowlisted local ports wh
   assert.equal(validateHandoffTargetUrl('https://127.0.0.1/').valid, false);
 });
 
-test('Presence AI routes expose 5-port state, voice bridge synthesis, bounded actions, and authority/KAI gates', async () => {
+test('Presence AI routes expose 5-port state, voice fallback synthesis, bounded actions, and authority/KAI gates', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'omega-presence-bridge-'));
   const emittedEvents: string[] = [];
-  const voiceUrls: string[] = [];
   const app = createApp(join(dir, 'ledger.db'), false, {
     allowUnsignedCycle: true,
     presenceOptions: {
       probeUrl: async (url) => url.includes(':3000') || url.includes(':8088') || url.includes(':11434'),
-      companionFetch: async (input) => {
-        const url = String(input);
-        voiceUrls.push(url);
-        const parsed = new URL(url);
-        const organ = parsed.searchParams.get('organ') ?? 'Soul AI';
-        const frequencyHz = Number(parsed.searchParams.get('frequencyHz') ?? '432');
-        return new Response(
-          JSON.stringify({
-            success: true,
-            status: 'VERIFIED',
-            organ,
-            frequencyHz,
-            sha256: 'e'.repeat(64),
-            audioDataUri: 'data:audio/wav;base64,UklGRg==',
-          }),
-          { status: 200, headers: { 'content-type': 'application/json' } },
-        );
-      },
+      companionFetch: async () => new Response('', { status: 404 }),
       onEvent: (eventName) => {
         emittedEvents.push(eventName);
       },
@@ -62,7 +44,7 @@ test('Presence AI routes expose 5-port state, voice bridge synthesis, bounded ac
     assert.match(stateBody.presenceDigest, /^[0-9a-f]{64}$/);
     assert.equal(stateBody.ports.find((p: any) => p.port === 3001)?.online, false);
 
-    // 2. Voice Bridge organ synthesis (:8088 companion + /v1/companion/synthesize parity)
+    // 2. Voice Bridge organ synthesis (browser audio fallback + tensor-only companion boundary)
     const voiceRes = await app.inject({
       method: 'POST',
       url: '/v1/presence/voice-synth',
@@ -73,10 +55,9 @@ test('Presence AI routes expose 5-port state, voice bridge synthesis, bounded ac
     assert.equal(voiceBody.status, 'VERIFIED');
     assert.equal(voiceBody.verified, true);
     assert.equal(voiceBody.frequencyHz, 528);
-    assert.equal(voiceBody.bridgeMode, 'COMPANION_8088_WAV');
-    assert.equal(voiceBody.companionOnline, true);
+    assert.equal(voiceBody.bridgeMode, 'WEB_AUDIO_SYNTH_FALLBACK');
+    assert.equal(voiceBody.companionOnline, false);
     assert.match(voiceBody.sha256, /^[0-9a-f]{64}$/);
-    assert.ok(voiceUrls.some((u) => u.includes('organ=Truth+Weaver') && u.includes('frequencyHz=528')));
 
     const companionRes = await app.inject({
       method: 'POST',
@@ -85,11 +66,9 @@ test('Presence AI routes expose 5-port state, voice bridge synthesis, bounded ac
     });
     assert.equal(companionRes.statusCode, 200);
     const companionBody = companionRes.json();
-    assert.equal(companionBody.status, 'VERIFIED');
-    assert.equal(companionBody.organ, 'Human Root');
-    assert.equal(companionBody.frequencyHz, 888);
-    assert.equal(companionBody.synthesis.frequencyHz, 888);
-    assert.ok(voiceUrls.some((u) => u.includes('organ=Human+Root') && u.includes('frequencyHz=888')));
+    assert.equal(companionBody.success, false);
+    assert.equal(companionBody.status, 'NOT_EXECUTED');
+    assert.equal(companionBody.error, 'TENSOR_ONLY_COMPANION');
 
     // 3. KAI Shield blocks scam intent -> DIVERGENT
     const scamRes = await app.inject({
@@ -312,9 +291,9 @@ test('Presence AI routes expose 5-port state, voice bridge synthesis, bounded ac
   }
 });
 
-test('Voice synthesis routes fail closed to UNKNOWN when :8088 offline and DIVERGENT on organ/frequency mismatch', async () => {
+test('Companion tensor async check fails closed to UNKNOWN when :8088 offline and DIVERGENT on checksum mismatch', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'omega-voice-failclosed-'));
-  let mode: 'offline' | 'mismatch' = 'offline';
+  let mode: 'offline' | 'mismatch' | 'verified' = 'offline';
   const app = createApp(join(dir, 'ledger.db'), false, {
     allowUnsignedCycle: true,
     presenceOptions: {
@@ -327,8 +306,8 @@ test('Voice synthesis routes fail closed to UNKNOWN when :8088 offline and DIVER
           JSON.stringify({
             success: true,
             status: 'VERIFIED',
-            organ: 'Soul AI',
-            frequencyHz: 432,
+            size: 4,
+            invariants: { checksum: mode === 'mismatch' ? 9999 : 1536 },
             sha256: 'e'.repeat(64),
           }),
           { status: 200, headers: { 'content-type': 'application/json' } },
@@ -340,57 +319,35 @@ test('Voice synthesis routes fail closed to UNKNOWN when :8088 offline and DIVER
   try {
     await app.ready();
 
-    const offlineVoice = await app.inject({
-      method: 'POST',
-      url: '/v1/presence/voice-synth',
-      payload: { organ: 'Truth Weaver', text: 'Offline check' },
-    });
-    assert.equal(offlineVoice.statusCode, 200);
-    assert.equal(offlineVoice.json().status, 'UNKNOWN');
-    assert.equal(offlineVoice.json().verified, false);
-    assert.equal(offlineVoice.json().bridgeMode, 'WEB_AUDIO_SYNTH_FALLBACK');
-
-    const offlineCompanion = await app.inject({
-      method: 'POST',
-      url: '/v1/companion/synthesize',
-      payload: { organ: 'Truth Weaver', frequencyHz: 528 },
-    });
-    assert.equal(offlineCompanion.statusCode, 200);
-    assert.equal(offlineCompanion.json().status, 'UNKNOWN');
-    assert.equal(offlineCompanion.json().success, false);
+    const offlineAsync = await app.inject({ method: 'GET', url: '/v1/house/async?organ=Truth+Weaver' });
+    assert.equal(offlineAsync.statusCode, 200);
+    assert.equal(offlineAsync.json().status, 'UNKNOWN');
+    assert.equal(offlineAsync.json().voiceBridge.status, 'UNKNOWN');
+    assert.equal(offlineAsync.json().voiceBridge.bridgeMode, 'WEB_AUDIO_SYNTH_FALLBACK');
 
     mode = 'mismatch';
+    const mismatchAsync = await app.inject({ method: 'GET', url: '/v1/house/async?organ=Human+Root' });
+    assert.equal(mismatchAsync.statusCode, 200);
+    assert.equal(mismatchAsync.json().status, 'DIVERGENT');
+    assert.equal(mismatchAsync.json().voiceBridge.status, 'DIVERGENT');
+    assert.match(mismatchAsync.json().voiceBridge.reason, /checksum diverged/i);
 
-    const mismatchVoice = await app.inject({
-      method: 'POST',
-      url: '/v1/presence/voice-synth',
-      payload: { organ: 'Truth Weaver', frequencyHz: 528 },
-    });
-    assert.equal(mismatchVoice.statusCode, 200);
-    assert.equal(mismatchVoice.json().status, 'DIVERGENT');
-    assert.equal(mismatchVoice.json().verified, false);
-    assert.match(mismatchVoice.json().reason, /Companion mismatch/);
+    mode = 'verified';
+    const verifiedAsync = await app.inject({ method: 'GET', url: '/v1/house/async?organ=Truth+Weaver' });
+    assert.equal(verifiedAsync.statusCode, 200);
+    assert.equal(verifiedAsync.json().voiceBridge.status, 'VERIFIED');
+    assert.equal(verifiedAsync.json().voiceBridge.bridgeMode, 'WEB_AUDIO_SYNTH_FALLBACK');
 
-    const mismatchCompanion = await app.inject({
-      method: 'POST',
-      url: '/v1/companion/synthesize',
-      payload: { organ: 'Human Root', frequencyHz: 741 },
-    });
-    assert.equal(mismatchCompanion.statusCode, 200);
-    assert.equal(mismatchCompanion.json().status, 'DIVERGENT');
-    assert.equal(mismatchCompanion.json().success, false);
-
-    const mismatchContinuum = await app.inject({
+    const continuumRun = await app.inject({
       method: 'POST',
       url: '/v1/presence/continuum-run',
       payload: { organ: 'Human Root', intent: 'Check organ identity' },
     });
-    assert.equal(mismatchContinuum.statusCode, 200);
-    assert.equal(mismatchContinuum.json().status, 'DIVERGENT');
-    assert.equal(mismatchContinuum.json().verified, false);
+    assert.equal(continuumRun.statusCode, 200);
+    assert.equal(continuumRun.json().status, 'VERIFIED');
     assert.equal(
-      mismatchContinuum.json().phases.find((p: any) => p.name === 'VOICE_BRIDGE_SYNC')?.status,
-      'DIVERGENT',
+      continuumRun.json().phases.find((p: any) => p.name === 'VOICE_BRIDGE_SYNC')?.status,
+      'UNKNOWN',
     );
   } finally {
     await app.close();
@@ -427,8 +384,12 @@ test('Reality tools catalog, status dashboard, circuit breaker, and failsafe enf
       'UNKNOWN',
     );
     assert.equal(
-      offlineCatalog.gateway.tools.find((t: any) => t.id === 'tool-voice-acoustic')?.status,
+      offlineCatalog.gateway.tools.find((t: any) => t.id === 'tool-dav-tensor-validator')?.status,
       'UNKNOWN',
+    );
+    assert.equal(
+      offlineCatalog.gateway.tools.find((t: any) => t.id === 'tool-voice-acoustic')?.status,
+      'SUPPORTED',
     );
 
     const offlineStatus = (await app.inject({ method: 'GET', url: '/v1/reality/tools/status' })).json();
@@ -462,12 +423,12 @@ test('Reality tools catalog, status dashboard, circuit breaker, and failsafe enf
       await app.inject({
         method: 'POST',
         url: '/v1/reality/orchestrate',
-        payload: { stages: [{ toolId: 'tool-voice-acoustic', params: {} }] },
+        payload: { stages: [{ toolId: 'tool-dav-tensor-validator', params: { size: 8 } }] },
       })
     ).json();
     assert.equal(offlineOrchestrate.success, false);
     assert.equal(offlineOrchestrate.status, 'UNKNOWN');
-    assert.match(offlineOrchestrate.error, /:8088 Voice Companion unreachable/);
+    assert.match(offlineOrchestrate.error, /:8088 Tensor Companion unreachable/);
 
     const offlinePipeline = (
       await app.inject({
@@ -478,7 +439,7 @@ test('Reality tools catalog, status dashboard, circuit breaker, and failsafe enf
     ).json();
     assert.equal(offlinePipeline.success, false);
     assert.equal(offlinePipeline.status, 'UNKNOWN');
-    assert.match(offlinePipeline.error, /:8088 Voice Companion unreachable/);
+    assert.match(offlinePipeline.error, /:8088 Tensor Companion unreachable/);
 
     // 2. Online :11434 & :8088 -> VERIFIED (8/8)
     ollamaOnline = true;

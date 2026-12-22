@@ -429,9 +429,29 @@ export async function executeElion(
   const configuredBaseUrl = process.env.OMEGA_LLM_BASE_URL?.trim();
   const configuredProvider = process.env.OMEGA_LLM_PROVIDER?.trim();
   const isLocalOllama = Boolean(
-    configuredBaseUrl?.includes('11434') ||
-    configuredProvider === 'ollama'
+    (() => {
+      const requestedBaseUrl = configuredBaseUrl || (configuredProvider === 'ollama' ? 'http://127.0.0.1:11434/v1' : '');
+      try {
+        const parsed = requestedBaseUrl ? new URL(requestedBaseUrl) : null;
+        return Boolean(
+          parsed &&
+          parsed.port === '11434' &&
+          ['127.0.0.1', 'localhost', '[::1]', '::1'].includes(parsed.hostname)
+        );
+      } catch {
+        return false;
+      }
+    })()
   );
+
+  if (useExternalModel && !isLocalOllama) {
+    return {
+      output: '',
+      engine: 'external-disabled',
+      provenance: 'EXTERNAL_MODEL',
+      error: 'EXTERNAL_MODEL_DISABLED',
+    };
+  }
 
   let apiKey = useExternalModel ? process.env.OMEGA_LLM_API_KEY?.trim() : '';
   if (!apiKey && useExternalModel && isLocalOllama) {

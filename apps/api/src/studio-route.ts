@@ -46,7 +46,7 @@ export function registerStudioRoutes(fastify: FastifyInstance, options: StudioRo
           viewports: ['web:3000', 'api:5000', 'voice:8088', 'llm:11434'],
         },
         voice: {
-          engine: probes.companionOnline ? 'python-companion' : 'python-stdlib (offline)',
+          engine: probes.companionOnline ? 'tensor-only (:8088) + browser-audio-fallback' : 'browser-audio-fallback (offline :8088)',
           resonanceHz: 432,
           mode: 'harmonic-pure',
           status: probes.companionOnline ? 'VERIFIED' : 'UNKNOWN',
@@ -56,7 +56,7 @@ export function registerStudioRoutes(fastify: FastifyInstance, options: StudioRo
             { name: 'The General', role: 'Execution & Compass Spear' },
             { name: 'Human Root', role: 'Authority & Golden Key' },
           ],
-          streamUrl: 'http://127.0.0.1:8088/voice',
+          streamUrl: '/v1/presence/voice-synth',
         },
         image_generation: {
           engine: 'svg_tensor_canvas',

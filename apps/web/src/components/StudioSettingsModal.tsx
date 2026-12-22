@@ -136,20 +136,23 @@ export function StudioSettingsModal({
   const handlePlayAcousticTone = async () => {
     setPlayingTone(true);
     try {
-      const response = await fetch(apiUrl('/v1/companion/synthesize'), {
+      const response = await fetch(apiUrl('/v1/presence/voice-synth'), {
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'application/json' },
         body: JSON.stringify({ organ: selectedVoice, frequencyHz }),
       });
       const data = await response.json();
-      if (data?.success && data?.synthesis?.audioDataUri && data?.status === 'VERIFIED') {
+      if (response.ok && data?.success && data?.status === 'VERIFIED') {
+        const resolvedOrgan = data?.organ?.id ?? data?.organ ?? selectedVoice;
+        const resolvedFreq = typeof data?.frequencyHz === 'number' ? data.frequencyHz : frequencyHz;
+        const bridgeLabel = data?.bridgeMode ?? 'WEB_AUDIO_SYNTH_FALLBACK';
         setAcousticState({
           status: 'VERIFIED',
-          detail: `${data.synthesis.organ ?? selectedVoice} @ ${data.synthesis.frequencyHz ?? frequencyHz} Hz · ${String(data.synthesis.sha256 ?? '').slice(0, 10)}…`,
+          detail: `${resolvedOrgan} @ ${resolvedFreq} Hz · ${bridgeLabel} · ${String(data?.sha256 ?? '').slice(0, 10)}…`,
         });
-        if (typeof Audio !== 'undefined') {
+        if (typeof data?.audioDataUri === 'string' && typeof Audio !== 'undefined') {
           try {
-            const audio = new Audio(data.synthesis.audioDataUri);
+            const audio = new Audio(data.audioDataUri);
             const playback = typeof audio.play === 'function' ? audio.play() : undefined;
             if (playback && typeof playback.catch === 'function') {
               playback.catch(() => { });
@@ -157,15 +160,34 @@ export function StudioSettingsModal({
           } catch {
             // Non-blocking audio playback in headless or jsdom environments
           }
+        } else if (typeof window !== 'undefined') {
+          const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+          if (AudioCtx) {
+            try {
+              const ctx = new AudioCtx();
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(resolvedFreq, ctx.currentTime);
+              gain.gain.setValueAtTime(0.06, ctx.currentTime);
+              gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.35);
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start();
+              osc.stop(ctx.currentTime + 0.36);
+            } catch {
+              // Non-blocking audio synthesis in headless or restricted autoplay environments
+            }
+          }
         }
       } else {
         setAcousticState({
           status: data?.status === 'DIVERGENT' ? 'DIVERGENT' : 'UNKNOWN',
-          detail: typeof data?.error === 'string' ? data.error : 'Companion :8088 unavailable',
+          detail: typeof data?.error === 'string' ? data.error : 'Voice synthesis fallback unavailable',
         });
       }
     } catch {
-      setAcousticState({ status: 'UNKNOWN', detail: 'Companion request failed' });
+      setAcousticState({ status: 'UNKNOWN', detail: 'Voice synthesis request failed' });
     } finally {
       if (toneTimerRef.current) clearTimeout(toneTimerRef.current);
       toneTimerRef.current = setTimeout(() => setPlayingTone(false), 600);

@@ -3,7 +3,7 @@ import { getLastModelObservation, type ModelObservation } from './invisible-comp
 export type LlmHealthPayload = {
   success: boolean;
   status: 'VERIFIED' | 'UNKNOWN';
-  provider?: 'ollama' | 'external';
+  provider?: 'ollama' | 'external' | 'external-disabled';
   baseUrl?: string;
   model?: string;
   modelPresent?: boolean | null;
@@ -53,11 +53,19 @@ export function resolveConfiguredLlm(): {
 } {
   const configuredBaseUrl = process.env.OMEGA_LLM_BASE_URL?.trim();
   const configuredProvider = process.env.OMEGA_LLM_PROVIDER?.trim();
+  const requestedBaseUrl = configuredBaseUrl || (configuredProvider === 'ollama' ? 'http://127.0.0.1:11434/v1' : '');
+  let parsedBaseUrl: URL | null = null;
+  try {
+    parsedBaseUrl = requestedBaseUrl ? new URL(requestedBaseUrl) : null;
+  } catch {
+    parsedBaseUrl = null;
+  }
   const isLocalOllama = Boolean(
-    configuredBaseUrl?.includes('11434') ||
-    configuredProvider === 'ollama'
+    parsedBaseUrl &&
+    parsedBaseUrl.port === '11434' &&
+    ['127.0.0.1', 'localhost', '[::1]', '::1'].includes(parsedBaseUrl.hostname)
   );
-  const baseUrl = (configuredBaseUrl || (isLocalOllama ? 'http://127.0.0.1:11434/v1' : 'https://api.openai.com/v1')).replace(/\/$/, '');
+  const baseUrl = (requestedBaseUrl || 'http://127.0.0.1:11434/v1').replace(/\/$/, '');
   const model = process.env.OMEGA_LLM_MODEL?.trim() || (isLocalOllama ? 'qwen2.5:0.5b' : 'gpt-4o-mini');
   const ollamaOrigin = baseUrl.replace(/\/v1$/, '') || 'http://127.0.0.1:11434';
   const probeUrl = isLocalOllama ? ollamaOrigin : `${baseUrl}/models`;
@@ -73,6 +81,20 @@ export async function inspectLlmHealth(): Promise<{ httpStatus: number; payload:
   const latest = getLastModelObservation();
   const relevantObservation = latest?.engine === `llm:${model}` ? latest : null;
 
+  if (!isLocalOllama) {
+    return {
+      httpStatus: 503,
+      payload: {
+        success: false,
+        status: 'UNKNOWN',
+        provider: 'external-disabled',
+        model,
+        lastObservation: relevantObservation,
+        error: 'EXTERNAL_MODEL_DISABLED',
+      },
+    };
+  }
+
   try {
     const response = await fetch(probeUrl, {
       signal: AbortSignal.timeout(3000),
@@ -85,21 +107,6 @@ export async function inspectLlmHealth(): Promise<{ httpStatus: number; payload:
           status: 'UNKNOWN',
           error: `LLM service returned status ${response.status}`,
           lastObservation: relevantObservation,
-        },
-      };
-    }
-
-    if (!isLocalOllama) {
-      return {
-        httpStatus: 200,
-        payload: {
-          success: true,
-          status: 'VERIFIED',
-          provider: 'external',
-          baseUrl,
-          model,
-          lastObservation: relevantObservation,
-          detail: `${model} · configured`,
         },
       };
     }

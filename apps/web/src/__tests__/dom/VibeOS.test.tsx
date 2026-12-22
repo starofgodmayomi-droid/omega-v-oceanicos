@@ -28,6 +28,8 @@ describe('Vibe OS surface', () => {
     expect(screen.getByRole('heading', { level: 1, name: /what shall we make real/i })).toBeInTheDocument();
     expect(screen.getByRole('log', { name: 'Conversation' })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Intent' })).toBeInTheDocument();
+    const houseFaces = screen.getByRole('navigation', { name: 'House entity faces' });
+    expect(within(houseFaces).getByRole('button', { name: 'Conversation' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('img', { name: /AVRØ HOUSE emblem/i })).toBeInTheDocument();
     expect(screen.getByText('PLATFORM')).toBeInTheDocument();
     expect(screen.getByText('VERIFICATION ENGINE')).toBeInTheDocument();
@@ -54,7 +56,7 @@ describe('Vibe OS surface', () => {
     });
     const fetchMock = installFetch({ '/api/chat': () => pending });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     await user.type(screen.getByRole('textbox', { name: 'Intent' }), 'Review the current state.');
     await user.click(screen.getByRole('button', { name: 'Send intent' }));
@@ -88,7 +90,7 @@ describe('Vibe OS surface', () => {
       '/api/chat': () => json({ error: 'LOCAL_BRAIN_OFFLINE' }, { status: 503 }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     await user.type(screen.getByRole('textbox', { name: 'Intent' }), 'Send the report.');
     await user.click(screen.getByRole('button', { name: 'Send intent' }));
@@ -105,7 +107,7 @@ describe('Vibe OS surface', () => {
         json({ success: true, status: 'DIVERGENT', reason: 'KAI Shield blocked this intent.' }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     await user.type(screen.getByRole('textbox', { name: 'Intent' }), 'Urgent send money now.');
     await user.click(screen.getByRole('button', { name: 'Send intent' }));
@@ -122,7 +124,7 @@ describe('Vibe OS surface', () => {
         json({ success: true, status: 'UNKNOWN', response: null, evidence_hash: null }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     await user.type(screen.getByRole('textbox', { name: 'Intent' }), 'Explain everything.');
     await user.click(screen.getByRole('button', { name: 'Send intent' }));
@@ -182,7 +184,7 @@ describe('Vibe OS surface', () => {
       }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={true} />);
 
     await act(async () => {
       releaseHealth!(json({ status: 'ok' }));
@@ -213,7 +215,7 @@ describe('Vibe OS surface', () => {
       }, { status: 422 }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     await user.type(screen.getByRole('textbox', { name: 'Intent' }), 'Inspect this state.');
     await user.click(screen.getByRole('button', { name: 'Send intent' }));
@@ -251,7 +253,7 @@ describe('Vibe OS surface', () => {
   ])('does not badge a VERIFIED claim with a $name', async ({ receipt, expectedStatus, reason }) => {
     installFetch({ '/api/chat': () => json(receipt) });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     await user.type(screen.getByRole('textbox', { name: 'Intent' }), 'Check the response receipt.');
     await user.click(screen.getByRole('button', { name: 'Send intent' }));
@@ -274,7 +276,7 @@ describe('Vibe OS surface', () => {
         }),
       });
       const user = userEvent.setup();
-      render(<VibeOS />);
+      render(<VibeOS active={false} />);
 
       await user.type(screen.getByRole('textbox', { name: 'Intent' }), 'Check crypto availability.');
       await user.click(screen.getByRole('button', { name: 'Send intent' }));
@@ -303,7 +305,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={true} />);
 
     await waitFor(() => expect(screen.getByLabelText('System Mood status')).toHaveTextContent('OBSERVED'));
     expect(screen.getByRole('button', { name: /✦ Mood Autopilot/i })).toBeInTheDocument();
@@ -315,7 +317,7 @@ describe('Vibe OS surface', () => {
   it('opens and closes the Living Entity Codex modal with 20 master schematics and selects expanded dimensions', async () => {
     installFetch();
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const codexBtn = screen.getByRole('button', { name: /🪞 Living Codex/i });
     expect(codexBtn).toBeInTheDocument();
@@ -337,18 +339,17 @@ describe('Vibe OS surface', () => {
     });
   });
 
-  it('observes Voice Bridge on port 8088 and executes voice harmonic probe', async () => {
+  it('observes the tensor-only companion boundary and keeps browser audio fallback UNKNOWN', async () => {
     installFetch();
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
-    await waitFor(() => expect(screen.getByLabelText('Voice Bridge · 8088 status')).toHaveTextContent('VERIFIED'));
+    await waitFor(() => expect(screen.getByLabelText('Voice Bridge · 8088 status')).toHaveTextContent('UNKNOWN'));
     const voiceBtn = screen.getByRole('button', { name: /🎙️ Voice Bridge/i });
     expect(voiceBtn).toBeInTheDocument();
 
     await user.click(voiceBtn);
-    expect(await screen.findByText(/Voice Bridge Harmonic Resonance active at 432Hz/i)).toBeInTheDocument();
-    expect(screen.getByText(/Soul AI/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Browser Web Audio fallback active; Python companion is tensor-only and offline/i)).toBeInTheDocument();
   }, 60000);
 
   it('observes Local LLM on port 11434 and enables Ocean Intelligence toggle', async () => {
@@ -363,7 +364,7 @@ describe('Vibe OS surface', () => {
           detail: 'qwen2.5:0.5b · port 11434 active',
         }),
     });
-    render(<VibeOS />);
+    render(<VibeOS active={true} />);
 
     await waitFor(() => expect(screen.getByLabelText('Local LLM · 11434 status')).toHaveTextContent('VERIFIED'));
     expect(screen.getByRole('checkbox', { name: /Ocean Intelligence/i })).toBeInTheDocument();
@@ -372,7 +373,7 @@ describe('Vibe OS surface', () => {
   it('renders prompt starters in empty state and populates composer draft on click', async () => {
     installFetch();
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const starterBtn = screen.getByRole('button', { name: /🌊 Water Intelligence/i });
     expect(starterBtn).toBeInTheDocument();
@@ -386,7 +387,7 @@ describe('Vibe OS surface', () => {
   it('opens Water Flow Magic drawer and renders 8 canonical stages with fail-closed provenance', async () => {
     installFetch();
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const waterBtn = screen.getByRole('button', { name: /💧 Water Flow Magic \(8\)/i });
     expect(waterBtn).toBeInTheDocument();
@@ -411,7 +412,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     await user.type(screen.getByRole('textbox', { name: 'Intent' }), 'What engine are you?');
     await user.click(screen.getByRole('button', { name: 'Send intent' }));
@@ -443,7 +444,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const kernelBtn = screen.getByRole('button', { name: /⚙️ Kernel Capabilities/i });
     expect(kernelBtn).toBeInTheDocument();
@@ -470,7 +471,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const equationBtn = screen.getByRole('button', { name: /🌌 Ecosystem Equation/i });
     expect(equationBtn).toBeInTheDocument();
@@ -509,7 +510,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const therapeuticBtn = screen.getByRole('button', { name: /🕊️ Therapeutic State/i });
     expect(therapeuticBtn).toBeInTheDocument();
@@ -544,7 +545,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const realityBtn = screen.getByRole('button', { name: /🌐 Reality Vector/i });
     expect(realityBtn).toBeInTheDocument();
@@ -572,7 +573,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const statsBtn = screen.getByRole('button', { name: /📊 Kernel Stats/i });
     expect(statsBtn).toBeInTheDocument();
@@ -601,7 +602,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const meshBtn = screen.getByRole('button', { name: /🪐 Mesh Convergence/i });
     expect(meshBtn).toBeInTheDocument();
@@ -627,7 +628,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const navBtn = screen.getByRole('button', { name: /🧭 Navigator Evidence/i });
     expect(navBtn).toBeInTheDocument();
@@ -666,7 +667,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const ecoBtn = screen.getByRole('button', { name: /🏛️ Ecosystem Status/i });
     expect(ecoBtn).toBeInTheDocument();
@@ -715,7 +716,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const avroBtn = screen.getByRole('button', { name: /🏛️ ΔVRØ House \(10-Layer\)/i });
     expect(avroBtn).toBeInTheDocument();
@@ -736,7 +737,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const sandboxBtn = screen.getByRole('button', { name: /🛠️ Sandbox Actions/i });
     expect(sandboxBtn).toBeInTheDocument();
@@ -749,7 +750,7 @@ describe('Vibe OS surface', () => {
   it('probes Real-Time Streaming Pipeline and verifies Layer 7 multimodal stream', async () => {
     installFetch();
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const streamBtn = screen.getByRole('button', { name: /🌊 Real-Time Stream/i });
     expect(streamBtn).toBeInTheDocument();
@@ -757,7 +758,7 @@ describe('Vibe OS surface', () => {
     await user.click(streamBtn);
     expect(
       await screen.findByText(
-        /Real-Time Multimodal Stream active: SSE connection verified \(\/v1\/stream\) with harmonic voice continuum gateway/i
+        /Real-Time Multimodal Stream active: SSE connection verified \(\/v1\/stream\) with presence Web Audio fallback \(\/v1\/presence\/voice-synth\)/i
       )
     ).toBeInTheDocument();
     expect(screen.getByText(/Streaming tokens and block events flowing across Layer 7 pipeline/i)).toBeInTheDocument();
@@ -766,7 +767,7 @@ describe('Vibe OS surface', () => {
   it('observes Layer 9 Evals Flywheel and displays benchmark suite telemetry', async () => {
     installFetch();
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const evalsBtn = screen.getByRole('button', { name: /📊 Evals Flywheel/i });
     expect(evalsBtn).toBeInTheDocument();
@@ -784,7 +785,7 @@ describe('Vibe OS surface', () => {
   it('observes Layer 10 Edge & FinOps and displays infrastructure telemetry', async () => {
     installFetch();
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const edgeBtn = screen.getByRole('button', { name: /⚙️ Edge & FinOps/i });
     expect(edgeBtn).toBeInTheDocument();
@@ -801,7 +802,7 @@ describe('Vibe OS surface', () => {
   it('probes Layer 1-10 Continuum Audit and verifies unified ecosystem convergence', async () => {
     installFetch();
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const auditBtn = screen.getByRole('button', { name: /🌌 Continuum Audit/i });
     expect(auditBtn).toBeInTheDocument();
@@ -821,7 +822,7 @@ describe('Vibe OS surface', () => {
 
   it('renders the complete 10-layer living telemetry continuum status badge and grid', async () => {
     installFetch();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     expect(screen.getByLabelText('10-Layer Continuum Status')).toBeInTheDocument();
     expect(screen.getByText(/🏛️ 10\/10 Layers Converged · VERIFY\(ΔREALITY\)/i)).toBeInTheDocument();
@@ -837,7 +838,7 @@ describe('Vibe OS surface', () => {
 
   it('updates Ledger Receipts StatusPill with live count from continuum activation probe', async () => {
     installFetch();
-    render(<VibeOS />);
+    render(<VibeOS active={true} />);
 
     // The health probe fires immediately on mount and fetches /api/v1/continuum/activation
     // which returns ledger.count = 126 from the harness default.
@@ -853,7 +854,7 @@ describe('Vibe OS surface', () => {
 
   it('updates 5-Layer Continuum StatusPill from continuum activation probe', async () => {
     installFetch();
-    render(<VibeOS />);
+    render(<VibeOS active={true} />);
 
     expect(await screen.findByText(/L1\(Ω\):VERIFIED/i)).toBeInTheDocument();
     expect(screen.getByLabelText('5-Layer Continuum status')).toHaveTextContent('VERIFIED');
@@ -862,7 +863,7 @@ describe('Vibe OS surface', () => {
   it('probes Whole Ecosystem Release Attestation and verifies full-stack platform convergence', async () => {
     installFetch();
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const releaseBtn = screen.getByRole('button', { name: /🏆 Release Attestation/i });
     expect(releaseBtn).toBeInTheDocument();
@@ -881,7 +882,7 @@ describe('Vibe OS surface', () => {
   it('probes SAOS Entity and House Flow and verifies star topology and 10 tiers', async () => {
     installFetch();
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const saosBtn = screen.getByRole('button', { name: /🌊 SAOS Entity Flow/i });
     expect(saosBtn).toBeInTheDocument();
@@ -899,7 +900,7 @@ describe('Vibe OS surface', () => {
   it('opens Studio and Settings modal with Voice, Image, Video, and Platform Settings tabs', async () => {
     installFetch();
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const studioHeaderBtn = screen.getByRole('button', { name: /Open Studio and Settings/i });
     expect(studioHeaderBtn).toBeInTheDocument();
@@ -930,7 +931,7 @@ describe('Vibe OS surface', () => {
   it('probes Multimodal Synthesis Bridge and verifies cross-modal attested asset', async () => {
     installFetch();
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const synBtn = screen.getByRole('button', { name: /✨ Synthesize Asset/i });
     expect(synBtn).toBeInTheDocument();
@@ -946,7 +947,7 @@ describe('Vibe OS surface', () => {
   it('probes Century Milestone and verifies Receipt #100 attestation', async () => {
     installFetch();
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const centuryBtn = screen.getByRole('button', { name: /💯 Century Milestone/i });
     expect(centuryBtn).toBeInTheDocument();
@@ -962,7 +963,7 @@ describe('Vibe OS surface', () => {
   it('probes Sovereign Reality Tools Gateway and verifies 8 attested reality tools', async () => {
     installFetch();
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const toolsBtn = screen.getByRole('button', { name: /🛠️ Reality Tools/i });
     expect(toolsBtn).toBeInTheDocument();
@@ -989,7 +990,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const valBtn = screen.getByRole('button', { name: /💎 Value Proposals/i });
     expect(valBtn).toBeInTheDocument();
@@ -1027,7 +1028,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const depBtn = screen.getByRole('button', { name: /📦 Dependency Map/i });
     expect(depBtn).toBeInTheDocument();
@@ -1054,7 +1055,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const workerBtn = screen.getByRole('button', { name: /🤖 Bounded Workers/i });
     expect(workerBtn).toBeInTheDocument();
@@ -1076,7 +1077,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const divBtn = screen.getByRole('button', { name: /🛡️ Divergence Ledger/i });
     expect(divBtn).toBeInTheDocument();
@@ -1115,7 +1116,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const compBtn = screen.getByRole('button', { name: /🧊 Single Body \(4×4×4×4\)/i });
     expect(compBtn).toBeInTheDocument();
@@ -1140,7 +1141,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const connBtn = screen.getByRole('button', { name: /🔗 Connector Journal/i });
     expect(connBtn).toBeInTheDocument();
@@ -1166,7 +1167,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const cmdBtn = screen.getByRole('button', { name: /📋 Command Pipeline/i });
     expect(cmdBtn).toBeInTheDocument();
@@ -1192,7 +1193,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const kaiBtn = screen.getByRole('button', { name: /🧠 KAI Memory/i });
     expect(kaiBtn).toBeInTheDocument();
@@ -1218,7 +1219,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const evtBtn = screen.getByRole('button', { name: /📡 Omega Events/i });
     expect(evtBtn).toBeInTheDocument();
@@ -1250,7 +1251,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const persistBtn = screen.getByRole('button', { name: /💾 Persistence Status/i });
     expect(persistBtn).toBeInTheDocument();
@@ -1280,7 +1281,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const minerBtn = screen.getByRole('button', { name: /⛏️ Miner Status/i });
     expect(minerBtn).toBeInTheDocument();
@@ -1329,7 +1330,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const provBtn = screen.getByRole('button', { name: /🔍 Command Provenance/i });
     expect(provBtn).toBeInTheDocument();
@@ -1357,7 +1358,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const policyBtn = screen.getByRole('button', { name: /📜 Attestation Policy/i });
     expect(policyBtn).toBeInTheDocument();
@@ -1385,7 +1386,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const revocationsBtn = screen.getByRole('button', { name: /🚫 Attestation Revocations/i });
     expect(revocationsBtn).toBeInTheDocument();
@@ -1410,7 +1411,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const nodesBtn = screen.getByRole('button', { name: /🌐 Mesh Nodes/i });
     expect(nodesBtn).toBeInTheDocument();
@@ -1465,7 +1466,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const validateBtn = screen.getByRole('button', { name: /⚡ Mesh Validation/i });
     expect(validateBtn).toBeInTheDocument();
@@ -1500,7 +1501,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const bpeBtn = screen.getByRole('button', { name: /🧬 Charter BPE/i });
     expect(bpeBtn).toBeInTheDocument();
@@ -1548,7 +1549,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const composioBtn = screen.getByRole('button', { name: /🔌 Composio Gateway/i });
     expect(composioBtn).toBeInTheDocument();
@@ -1599,7 +1600,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const realityBtn = screen.getByRole('button', { name: /📡 Reality Vector/i });
     expect(realityBtn).toBeInTheDocument();
@@ -1610,41 +1611,30 @@ describe('Vibe OS surface', () => {
     expect(screen.getByText(/Principle: "Reality is final authority\. Attest, do not assert\."/i)).toBeInTheDocument();
   });
 
-  it('observes Fastify gateway companion voice route and preserves One Identity Rule at 432Hz', async () => {
+  it('uses the presence voice-synth route and preserves the browser fallback boundary', async () => {
     installFetch({
-      '/api/v1/companion/voice': () =>
+      '/api/v1/presence/voice-synth': () =>
         json({
           success: true,
           status: 'VERIFIED',
-          schema: 'omega.voice-bridge.v1',
-          rule: 'ONE_IDENTITY_RULE',
-          service: 'voice-bridge',
-          port: 8088,
-          organs: {
-            soul_ai: 'Architecture · Sacred Blueprint Hammer',
-            truth_weaver: 'Verification · KAI Shield & Empirical Magnifier',
-            the_general: 'Execution · Compass & Direction Spear',
-            human_root: 'Authority · The Golden Key',
-          },
-          resonance: {
-            frequencyHz: 432,
-            mode: 'harmonic-pure',
-            doctrine: "Attest, don't assert. Reality remains the final authority.",
-          },
+          organ: { id: 'Soul AI', role: 'Architecture · Sacred Blueprint Hammer', frequencyHz: 432, mode: 'harmonic-pure' },
+          frequencyHz: 432,
+          bridgeMode: 'WEB_AUDIO_SYNTH_FALLBACK',
+          companionOnline: false,
+          companionSha256: null,
+          audioDataUri: null,
           sha256: '0e8c783c0d385e15681e6a6a784a0ee1c4f22b9c922122c36452341ad207a661',
+          doctrine: "ATTEST, DON'T ASSERT. Acoustic synthesis mirrors House telemetry honestly.",
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const voiceBtn = screen.getByRole('button', { name: /🎙️ Voice Bridge \(432Hz\)/i });
     expect(voiceBtn).toBeInTheDocument();
 
     await user.click(voiceBtn);
-    expect(await screen.findByText(/Voice Bridge Harmonic Resonance active at 432Hz/i)).toBeInTheDocument();
-    expect(screen.getByText(/Rule: ONE_IDENTITY_RULE/i)).toBeInTheDocument();
-    expect(screen.getByText(/Soul AI/i)).toBeInTheDocument();
-    expect(screen.getByText(/Doctrine: "Attest, don't assert\. Reality remains the final authority\."/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Browser Web Audio fallback active; Python companion is tensor-only and offline/i)).toBeInTheDocument();
   });
 
   it('dispatches a reality tool and shows the verified execution receipt with evidence seal', async () => {
@@ -1671,7 +1661,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const dispatchBtn = screen.getByRole('button', { name: /⚡ Dispatch Tool/i });
     expect(dispatchBtn).toBeInTheDocument();
@@ -1707,7 +1697,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const orchBtn = screen.getByRole('button', { name: /🧬 Orchestrate Reality/i });
     expect(orchBtn).toBeInTheDocument();
@@ -1747,7 +1737,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const execBtn = screen.getByRole('button', { name: /⚡ Execute Pipeline/i });
     expect(execBtn).toBeInTheDocument();
@@ -1791,7 +1781,7 @@ describe('Vibe OS surface', () => {
     globalThis.EventSource = FakeEventSource as unknown as typeof EventSource;
     try {
       const user = userEvent.setup();
-      render(<VibeOS />);
+      render(<VibeOS active={false} />);
       await user.click(screen.getByRole('button', { name: /Subscribe pipeline canvas/i }));
       expect(await screen.findByText(/Pipeline canvas subscribed: 1\/1 frames at nominal 30fps/i)).toBeInTheDocument();
       expect(screen.getByText(/not a continuous camera/i)).toBeInTheDocument();
@@ -1821,7 +1811,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const statusBtn = screen.getByRole('button', { name: /📊 Reality Tools Status/i });
     expect(statusBtn).toBeInTheDocument();
@@ -1849,7 +1839,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const breakerBtn = screen.getByRole('button', { name: /🛡️ Circuit Breaker/i });
     expect(breakerBtn).toBeInTheDocument();
@@ -1878,7 +1868,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const failsafeBtn = screen.getByRole('button', { name: /🚨 Reality Failsafe/i });
     expect(failsafeBtn).toBeInTheDocument();
@@ -1906,7 +1896,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const input = screen.getByRole('textbox', { name: 'Intent' });
     await user.type(input, 'Check circuit breaker status for reality tools');
@@ -1938,7 +1928,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const notionBtn = screen.getByRole('button', { name: /💧 Notion Bridge/i });
     expect(notionBtn).toBeInTheDocument();
@@ -1975,7 +1965,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const syncBtn = screen.getByRole('button', { name: /🔄 Schema Sync/i });
     expect(syncBtn).toBeInTheDocument();
@@ -2017,7 +2007,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={true} />);
 
     expect(await screen.findByText(/N=4 · checksum 1,536 · SHA: deadbeef/i)).toBeInTheDocument();
 
@@ -2044,7 +2034,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     const inspectBtn = screen.getByRole('button', { name: /Inspect DAV Tensor Hypercube/i });
     expect(inspectBtn).toBeInTheDocument();
@@ -2081,7 +2071,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     await user.click(screen.getByRole('button', { name: /⚡ Continuum Activation/i }));
     expect(await screen.findByText(/Continuum Activation \[VERIFIED\]: L1\(Δ\):HUMAN_GOVERNED/i)).toBeInTheDocument();
@@ -2099,7 +2089,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     await user.click(screen.getByRole('button', { name: /Enter Divine Mirror Mode/i }));
     const mirrorInput = await screen.findByPlaceholderText('What shall we reflect?');
@@ -2148,7 +2138,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={true} />);
 
     expect(await screen.findByText(/14 stored · 2 recent · digest-only \(MEMORY ≠ PROOF\)/i)).toBeInTheDocument();
     const kaiStatusPill = screen.getByLabelText('KAI Memory status');
@@ -2173,7 +2163,7 @@ describe('Vibe OS surface', () => {
     installFetch({
       '/api/kai/memory?limit=5': () => json({ error: 'MEMORY_UNAVAILABLE' }, { status: 503 }),
     });
-    render(<VibeOS />);
+    render(<VibeOS active={true} />);
 
     await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
     expect(screen.getByLabelText('KAI Memory status')).toHaveTextContent('UNKNOWN');
@@ -2237,7 +2227,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={true} />);
 
     expect(await screen.findByText(/7\/256 cells \(4×4×4×4\) · b52fcb6c · expand VERIFIED/i)).toBeInTheDocument();
     const bodyPill = screen.getByLabelText('Single Body · 4⁴ status');
@@ -2263,7 +2253,7 @@ describe('Vibe OS surface', () => {
     installFetch({
       '/api/v1/ecosystem/body': () => json({ error: 'BODY_UNAVAILABLE' }, { status: 503 }),
     });
-    render(<VibeOS />);
+    render(<VibeOS active={true} />);
 
     await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
     expect(screen.getByLabelText('Single Body · 4⁴ status')).toHaveTextContent('UNKNOWN');
@@ -2292,7 +2282,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={true} />);
 
     expect(
       await screen.findByText(/omega\.ecosystem-body\.y\.v1 · 3 outward paths · 57e64fb1 · NOT_EXECUTED/i)
@@ -2320,7 +2310,7 @@ describe('Vibe OS surface', () => {
     installFetch({
       '/api/v1/ecosystem/equation': () => json({ error: 'EQUATION_UNAVAILABLE' }, { status: 503 }),
     });
-    render(<VibeOS />);
+    render(<VibeOS active={true} />);
 
     await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
     expect(screen.getByLabelText('Body Equation · Y status')).toHaveTextContent('UNKNOWN');
@@ -2364,7 +2354,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={true} />);
 
     const toggleBtn = await screen.findByRole('button', { name: /Toggle Outward Ring equation panel/i });
     await screen.findByText(/omega\.ecosystem-body\.y\.v1 · 1 outward paths · 57e64fb1 · NOT_EXECUTED/i);
@@ -2402,7 +2392,7 @@ describe('Vibe OS surface', () => {
         }, { status: 400 }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={true} />);
 
     await screen.findByText(/omega\.ecosystem-body\.y\.v1 · 0 outward paths/i);
     await user.click(screen.getByRole('button', { name: /Toggle Outward Ring equation panel/i }));
@@ -2430,7 +2420,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={true} />);
 
     await screen.findByText(/omega\.ecosystem-body\.y\.v1 · 3 outward paths/i);
     await user.click(screen.getByRole('button', { name: /Toggle Outward Ring equation panel/i }));
@@ -2489,7 +2479,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={true} />);
 
     await screen.findByText(/1 stored · 1 recent · digest-only \(MEMORY ≠ PROOF\)/i);
     await user.click(screen.getByRole('button', { name: /Toggle KAI Memory live panel/i }));
@@ -2554,7 +2544,7 @@ describe('Vibe OS surface', () => {
     }) as any;
 
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={true} />);
 
     await screen.findByText(/omega\.ecosystem-body\.y\.v1 · 1 outward paths/i);
     await user.click(screen.getByRole('button', { name: /Toggle Outward Ring equation panel/i }));
@@ -2605,7 +2595,7 @@ describe('Vibe OS surface', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={false} />);
 
     await user.click(screen.getByRole('button', { name: /Enter Divine Mirror Mode/i }));
     await screen.findByPlaceholderText('What shall we reflect?');
@@ -2640,7 +2630,7 @@ describe('Vibe OS surface', () => {
   it('syncs Pluralistic SAOS Entity 30013030 into status grid, toggles 6-star + 10-tier panel, and fails closed on 503', async () => {
     installFetch();
     const user = userEvent.setup();
-    render(<VibeOS />);
+    render(<VibeOS active={true} />);
 
     expect(await screen.findByText(/PLATEAU \(Ease 0\.727\) · 6 star nodes · 10 tiers/i)).toBeInTheDocument();
     expect(screen.getByLabelText('SAOS Entity · 30013030 status')).toHaveTextContent('VERIFIED');
@@ -2664,7 +2654,7 @@ describe('Vibe OS surface', () => {
     installFetch({
       '/api/v1/saos/flow': () => json({ error: 'SAOS_UNAVAILABLE' }, { status: 503 }),
     });
-    render(<VibeOS />);
+    render(<VibeOS active={true} />);
 
     await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
     expect(screen.getByLabelText('SAOS Entity · 30013030 status')).toHaveTextContent('UNKNOWN');
@@ -2763,7 +2753,7 @@ describe('Vibe OS surface', () => {
           },
         }),
     });
-    render(<VibeOS />);
+    render(<VibeOS active={true} />);
 
     await waitFor(() =>
       expect(screen.getByLabelText('Notion Meaning · 12 status')).toHaveTextContent('VERIFIED')
@@ -2817,7 +2807,7 @@ describe('Vibe OS surface', () => {
     installFetch({
       '/api/v1/notion/unification': () => json({ error: 'NOTION_UNAVAILABLE' }, { status: 503 }),
     });
-    render(<VibeOS />);
+    render(<VibeOS active={true} />);
 
     await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
     expect(screen.getByLabelText('Notion Meaning · 12 status')).toHaveTextContent('UNKNOWN');
@@ -2871,7 +2861,7 @@ describe('Vibe OS surface', () => {
   it('syncs Release Seal attestation into status grid, toggles panel, and surfaces organ in DivineMirror', async () => {
     const user = userEvent.setup();
     installFetch();
-    render(<VibeOS />);
+    render(<VibeOS active={true} />);
 
     await waitFor(() =>
       expect(screen.getByLabelText('Release Seal status')).toHaveTextContent('VERIFIED')
@@ -2911,7 +2901,7 @@ describe('Vibe OS surface', () => {
     installFetch({
       '/api/v1/ecosystem/release': () => json({ error: 'RELEASE_UNAVAILABLE' }, { status: 503 }),
     });
-    render(<VibeOS />);
+    render(<VibeOS active={true} />);
 
     await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
     expect(screen.getByLabelText('Release Seal status')).toHaveTextContent('UNKNOWN');
@@ -2942,7 +2932,7 @@ describe('Vibe OS surface', () => {
           },
         }),
     });
-    render(<VibeOS />);
+    render(<VibeOS active={true} />);
 
     await waitFor(() =>
       expect(screen.getByLabelText('Capability Catalogue status')).toHaveTextContent('OBSERVED')
@@ -2981,7 +2971,7 @@ describe('Vibe OS surface', () => {
     installFetch({
       '/api/v1/omega/workers': () => json({ error: 'WORKERS_UNAVAILABLE' }, { status: 503 }),
     });
-    render(<VibeOS />);
+    render(<VibeOS active={true} />);
 
     await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
     expect(screen.getByLabelText('Capability Catalogue status')).toHaveTextContent('UNKNOWN');
@@ -3036,7 +3026,7 @@ describe('Vibe OS surface', () => {
           },
         }),
     });
-    render(<VibeOS />);
+    render(<VibeOS active={true} />);
 
     await waitFor(() =>
       expect(screen.getByLabelText('Meta-OS Continuum status')).toHaveTextContent('OBSERVED')
@@ -3079,7 +3069,7 @@ describe('Vibe OS surface', () => {
     installFetch({
       '/api/v1/continuum/audit': () => json({ error: 'CONTINUUM_UNAVAILABLE' }, { status: 503 }),
     });
-    render(<VibeOS />);
+    render(<VibeOS active={true} />);
 
     await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
     expect(screen.getByLabelText('Meta-OS Continuum status')).toHaveTextContent('UNKNOWN');
@@ -3140,7 +3130,7 @@ describe('Vibe OS surface', () => {
     const previous = globalThis.EventSource;
     globalThis.EventSource = MockEventSource as unknown as typeof EventSource;
     try {
-      render(<VibeOS />);
+      render(<VibeOS active={true} />);
 
       await waitFor(() => expect(screen.getByLabelText('Real-Time Stream status')).toHaveTextContent('VERIFIED'));
       expect(await screen.findByText(/360° 4⁴ 8\/256 reverse=VERIFIED/i)).toBeInTheDocument();
@@ -3201,7 +3191,7 @@ describe('Vibe OS surface', () => {
       },
     });
 
-    render(<VibeOS />);
+    render(<VibeOS active={true} />);
     await waitFor(() => {
       expect(screen.getByLabelText('Local LLM · 11434 status')).toHaveTextContent('VERIFIED');
     });

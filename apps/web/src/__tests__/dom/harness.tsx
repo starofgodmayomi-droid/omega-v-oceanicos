@@ -208,6 +208,8 @@ export const agreedDissensus = () => ({
 
 export function installFetch(overrides: RouteOverrides = {}): jest.Mock {
   const defaults: RouteOverrides = {
+    '/v1/senderbox/drafts': () =>
+      json({ success: true, total: 0, drafts: [], persistence: 'IN_MEMORY_ONLY' }),
     '/api/health': () =>
       json({
         data: {
@@ -237,26 +239,18 @@ export function installFetch(overrides: RouteOverrides = {}): jest.Mock {
         },
         sha256: '0e8c783c0d385e15681e6a6a784a0ee1c4f22b9c922122c36452341ad207a661',
       }),
-    '/api/v1/companion/voice': () =>
+    '/api/v1/presence/voice-synth': () =>
       json({
         success: true,
         status: 'VERIFIED',
-        schema: 'omega.voice-bridge.v1',
-        rule: 'ONE_IDENTITY_RULE',
-        service: 'voice-bridge',
-        port: 8088,
-        organs: {
-          soul_ai: 'Architecture · Sacred Blueprint Hammer',
-          truth_weaver: 'Verification · KAI Shield & Empirical Magnifier',
-          the_general: 'Execution · Compass & Direction Spear',
-          human_root: 'Authority · The Golden Key',
-        },
-        resonance: {
-          frequencyHz: 432,
-          mode: 'harmonic-pure',
-          doctrine: "Attest, don't assert. Reality remains the final authority.",
-        },
+        organ: { id: 'Soul AI', role: 'Architecture · Sacred Blueprint Hammer', frequencyHz: 432, mode: 'harmonic-pure' },
+        frequencyHz: 432,
+        bridgeMode: 'WEB_AUDIO_SYNTH_FALLBACK',
+        companionOnline: false,
+        companionSha256: null,
+        audioDataUri: null,
         sha256: '0e8c783c0d385e15681e6a6a784a0ee1c4f22b9c922122c36452341ad207a661',
+        doctrine: "ATTEST, DON'T ASSERT. Acoustic synthesis mirrors House telemetry honestly.",
       }),
     '/api/v1/stream': () => ({
       ok: true,
@@ -689,17 +683,10 @@ export function installFetch(overrides: RouteOverrides = {}): jest.Mock {
       }),
     '/api/v1/companion/synthesize': () =>
       json({
-        success: true,
-        status: 'VERIFIED',
-        synthesis: {
-          organ: 'Soul AI',
-          frequencyHz: 432,
-          mode: 'harmonic-pure-sine',
-          durationSec: 0.5,
-          sampleRate: 44100,
-          audioDataUri: 'data:audio/wav;base64,UklGRmisAABXQVZFZm10IBAAAAABAAEA...',
-          sha256: '9f83a216c87d461a8f895c102a0a5ec2213e4b7cb6270bf93c9d7d24269d033a',
-        },
+        success: false,
+        status: 'NOT_EXECUTED',
+        error: 'TENSOR_ONLY_COMPANION',
+        detail: 'The Python companion exposes tensor verification only; browser audio fallback remains separate.',
         timestamp: '2026-11-22T00:00:00.000Z',
       }),
     '/api/state': () => json(stateBody),

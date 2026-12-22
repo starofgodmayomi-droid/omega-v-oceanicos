@@ -27,6 +27,9 @@ const LazyWaterFlowPanel = lazy(() =>
 const LazySingleBodyPanel = lazy(() =>
   import('./SingleBodyPanel').then(({ SingleBodyPanel }) => ({ default: SingleBodyPanel }))
 );
+const LazySenderboxPanel = lazy(() =>
+  import('./SenderboxPanel').then(({ SenderboxPanel }) => ({ default: SenderboxPanel }))
+);
 const LazyDivineMirror = lazy(() =>
   import('./DivineMirror').then(({ DivineMirror }) => ({ default: DivineMirror }))
 );
@@ -1089,13 +1092,15 @@ export function VibeOS({
         })(),
         (async () => {
           try {
-            const voiceRes = await fetch(apiUrl('/v1/companion/voice'), {
-              headers: { accept: 'application/json' },
+            const voiceRes = await fetch(apiUrl('/v1/presence/voice-synth'), {
+              method: 'POST',
+              headers: { accept: 'application/json', 'content-type': 'application/json' },
+              body: JSON.stringify({ organ: 'Soul AI', text: '' }),
               signal: current.signal,
             });
             const voiceData = await voiceRes.json().catch(() => null);
             if (canCommit()) {
-              if (voiceRes.ok && voiceData?.status === 'VERIFIED') {
+              if (voiceRes.ok && voiceData?.status === 'VERIFIED' && voiceData?.companionOnline === true) {
                 setVoiceState({
                   status: 'VERIFIED',
                   detail: `432 Hz · ${voiceData.resonance?.mode ?? 'harmonic-pure'} · SHA: ${voiceData.sha256?.slice(0, 8)}`,
@@ -1103,7 +1108,10 @@ export function VibeOS({
               } else {
                 setVoiceState({
                   status: 'UNKNOWN',
-                  detail: voiceData?.error ?? 'GET /v1/companion/voice offline (Web Audio fallback ready).',
+                  detail:
+                    voiceData?.bridgeMode === 'WEB_AUDIO_SYNTH_FALLBACK'
+                      ? 'Companion voice unavailable; Web Audio fallback ready.'
+                      : voiceData?.error ?? 'Presence voice synthesis unavailable.',
                 });
               }
             }
@@ -1111,7 +1119,7 @@ export function VibeOS({
             if (canCommit()) {
               setVoiceState({
                 status: 'UNKNOWN',
-                detail: 'GET /v1/companion/voice offline (Web Audio fallback ready).',
+                detail: 'Presence voice synthesis unavailable (Web Audio fallback ready).',
               });
             }
           }
@@ -1894,20 +1902,14 @@ export function VibeOS({
 
   const runVoiceBridgeCheck = async (fromComposer = false) => {
     if (!fromComposer && verifying) return;
-    beginQuickAction('Probe Voice Bridge (432Hz)', fromComposer);
+    beginQuickAction('Probe Voice Fallback (432Hz)', fromComposer);
     let result: ChatMessage;
     try {
-      const companionApiUrl = apiUrl('/v1/companion/voice');
-      const directVoiceUrl = (import.meta as any).env?.VITE_VOICE_URL || 'http://localhost:8088/voice';
-      let response: Response;
-      try {
-        response = await fetch(companionApiUrl, { headers: { accept: 'application/json' } });
-        if (!response.ok) {
-          response = await fetch(directVoiceUrl, { headers: { accept: 'application/json' } });
-        }
-      } catch {
-        response = await fetch(directVoiceUrl, { headers: { accept: 'application/json' } });
-      }
+      const response = await fetch(apiUrl('/v1/presence/voice-synth'), {
+        method: 'POST',
+        headers: { accept: 'application/json', 'content-type': 'application/json' },
+        body: JSON.stringify({ organ: 'Soul AI', text: 'VibeOS browser audio fallback check' }),
+      });
       let payload: any = null;
       try {
         payload = await response.json();
@@ -1920,18 +1922,26 @@ export function VibeOS({
           content: '[UNKNOWN]',
           verified: false,
           status: 'UNKNOWN',
-          detail: `Voice Bridge on port 8088 unavailable or unverified${response.status ? ` (HTTP ${response.status})` : ''}.`,
+          detail: `Presence voice synthesis unavailable${response.status ? ` (HTTP ${response.status})` : ''}.`,
         };
-      } else {
-        const organs = payload.organs || {};
-        playHarmonicTone(payload.resonance?.frequencyHz ?? 432);
+      } else if (payload?.companionOnline !== true) {
+        playHarmonicTone(payload.frequencyHz ?? 432);
         result = {
           role: 'ai',
-          content: `Voice Bridge Harmonic Resonance active at ${payload.resonance?.frequencyHz ?? 432}Hz (${payload.resonance?.mode ?? 'harmonic-pure'}). Rule: ${payload.rule}. Organs: Soul AI (${organs.soul_ai}), Truth Weaver (${organs.truth_weaver}), The General (${organs.the_general}), Human Root (${organs.human_root}). Doctrine: "${payload.resonance?.doctrine}".`,
+          content: '[UNKNOWN]',
+          verified: false,
+          status: 'UNKNOWN',
+          detail: 'Browser Web Audio fallback active; Python companion is tensor-only and offline.',
+        };
+      } else {
+        playHarmonicTone(payload.frequencyHz ?? 432);
+        result = {
+          role: 'ai',
+          content: `Companion voice synthesis active at ${payload.frequencyHz ?? 432}Hz (${payload.bridgeMode ?? 'companion'}).`,
           verified: true,
           status: 'VERIFIED',
           hash: payload.sha256,
-          detail: `GET /v1/companion/voice · SHA-256: ${payload.sha256}`,
+          detail: `POST /v1/presence/voice-synth · SHA-256: ${payload.sha256}`,
         };
       }
     } catch (error) {
@@ -3433,7 +3443,7 @@ export function VibeOS({
         result = {
           role: 'ai',
           content:
-            'Real-Time Multimodal Stream active: SSE connection verified (/v1/stream) with harmonic voice continuum gateway (/v1/companion/voice). Streaming tokens and block events flowing across Layer 7 pipeline.',
+            'Real-Time Multimodal Stream active: SSE connection verified (/v1/stream) with presence Web Audio fallback (/v1/presence/voice-synth). Streaming tokens and block events flowing across Layer 7 pipeline.',
           verified: true,
           status: 'VERIFIED',
           detail: 'GET /v1/stream · Layer 7 Real-Time Multimodal & Streaming Pipeline verified.',
@@ -5805,6 +5815,12 @@ export function VibeOS({
               </div>
             )}
           </section>
+
+          {active && (
+            <Suspense fallback={<LazyFeatureFallback label="Loading Local Senderbox…" />}>
+              <LazySenderboxPanel />
+            </Suspense>
+          )}
 
           {codexOpen && (
             <Suspense fallback={<LazyFeatureFallback label="Loading Living Codex…" />}>
