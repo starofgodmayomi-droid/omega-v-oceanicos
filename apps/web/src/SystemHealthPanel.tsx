@@ -15,6 +15,13 @@ interface HealthAcknowledgement {
   action?: string;
 }
 
+interface PersistenceCoverageSurface {
+  name?: string;
+  encryption?: string;
+  keySource?: string;
+  evidence?: string;
+}
+
 interface HealthPersistence {
   mode?: string;
   source?: string;
@@ -26,7 +33,36 @@ interface HealthPersistence {
   acknowledgement?: HealthAcknowledgement | null;
   coverage?: {
     complete?: boolean;
+    surfaces?: PersistenceCoverageSurface[];
     unverifiedSurfaces?: string[];
+  };
+}
+
+interface HouseBodyLimb {
+  id: string;
+  kind?: string;
+  label?: string;
+  status: string;
+  detail?: string;
+}
+
+interface HouseBodyResponse {
+  success?: boolean;
+  status?: string;
+  entityCount?: number;
+  ledgerMutation?: boolean;
+  execution?: string;
+  synchronization?: {
+    verifiedLimbs?: string[];
+    unknownLimbs?: string[];
+    aligned?: boolean;
+  };
+  limbs?: HouseBodyLimb[];
+  projection360?: {
+    notation?: string;
+    capacity?: number;
+    filled?: number;
+    roundTrip?: { status?: string; lossless?: boolean };
   };
 }
 
@@ -138,7 +174,16 @@ function availableCommandActions(status: string): OmegaCommandAction[] {
 
 export function SystemHealthPanel() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [houseBody, setHouseBody] = useState<HouseBodyResponse | null>(null);
+  const [houseBodyError, setHouseBodyError] = useState<string | null>(null);
   const [therapeuticState, setTherapeuticState] = useState<TherapeuticStateResponse | null>(null);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
   const [omegaCommands, setOmegaCommands] = useState<OmegaCommandSummary[]>([]);
   const [divergenceAlerts, setDivergenceAlerts] = useState<OmegaDivergenceAlert[]>([]);
   const [selectedCommandId, setSelectedCommandId] = useState<string | null>(null);
@@ -191,12 +236,34 @@ export function SystemHealthPanel() {
       if (!res.ok) throw new Error(data?.error || data?.message || `HTTP ${res.status}`);
       const next = readHealth(data);
       if (!next) throw new Error('health evidence unavailable');
-      setHealth(next);
+      if (mountedRef.current) setHealth(next);
     } catch (err: unknown) {
-      setHealth(null);
-      setError(err instanceof Error ? err.message : 'health check unavailable');
+      if (mountedRef.current) {
+        setHealth(null);
+        setError(err instanceof Error ? err.message : 'health check unavailable');
+      }
     } finally {
-      setLoading(false);
+      if (mountedRef.current) setLoading(false);
+    }
+  }, []);
+
+  const fetchHouseBody = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/v1/house/body`, { headers: { accept: 'application/json' } });
+      const text = await res.text();
+      const data = text ? JSON.parse(text) : null;
+      if (!res.ok || !data || typeof data !== 'object') {
+        throw new Error(data?.error || `HTTP ${res.status}`);
+      }
+      if (mountedRef.current) {
+        setHouseBody(data as HouseBodyResponse);
+        setHouseBodyError(null);
+      }
+    } catch (err: unknown) {
+      if (mountedRef.current) {
+        setHouseBody(null);
+        setHouseBodyError(errorMessage(err, 'house body unavailable'));
+      }
     }
   }, []);
 
@@ -433,17 +500,19 @@ export function SystemHealthPanel() {
 
   useEffect(() => {
     fetchHealth();
+    fetchHouseBody();
     fetchTherapeuticState();
     fetchOmegaCommands();
     fetchDivergenceAlerts();
     const interval = setInterval(() => {
       fetchHealth();
+      fetchHouseBody();
       fetchTherapeuticState();
       fetchOmegaCommands();
       fetchDivergenceAlerts();
     }, 15000);
     return () => clearInterval(interval);
-  }, [fetchDivergenceAlerts, fetchHealth, fetchTherapeuticState, fetchOmegaCommands]);
+  }, [fetchDivergenceAlerts, fetchHealth, fetchHouseBody, fetchTherapeuticState, fetchOmegaCommands]);
 
   useEffect(() => {
     if (selectedCommandId) {
@@ -499,7 +568,10 @@ export function SystemHealthPanel() {
             </span>
           )}
           <button
-            onClick={fetchHealth}
+            onClick={() => {
+              void fetchHealth();
+              void fetchHouseBody();
+            }}
             disabled={loading}
             style={{
               background: theme.surfaceRaised,
@@ -631,9 +703,73 @@ export function SystemHealthPanel() {
                     unverified: {(persistence.coverage.unverifiedSurfaces ?? []).join(', ') || 'UNKNOWN'}
                   </span>
                 )}
+                {Array.isArray(persistence.coverage?.surfaces) && persistence.coverage.surfaces.length > 0 && (
+                  <span>
+                    surfaces:{' '}
+                    {persistence.coverage.surfaces
+                      .map((surface) => {
+                        const name = surface.name ?? 'UNKNOWN';
+                        const enc = surface.encryption ?? 'UNKNOWN';
+                        const src = surface.keySource ? ` (${surface.keySource})` : '';
+                        return `${name}=${enc}${src}`;
+                      })
+                      .join(', ')}
+                  </span>
+                )}
               </div>
             </div>
           )}
+
+          <div
+            aria-label="House Body Telemetry"
+            style={{
+              padding: '10px 14px',
+              background: theme.surfaceDeep,
+              border: `1px solid ${theme.border}`,
+              borderRadius: theme.radiusSmall,
+              marginBottom: '10px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+              <span style={{ fontSize: '11px', fontWeight: 600, color: theme.textMuted }}>
+                House Body (/v1/house/body)
+              </span>
+              <span
+                style={{
+                  fontSize: '10px',
+                  fontWeight: 700,
+                  color: statusColor(houseBody?.status ?? 'UNKNOWN'),
+                }}
+              >
+                {houseBody?.status ?? 'UNKNOWN'}
+              </span>
+            </div>
+            {houseBody ? (
+              <div style={{ fontSize: '11px', color: theme.textDim, display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span>
+                  entityCount: {typeof houseBody.entityCount === 'number' ? houseBody.entityCount : 'UNKNOWN'} · aligned:{' '}
+                  {typeof houseBody.synchronization?.aligned === 'boolean' ? String(houseBody.synchronization.aligned) : 'UNKNOWN'} · ledgerMutation:{' '}
+                  {typeof houseBody.ledgerMutation === 'boolean' ? String(houseBody.ledgerMutation) : 'UNKNOWN'}
+                </span>
+                {houseBody.projection360 && (
+                  <span>
+                    4×4×4×4 projection: {houseBody.projection360.filled ?? 0}/{houseBody.projection360.capacity ?? 256} · reverse:{' '}
+                    {houseBody.projection360.roundTrip?.status ?? 'UNKNOWN'}
+                  </span>
+                )}
+                {Array.isArray(houseBody.limbs) && houseBody.limbs.length > 0 && (
+                  <span>
+                    limbs ({houseBody.limbs.length}):{' '}
+                    {houseBody.limbs.map((limb) => `${limb.id}=${limb.status}`).join(' · ')}
+                  </span>
+                )}
+              </div>
+            ) : (
+              <div style={{ fontSize: '11px', color: theme.unknown }}>
+                {houseBodyError ? `House body unavailable (${houseBodyError}) · UNKNOWN` : 'House body unprobed · UNKNOWN'}
+              </div>
+            )}
+          </div>
 
           {(
             <div style={{

@@ -3317,4 +3317,39 @@ describe('Vibe OS surface', () => {
     expect(screen.queryByText('Run Whole House Async Concurrent Sweep')).not.toBeInTheDocument();
     expect(input).not.toBeDisabled();
   });
+
+  it('surfaces /api/health persistence encryption and surface coverage in Fastify Spine status', async () => {
+    installFetch({
+      '/api/health': () =>
+        json({
+          data: {
+            status: 'ok',
+            readiness: 'ready',
+            checks: {
+              memory: { status: 'ready', integrity: true, encryption: 'aes-256-gcm' },
+              persistence: {
+                keySource: 'env',
+                coverage: {
+                  complete: false,
+                  surfaces: [
+                    { name: 'runtime-snapshot', encryption: 'aes-256-gcm' },
+                    { name: 'event-log', encryption: 'aes-256-gcm' },
+                    { name: 'kernel-memory', encryption: 'disabled' },
+                  ],
+                },
+              },
+            },
+            policy: { persistenceEncryption: 'aes-256-gcm' },
+          },
+        }),
+    });
+
+    render(<VibeOS active={true} />);
+
+    const spineCard = screen.getByLabelText('Fastify Spine status');
+    await waitFor(() => {
+      expect(spineCard).toHaveTextContent(/OBSERVED/i);
+      expect(spineCard).toHaveTextContent(/encryption aes-256-gcm \(env\) · 2\/3 surfaces/i);
+    });
+  });
 });

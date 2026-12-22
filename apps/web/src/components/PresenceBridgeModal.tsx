@@ -232,8 +232,22 @@ export function PresenceBridgeModal({
     status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN';
     aligned: boolean | null;
     unknownLimbs: number;
+    limbs: Array<{ id: string; status: string }>;
     projection360?: HouseProjection360State | null;
-  }>({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0, projection360: null });
+  }>({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0, limbs: [], projection360: null });
+  const [persistenceHealth, setPersistenceHealth] = useState<{
+    persistenceEncryption: string;
+    memoryEncryption: string;
+    keySource: string;
+    encryptedSurfaces: number;
+    totalSurfaces: number;
+  }>({
+    persistenceEncryption: 'UNKNOWN',
+    memoryEncryption: 'UNKNOWN',
+    keySource: 'UNKNOWN',
+    encryptedSurfaces: 0,
+    totalSurfaces: 0,
+  });
   const [expandingHouseBody, setExpandingHouseBody] = useState(false);
   const [houseExpandReceipt, setHouseExpandReceipt] = useState<HouseExpandReceipt | null>(null);
   const [waterSync, setWaterSync] = useState<{
@@ -319,7 +333,7 @@ export function PresenceBridgeModal({
         headers: { accept: 'application/json' },
       });
       if (!response.ok) {
-        setWaterSync({ status: 'UNKNOWN', organs: [], stagesCount: 0 });
+        if (mountedRef.current) setWaterSync({ status: 'UNKNOWN', organs: [], stagesCount: 0 });
         return;
       }
       const payload = (await response.json()) as {
@@ -331,6 +345,7 @@ export function PresenceBridgeModal({
         payload.status === 'VERIFIED' || payload.status === 'DIVERGENT' || payload.status === 'UNKNOWN'
           ? payload.status
           : 'UNKNOWN';
+      if (!mountedRef.current) return;
       setWaterSync({
         status,
         organs: Array.isArray(payload.organs)
@@ -341,7 +356,43 @@ export function PresenceBridgeModal({
         stagesCount: typeof payload.water?.stagesCount === 'number' ? payload.water.stagesCount : 0,
       });
     } catch {
-      setWaterSync({ status: 'UNKNOWN', organs: [], stagesCount: 0 });
+      if (mountedRef.current) setWaterSync({ status: 'UNKNOWN', organs: [], stagesCount: 0 });
+    }
+  }, []);
+
+  const refreshHealthEncryption = useCallback(async () => {
+    try {
+      const response = await fetch(apiPath('/health'), {
+        headers: { accept: 'application/json' },
+      });
+      if (!response.ok) return;
+      const raw = (await response.json()) as Record<string, any>;
+      const body = raw?.data && typeof raw.data === 'object' ? (raw.data as Record<string, any>) : raw;
+      const surfaces = Array.isArray(body?.checks?.persistence?.coverage?.surfaces)
+        ? body.checks.persistence.coverage.surfaces
+        : [];
+      const encryptedSurfaces = surfaces.filter(
+        (surface: any) => typeof surface?.encryption === 'string' && surface.encryption !== 'disabled',
+      ).length;
+      if (!mountedRef.current) return;
+      setPersistenceHealth({
+        persistenceEncryption:
+          typeof body?.policy?.persistenceEncryption === 'string' && body.policy.persistenceEncryption.trim()
+            ? body.policy.persistenceEncryption.trim()
+            : 'UNKNOWN',
+        memoryEncryption:
+          typeof body?.checks?.memory?.encryption === 'string' && body.checks.memory.encryption.trim()
+            ? body.checks.memory.encryption.trim()
+            : 'UNKNOWN',
+        keySource:
+          typeof body?.checks?.persistence?.keySource === 'string' && body.checks.persistence.keySource.trim()
+            ? body.checks.persistence.keySource.trim()
+            : 'UNKNOWN',
+        encryptedSurfaces,
+        totalSurfaces: surfaces.length,
+      });
+    } catch {
+      // Fail-closed: preserve UNKNOWN encryption telemetry
     }
   }, []);
 
@@ -351,12 +402,15 @@ export function PresenceBridgeModal({
         headers: { accept: 'application/json' },
       });
       if (!response.ok) {
-        setHouseSync({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0, projection360: null });
+        if (mountedRef.current) {
+          setHouseSync({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0, limbs: [], projection360: null });
+        }
         return;
       }
       const payload = (await response.json()) as {
         status?: string;
         synchronization?: { aligned?: boolean; unknownLimbs?: string[] };
+        limbs?: Array<{ id?: string; status?: string }>;
         projection360?: {
           filled?: number;
           capacity?: number;
@@ -373,12 +427,19 @@ export function PresenceBridgeModal({
           : 'UNKNOWN';
       const aligned = payload.synchronization?.aligned;
       const p = payload.projection360;
+      const limbs = Array.isArray(payload.limbs)
+        ? payload.limbs
+            .filter((item) => typeof item?.id === 'string' && typeof item?.status === 'string')
+            .map((item) => ({ id: item.id as string, status: item.status as string }))
+        : [];
+      if (!mountedRef.current) return;
       setHouseSync({
         status,
         aligned: aligned === true || aligned === false ? aligned : null,
         unknownLimbs: Array.isArray(payload.synchronization?.unknownLimbs)
           ? payload.synchronization.unknownLimbs.length
           : 0,
+        limbs,
         projection360:
           p && typeof p.filled === 'number' && typeof p.capacity === 'number'
             ? {
@@ -393,7 +454,9 @@ export function PresenceBridgeModal({
             : null,
       });
     } catch {
-      setHouseSync({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0, projection360: null });
+      if (mountedRef.current) {
+        setHouseSync({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0, limbs: [], projection360: null });
+      }
     }
   }, []);
 
@@ -404,7 +467,7 @@ export function PresenceBridgeModal({
       });
       if (!response.ok) return;
       const payload = (await response.json()) as { records?: KaiMemoryRecord[] };
-      if (Array.isArray(payload?.records)) {
+      if (mountedRef.current && Array.isArray(payload?.records)) {
         setKaiRecords(payload.records.slice(0, 5));
       }
     } catch {
@@ -437,6 +500,7 @@ export function PresenceBridgeModal({
 
   const refreshAllPresence = useCallback(() => {
     void refreshPresenceState();
+    void refreshHealthEncryption();
     void refreshKaiMemory();
     void refreshHouseBody();
     void refreshWaterSync();
@@ -444,6 +508,7 @@ export function PresenceBridgeModal({
     void refreshNotionUnification();
   }, [
     refreshPresenceState,
+    refreshHealthEncryption,
     refreshKaiMemory,
     refreshHouseBody,
     refreshWaterSync,
@@ -1197,6 +1262,23 @@ node bin/oceanicos.mjs house --browse https://example.com/ "Summarize safely"`}
                 {notionSummary.connectorAuthVerified ? ' (verified)' : ' (unverified external connector)'}
               </span>
             </div>
+            <div className="presence-stream-item">
+              <span>
+                Persistence Encryption ({persistenceHealth.persistenceEncryption}): memory{' '}
+                {persistenceHealth.memoryEncryption} · key={persistenceHealth.keySource}
+                {persistenceHealth.totalSurfaces > 0
+                  ? ` · ${persistenceHealth.encryptedSurfaces}/${persistenceHealth.totalSurfaces} surfaces`
+                  : ''}
+              </span>
+            </div>
+            {houseSync.limbs.length > 0 && (
+              <div className="presence-stream-item">
+                <span>
+                  House Limbs ({houseSync.limbs.length}):{' '}
+                  {houseSync.limbs.map((limb) => `${limb.id}=${limb.status}`).join(' · ')}
+                </span>
+              </div>
+            )}
             <div className="presence-stream-item">
               <span>
                 Brain · Mind · Soul · Water ({waterSync.status}):{' '}

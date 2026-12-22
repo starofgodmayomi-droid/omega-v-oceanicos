@@ -725,9 +725,34 @@ async function observeSpineHealth(signal?: AbortSignal): Promise<HealthObservati
       headers: { accept: 'application/json' },
       signal,
     });
-    return response.ok
-      ? { status: 'OBSERVED', detail: `GET /health · HTTP ${response.status}` }
-      : { status: 'UNKNOWN', detail: `GET /health · HTTP ${response.status}` };
+    if (!response.ok) {
+      return { status: 'UNKNOWN', detail: `GET /health · HTTP ${response.status}` };
+    }
+    const raw =
+      typeof (response as { json?: unknown }).json === 'function'
+        ? await response.json().catch(() => null)
+        : null;
+    const body =
+      raw && typeof raw === 'object' && 'data' in raw && raw.data && typeof raw.data === 'object'
+        ? (raw.data as Record<string, any>)
+        : (raw as Record<string, any> | null);
+    const enc = body?.policy?.persistenceEncryption ?? body?.checks?.memory?.encryption;
+    const keySource = body?.checks?.persistence?.keySource;
+    const surfaces = Array.isArray(body?.checks?.persistence?.coverage?.surfaces)
+      ? body.checks.persistence.coverage.surfaces
+      : [];
+    const parts = [`GET /health · HTTP ${response.status}`];
+    if (typeof enc === 'string' && enc.trim()) {
+      const keyNote = typeof keySource === 'string' && keySource.trim() ? ` (${keySource.trim()})` : '';
+      parts.push(`encryption ${enc.trim()}${keyNote}`);
+    }
+    if (surfaces.length > 0) {
+      const encryptedCount = surfaces.filter(
+        (surface: any) => typeof surface?.encryption === 'string' && surface.encryption !== 'disabled',
+      ).length;
+      parts.push(`${encryptedCount}/${surfaces.length} surfaces`);
+    }
+    return { status: 'OBSERVED', detail: parts.join(' · ') };
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') {
       return { status: 'UNKNOWN', detail: 'Health observation cancelled.' };

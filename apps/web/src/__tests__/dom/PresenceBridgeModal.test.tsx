@@ -67,6 +67,27 @@ describe('PresenceBridgeModal', () => {
             { order: 2, name: 'DAV_HYPERCUBE_INVARIANTS', status: 'VERIFIED', detail: 'N8=57344' },
           ],
         }),
+      '/api/health': () =>
+        json({
+          data: {
+            status: 'ok',
+            readiness: 'ready',
+            checks: {
+              memory: { status: 'ready', integrity: true, encryption: 'aes-256-gcm' },
+              persistence: {
+                keySource: 'env',
+                coverage: {
+                  complete: false,
+                  surfaces: [
+                    { name: 'runtime-snapshot', encryption: 'aes-256-gcm', keySource: 'env' },
+                    { name: 'event-log', encryption: 'aes-256-gcm', keySource: 'env' },
+                  ],
+                },
+              },
+            },
+            policy: { persistenceEncryption: 'aes-256-gcm' },
+          },
+        }),
       '/api/v1/house/body': () =>
         json({
           success: true,
@@ -74,9 +95,15 @@ describe('PresenceBridgeModal', () => {
           synchronization: {
             mode: 'SINGLE_HOUSE_BODY',
             aligned: true,
-            verifiedLimbs: ['api'],
+            verifiedLimbs: ['web', 'api', 'dav', 'ledger'],
             unknownLimbs: [],
           },
+          limbs: [
+            { id: 'web', status: 'VERIFIED' },
+            { id: 'api', status: 'VERIFIED' },
+            { id: 'dav', status: 'VERIFIED' },
+            { id: 'ledger', status: 'VERIFIED' },
+          ],
           ledgerMutation: false,
           execution: 'NOT_EXECUTED',
         }),
@@ -156,6 +183,8 @@ describe('PresenceBridgeModal', () => {
     expect(screen.getByText(/Single house body · VERIFIED/i)).toBeInTheDocument();
     expect(screen.getByText(/Aligned\. 0 unknown limbs/i)).toBeInTheDocument();
     expect(screen.getByText(/Notion ↔ Repo \(VERIFIED\): 12 surfaces · Connector UNKNOWN \(unverified external connector\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Persistence Encryption \(aes-256-gcm\): memory aes-256-gcm · key=env · 2\/2 surfaces/i)).toBeInTheDocument();
+    expect(screen.getByText(/House Limbs \(4\): web=VERIFIED · api=VERIFIED · dav=VERIFIED · ledger=VERIFIED/i)).toBeInTheDocument();
     expect(screen.getByText(/Brain · Mind · Soul · Water \(VERIFIED\): brain=VERIFIED · mind=VERIFIED · soul=VERIFIED · Water 8-stage current/i)).toBeInTheDocument();
     expect(screen.getByText(/Verify DAV N=8 invariant/i)).toBeInTheDocument();
 
