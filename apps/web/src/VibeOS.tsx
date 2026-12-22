@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { submitIntent, type IntentReceipt, type Verdict } from './vibe-os-api';
-import { ExperienceSwitcher } from './ExperienceSwitcher';
 import { WATER_FLOW_STAGES, type WaterFlowFrameView } from './water-flow-panel-model';
 import { summarizeHouseStreamEvent } from './lib/stream-events';
 import { probeLlmHealth } from './lib/llm-client';
@@ -751,14 +750,16 @@ function StatusPill({
   status,
   detail,
   action,
+  compact = false,
 }: {
   label: string;
   status: LiveState | Verdict;
   detail: string;
   action?: React.ReactNode;
+  compact?: boolean;
 }) {
   return (
-    <div className="vibe-status" aria-label={`${label} status`} title={detail}>
+    <div className={`vibe-status${compact ? ' vibe-status--compact' : ''}`} aria-label={`${label} status`} title={detail}>
       <span className={`vibe-status-dot vibe-status-dot--${status.toLowerCase()}`} aria-hidden="true" />
       <span className="vibe-status-label">{label}</span>
       <strong className={`vibe-status-value vibe-status-value--${status.toLowerCase()}`}>{status}</strong>
@@ -821,13 +822,11 @@ function generateWaterFlowFrames(state: string, intent: string): readonly WaterF
 }
 
 export function VibeOS({
-  onOpenDashboard,
   onOpenBelville,
   onOpenBrowser,
   onOpenPresence,
   active = true,
 }: {
-  onOpenDashboard?: () => void;
   onOpenBelville?: () => void;
   onOpenBrowser?: (initialUrl?: string, initialIntent?: string) => void;
   onOpenPresence?: () => void;
@@ -4377,26 +4376,6 @@ export function VibeOS({
             </span>
           </div>
           <div className="vibe-header-actions">
-            {onOpenPresence && (
-              <button
-                type="button"
-                className="vibe-header-button"
-                onClick={() => onOpenPresence()}
-                aria-label="Open House Presence AI and Voice Bridge"
-              >
-                ⚡ Presence AI
-              </button>
-            )}
-            {onOpenBrowser && (
-              <button
-                type="button"
-                className="vibe-header-button"
-                onClick={() => onOpenBrowser()}
-                aria-label="Open Real-Time Reality Browser"
-              >
-                🌐 Reality Browser
-              </button>
-            )}
             <button
               type="button"
               className="vibe-header-button"
@@ -4416,39 +4395,36 @@ export function VibeOS({
             <button type="button" className="vibe-header-button" onClick={newChat} disabled={verifying}>
               New chat
             </button>
-            {onOpenDashboard && (
-              <ExperienceSwitcher
-                active="vibe"
-                onChange={(view) => {
-                  if (view === 'dashboard') onOpenDashboard();
-                }}
-              />
-            )}
           </div>
         </header>
 
         <section className="vibe-current" aria-label="Top Current live service status">
           <div className="vibe-current-heading">
-            <span className="vibe-current-kicker">ΔVRØ HOUSE 10-LAYER CONTINUUM</span>
-            <div className="vibe-continuum-badge" aria-label="10-Layer Continuum Status">
-              <span className="vibe-status-dot vibe-status-dot--verified" aria-hidden="true" />
-              <span>🏛️ 10/10 Layers Converged · VERIFY(ΔREALITY) · 💯 100th Milestone</span>
-            </div>
+            <span className="vibe-current-kicker">HOUSE SIGNALS · INDEPENDENT OBSERVATIONS</span>
             <span className="vibe-current-note">
               {spineCheckedAt ? `Health observed ${spineCheckedAt}` : 'Waiting for first health observation'}
             </span>
           </div>
+          <div className="vibe-current-summary" aria-label="Current independent service observations">
+            <StatusPill label="Fastify Spine" status={spine.status} detail={spine.detail} compact />
+            <StatusPill label="Local LLM · 11434" status={llmState.status} detail={llmState.detail} compact />
+            <StatusPill
+              label="House Body Sync"
+              status={houseBodySync.status}
+              detail={houseBodySync.detail}
+              compact
+            />
+          </div>
+          <details className="vibe-signal-details">
+            <summary>
+              <span>Detailed signals and controls</span>
+              <span className="vibe-signal-disclosure-note">Independent observations · no aggregate health claim</span>
+            </summary>
           <div className="vibe-status-grid">
-            <StatusPill label="Fastify Spine" status={spine.status} detail={spine.detail} />
             <StatusPill
               label="Voice Bridge · 8088"
               status={voiceState.status}
               detail={voiceState.detail}
-            />
-            <StatusPill
-              label="Local LLM · 11434"
-              status={llmState.status}
-              detail={llmState.detail}
             />
             <StatusPill
               label="System Mood"
@@ -4549,11 +4525,6 @@ export function VibeOS({
               label="Edge & FinOps"
               status="SUPPORTED"
               detail="Layer 10: V = (Outcome × Evidence) − (Cost + Risk)."
-            />
-            <StatusPill
-              label="House Body Sync"
-              status={houseBodySync.status}
-              detail={houseBodySync.detail}
             />
             <StatusPill
               label="Water Formless"
@@ -4718,6 +4689,7 @@ export function VibeOS({
               }
             />
           </div>
+          </details>
           {kaiMemoryOpen && (
             <div
               id="vibe-kai-memory-panel"

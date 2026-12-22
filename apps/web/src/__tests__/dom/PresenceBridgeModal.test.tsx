@@ -77,6 +77,30 @@ describe('PresenceBridgeModal', () => {
             verifiedLimbs: ['api'],
             unknownLimbs: [],
           },
+          projection360: {
+            notation: '4×4×4×4',
+            capacity: 256,
+            records: 8,
+            filled: 8,
+            empty: 248,
+            compressionDigest: 'a'.repeat(64),
+            roundTrip: {
+              status: 'VERIFIED',
+              lossless: true,
+              digestMatches: true,
+              reverseExpandedCount: 8,
+              expandedEntries: Array.from({ length: 8 }, (_, index) => ({
+                id: `limb-${index + 1}`,
+                name: `House limb ${index + 1}`,
+                source: 'PORT',
+                status: 'VERIFIED',
+                layer: 'reality',
+                organ: 'sense',
+                form: 'runtime',
+                evidence: 'VERIFIED',
+              })),
+            },
+          },
           ledgerMutation: false,
           execution: 'NOT_EXECUTED',
         }),
@@ -123,10 +147,27 @@ describe('PresenceBridgeModal', () => {
     );
 
     expect(await screen.findByText(/VERIFIED · 5\/5 PORTS/i)).toBeInTheDocument();
+    const dialog = screen.getByRole('dialog', { name: 'House Presence AI and Voice Bridge' });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    await user.tab({ shift: true });
+    expect(dialog.contains(document.activeElement)).toBe(true);
     expect(screen.getByText(/:8088 · Python Voice Bridge/i)).toBeInTheDocument();
     expect(await screen.findByText(/KAI Continuity Memory \(1\)/i)).toBeInTheDocument();
     expect(screen.getByText(/Single house body · VERIFIED/i)).toBeInTheDocument();
     expect(screen.getByText(/Aligned\. 0 unknown limbs/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/360 degree House singularity projection/i)).toBeInTheDocument();
+    expect(screen.getByText(/360° 4⁴ Singular Body/i)).toBeInTheDocument();
+    expect(screen.getByText(/8\/256 cells · 8 limbs/i)).toBeInTheDocument();
+    expect(screen.getByText(/reverse VERIFIED · lossless · digest matched/i)).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /8 of 256 4 by 4 by 4 by 4 cells filled/i })).toBeInTheDocument();
+    const reverseSummary = screen.getByText(/Reverse-expanded records \(8\)/i);
+    for (let index = 0; index < 100 && document.activeElement !== reverseSummary; index += 1) {
+      await user.tab();
+    }
+    expect(document.activeElement).toBe(reverseSummary);
+    await user.keyboard('{Enter}');
+    expect(screen.getByText('House limb 1')).toBeInTheDocument();
+    expect(screen.getByText(/Local projection records only/i)).toBeInTheDocument();
     expect(screen.getByText(/Brain · Mind · Soul · Water \(VERIFIED\): brain=VERIFIED · mind=VERIFIED · soul=VERIFIED · Water 8-stage current/i)).toBeInTheDocument();
     expect(screen.getByText(/Verify DAV N=8 invariant/i)).toBeInTheDocument();
 
@@ -190,6 +231,7 @@ describe('PresenceBridgeModal', () => {
   });
 
   it('reacts to EXECUTE_CYCLE frames on /v1/stream and refreshes KAI memory + Water Sync', async () => {
+    const user = userEvent.setup();
     let latestSource: {
       onopen: (() => void) | null;
       onmessage: ((evt: MessageEvent) => void) | null;
@@ -208,6 +250,7 @@ describe('PresenceBridgeModal', () => {
     let memoryFetches = 0;
     let waterFetches = 0;
     let llmFetches = 0;
+    let houseBodyFetches = 0;
     installFetch({
       '/api/v1/llm/health': () => {
         llmFetches += 1;
@@ -236,23 +279,41 @@ describe('PresenceBridgeModal', () => {
           evidenceBoundary: 'Direct local probes only.',
           observedAt: '2026-12-14T22:50:00.000Z',
         }),
-      '/api/v1/house/body': () =>
-        json({
+      '/api/v1/house/body': () => {
+        houseBodyFetches += 1;
+        const filled = houseBodyFetches > 1 ? 9 : 8;
+        return json({
           success: true,
           status: 'VERIFIED',
           synchronization: { mode: 'SINGLE_HOUSE_BODY', aligned: true, verifiedLimbs: ['api'], unknownLimbs: [] },
           projection360: {
             notation: '4×4×4×4',
             capacity: 256,
-            records: 8,
-            filled: 8,
-            empty: 248,
-            compressionDigest: 'a'.repeat(64),
-            roundTrip: { status: 'VERIFIED', lossless: true, digestMatches: true, reverseExpandedCount: 8 },
+            records: filled,
+            filled,
+            empty: 256 - filled,
+            compressionDigest: (filled === 8 ? 'a' : 'b').repeat(64),
+            roundTrip: {
+              status: 'VERIFIED',
+              lossless: true,
+              digestMatches: true,
+              reverseExpandedCount: filled,
+              expandedEntries: Array.from({ length: filled }, (_, index) => ({
+                id: `limb-${index + 1}`,
+                name: `House limb ${index + 1}`,
+                source: 'PORT',
+                status: 'VERIFIED',
+                layer: 'reality',
+                organ: 'sense',
+                form: 'runtime',
+                evidence: 'VERIFIED',
+              })),
+            },
           },
           ledgerMutation: false,
           execution: 'NOT_EXECUTED',
-        }),
+        });
+      },
       '/api/v1/house/water-sync': () => {
         waterFetches += 1;
         return json({
@@ -306,8 +367,15 @@ describe('PresenceBridgeModal', () => {
       expect(await screen.findByText(/KAI Continuity Memory \(1\)/i)).toBeInTheDocument();
       expect(await screen.findByText(/Water 4-stage current/i)).toBeInTheDocument();
       expect(await screen.findByLabelText(/Local Brain LLM telemetry/i)).toHaveTextContent(/cold runner/i);
-      expect(screen.getByText(/360° 4⁴ Projection: 8\/256 cells · 8 limbs · reverse VERIFIED/i)).toBeInTheDocument();
+      expect(houseBodyFetches).toBe(1);
+      expect(screen.getByLabelText(/360 degree House singularity projection/i)).toBeInTheDocument();
+      expect(screen.getByText(/360° 4⁴ Singular Body/i)).toBeInTheDocument();
+      expect(screen.getByText(/8\/256 cells · 8 limbs/i)).toBeInTheDocument();
+      expect(screen.getByText(/reverse VERIFIED · lossless · digest matched/i)).toBeInTheDocument();
+      expect(screen.getByRole('img', { name: /8 of 256 4 by 4 by 4 by 4 cells filled/i })).toBeInTheDocument();
       expect(latestSource).not.toBeNull();
+      await user.click(screen.getByText(/Reverse-expanded records \(8\)/i));
+      expect(screen.getByText('House limb 8')).toBeInTheDocument();
 
       act(() => {
         latestSource?.onmessage?.({
@@ -328,6 +396,11 @@ describe('PresenceBridgeModal', () => {
       expect(await screen.findByText(/KAI Continuity Memory \(2\)/i)).toBeInTheDocument();
       expect(await screen.findByText(/Water 8-stage current/i)).toBeInTheDocument();
       expect(await screen.findByLabelText(/Local Brain LLM telemetry/i)).toHaveTextContent(/warm runner/i);
+      expect(await screen.findByText(/9\/256 cells · 9 limbs/i)).toBeInTheDocument();
+      expect(screen.getByRole('img', { name: /9 of 256 4 by 4 by 4 by 4 cells filled/i })).toBeInTheDocument();
+      expect(await screen.findByText(/Reverse-expanded records \(9\)/i)).toBeInTheDocument();
+      expect(screen.getByText('House limb 9')).toBeInTheDocument();
+      expect(houseBodyFetches).toBe(2);
     } finally {
       globalThis.EventSource = previous;
     }

@@ -7,15 +7,42 @@ import { installFetch, json } from './harness';
 describe('legacy OceanicOS dashboard', () => {
   it('renders the whole-ecosystem surface without promoting unqueried sources to verified', async () => {
     installFetch();
-    render(<LegacyDashboard onClose={() => {}} />);
+    render(<LegacyDashboard />);
 
     await userEvent.click(await screen.findByRole('button', { name: /open background full-stack/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /ecosystem overview/i }));
     const dashboard = await screen.findByRole('region', { name: 'Whole ecosystem command surface' });
     expect(within(dashboard).getByRole('img', { name: /conceptual OCEANICOS system map/i })).toBeInTheDocument();
     expect(within(dashboard).getByText(/relationships shown, not live topology/i)).toBeInTheDocument();
     expect(within(dashboard).getByText(/0 of 5 listed signals are marked VERIFIED in this view/i)).toBeInTheDocument();
     expect(within(dashboard).getByText('hosted CI is not queried by this screen')).toBeInTheDocument();
     expect(within(dashboard).getByText('no external authority inferred')).toBeInTheDocument();
+  });
+
+  it('keeps the Full Stack workspace exclusive and collapsed until a section is opened', async () => {
+    installFetch();
+    const user = userEvent.setup();
+    render(<LegacyDashboard />);
+
+    await user.click(await screen.findByRole('button', { name: /open background full-stack/i }));
+    const overview = screen.getByRole('button', { name: /ecosystem overview/i });
+    const flow = screen.getByRole('button', { name: /intent flow/i });
+
+    expect(overview).toHaveAttribute('aria-expanded', 'false');
+    expect(flow).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('region', { name: 'Whole ecosystem command surface' })).not.toBeInTheDocument();
+    expect(document.querySelector('[aria-label="Whole ecosystem command surface"]')).toBeNull();
+
+    await user.click(overview);
+    expect(overview).toHaveAttribute('aria-expanded', 'true');
+    expect(await screen.findByRole('region', { name: 'Whole ecosystem command surface' })).toBeInTheDocument();
+    expect(document.querySelector('[aria-label="Whole ecosystem command surface"]')).not.toBeNull();
+
+    await user.click(flow);
+    expect(flow).toHaveAttribute('aria-expanded', 'true');
+    expect(overview).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('region', { name: 'Whole ecosystem command surface' })).not.toBeInTheDocument();
+    expect(document.querySelector('[aria-label="Whole ecosystem command surface"]')).not.toBeNull();
   });
 
   it('shows the command the front prompt created and opens the workspace on request', async () => {
@@ -29,7 +56,7 @@ describe('legacy OceanicOS dashboard', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<LegacyDashboard onClose={() => {}} />);
+    render(<LegacyDashboard />);
 
     const workspace = document.getElementById('background-full-stack-workspace');
     expect(workspace).not.toBeNull();
@@ -53,9 +80,10 @@ describe('legacy OceanicOS dashboard', () => {
   it('turns an organ choice into a draft prompt without submitting an action', async () => {
     const fetchMock = installFetch();
     const user = userEvent.setup();
-    render(<LegacyDashboard onClose={() => {}} />);
+    render(<LegacyDashboard />);
 
     await user.click(await screen.findByRole('button', { name: /open background full-stack/i }));
+    await user.click(await screen.findByRole('button', { name: /ecosystem overview/i }));
     await user.click(await screen.findByRole('button', { name: /AI SOUL/i }));
 
     expect(screen.getByPlaceholderText("Tell me what you're trying to do…")).toHaveValue('Map AI SOUL.');
@@ -88,9 +116,10 @@ describe('legacy OceanicOS dashboard', () => {
         }),
     });
     const user = userEvent.setup();
-    render(<LegacyDashboard onClose={() => {}} />);
+    render(<LegacyDashboard />);
 
     await user.click(await screen.findByRole('button', { name: /open background full-stack/i }));
+    await user.click(await screen.findByRole('button', { name: /ecosystem overview/i }));
     const syncPanel = screen.getByLabelText('Notion schema sync reconciliation');
     expect(within(syncPanel).getByText(/UNKNOWN · no schema sync observation supplied/i)).toBeInTheDocument();
 
@@ -121,9 +150,10 @@ describe('legacy OceanicOS dashboard', () => {
       '/api/v1/continuum/activation': () => json(activationPayload),
     });
     const user = userEvent.setup();
-    render(<LegacyDashboard onClose={() => {}} />);
+    render(<LegacyDashboard />);
 
     await user.click(await screen.findByRole('button', { name: /open background full-stack/i }));
+    await user.click(await screen.findByRole('button', { name: /ecosystem overview/i }));
     const continuumPanel = await screen.findByLabelText('Continuum activation telemetry');
     expect(await within(continuumPanel).findByText('1536 / 12960 / 57344')).toBeInTheDocument();
     expect(within(continuumPanel).getByText('122 receipts (VERIFIED)')).toBeInTheDocument();

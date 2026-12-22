@@ -15,7 +15,7 @@ describe('legacy OceanicOS dashboard', () => {
 
   const renderApp = async () => {
     await act(async () => {
-      render(<LegacyDashboard onClose={() => {}} />);
+      render(<LegacyDashboard />);
     });
   };
 
@@ -23,7 +23,7 @@ describe('legacy OceanicOS dashboard', () => {
     await renderApp();
 
     expect(screen.getByRole('heading', { level: 1, name: /what shall we make real/i })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Invisible Online Computer' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Invisible Online Computer' })).not.toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: /open background full-stack/i })
     ).toHaveAttribute('aria-expanded', 'false');
@@ -31,6 +31,11 @@ describe('legacy OceanicOS dashboard', () => {
       'aria-hidden',
       'true'
     );
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /open background full-stack/i }));
+    await user.click(screen.getByRole('button', { name: /invisible computer/i }));
+    expect(screen.getByRole('region', { name: 'Invisible Online Computer' })).toBeInTheDocument();
   });
 
   it('shows a proposed command receipt without executing it', async () => {

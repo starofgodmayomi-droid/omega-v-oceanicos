@@ -66,8 +66,11 @@ export function App() {
         : dashboardOpen
           ? 'dashboard'
           : 'conversation';
+  const previousSurface = useRef(activeSurface);
+  const requestedSurface = useRef<HouseSurface | null>(null);
 
   const openSurface = (surface: HouseSurface) => {
+    requestedSurface.current = surface === activeSurface ? null : surface;
     setDashboardOpen(surface === 'dashboard');
     setBelvilleOpen(surface === 'belville');
     setBrowserOpen(surface === 'browser');
@@ -75,18 +78,39 @@ export function App() {
   };
 
   useEffect(() => {
+    const priorSurface = previousSurface.current;
+    previousSurface.current = activeSurface;
+    const requested = requestedSurface.current;
+    requestedSurface.current = null;
     if (!hasNavigated.current) {
       hasNavigated.current = true;
       return;
     }
+    if (
+      priorSurface === 'presence' ||
+      priorSurface === 'browser' ||
+      activeSurface === 'presence' ||
+      activeSurface === 'browser'
+    ) {
+      if (
+        (priorSurface === 'presence' || priorSurface === 'browser') &&
+        activeSurface !== 'presence' &&
+        activeSurface !== 'browser' &&
+        requested === activeSurface
+      ) {
+        const frame = window.requestAnimationFrame(() => {
+          document.getElementById(`house-face-${activeSurface}`)?.focus();
+        });
+        return () => window.cancelAnimationFrame(frame);
+      }
+      return;
+    }
 
     const frame = window.requestAnimationFrame(() => {
-      document
-        .getElementById(dashboardOpen ? 'experience-mode-dashboard' : 'experience-mode-vibe')
-        ?.focus();
+      document.getElementById(`house-face-${activeSurface}`)?.focus();
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [dashboardOpen]);
+  }, [activeSurface]);
 
   return (
     <div className="house-app">
@@ -98,7 +122,6 @@ export function App() {
       >
         <VibeOS
           active={!dashboardOpen && !belvilleOpen && !browserOpen && !presenceOpen}
-          onOpenDashboard={() => setDashboardOpen(true)}
           onOpenBelville={() => setBelvilleOpen(true)}
           onOpenBrowser={(initialUrl, initialIntent) => {
             if (initialUrl) setBrowserInitialUrl(initialUrl);
@@ -111,7 +134,7 @@ export function App() {
       {dashboardOpen && !belvilleOpen && !browserOpen && !presenceOpen && (
         <div className="house-app-surface">
           <Suspense fallback={<DashboardLoading />}>
-            <LazyLegacyDashboard onClose={() => setDashboardOpen(false)} />
+            <LazyLegacyDashboard />
           </Suspense>
         </div>
       )}
