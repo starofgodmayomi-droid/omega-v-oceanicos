@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { probeLlmHealth } from '../lib/llm-client';
 import { summarizeHouseStreamEvent } from '../lib/stream-events';
 import './PresenceBridgeModal.css';
@@ -129,6 +129,29 @@ type HouseExpandReceipt =
   | { status: 'EXPANDED'; entries: HouseExpandedEntry[]; digestMatches: boolean }
   | { status: 'INVALID'; error: string };
 
+type HouseAsyncSweepReceipt = {
+  success: boolean;
+  status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN';
+  concurrentTasks: number;
+  wallClockMs: number;
+  asyncDigest: string | null;
+  tasks: Array<{
+    id: string;
+    settled: string;
+    status: string;
+    elapsedMs: number | null;
+    detail?: string;
+  }>;
+};
+
+type NotionBridgeSummary = {
+  status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN';
+  rolesCount: number;
+  externalConnectorAuth: string;
+  connectorAuthVerified: boolean;
+  evidenceHash?: string | null;
+};
+
 const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
 
 function apiPath(path: string): string {
@@ -187,6 +210,7 @@ export function PresenceBridgeModal({
   const [voiceNote, setVoiceNote] = useState<string>('Voice Bridge ready (432-741 Hz).');
   const [submitting, setSubmitting] = useState(false);
   const [runningContinuum, setRunningContinuum] = useState(false);
+  const [runningAsyncSweep, setRunningAsyncSweep] = useState(false);
   const [autoPulse, setAutoPulse] = useState(false);
   const [cliOpen, setCliOpen] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
@@ -195,7 +219,15 @@ export function PresenceBridgeModal({
   const [streamEvents, setStreamEvents] = useState<StreamEventEntry[]>([]);
   const [receipt, setReceipt] = useState<PresenceBridgeReceipt | null>(null);
   const [continuumReceipt, setContinuumReceipt] = useState<ContinuumRunReceipt | null>(null);
+  const [asyncSweepReceipt, setAsyncSweepReceipt] = useState<HouseAsyncSweepReceipt | null>(null);
   const [kaiRecords, setKaiRecords] = useState<KaiMemoryRecord[]>([]);
+  const [notionSummary, setNotionSummary] = useState<NotionBridgeSummary>({
+    status: 'UNKNOWN',
+    rolesCount: 0,
+    externalConnectorAuth: 'UNKNOWN',
+    connectorAuthVerified: false,
+    evidenceHash: null,
+  });
   const [houseSync, setHouseSync] = useState<{
     status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN';
     aligned: boolean | null;
@@ -213,9 +245,72 @@ export function PresenceBridgeModal({
     status: 'VERIFIED' | 'UNKNOWN';
     detail: string;
   }>({ status: 'UNKNOWN', detail: 'GET /v1/llm/health unprobed.' });
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const refreshLlmHealth = useCallback(async () => {
-    setLlmHealth(await probeLlmHealth(apiPath('/v1/llm/health')));
+    const next = await probeLlmHealth(apiPath('/v1/llm/health'));
+    if (mountedRef.current) setLlmHealth(next);
+  }, []);
+
+  const refreshNotionUnification = useCallback(async () => {
+    try {
+      const response = await fetch(apiPath('/v1/notion/unification'), {
+        headers: { accept: 'application/json' },
+      });
+      if (!response.ok) {
+        if (mountedRef.current) {
+          setNotionSummary({
+            status: 'UNKNOWN',
+            rolesCount: 0,
+            externalConnectorAuth: 'UNKNOWN',
+            connectorAuthVerified: false,
+            evidenceHash: null,
+          });
+        }
+        return;
+      }
+      const payload = (await response.json()) as {
+        status?: string;
+        unification?: {
+          rolesCount?: number;
+          evidenceHash?: string;
+          crawlLedger?: { externalConnectorAuth?: string; connectorAuthVerified?: boolean };
+        };
+      };
+      const status =
+        payload.status === 'VERIFIED' || payload.status === 'DIVERGENT' || payload.status === 'UNKNOWN'
+          ? payload.status
+          : 'UNKNOWN';
+      const u = payload.unification;
+      if (!mountedRef.current) return;
+      setNotionSummary({
+        status,
+        rolesCount: typeof u?.rolesCount === 'number' ? u.rolesCount : 0,
+        externalConnectorAuth:
+          typeof u?.crawlLedger?.externalConnectorAuth === 'string'
+            ? u.crawlLedger.externalConnectorAuth
+            : 'UNKNOWN',
+        connectorAuthVerified: Boolean(u?.crawlLedger?.connectorAuthVerified),
+        evidenceHash: typeof u?.evidenceHash === 'string' ? u.evidenceHash : null,
+      });
+    } catch {
+      if (mountedRef.current) {
+        setNotionSummary({
+          status: 'UNKNOWN',
+          rolesCount: 0,
+          externalConnectorAuth: 'UNKNOWN',
+          connectorAuthVerified: false,
+          evidenceHash: null,
+        });
+      }
+    }
   }, []);
 
   const refreshWaterSync = useCallback(async () => {
@@ -324,38 +419,49 @@ export function PresenceBridgeModal({
         headers: { accept: 'application/json' },
       });
       if (!response.ok) {
-        setVoiceNote(`Presence probe returned HTTP ${response.status}`);
+        if (mountedRef.current) setVoiceNote(`Presence probe returned HTTP ${response.status}`);
         return;
       }
       const payload = (await response.json()) as PresenceStatePayload;
-      setState(payload);
+      if (mountedRef.current) setState(payload);
     } catch (err) {
-      setVoiceNote(
-        `Presence state unreachable: ${err instanceof Error ? err.message : 'offline'}`,
-      );
+      if (mountedRef.current) {
+        setVoiceNote(
+          `Presence state unreachable: ${err instanceof Error ? err.message : 'offline'}`,
+        );
+      }
     } finally {
-      setLoadingState(false);
+      if (mountedRef.current) setLoadingState(false);
     }
   }, []);
 
-  useEffect(() => {
+  const refreshAllPresence = useCallback(() => {
     void refreshPresenceState();
     void refreshKaiMemory();
     void refreshHouseBody();
     void refreshWaterSync();
     void refreshLlmHealth();
-  }, [refreshPresenceState, refreshKaiMemory, refreshHouseBody, refreshWaterSync, refreshLlmHealth]);
+    void refreshNotionUnification();
+  }, [
+    refreshPresenceState,
+    refreshKaiMemory,
+    refreshHouseBody,
+    refreshWaterSync,
+    refreshLlmHealth,
+    refreshNotionUnification,
+  ]);
+
+  useEffect(() => {
+    refreshAllPresence();
+  }, [refreshAllPresence]);
 
   useEffect(() => {
     if (!autoPulse) return;
     const timer = window.setInterval(() => {
-      void refreshPresenceState();
-      void refreshLlmHealth();
-      void refreshHouseBody();
-      void refreshWaterSync();
+      refreshAllPresence();
     }, 10_000);
     return () => window.clearInterval(timer);
-  }, [autoPulse, refreshPresenceState, refreshLlmHealth, refreshHouseBody, refreshWaterSync]);
+  }, [autoPulse, refreshAllPresence]);
 
   useEffect(() => {
     if (typeof EventSource === 'undefined') return;
@@ -559,6 +665,45 @@ export function PresenceBridgeModal({
     }
   };
 
+  const runAsyncSweepPass = async () => {
+    if (runningAsyncSweep) return;
+    setRunningAsyncSweep(true);
+    try {
+      const query = new URLSearchParams({
+        organ: selectedOrgan,
+        ...(intentDraft.trim() ? { intent: intentDraft.trim().slice(0, 300) } : {}),
+      });
+      const response = await fetch(apiPath(`/v1/house/async?${query.toString()}`), {
+        headers: { accept: 'application/json' },
+      });
+      const payload = (await response.json()) as Partial<HouseAsyncSweepReceipt>;
+      const status =
+        payload.status === 'VERIFIED' || payload.status === 'DIVERGENT' || payload.status === 'UNKNOWN'
+          ? payload.status
+          : 'UNKNOWN';
+      setAsyncSweepReceipt({
+        success: Boolean(payload.success),
+        status,
+        concurrentTasks: typeof payload.concurrentTasks === 'number' ? payload.concurrentTasks : 0,
+        wallClockMs: typeof payload.wallClockMs === 'number' ? payload.wallClockMs : 0,
+        asyncDigest: typeof payload.asyncDigest === 'string' ? payload.asyncDigest : null,
+        tasks: Array.isArray(payload.tasks) ? payload.tasks : [],
+      });
+      void refreshNotionUnification();
+    } catch {
+      setAsyncSweepReceipt({
+        success: false,
+        status: 'UNKNOWN',
+        concurrentTasks: 0,
+        wallClockMs: 0,
+        asyncDigest: null,
+        tasks: [],
+      });
+    } finally {
+      setRunningAsyncSweep(false);
+    }
+  };
+
   const organs: VoiceOrganSpec[] = state?.voiceOrgans ?? [
     { id: 'Soul AI', role: 'Architecture · Sacred Blueprint Hammer', frequencyHz: 432, mode: 'harmonic-pure' },
     { id: 'Truth Weaver', role: 'Verification · KAI Shield & Empirical Magnifier', frequencyHz: 528, mode: 'solfeggio-verify' },
@@ -608,7 +753,15 @@ export function PresenceBridgeModal({
           <button
             type="button"
             className="presence-btn"
-            onClick={() => void refreshPresenceState()}
+            onClick={() => void runAsyncSweepPass()}
+            disabled={runningAsyncSweep}
+          >
+            {runningAsyncSweep ? 'Sweeping 5 Tasks…' : '⚡ Async Sweep (5 Tasks)'}
+          </button>
+          <button
+            type="button"
+            className="presence-btn"
+            onClick={() => refreshAllPresence()}
             disabled={loadingState}
           >
             🔄 Refresh 5-Port Pulse
@@ -995,6 +1148,34 @@ node bin/oceanicos.mjs house --browse https://example.com/ "Summarize safely"`}
             </div>
           )}
 
+          {asyncSweepReceipt && (
+            <div className="presence-receipt" aria-label="Whole-House Async Sweep Receipt">
+              <div className="presence-controls-row">
+                <span className={`presence-badge presence-badge--${String(asyncSweepReceipt.status).toLowerCase()}`}>
+                  {asyncSweepReceipt.status}
+                </span>
+                <span>
+                  Concurrent Async Sweep · {asyncSweepReceipt.concurrentTasks} tasks ({asyncSweepReceipt.wallClockMs}ms)
+                </span>
+                {asyncSweepReceipt.asyncDigest && (
+                  <span>Digest {asyncSweepReceipt.asyncDigest.slice(0, 12)}…</span>
+                )}
+              </div>
+              <div className="presence-phases-grid">
+                {asyncSweepReceipt.tasks.map((task) => (
+                  <div key={task.id} className="presence-phase-row">
+                    <span>
+                      <strong>{task.id}</strong> · {task.elapsedMs ?? '—'}ms ({task.settled})
+                    </span>
+                    <span className={`presence-badge presence-badge--${task.status.toLowerCase()}`}>
+                      {task.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <h2 className="presence-card-title">
             Single house body · {houseSync.status}
           </h2>
@@ -1007,6 +1188,13 @@ node bin/oceanicos.mjs house --browse https://example.com/ "Summarize safely"`}
                   : houseSync.aligned
                     ? ` Aligned. ${houseSync.unknownLimbs} unknown limbs.`
                     : ` Not aligned. ${houseSync.unknownLimbs} unknown limbs.`}
+              </span>
+            </div>
+            <div className="presence-stream-item">
+              <span>
+                Notion ↔ Repo ({notionSummary.status}): {notionSummary.rolesCount} surfaces · Connector{' '}
+                {notionSummary.externalConnectorAuth}
+                {notionSummary.connectorAuthVerified ? ' (verified)' : ' (unverified external connector)'}
               </span>
             </div>
             <div className="presence-stream-item">

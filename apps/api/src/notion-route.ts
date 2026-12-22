@@ -148,9 +148,9 @@ export const NOTION_CRAWL_LEDGER = {
   canonicalRegistryPageId: '3f249ca435a28165a2e8e06f3f62d9c2',
   graphConstitutionPageId: '3f249ca435a2819d801cc3ef5dd50609',
   controlPlanePageId: '3f549ca435a2816a8ebcea9b95899cbc',
-  sourceFieldPageId: '3f049ca435a2812d9edff2c56499605a',
+  sourceFieldPageId: '3f249ca435a2812d9edff2c56499605a',
   networkIntelligencePageId: '3f249ca435a281258861fe10f117e680',
-  externalConnectorAuth: 'CONNECTED_MCP_SESSION' as const,
+  externalConnectorAuth: 'UNKNOWN' as const,
   liveReadBackAt: '2026-12-01T17:20:00Z',
 } as const;
 
@@ -170,6 +170,14 @@ export const DEFAULT_NOTION_SCHEMA_PROPERTIES = [
   'Timestamp',
 ];
 
+function findNotionObservations(observationStore?: ConnectorObservationStore) {
+  return observationStore
+    ? observationStore
+        .all()
+        .filter((entry) => entry.system === 'notion' || entry.connectorId.toLowerCase().includes('notion'))
+    : [];
+}
+
 export function registerNotionUnificationRoutes(
   fastify: FastifyInstance,
   observationStore?: ConnectorObservationStore,
@@ -177,17 +185,18 @@ export function registerNotionUnificationRoutes(
   fastify.get('/v1/notion/unification', async () => {
     const storeIntegrity = observationStore ? observationStore.verifyIntegrity() : null;
     const integrityDegraded = observationStore !== undefined && storeIntegrity === false;
-    const notionVerified =
-      !integrityDegraded &&
-      Boolean(
-        observationStore
-          ?.all()
-          .some(
-            (entry) =>
-              (entry.system === 'notion' || entry.connectorId.toLowerCase().includes('notion')) &&
-              entry.observation.status === 'VERIFIED',
-          ),
-      );
+    const notionObservations = findNotionObservations(observationStore);
+    const verifiedNotionObservations = notionObservations.filter(
+      (entry) => entry.observation.status === 'VERIFIED',
+    );
+    const notionVerified = !integrityDegraded && verifiedNotionObservations.length > 0;
+    const latestVerifiedAt = verifiedNotionObservations.at(-1)?.observation.observedAt ?? null;
+    const crawlLedger = {
+      ...NOTION_CRAWL_LEDGER,
+      externalConnectorAuth: notionVerified ? ('CONNECTED_MCP_SESSION' as const) : ('UNKNOWN' as const),
+      connectorAuthVerified: notionVerified,
+      liveReadBackAt: latestVerifiedAt ?? NOTION_CRAWL_LEDGER.liveReadBackAt,
+    };
     const roles = NOTION_CANONICAL_ROLES.map((entry) =>
       entry.surface === 'Notion' && notionVerified
         ? { ...entry, status: 'VERIFIED' as const, detail: 'Verified via ConnectorObservationStore live Notion observation' }
@@ -218,7 +227,7 @@ export function registerNotionUnificationRoutes(
         constitutionLaws: NOTION_CONSTITUTION_14_LAWS,
         evidenceMaturity: NOTION_EVIDENCE_MATURITY,
         singularityCluster: NOTION_SINGULARITY_CLUSTER,
-        crawlLedger: NOTION_CRAWL_LEDGER,
+        crawlLedger,
         observationIntegrity: storeIntegrity,
         authority: 'SOVEREIGN_NOTION_UNIFICATION',
         evidenceHash,
@@ -246,11 +255,7 @@ export function registerNotionUnificationRoutes(
       .update(JSON.stringify({ schemaName, properties, roles: NOTION_CANONICAL_ROLES }))
       .digest('hex');
 
-    const notionObservations = observationStore
-      ? observationStore
-          .all()
-          .filter((entry) => entry.system === 'notion' || entry.connectorId.toLowerCase().includes('notion'))
-      : [];
+    const notionObservations = findNotionObservations(observationStore);
     const latestObservation = notionObservations.at(-1) ?? null;
     const observationSummary = {
       count: notionObservations.length,

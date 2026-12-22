@@ -4,6 +4,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import test from 'node:test';
+import {
+  admitOmegaConnector,
+  FileConnectorObservationStore,
+  observeAdmittedConnector,
+} from '../../packages/mini/dist/index.js';
 import { createApp } from '../../apps/api/dist/index.js';
 import {
   API_ROUTE_INVENTORY,
@@ -114,14 +119,68 @@ test('notion unification and schema-sync bind 12 roles, 00-09 canonical rooms, c
     assert.equal(uniBody.unification.oneBodySpine.length, 14);
     assert.equal(uniBody.unification.waterCompression.length, 7);
     assert.equal(uniBody.unification.crawlLedger.status, 'PARTIAL');
+    assert.equal(uniBody.unification.crawlLedger.sourceFieldPageId, '3f249ca435a2812d9edff2c56499605a');
     assert.equal(uniBody.unification.crawlLedger.seedPassCount, 224);
     assert.equal(uniBody.unification.crawlLedger.latestPassCount, 238);
     assert.equal(uniBody.unification.crawlLedger.accessibleInventory.total, 654);
     assert.equal(uniBody.unification.crawlLedger.accessibleInventory.pages, 604);
     assert.equal(uniBody.unification.crawlLedger.accessibleInventory.databases, 50);
-    assert.equal(uniBody.unification.crawlLedger.externalConnectorAuth, 'CONNECTED_MCP_SESSION');
+    assert.equal(uniBody.unification.crawlLedger.externalConnectorAuth, 'UNKNOWN');
+    assert.equal(uniBody.unification.crawlLedger.connectorAuthVerified, false);
     assert.equal(uniBody.unification.constitutionLaws.length, 14);
     assert.equal(uniBody.unification.evidenceMaturity.length, 8);
+
+    const verifiedDir = mkdtempSync(join(tmpdir(), 'omega-api-notion-verified-'));
+    try {
+      const obsPath = join(verifiedDir, 'verified-observations.jsonl');
+      const obsStore = new FileConnectorObservationStore(obsPath);
+      const connector = {
+        id: 'notion-mcp-readonly',
+        version: '1.0.0',
+        system: 'notion',
+        capability: 'notion-fetch',
+        authRef: 'oauth:notion_notion',
+        scope: ['workspace:WorkMail'],
+        mode: 'read-only' as const,
+        policyRefs: ['policy:notion-readonly.v1'],
+        stopCondition: 'stop after read-only fetch',
+        expectedObservation: 'notion:source-field:fetched',
+        timeoutMs: 5000,
+        maxAttempts: 1,
+        rollbackSupported: false,
+      };
+      const admission = admitOmegaConnector({
+        connector,
+        authorityVerified: true,
+        policySatisfied: true,
+        approvalVerified: true,
+      });
+      const observation = observeAdmittedConnector({
+        connector,
+        admission,
+        execution: { attempted: true, executed: true, actualObservation: 'notion:source-field:fetched' },
+      });
+      obsStore.append(connector.id, connector.system, observation);
+
+      const verifiedApp = createApp(join(verifiedDir, 'ledger.db'), false, {
+        allowUnsignedCycle: true,
+        connectorObservationPath: obsPath,
+      });
+      try {
+        await verifiedApp.ready();
+        const verRes = await verifiedApp.inject({ method: 'GET', url: '/v1/notion/unification' });
+        assert.equal(verRes.statusCode, 200);
+        const verBody = verRes.json();
+        const verNotionRole = verBody.unification.roles.find((r: any) => r.surface === 'Notion');
+        assert.equal(verNotionRole?.status, 'VERIFIED');
+        assert.equal(verBody.unification.crawlLedger.externalConnectorAuth, 'CONNECTED_MCP_SESSION');
+        assert.equal(verBody.unification.crawlLedger.connectorAuthVerified, true);
+      } finally {
+        await verifiedApp.close();
+      }
+    } finally {
+      rmSync(verifiedDir, { recursive: true, force: true });
+    }
 
     const okRes = await app.inject({
       method: 'POST',

@@ -112,6 +112,34 @@ describe('PresenceBridgeModal', () => {
           ledgerMutation: false,
           execution: 'NOT_EXECUTED',
         }),
+      '/api/v1/notion/unification': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          unification: {
+            rolesCount: 12,
+            evidenceHash: 'a'.repeat(64),
+            crawlLedger: {
+              externalConnectorAuth: 'UNKNOWN',
+              connectorAuthVerified: false,
+            },
+          },
+        }),
+      '/api/v1/house/async?organ=Truth+Weaver': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          concurrentTasks: 5,
+          wallClockMs: 6,
+          asyncDigest: 'd1d2d3d4e5e60708',
+          tasks: [
+            { id: 'presence', settled: 'fulfilled', status: 'VERIFIED', elapsedMs: 2 },
+            { id: 'voiceBridge', settled: 'fulfilled', status: 'VERIFIED', elapsedMs: 1 },
+            { id: 'evals', settled: 'fulfilled', status: 'OBSERVED', elapsedMs: 1 },
+            { id: 'dependencies', settled: 'fulfilled', status: 'OBSERVED', elapsedMs: 1 },
+            { id: 'okun', settled: 'fulfilled', status: 'VERIFIED', elapsedMs: 1 },
+          ],
+        }),
     });
 
     render(
@@ -127,6 +155,7 @@ describe('PresenceBridgeModal', () => {
     expect(await screen.findByText(/KAI Continuity Memory \(1\)/i)).toBeInTheDocument();
     expect(screen.getByText(/Single house body · VERIFIED/i)).toBeInTheDocument();
     expect(screen.getByText(/Aligned\. 0 unknown limbs/i)).toBeInTheDocument();
+    expect(screen.getByText(/Notion ↔ Repo \(VERIFIED\): 12 surfaces · Connector UNKNOWN \(unverified external connector\)/i)).toBeInTheDocument();
     expect(screen.getByText(/Brain · Mind · Soul · Water \(VERIFIED\): brain=VERIFIED · mind=VERIFIED · soul=VERIFIED · Water 8-stage current/i)).toBeInTheDocument();
     expect(screen.getByText(/Verify DAV N=8 invariant/i)).toBeInTheDocument();
 
@@ -139,6 +168,11 @@ describe('PresenceBridgeModal', () => {
     await user.click(screen.getByRole('button', { name: /Run Continuum Pass/i }));
     expect(await screen.findByText(/FIVE_PORT_PULSE/i)).toBeInTheDocument();
     expect(screen.getByText(/N8=57344/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /⚡ Async Sweep \(5 Tasks\)/i }));
+    expect(await screen.findByLabelText(/Whole-House Async Sweep Receipt/i)).toHaveTextContent(
+      /Concurrent Async Sweep · 5 tasks \(6ms\).*Digest d1d2d3d4e5e6/i,
+    );
 
     await user.click(screen.getByRole('button', { name: /Validate Browser URL/i }));
     expect(await screen.findByText(/Reality Browser handoff validated/i)).toBeInTheDocument();

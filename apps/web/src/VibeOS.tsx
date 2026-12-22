@@ -340,6 +340,7 @@ type NotionCrawlLedger = {
   accessibleInventory?: { total: number; pages: number; databases: number } | null;
   totalKnown: boolean;
   externalConnectorAuth: string;
+  connectorAuthVerified: boolean;
 };
 
 type NotionMeaningInfo = {
@@ -404,7 +405,11 @@ function parseNotionUnificationObservation(payload: any): {
           latestPassCount: Number(u.crawlLedger.latestPassCount ?? 238),
           accessibleInventory,
           totalKnown: Boolean(u.crawlLedger.totalKnown),
-          externalConnectorAuth: String(u.crawlLedger.externalConnectorAuth ?? 'SIGN_IN_REQUIRED'),
+          externalConnectorAuth: String(u.crawlLedger.externalConnectorAuth ?? 'UNKNOWN'),
+          connectorAuthVerified:
+            typeof u.crawlLedger.connectorAuthVerified === 'boolean'
+              ? u.crawlLedger.connectorAuthVerified
+              : String(u.crawlLedger.externalConnectorAuth ?? '') === 'CONNECTED_MCP_SESSION',
         }
       : null;
   const rolesCount = typeof u.rolesCount === 'number' ? u.rolesCount : roles.length;
@@ -1276,6 +1281,12 @@ export function VibeOS({
               if (parsed) {
                 setNotionMeaningInfo(parsed.info);
                 setNotionMeaningState(parsed.observation);
+                setNotionLiveObserved(
+                  Boolean(
+                    parsed.info.crawlLedger?.connectorAuthVerified ||
+                      parsed.info.roles.some((r) => r.surface === 'Notion' && r.status === 'VERIFIED'),
+                  ),
+                );
               }
             }
           } catch {
@@ -4322,6 +4333,12 @@ export function VibeOS({
         const u = payload.unification;
         setNotionMeaningInfo(parsed.info);
         setNotionMeaningState(parsed.observation);
+        setNotionLiveObserved(
+          Boolean(
+            parsed.info.crawlLedger?.connectorAuthVerified ||
+              parsed.info.roles.some((r) => r.surface === 'Notion' && r.status === 'VERIFIED'),
+          ),
+        );
         result = {
           role: 'ai',
           content: `Notion Unified Ecosystem Bridge VERIFIED: ${u.rolesCount} canonical roles bound. Axiom: "${u.axiom}". Evidence Hash: ${(u.evidenceHash || '').slice(0, 16)}… Authority: ${u.authority ?? 'SOVEREIGN_NOTION_UNIFICATION'}`,
