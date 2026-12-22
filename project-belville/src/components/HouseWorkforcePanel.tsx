@@ -6,7 +6,7 @@ const workers = [
   { id: 'security-reviewer', role: 'Review proposed commands and diffs', risk: 'READ-ONLY' },
   { id: 'governance-reviewer', role: 'Preserve dissent and policy concerns', risk: 'READ-ONLY' },
   { id: 'mirror', role: 'Reflect repository state into evidence', risk: 'READ-ONLY' },
-  { id: 'repo-verified', role: 'Verify repository evidence and reconcile changes', risk: 'READ-ONLY' },
+  { id: 'repo-verifier', role: 'Verify repository evidence and reconcile changes', risk: 'READ-ONLY' },
 ] as const;
 
 export function HouseWorkforcePanel() {
