@@ -160,7 +160,12 @@ describe('PresenceBridgeModal', () => {
     expect(screen.getByText(/8\/256 cells · 8 limbs/i)).toBeInTheDocument();
     expect(screen.getByText(/reverse VERIFIED · lossless · digest matched/i)).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /8 of 256 4 by 4 by 4 by 4 cells filled/i })).toBeInTheDocument();
-    await user.click(screen.getByText(/Reverse-expanded records \(8\)/i));
+    const reverseSummary = screen.getByText(/Reverse-expanded records \(8\)/i);
+    for (let index = 0; index < 100 && document.activeElement !== reverseSummary; index += 1) {
+      await user.tab();
+    }
+    expect(document.activeElement).toBe(reverseSummary);
+    await user.keyboard('{Enter}');
     expect(screen.getByText('House limb 1')).toBeInTheDocument();
     expect(screen.getByText(/Local projection records only/i)).toBeInTheDocument();
     expect(screen.getByText(/Brain · Mind · Soul · Water \(VERIFIED\): brain=VERIFIED · mind=VERIFIED · soul=VERIFIED · Water 8-stage current/i)).toBeInTheDocument();
