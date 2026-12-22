@@ -77,6 +77,15 @@ describe('PresenceBridgeModal', () => {
             verifiedLimbs: ['api'],
             unknownLimbs: [],
           },
+          projection360: {
+            notation: '4×4×4×4',
+            capacity: 256,
+            records: 8,
+            filled: 8,
+            empty: 248,
+            compressionDigest: 'a'.repeat(64),
+            roundTrip: { status: 'VERIFIED', lossless: true, digestMatches: true, reverseExpandedCount: 8 },
+          },
           ledgerMutation: false,
           execution: 'NOT_EXECUTED',
         }),
@@ -131,6 +140,11 @@ describe('PresenceBridgeModal', () => {
     expect(await screen.findByText(/KAI Continuity Memory \(1\)/i)).toBeInTheDocument();
     expect(screen.getByText(/Single house body · VERIFIED/i)).toBeInTheDocument();
     expect(screen.getByText(/Aligned\. 0 unknown limbs/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/360 degree House singularity projection/i)).toBeInTheDocument();
+    expect(screen.getByText(/360° 4⁴ Singular Body/i)).toBeInTheDocument();
+    expect(screen.getByText(/8\/256 cells · 8 limbs/i)).toBeInTheDocument();
+    expect(screen.getByText(/reverse VERIFIED · lossless · digest matched/i)).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /8 of 256 4 by 4 by 4 by 4 cells filled/i })).toBeInTheDocument();
     expect(screen.getByText(/Brain · Mind · Soul · Water \(VERIFIED\): brain=VERIFIED · mind=VERIFIED · soul=VERIFIED · Water 8-stage current/i)).toBeInTheDocument();
     expect(screen.getByText(/Verify DAV N=8 invariant/i)).toBeInTheDocument();
 
@@ -310,7 +324,11 @@ describe('PresenceBridgeModal', () => {
       expect(await screen.findByText(/KAI Continuity Memory \(1\)/i)).toBeInTheDocument();
       expect(await screen.findByText(/Water 4-stage current/i)).toBeInTheDocument();
       expect(await screen.findByLabelText(/Local Brain LLM telemetry/i)).toHaveTextContent(/cold runner/i);
-      expect(screen.getByText(/360° 4⁴ Projection: 8\/256 cells · 8 limbs · reverse VERIFIED/i)).toBeInTheDocument();
+      expect(screen.getByLabelText(/360 degree House singularity projection/i)).toBeInTheDocument();
+      expect(screen.getByText(/360° 4⁴ Singular Body/i)).toBeInTheDocument();
+      expect(screen.getByText(/8\/256 cells · 8 limbs/i)).toBeInTheDocument();
+      expect(screen.getByText(/reverse VERIFIED · lossless · digest matched/i)).toBeInTheDocument();
+      expect(screen.getByRole('img', { name: /8 of 256 4 by 4 by 4 by 4 cells filled/i })).toBeInTheDocument();
       expect(latestSource).not.toBeNull();
 
       act(() => {

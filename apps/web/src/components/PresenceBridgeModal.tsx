@@ -173,6 +173,9 @@ export function PresenceBridgeModal({
       capacity: number;
       records: number;
       roundTripStatus: string;
+      lossless: boolean;
+      digestMatches: boolean;
+      reverseExpandedCount: number;
       digest: string | null;
     } | null;
   }>({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0, projection360: null });
@@ -241,7 +244,12 @@ export function PresenceBridgeModal({
           capacity?: number;
           records?: number;
           compressionDigest?: string | null;
-          roundTrip?: { status?: string };
+          roundTrip?: {
+            status?: string;
+            lossless?: boolean;
+            digestMatches?: boolean;
+            reverseExpandedCount?: number;
+          };
         };
       };
       const status =
@@ -263,6 +271,12 @@ export function PresenceBridgeModal({
                 capacity: p.capacity,
                 records: typeof p.records === 'number' ? p.records : 0,
                 roundTripStatus: typeof p.roundTrip?.status === 'string' ? p.roundTrip.status : 'UNKNOWN',
+                lossless: p.roundTrip?.lossless === true,
+                digestMatches: p.roundTrip?.digestMatches === true,
+                reverseExpandedCount:
+                  typeof p.roundTrip?.reverseExpandedCount === 'number'
+                    ? p.roundTrip.reverseExpandedCount
+                    : 0,
                 digest: typeof p.compressionDigest === 'string' ? p.compressionDigest : null,
               }
             : null,
@@ -948,12 +962,41 @@ node bin/oceanicos.mjs house --browse https://example.com/ "Summarize safely"`}
               </span>
             </div>
             {houseSync.projection360 && (
-              <div className="presence-stream-item">
-                <span>
-                  360° 4⁴ Projection: {houseSync.projection360.filled}/{houseSync.projection360.capacity} cells ·{' '}
-                  {houseSync.projection360.records} limbs · reverse {houseSync.projection360.roundTripStatus}
-                  {houseSync.projection360.digest ? ` · ${houseSync.projection360.digest.slice(0, 12)}…` : ''}
-                </span>
+              <div className="presence-singularity" aria-label="360 degree House singularity projection">
+                <div className="presence-singularity-core" aria-hidden="true">
+                  <span className="presence-singularity-orbit presence-singularity-orbit--outer" />
+                  <span className="presence-singularity-orbit presence-singularity-orbit--inner" />
+                  <strong>Ω∞</strong>
+                </div>
+                <div className="presence-singularity-proof">
+                  <span className="presence-singularity-title">360° 4⁴ Singular Body</span>
+                  <strong>
+                    {houseSync.projection360.filled}/{houseSync.projection360.capacity} cells ·{' '}
+                    {houseSync.projection360.records} limbs
+                  </strong>
+                  <span>
+                    reverse {houseSync.projection360.roundTripStatus} ·{' '}
+                    {houseSync.projection360.lossless ? 'lossless' : 'not lossless'} ·{' '}
+                    {houseSync.projection360.digestMatches ? 'digest matched' : 'digest mismatch'}
+                  </span>
+                  <span>
+                    restored {houseSync.projection360.reverseExpandedCount}/{houseSync.projection360.records}
+                    {houseSync.projection360.digest ? ` · ${houseSync.projection360.digest.slice(0, 12)}…` : ''}
+                  </span>
+                </div>
+                <div
+                  className="presence-singularity-cells"
+                  role="img"
+                  aria-label={`${houseSync.projection360.filled} of ${houseSync.projection360.capacity} 4 by 4 by 4 by 4 cells filled`}
+                >
+                  {Array.from({ length: houseSync.projection360.capacity }, (_, index) => (
+                    <i
+                      key={index}
+                      className={index < houseSync.projection360!.filled ? 'is-filled' : ''}
+                      aria-hidden="true"
+                    />
+                  ))}
+                </div>
               </div>
             )}
           </div>
