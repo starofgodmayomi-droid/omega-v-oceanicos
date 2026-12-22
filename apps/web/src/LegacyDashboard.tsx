@@ -22,7 +22,6 @@ import { projectCommandWaterFlow } from './water-flow-panel-model';
 import { LifecycleFlow, deriveStageStates, type LifecycleStage } from './LifecycleFlow';
 import { GlobeViewport } from './GlobeViewport';
 import { bindGlobeEvidence } from './globe-shell';
-import { ExperienceSwitcher } from './ExperienceSwitcher';
 import { omegaApprovalRequest } from './omega-approval-request';
 import {
   theme,
@@ -64,7 +63,7 @@ const MODE_BUTTONS = [
   { icon: '◎', label: 'Change', template: 'Change ' },
 ];
 
-export function LegacyDashboard({ onClose }: { onClose: () => void }) {
+export function LegacyDashboard() {
   const [tip, setTip] = useState<any>(null);
   const [ledgerIntegrity, setLedgerIntegrity] = useState<{
     valid: boolean;
@@ -107,7 +106,7 @@ export function LegacyDashboard({ onClose }: { onClose: () => void }) {
   const [openStageId, setOpenStageId] = useState<string | null>(null);
   const [globeMax, setGlobeMax] = useState(false);
   const [backgroundWorkspaceOpen, setBackgroundWorkspaceOpen] = useState(false);
-  const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
+  const [openSectionId, setOpenSectionId] = useState<string | null>(null);
   const [tipReachable, setTipReachable] = useState<boolean | null>(null);
   const [tipRouteStatus, setTipRouteStatus] = useState<string | null>(null);
 
@@ -513,11 +512,11 @@ export function LegacyDashboard({ onClose }: { onClose: () => void }) {
   };
 
   const toggleSection = (id: string) => {
-    setOpenSections((prev) => ({ ...prev, [id]: !prev[id] }));
+    setOpenSectionId((current) => (current === id ? null : id));
   };
 
   const openSection = (id: string) => {
-    setOpenSections((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
+    setOpenSectionId(id);
   };
 
   // The front prompt creates the bounded command; its full receipt lives in the
@@ -712,17 +711,6 @@ export function LegacyDashboard({ onClose }: { onClose: () => void }) {
           chainIntact: ledgerIntegrity ? ledgerIntegrity.valid : null,
         })}
       />
-      {/* Progressive disclosure: this whole instrument panel is one level
-          deeper than the Vibe OS chat and is only mounted when opened. */}
-      <div style={{ position: 'relative', zIndex: 2, padding: '10px 24px 0' }}>
-        <ExperienceSwitcher
-          active="dashboard"
-          onChange={(view) => {
-            if (view === 'vibe') onClose();
-          }}
-        />
-      </div>
-
       {/* Ambient status bar */}
       <div style={{ position: 'relative', zIndex: 2 }}>
       <AmbientBar
@@ -815,9 +803,6 @@ export function LegacyDashboard({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
-        <InvisibleComputer />
-        <TensorDavVisualizer />
-
         {/* Compressed front view: the whole body is summarized here; detailed organs stay in the background workspace. */}
         <section
           aria-label="Compressed whole ecosystem front view"
@@ -864,24 +849,53 @@ export function LegacyDashboard({ onClose }: { onClose: () => void }) {
           aria-hidden={!backgroundWorkspaceOpen}
           style={{ display: backgroundWorkspaceOpen ? 'block' : 'none' }}
         >
-          <WholeEcosystemDashboard
-            streamConnected={streamConnected}
-            simulationMode={simulationMode}
-            humanGateRequired={humanGateRequired}
-            realityStatus={tip?.evidence?.status}
-            ledgerIntegrity={ledgerIntegrity}
-            history={history}
-            ecosystemBody={ecosystemBody}
-            omegaCommand={omegaCommand}
-            notionSchemaSync={notionSchemaSync}
-            onSyncNotionSchema={() => void syncNotionSchema()}
-            onFocusCommand={setOmegaIntent}
-          />
+          <DeepSection
+            id="invisible-computer"
+            title="Invisible Computer"
+            subtitle="KAI → ELION → OMEGA receipt flow · no execution authority inferred"
+            isOpen={openSectionId === 'invisible-computer'}
+            onToggle={toggleSection}
+            keepMounted
+          >
+            <InvisibleComputer />
+          </DeepSection>
+          <DeepSection
+            id="tensor-evidence"
+            title="Tensor evidence"
+            subtitle="DAV tensor projection and local inspector"
+            isOpen={openSectionId === 'tensor-evidence'}
+            onToggle={toggleSection}
+            keepMounted
+          >
+            <TensorDavVisualizer />
+          </DeepSection>
+          <DeepSection
+            id="ecosystem-overview"
+            title="Ecosystem overview"
+            subtitle="Whole House surfaces, current evidence boundaries, and ecosystem body"
+            isOpen={openSectionId === 'ecosystem-overview'}
+            onToggle={toggleSection}
+            keepMounted
+          >
+            <WholeEcosystemDashboard
+              streamConnected={streamConnected}
+              simulationMode={simulationMode}
+              humanGateRequired={humanGateRequired}
+              realityStatus={tip?.evidence?.status}
+              ledgerIntegrity={ledgerIntegrity}
+              history={history}
+              ecosystemBody={ecosystemBody}
+              omegaCommand={omegaCommand}
+              notionSchemaSync={notionSchemaSync}
+              onSyncNotionSchema={() => void syncNotionSchema()}
+              onFocusCommand={setOmegaIntent}
+            />
+          </DeepSection>
           <DeepSection
             id="water-flow"
             title="KAI water-flow trace"
             subtitle="Finite provenance trace of a pipeline receipt — never an execution"
-            isOpen={!!openSections['water-flow']}
+            isOpen={openSectionId === 'water-flow'}
             onToggle={toggleSection}
             keepMounted
           >
@@ -1066,7 +1080,7 @@ export function LegacyDashboard({ onClose }: { onClose: () => void }) {
             id="flow"
             title="Intent flow"
             subtitle="Propose → approve → execute → observe, bounded by authority"
-            isOpen={!!openSections.flow}
+            isOpen={openSectionId === 'flow'}
             onToggle={toggleSection}
             keepMounted
           >
@@ -1098,7 +1112,7 @@ export function LegacyDashboard({ onClose }: { onClose: () => void }) {
             id="organs"
             title="Ambient organs"
             subtitle="ƆREADE console · mood codex · divergence alerts"
-            isOpen={!!openSections.organs}
+            isOpen={openSectionId === 'organs'}
             onToggle={toggleSection}
             keepMounted
           >
@@ -1113,7 +1127,7 @@ export function LegacyDashboard({ onClose }: { onClose: () => void }) {
             id="value"
             title="Value & connectors"
             subtitle="Value navigator proposals · GitHub connector observation"
-            isOpen={!!openSections.value}
+            isOpen={openSectionId === 'value'}
             onToggle={toggleSection}
             keepMounted
           >
@@ -1140,7 +1154,7 @@ export function LegacyDashboard({ onClose }: { onClose: () => void }) {
           id="lifecycle"
           title="Mirror-water lifecycle"
           subtitle="Nine evidence-backed stages — nothing collapses on assumption"
-          isOpen={!!openSections.lifecycle}
+          isOpen={openSectionId === 'lifecycle'}
           onToggle={toggleSection}
           keepMounted
         >

@@ -171,17 +171,51 @@
   font: 9px 'DM Mono', ui-monospace, monospace;
 }
 
-.vibe-continuum-badge {
-  display: inline-flex;
-  align-items: center;
+.vibe-current-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-  padding: 4px 12px;
-  border: 1px solid rgba(140, 232, 200, 0.35);
-  border-radius: 999px;
-  background: rgba(140, 232, 200, 0.08);
+}
+
+.vibe-signal-details {
+  margin-top: 10px;
+  border-top: 1px solid var(--vibe-line);
+}
+
+.vibe-signal-details > summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 2px 2px;
   color: var(--vibe-current);
+  cursor: pointer;
   font: 10px 'DM Mono', ui-monospace, monospace;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
+  list-style-position: inside;
+}
+
+.vibe-signal-disclosure-note {
+  color: var(--vibe-ink-dim);
+  font-size: 8px;
+  text-align: right;
+}
+
+.vibe-status--compact {
+  grid-template-columns: 6px minmax(0, 1fr) auto;
+  padding: 7px 9px;
+}
+
+.vibe-status--compact .vibe-status-label {
+  font-size: 9px;
+}
+
+.vibe-status--compact .vibe-status-value {
+  font-size: 9px;
+}
+
+.vibe-status--compact small {
+  display: none;
 }
 
 .vibe-status-grid {
@@ -798,6 +832,19 @@
 
   .vibe-status-grid {
     grid-template-columns: 1fr;
+  }
+
+  .vibe-current-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .vibe-signal-details > summary {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .vibe-signal-disclosure-note {
+    text-align: left;
   }
 
   .vibe-current {
