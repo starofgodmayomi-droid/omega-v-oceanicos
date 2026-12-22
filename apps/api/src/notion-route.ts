@@ -22,7 +22,7 @@ export const NOTION_CANONICAL_ROLES: NotionCanonicalMapEntry[] = [
   { surface: 'ECHOFRAME', role: 'Expression / creation / distribution', status: 'OBSERVED', detail: 'Multimodal studio, video stream, SVG tensor canvas' },
   { surface: 'TruthOS', role: 'Service / business layer', status: 'OBSERVED', detail: 'Edge & FinOps metrics, value ledger' },
   { surface: 'ƆREADE', role: 'Cultural / interaction layer', status: 'OBSERVED', detail: 'Living codex, human warmth & Nigerian Pidgin empathy' },
-  { surface: 'Notion', role: 'Knowledge, command, memory, design', status: 'VERIFIED', detail: 'System intent & design provenance reference' },
+  { surface: 'Notion', role: 'Knowledge, command, memory, design', status: 'OBSERVED', detail: 'System intent & design provenance reference (external MCP verification pending)' },
   { surface: 'GitHub', role: 'Source, implementation, CI, provenance', status: 'VERIFIED', detail: 'Codebase, automated test coverage, git lineage' },
   { surface: 'Workers', role: 'Bounded execution', status: 'BOUNDED', detail: 'Sandboxed microVM & local task execution units' },
 ];
@@ -175,15 +175,31 @@ export function registerNotionUnificationRoutes(
   observationStore?: ConnectorObservationStore,
 ): void {
   fastify.get('/v1/notion/unification', async () => {
+    const storeIntegrity = observationStore ? observationStore.verifyIntegrity() : null;
+    const integrityDegraded = observationStore !== undefined && storeIntegrity === false;
+    const notionVerified =
+      !integrityDegraded &&
+      Boolean(
+        observationStore
+          ?.all()
+          .some(
+            (entry) =>
+              (entry.system === 'notion' || entry.connectorId.toLowerCase().includes('notion')) &&
+              entry.observation.status === 'VERIFIED',
+          ),
+      );
+    const roles = NOTION_CANONICAL_ROLES.map((entry) =>
+      entry.surface === 'Notion' && notionVerified
+        ? { ...entry, status: 'VERIFIED' as const, detail: 'Verified via ConnectorObservationStore live Notion observation' }
+        : entry,
+    );
     const raw = JSON.stringify({
-      roles: NOTION_CANONICAL_ROLES,
+      roles,
       rooms: NOTION_CANONICAL_ROOMS,
       oneBodySpine: NOTION_ONE_BODY_SPINE,
       waterCompression: NOTION_WATER_COMPRESSION,
     });
     const evidenceHash = createHash('sha256').update(raw).digest('hex');
-    const storeIntegrity = observationStore ? observationStore.verifyIntegrity() : null;
-    const integrityDegraded = observationStore !== undefined && storeIntegrity === false;
 
     return {
       success: !integrityDegraded,
@@ -192,8 +208,8 @@ export function registerNotionUnificationRoutes(
         id: NOTION_OMEGA_UNIFICATION_ID,
         doctrine: NOTION_OMEGA_DOCTRINE,
         axiom: 'ONE ROOT • ONE CURRENT • MANY BOUNDED FORMS • ONE TRUST BOUNDARY • REALITY FIRST',
-        rolesCount: NOTION_CANONICAL_ROLES.length,
-        roles: NOTION_CANONICAL_ROLES,
+        rolesCount: roles.length,
+        roles,
         roomsCount: NOTION_CANONICAL_ROOMS.length,
         rooms: NOTION_CANONICAL_ROOMS,
         oneBodySpine: NOTION_ONE_BODY_SPINE,

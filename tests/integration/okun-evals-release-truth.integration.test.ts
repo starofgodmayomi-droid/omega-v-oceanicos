@@ -512,6 +512,14 @@ test('GET /v1/saos/flow probes :3000 via presenceOptions.probeUrl and reports Mi
     const layer9 = auditBody.continuum.layers.find((l: any) => l.index === 9);
     assert.equal(layer9.status, 'VERIFIED');
     assert.ok(layer9.target.includes('DOM +') && layer9.target.includes('integration + validate:swarm (manifest count)'));
+
+    const notionRes = await app.inject({ method: 'GET', url: '/v1/notion/unification' });
+    assert.equal(notionRes.statusCode, 200);
+    const notionBody = notionRes.json();
+    const notionSurface = notionBody.unification.roles.find((r: { surface: string }) => r.surface === 'Notion');
+    const kaiSurface = notionBody.unification.roles.find((r: { surface: string }) => r.surface === 'KAI');
+    assert.equal(notionSurface?.status, 'OBSERVED');
+    assert.equal(kaiSurface?.status, 'VERIFIED');
   } finally {
     await app.close();
     rmSync(directory, { recursive: true, force: true });

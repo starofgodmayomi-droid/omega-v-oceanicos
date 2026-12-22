@@ -3265,4 +3265,21 @@ describe('Vibe OS surface', () => {
     await user.click(screen.getByRole('button', { name: /Send intent/i }));
     expect(await screen.findByText(VERIFIED_RESPONSE)).toBeInTheDocument();
   });
+
+  it('routes typed composer commands once without duplicating user bubbles', async () => {
+    const user = userEvent.setup();
+    installFetch();
+    render(<VibeOS />);
+
+    const input = screen.getByRole('textbox', { name: 'Intent' });
+    await user.type(input, 'Run whole house async sweep');
+    await user.click(screen.getByRole('button', { name: /Send intent/i }));
+
+    expect(
+      await screen.findByText(/⚡ Whole House Async Sweep \[VERIFIED\] in 4ms · 5\/5 ports online · 5 concurrent tasks/i),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('Run whole house async sweep')).toHaveLength(1);
+    expect(screen.queryByText('Run Whole House Async Concurrent Sweep')).not.toBeInTheDocument();
+    expect(input).not.toBeDisabled();
+  });
 });

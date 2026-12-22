@@ -1641,15 +1641,15 @@ export function VibeOS({
       return;
     }
     if (lower.includes('circuit breaker') || lower.includes('breaker status')) {
-      await runRealityCircuitBreakerCheck();
+      await runRealityCircuitBreakerCheck(true);
       return;
     }
     if (lower.includes('failsafe') || lower.includes('quarantine')) {
-      await runRealityFailsafeCheck();
+      await runRealityFailsafeCheck(true);
       return;
     }
     if (lower.includes('activate continuum') || lower.includes('continuum activation')) {
-      await runContinuumActivationCheck();
+      await runContinuumActivationCheck(true);
       return;
     }
     if (lower.includes('hypercube') || lower.includes('inspect tensor') || lower.includes('tensor modal')) {
@@ -1657,48 +1657,48 @@ export function VibeOS({
       return;
     }
     if (lower.includes('notion sync') || lower.includes('schema sync') || lower.includes('sync notion')) {
-      await runNotionSchemaSync();
+      await runNotionSchemaSync(true);
       return;
     }
     if (lower.includes('notion') || lower.includes('notion unification') || lower.includes('notion bridge')) {
-      await runNotionUnificationCheck();
+      await runNotionUnificationCheck(true);
       return;
     }
     if (lower.includes('reality tools status') || lower.includes('tools status') || lower.includes('tools health')) {
-      await runRealityToolsStatusCheck();
+      await runRealityToolsStatusCheck(true);
       return;
     }
     if (lower.includes('dispatch tool') || lower.includes('tool dispatch') || lower.includes('reality dispatch')) {
-      await runRealityToolDispatchCheck();
+      await runRealityToolDispatchCheck(true);
       return;
     }
     if (lower.includes('reality tools') || lower.includes('tools gateway')) {
-      await runRealityToolsGatewayCheck();
+      await runRealityToolsGatewayCheck(true);
       return;
     }
     if (lower.includes('orchestrate') || lower.includes('reality orchestration')) {
-      await runRealityOrchestrationCheck();
+      await runRealityOrchestrationCheck(true);
       return;
     }
     if (lower.includes('execute pipeline') || lower.includes('pipeline execute')) {
-      await runRealityPipelineExecuteCheck();
+      await runRealityPipelineExecuteCheck(true);
       return;
     }
     if (lower.includes('pipeline stream') || lower.includes('subscribe pipeline')) {
-      await runPipelineCanvasStream();
+      await runPipelineCanvasStream(true);
       return;
     }
     if (lower.includes('voice bridge') || lower.includes('432hz') || lower.includes('harmonic resonance')) {
-      await runVoiceBridgeCheck();
+      await runVoiceBridgeCheck(true);
       return;
     }
     if (lower.includes('tensor') || lower.includes('dav proof') || lower.includes('dav visualizer')) {
       setDavOpen(true);
-      await runKernelCheck();
+      await runKernelCheck(true);
       return;
     }
     if (lower.includes('synthesize') || lower.includes('multimodal asset')) {
-      await runStudioSynthesisCheck();
+      await runStudioSynthesisCheck(true);
       return;
     }
     if (lower.includes('water flow') || lower.includes('water magic') || lower.includes('biomimetic water')) {
@@ -1706,15 +1706,15 @@ export function VibeOS({
       setWaterOpen(true);
     }
     if (lower.includes('okun kernel') || lower.includes('okun state') || lower.includes('okun v14')) {
-      await runOkunKernelCheck();
+      await runOkunKernelCheck(true);
       return;
     }
     if (lower.includes('whole house async') || lower.includes('async sweep') || lower.includes('house async')) {
-      await runWholeHouseAsyncCheck();
+      await runWholeHouseAsyncCheck(true);
       return;
     }
     if (lower.includes('whole house matrix') || lower.includes('house matrix')) {
-      await runWholeHouseMatrixCheck();
+      await runWholeHouseMatrixCheck(true);
       return;
     }
 
@@ -1747,8 +1747,10 @@ export function VibeOS({
     setKaiStatus('UNKNOWN');
   };
 
-  const beginQuickAction = (label: string) => {
-    setMessages((previous) => [...previous, { role: 'user', content: label, verified: false }]);
+  const beginQuickAction = (label: string, fromComposer = false) => {
+    if (!fromComposer) {
+      setMessages((previous) => [...previous, { role: 'user', content: label, verified: false }]);
+    }
     setVerifying(true);
   };
 
@@ -1879,9 +1881,9 @@ export function VibeOS({
     setVerifying(false);
   };
 
-  const runVoiceBridgeCheck = async () => {
-    if (verifying) return;
-    beginQuickAction('Probe Voice Bridge (432Hz)');
+  const runVoiceBridgeCheck = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Probe Voice Bridge (432Hz)', fromComposer);
     let result: ChatMessage;
     try {
       const companionApiUrl = apiUrl('/v1/companion/voice');
@@ -1934,9 +1936,9 @@ export function VibeOS({
     setVerifying(false);
   };
 
-  const runKernelCheck = async () => {
-    if (verifying) return;
-    beginQuickAction('Inspect Kernel Capabilities');
+  const runKernelCheck = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Inspect Kernel Capabilities', fromComposer);
     let result: ChatMessage;
     try {
       const response = await fetch(apiUrl('/v1/kernel/capabilities'), { headers: { accept: 'application/json' } });
@@ -3542,9 +3544,9 @@ export function VibeOS({
     setVerifying(false);
   };
 
-  const runContinuumActivationCheck = async () => {
-    if (verifying) return;
-    beginQuickAction('Activate 5-Layer Continuum');
+  const runContinuumActivationCheck = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Activate 5-Layer Continuum', fromComposer);
     let result: ChatMessage;
     try {
       const response = await fetch(apiUrl('/v1/continuum/activation'), {
@@ -3722,9 +3724,9 @@ export function VibeOS({
     setVerifying(false);
   };
 
-  const runOkunKernelCheck = async () => {
-    if (verifying) return;
-    beginQuickAction('Inspect & Run Òkun.OS v14 Kernel');
+  const runOkunKernelCheck = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Inspect & Run Òkun.OS v14 Kernel', fromComposer);
     let result: ChatMessage;
     try {
       const [stateRes, execRes] = await Promise.all([
@@ -3786,9 +3788,9 @@ export function VibeOS({
     setVerifying(false);
   };
 
-  const runWholeHouseMatrixCheck = async () => {
-    if (verifying) return;
-    beginQuickAction('Probe Whole House Synchronization & Capability Matrix');
+  const runWholeHouseMatrixCheck = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Probe Whole House Synchronization & Capability Matrix', fromComposer);
     let result: ChatMessage;
     try {
       const [houseRes, auditRes, evalsRes, okunRes] = await Promise.all([
@@ -3850,9 +3852,9 @@ export function VibeOS({
     setVerifying(false);
   };
 
-  const runWholeHouseAsyncCheck = async () => {
-    if (verifying) return;
-    beginQuickAction('Run Whole House Async Concurrent Sweep');
+  const runWholeHouseAsyncCheck = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Run Whole House Async Concurrent Sweep', fromComposer);
     let result: ChatMessage;
     try {
       const response = await fetch(apiUrl('/v1/house/async'), {
@@ -3910,9 +3912,9 @@ export function VibeOS({
     setVerifying(false);
   };
 
-  const runRealityToolsGatewayCheck = async () => {
-    if (verifying) return;
-    beginQuickAction('Inspect Sovereign Reality Tools Gateway');
+  const runRealityToolsGatewayCheck = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Inspect Sovereign Reality Tools Gateway', fromComposer);
     let result: ChatMessage;
     try {
       const response = await fetch(apiUrl('/v1/reality/tools'), {
@@ -3956,9 +3958,9 @@ export function VibeOS({
     setVerifying(false);
   };
 
-  const runRealityToolDispatchCheck = async () => {
-    if (verifying) return;
-    beginQuickAction('Dispatch Reality Tool');
+  const runRealityToolDispatchCheck = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Dispatch Reality Tool', fromComposer);
     let result: ChatMessage;
     try {
       const response = await fetch(apiUrl('/v1/reality/dispatch'), {
@@ -4004,9 +4006,9 @@ export function VibeOS({
     setVerifying(false);
   };
 
-  const runRealityOrchestrationCheck = async () => {
-    if (verifying) return;
-    beginQuickAction('Orchestrate Reality Continuum');
+  const runRealityOrchestrationCheck = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Orchestrate Reality Continuum', fromComposer);
     let result: ChatMessage;
     try {
       const response = await fetch(apiUrl('/v1/reality/orchestrate'), {
@@ -4059,9 +4061,9 @@ export function VibeOS({
     setVerifying(false);
   };
 
-  const runRealityPipelineExecuteCheck = async () => {
-    if (verifying) return;
-    beginQuickAction('Execute Reality Continuum Pipeline');
+  const runRealityPipelineExecuteCheck = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Execute Reality Continuum Pipeline', fromComposer);
     let result: ChatMessage;
     try {
       const response = await fetch(apiUrl('/v1/reality/pipeline/execute'), {
@@ -4114,9 +4116,9 @@ export function VibeOS({
     setVerifying(false);
   };
 
-  const runPipelineCanvasStream = async () => {
-    if (verifying) return;
-    beginQuickAction('Subscribe pipeline canvas');
+  const runPipelineCanvasStream = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Subscribe pipeline canvas', fromComposer);
     if (typeof EventSource === 'undefined') {
       setMessages((previous) => [
         ...previous,
@@ -4175,9 +4177,9 @@ export function VibeOS({
     });
   };
 
-  const runRealityToolsStatusCheck = async () => {
-    if (verifying) return;
-    beginQuickAction('Probe Reality Tools Status');
+  const runRealityToolsStatusCheck = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Probe Reality Tools Status', fromComposer);
     let result: ChatMessage;
     try {
       const response = await fetch(apiUrl('/v1/reality/tools/status'), {
@@ -4217,9 +4219,9 @@ export function VibeOS({
     setVerifying(false);
   };
 
-  const runRealityCircuitBreakerCheck = async () => {
-    if (verifying) return;
-    beginQuickAction('Probe Reality Circuit Breaker');
+  const runRealityCircuitBreakerCheck = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Probe Reality Circuit Breaker', fromComposer);
     let result: ChatMessage;
     try {
       const response = await fetch(apiUrl('/v1/reality/tools/circuit-breaker'), {
@@ -4261,9 +4263,9 @@ export function VibeOS({
     setVerifying(false);
   };
 
-  const runRealityFailsafeCheck = async () => {
-    if (verifying) return;
-    beginQuickAction('Probe Reality Failsafe Quarantine');
+  const runRealityFailsafeCheck = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Probe Reality Failsafe Quarantine', fromComposer);
     let result: ChatMessage;
     try {
       const response = await fetch(apiUrl('/v1/reality/tools/failsafe'), {
@@ -4305,9 +4307,9 @@ export function VibeOS({
     setVerifying(false);
   };
 
-  const runNotionUnificationCheck = async () => {
-    if (verifying) return;
-    beginQuickAction('Probe Notion Unified Ecosystem Bridge');
+  const runNotionUnificationCheck = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Probe Notion Unified Ecosystem Bridge', fromComposer);
     let result: ChatMessage;
     try {
       const response = await fetch(apiUrl('/v1/notion/unification'), {
@@ -4350,9 +4352,9 @@ export function VibeOS({
     setVerifying(false);
   };
 
-  const runNotionSchemaSync = async () => {
-    if (verifying) return;
-    beginQuickAction('Sync Notion Database Schema');
+  const runNotionSchemaSync = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Sync Notion Database Schema', fromComposer);
     let result: ChatMessage;
     try {
       const response = await fetch(apiUrl('/v1/notion/schema-sync'), {
@@ -4556,9 +4558,9 @@ export function VibeOS({
     setVerifying(false);
   };
 
-  const runStudioSynthesisCheck = async () => {
-    if (verifying) return;
-    beginQuickAction('Synthesize Multimodal Asset');
+  const runStudioSynthesisCheck = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Synthesize Multimodal Asset', fromComposer);
     let result: ChatMessage;
     try {
       const response = await fetch(apiUrl('/v1/studio/synthesize'), {
