@@ -3160,6 +3160,22 @@
       "evidence_hash": "3b3c280358401eb60ae8f73293562ec639977c513de336047f3904a947250735",
       "next_delta": "Watch Order 125 PR CI/CodeQL pass, merge to main, build monorepo + Belville, launch all 5 live ports, and verify totality + 360° 4⁴ reverse round trip.",
       "timestamp": "2026-12-15T10:59:25.815Z"
+    },
+    {
+      "agent_id": "copilot",
+      "branch": "agent/copilot/house-unified-ui",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/src/App.css",
+        "apps/web/src/App.tsx",
+        "apps/web/src/HouseSurfaceDock.tsx",
+        "apps/web/src/__tests__/dom/VibeOS.test.tsx",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "0b64e2a33a0f686d48977686fce84e81df1e9630f8278bd8728adc30604c67ef",
+      "next_delta": "Review and merge the unified House UI branch after CI passes, then verify the live :3000 surface.",
+      "timestamp": "2026-12-22T03:51:13.998Z"
     }
   ]
 }
