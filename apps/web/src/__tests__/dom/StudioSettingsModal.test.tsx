@@ -157,4 +157,58 @@ describe('StudioSettingsModal', () => {
     expect(await screen.findByText(/Tool "tool-ollama-neural" is offline \(:11434 Ollama unreachable\)\./i)).toBeInTheDocument();
     expect(screen.getByText(/^UNKNOWN$/i)).toBeInTheDocument();
   });
+
+  it('renders DIVERGENT tools status dashboard, orchestration/pipeline error details, and observed authMode', async () => {
+    const user = userEvent.setup();
+    installFetch({
+      '/api/v1/presence/state': () => json({ success: true, status: 'UNKNOWN', ports: [] }),
+      '/api/v1/studio/capabilities': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          studio: { settings: { authMode: 'required' } },
+        }),
+      '/api/v1/reality/tools/status': () =>
+        json({
+          success: false,
+          status: 'DIVERGENT',
+          dashboard: {
+            healthyTools: 7,
+            totalTools: 8,
+            chainSeal: 'a'.repeat(64),
+            integrityCheck: {
+              status: 'DIVERGENT',
+              error: 'Circuit breaker tripped for tool-voice-acoustic: Pitch drift detected',
+            },
+          },
+        }),
+      '/api/v1/reality/orchestrate': () =>
+        json({
+          success: false,
+          status: 'UNKNOWN',
+          error: 'Orchestration halted at stage 0: :8088 Voice Companion unreachable.',
+        }),
+      '/api/v1/reality/pipeline/execute': () =>
+        json({
+          success: false,
+          status: 'DIVERGENT',
+          error: 'Live execution halted at stage 1: tool-svg-tensor-canvas quarantined by failsafe',
+        }),
+    });
+
+    render(<StudioSettingsModal onClose={jest.fn()} />);
+
+    expect(await screen.findByText(/required \(Observed from \/v1\/studio\/capabilities\)/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: /Reality Tools/i }));
+    await user.click(screen.getByRole('button', { name: /📊 Fetch Live Reality Status/i }));
+    expect(await screen.findByText(/7\/8/i)).toBeInTheDocument();
+    expect(screen.getByText(/Circuit breaker tripped for tool-voice-acoustic: Pitch drift detected/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /🧬 Run Multi-Tool Continuum Pipeline/i }));
+    expect(await screen.findByText(/Orchestration halted at stage 0: :8088 Voice Companion unreachable\./i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /⚡ Execute Real-Time Live Pipeline/i }));
+    expect(await screen.findByText(/Live execution halted at stage 1: tool-svg-tensor-canvas quarantined by failsafe/i)).toBeInTheDocument();
+  });
 });

@@ -39,6 +39,7 @@ export function StudioSettingsModal({
     status?: string;
     loading?: boolean;
   }>({ status: 'NOT_EXECUTED' });
+  const [authModeDisplay, setAuthModeDisplay] = useState<string>('UNKNOWN (unprobed)');
   const [dispatchState, setDispatchState] = useState<{
     toolId?: string;
     dispatchId?: string;
@@ -53,6 +54,7 @@ export function StudioSettingsModal({
     totalStages?: number;
     completedStages?: number;
     status?: string;
+    error?: string;
     loading?: boolean;
   }>({});
   const [pipelineExecutionState, setPipelineExecutionState] = useState<{
@@ -62,6 +64,7 @@ export function StudioSettingsModal({
     completedStages?: number;
     artifacts?: Record<string, any>;
     status?: string;
+    error?: string;
     loading?: boolean;
   }>({});
   const [realityStatusState, setRealityStatusState] = useState<{
@@ -69,18 +72,22 @@ export function StudioSettingsModal({
     healthyTools?: number;
     chainSeal?: string;
     integrityStatus?: string;
+    error?: string;
     loading?: boolean;
   }>({});
   const [circuitBreakerState, setCircuitBreakerState] = useState<{
     status?: string;
     tripsCount?: number;
     chainSeal?: string;
+    error?: string;
     loading?: boolean;
   }>({});
   const [failsafeState, setFailsafeState] = useState<{
     armed?: boolean;
     quarantineCount?: number;
     quarantineSeal?: string;
+    status?: string;
+    error?: string;
     loading?: boolean;
   }>({});
   const [canvasFrames, setCanvasFrames] = useState(0);
@@ -240,11 +247,16 @@ export function StudioSettingsModal({
       } else {
         setOrchestrationState({
           status: data?.status === 'DIVERGENT' ? 'DIVERGENT' : 'UNKNOWN',
+          error: typeof data?.error === 'string' ? data.error : `Orchestration failed (HTTP ${response.status})`,
           loading: false,
         });
       }
-    } catch {
-      setOrchestrationState({ status: 'UNKNOWN', loading: false });
+    } catch (error) {
+      setOrchestrationState({
+        status: 'UNKNOWN',
+        error: error instanceof Error ? error.message : 'Orchestration endpoint unreachable',
+        loading: false,
+      });
     }
   };
 
@@ -277,11 +289,16 @@ export function StudioSettingsModal({
       } else {
         setPipelineExecutionState({
           status: data?.status === 'DIVERGENT' ? 'DIVERGENT' : 'UNKNOWN',
+          error: typeof data?.error === 'string' ? data.error : `Pipeline execution failed (HTTP ${response.status})`,
           loading: false,
         });
       }
-    } catch {
-      setPipelineExecutionState({ status: 'UNKNOWN', loading: false });
+    } catch (error) {
+      setPipelineExecutionState({
+        status: 'UNKNOWN',
+        error: error instanceof Error ? error.message : 'Pipeline execution endpoint unreachable',
+        loading: false,
+      });
     }
   };
 
@@ -313,30 +330,39 @@ export function StudioSettingsModal({
   };
 
   const handleFetchRealityStatus = async () => {
-    setRealityStatusState((s) => ({ ...s, loading: true }));
+    setRealityStatusState((s) => ({ ...s, loading: true, error: undefined }));
     try {
       const response = await fetch(apiUrl('/v1/reality/tools/status'), {
         headers: { accept: 'application/json' },
       });
       const data = await response.json();
-      if (data?.success && data?.dashboard) {
+      if (data?.dashboard) {
         setRealityStatusState({
           totalTools: data.dashboard.totalTools,
           healthyTools: data.dashboard.healthyTools,
           chainSeal: data.dashboard.chainSeal,
-          integrityStatus: data.dashboard.integrityCheck?.status ?? 'UNKNOWN',
+          integrityStatus: data.dashboard.integrityCheck?.status ?? data.status ?? 'UNKNOWN',
+          error: typeof data.dashboard.integrityCheck?.error === 'string' ? data.dashboard.integrityCheck.error : undefined,
           loading: false,
         });
       } else {
-        setRealityStatusState({ loading: false });
+        setRealityStatusState({
+          integrityStatus: data?.status === 'DIVERGENT' ? 'DIVERGENT' : 'UNKNOWN',
+          error: typeof data?.error === 'string' ? data.error : `Tools status HTTP ${response.status}`,
+          loading: false,
+        });
       }
-    } catch {
-      setRealityStatusState({ loading: false });
+    } catch (error) {
+      setRealityStatusState({
+        integrityStatus: 'UNKNOWN',
+        error: error instanceof Error ? error.message : 'Tools status unreachable',
+        loading: false,
+      });
     }
   };
 
   const handleProbeCircuitBreaker = async () => {
-    setCircuitBreakerState((s) => ({ ...s, loading: true }));
+    setCircuitBreakerState((s) => ({ ...s, loading: true, error: undefined }));
     try {
       const response = await fetch(apiUrl('/v1/reality/tools/circuit-breaker'), {
         method: 'POST',
@@ -344,23 +370,31 @@ export function StudioSettingsModal({
         body: JSON.stringify({ action: 'probe' }),
       });
       const data = await response.json();
-      if (data?.success && data?.circuitBreaker) {
+      if (data?.circuitBreaker) {
         setCircuitBreakerState({
-          status: data.circuitBreaker.status,
+          status: data.circuitBreaker.status ?? 'UNKNOWN',
           tripsCount: data.circuitBreaker.tripsCount,
           chainSeal: data.circuitBreaker.chainSeal,
           loading: false,
         });
       } else {
-        setCircuitBreakerState({ loading: false });
+        setCircuitBreakerState({
+          status: 'UNKNOWN',
+          error: typeof data?.error === 'string' ? data.error : `Circuit breaker HTTP ${response.status}`,
+          loading: false,
+        });
       }
-    } catch {
-      setCircuitBreakerState({ loading: false });
+    } catch (error) {
+      setCircuitBreakerState({
+        status: 'UNKNOWN',
+        error: error instanceof Error ? error.message : 'Circuit breaker unreachable',
+        loading: false,
+      });
     }
   };
 
   const handleProbeFailsafe = async () => {
-    setFailsafeState((s) => ({ ...s, loading: true }));
+    setFailsafeState((s) => ({ ...s, loading: true, error: undefined }));
     try {
       const response = await fetch(apiUrl('/v1/reality/tools/failsafe'), {
         method: 'POST',
@@ -368,18 +402,27 @@ export function StudioSettingsModal({
         body: JSON.stringify({ action: 'audit' }),
       });
       const data = await response.json();
-      if (data?.success && data?.failsafe) {
+      if (data?.failsafe) {
         setFailsafeState({
           armed: data.failsafe.armed,
           quarantineCount: data.failsafe.quarantineCount,
           quarantineSeal: data.failsafe.quarantineSeal,
+          status: data.status ?? 'VERIFIED',
           loading: false,
         });
       } else {
-        setFailsafeState({ loading: false });
+        setFailsafeState({
+          status: 'UNKNOWN',
+          error: typeof data?.error === 'string' ? data.error : `Failsafe HTTP ${response.status}`,
+          loading: false,
+        });
       }
-    } catch {
-      setFailsafeState({ loading: false });
+    } catch (error) {
+      setFailsafeState({
+        status: 'UNKNOWN',
+        error: error instanceof Error ? error.message : 'Failsafe unreachable',
+        loading: false,
+      });
     }
   };
 
@@ -387,25 +430,42 @@ export function StudioSettingsModal({
     const controller = new AbortController();
     const probePorts = async () => {
       try {
-        const res = await fetch(apiUrl('/v1/presence/state'), {
-          headers: { accept: 'application/json' },
-          signal: controller.signal,
-        });
-        if (!res.ok) return;
-        const data = (await res.json()) as {
-          ports?: Array<{ id?: string; port?: number; label?: string; online?: boolean; status?: string }>;
-        };
-        if (controller.signal.aborted || !Array.isArray(data.ports)) return;
-        setPortTopology((prev) =>
-          prev.map((item) => {
-            const matched = data.ports?.find((p) => p.port === item.port || p.id === item.id);
-            if (!matched) return item;
-            return {
-              ...item,
-              status: matched.status === 'VERIFIED' || matched.online === true ? 'VERIFIED' : 'UNKNOWN',
-            };
+        const [presenceRes, capRes] = await Promise.all([
+          fetch(apiUrl('/v1/presence/state'), {
+            headers: { accept: 'application/json' },
+            signal: controller.signal,
           }),
-        );
+          fetch(apiUrl('/v1/studio/capabilities'), {
+            headers: { accept: 'application/json' },
+            signal: controller.signal,
+          }).catch(() => null),
+        ]);
+        if (presenceRes.ok) {
+          const data = (await presenceRes.json()) as {
+            ports?: Array<{ id?: string; port?: number; label?: string; online?: boolean; status?: string }>;
+          };
+          if (!controller.signal.aborted && Array.isArray(data.ports)) {
+            setPortTopology((prev) =>
+              prev.map((item) => {
+                const matched = data.ports?.find((p) => p.port === item.port || p.id === item.id);
+                if (!matched) return item;
+                return {
+                  ...item,
+                  status: matched.status === 'VERIFIED' || matched.online === true ? 'VERIFIED' : 'UNKNOWN',
+                };
+              }),
+            );
+          }
+        }
+        if (capRes && capRes.ok) {
+          const cap = (await capRes.json()) as {
+            studio?: { settings?: { authMode?: string } };
+          };
+          const mode = cap?.studio?.settings?.authMode;
+          if (!controller.signal.aborted && typeof mode === 'string' && mode.trim()) {
+            setAuthModeDisplay(`${mode.trim()} (Observed from /v1/studio/capabilities)`);
+          }
+        }
       } catch {
         // Keep unprobed/offline ports marked UNKNOWN
       }
@@ -546,7 +606,7 @@ export function StudioSettingsModal({
                   <h4>Auth &amp; Governance Policy</h4>
                   <div className="studio-setting-row">
                     <span>Auth Mode:</span>
-                    <span className="setting-val">local (Local-First Sovereign)</span>
+                    <span className="setting-val">{authModeDisplay}</span>
                   </div>
                   <div className="studio-setting-row">
                     <span>Risk Gate:</span>
@@ -789,6 +849,9 @@ export function StudioSettingsModal({
                 {orchestrationState.status && !orchestrationState.chainSeal && (
                   <div className="canvas-meta" style={{ marginTop: '0.75rem' }}>
                     <span>Orchestration Status: <strong>{orchestrationState.status}</strong></span>
+                    {orchestrationState.error && (
+                      <span>Detail: <strong>{orchestrationState.error}</strong></span>
+                    )}
                   </div>
                 )}
                 {orchestrationState.chainSeal && (
@@ -818,6 +881,9 @@ export function StudioSettingsModal({
                 {pipelineExecutionState.status && !pipelineExecutionState.bundleSeal && (
                   <div className="canvas-meta" style={{ marginTop: '0.75rem' }}>
                     <span>Pipeline Status: <strong>{pipelineExecutionState.status}</strong></span>
+                    {pipelineExecutionState.error && (
+                      <span>Detail: <strong>{pipelineExecutionState.error}</strong></span>
+                    )}
                   </div>
                 )}
                 {pipelineExecutionState.bundleSeal && (
@@ -857,11 +923,18 @@ export function StudioSettingsModal({
                     ? '⏳ Fetching Reality Status...'
                     : '📊 Fetch Live Reality Status (All 8 Tools)'}
                 </button>
-                {realityStatusState.chainSeal && (
+                {(realityStatusState.chainSeal || realityStatusState.integrityStatus) && (
                   <div className="canvas-meta" style={{ marginTop: '0.75rem' }}>
-                    <span>Healthy Tools: <strong>{realityStatusState.healthyTools}/{realityStatusState.totalTools}</strong></span>
-                    <span>Chain Seal: <strong>{(realityStatusState.chainSeal || '').slice(0, 16)}…</strong></span>
-                    <span>Integrity: <strong>{realityStatusState.integrityStatus}</strong></span>
+                    {typeof realityStatusState.healthyTools === 'number' && (
+                      <span>Healthy Tools: <strong>{realityStatusState.healthyTools}/{realityStatusState.totalTools}</strong></span>
+                    )}
+                    {realityStatusState.chainSeal && (
+                      <span>Chain Seal: <strong>{realityStatusState.chainSeal.slice(0, 16)}…</strong></span>
+                    )}
+                    <span>Integrity: <strong>{realityStatusState.integrityStatus ?? 'UNKNOWN'}</strong></span>
+                    {realityStatusState.error && (
+                      <span>Detail: <strong>{realityStatusState.error}</strong></span>
+                    )}
                   </div>
                 )}
               </div>
@@ -884,8 +957,15 @@ export function StudioSettingsModal({
                 {circuitBreakerState.status && (
                   <div className="canvas-meta" style={{ marginTop: '0.75rem' }}>
                     <span>Breaker Status: <strong>{circuitBreakerState.status}</strong></span>
-                    <span>Trips: <strong>{circuitBreakerState.tripsCount ?? 0}</strong></span>
-                    <span>Seal: <strong>{(circuitBreakerState.chainSeal || '').slice(0, 16)}…</strong></span>
+                    {typeof circuitBreakerState.tripsCount === 'number' && (
+                      <span>Trips: <strong>{circuitBreakerState.tripsCount}</strong></span>
+                    )}
+                    {circuitBreakerState.chainSeal && (
+                      <span>Seal: <strong>{circuitBreakerState.chainSeal.slice(0, 16)}…</strong></span>
+                    )}
+                    {circuitBreakerState.error && (
+                      <span>Detail: <strong>{circuitBreakerState.error}</strong></span>
+                    )}
                   </div>
                 )}
               </div>
@@ -905,11 +985,20 @@ export function StudioSettingsModal({
                     ? '⏳ Probing Failsafe Quarantine...'
                     : '🚨 Run Failsafe Quarantine Verification'}
                 </button>
-                {failsafeState.quarantineSeal && (
+                {(failsafeState.quarantineSeal || failsafeState.status) && (
                   <div className="canvas-meta" style={{ marginTop: '0.75rem' }}>
-                    <span>Failsafe Armed: <strong>{String(failsafeState.armed)}</strong></span>
-                    <span>Quarantined: <strong>{failsafeState.quarantineCount ?? 0} tools</strong></span>
-                    <span>Seal: <strong>{(failsafeState.quarantineSeal || '').slice(0, 16)}…</strong></span>
+                    {typeof failsafeState.armed === 'boolean' && (
+                      <span>Failsafe Armed: <strong>{String(failsafeState.armed)}</strong></span>
+                    )}
+                    {typeof failsafeState.quarantineCount === 'number' && (
+                      <span>Quarantined: <strong>{failsafeState.quarantineCount} tools</strong></span>
+                    )}
+                    {failsafeState.quarantineSeal && (
+                      <span>Seal: <strong>{failsafeState.quarantineSeal.slice(0, 16)}…</strong></span>
+                    )}
+                    {failsafeState.error && (
+                      <span>Detail: <strong>{failsafeState.error}</strong></span>
+                    )}
                   </div>
                 )}
               </div>

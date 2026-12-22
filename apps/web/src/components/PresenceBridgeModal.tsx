@@ -895,11 +895,13 @@ export function PresenceBridgeModal({
 
           {cliOpen && (
             <pre className="presence-cli-box" aria-label="10-Minute Antigravity CLI Quickstart">
-{`pnpm dev:house                      # Start 5-port House (:3000 :3001 :5000 :8088 :11434)
-node bin/oceanicos.mjs dav 8         # Verify 4D DAV hypercube (57,344) offline
-node bin/oceanicos.mjs house --body  # Read the single ΔVRØ house body (no ledger write)
-node bin/oceanicos.mjs house         # Run 5-phase Continuum verification via CLI
-node bin/oceanicos.mjs house --ollama "Verify House sync"
+{`pnpm dev:house                                # Start 5-port House (:3000 :3001 :5000 :8088 :11434)
+node bin/oceanicos.mjs dav 8                   # Verify 4D DAV hypercube (57,344) offline
+node bin/oceanicos.mjs house --async           # Concurrent 5-task Whole House sweep
+node bin/oceanicos.mjs house --okun            # Inspect/run Òkun.OS v14 kernel (water|oil|money)
+node bin/oceanicos.mjs house --chat "Hi"       # Send message via KAI->ELION->OMEGA (--ollama optional)
+node bin/oceanicos.mjs house --body --expand   # Read & reverse-expand 4×4×4×4 House body
+node bin/oceanicos.mjs sync                    # Emit lossless # OCEANICOS::SYNC snapshot
 node bin/oceanicos.mjs house --browse https://example.com/ "Summarize safely"`}
             </pre>
           )}
