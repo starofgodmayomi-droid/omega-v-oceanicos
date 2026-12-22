@@ -114,6 +114,16 @@
   z-index: 1;
 }
 
+/* Vibe OS already has the full emblem in its top bar. Keep the shared
+   navigation there compact; the command center retains the full identity. */
+.vibe-header-actions .experience-switcher__identity {
+  display: none;
+}
+
+.vibe-header-actions .experience-switcher {
+  flex: 0 0 auto;
+}
+
 @media (max-width: 560px) {
   .experience-switcher {
     width: 100%;
