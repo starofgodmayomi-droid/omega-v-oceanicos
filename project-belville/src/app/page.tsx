@@ -12,6 +12,7 @@ import type {
 import { ConspiracyBoard } from '@/components/ConspiracyBoard';
 import { ArtifactModal } from '@/components/ArtifactModal';
 import { BelvilleSoundEngine } from '@/components/belvilleSound';
+import { HouseWorkforcePanel } from '@/components/HouseWorkforcePanel';
 
 type BoardResponse = {
   simulated: true;
@@ -328,6 +329,8 @@ export default function Home() {
                   )}
                 </div>
               </div>
+
+              <HouseWorkforcePanel />
 
               <div className="rounded-lg border border-cyan-500/30 bg-[#081218] p-4">
                 <h2 className="text-xs font-bold tracking-wider text-cyan-300">SIMULATED ARTIFACTS</h2>
