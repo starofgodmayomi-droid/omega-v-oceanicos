@@ -56,7 +56,7 @@ PRESENT ON DISK
 
 The API manifest declares these workspace dependencies. The list alone does not prove each is imported, executed, or exposed as an API capability.
 
-## WORKSPACE-ONLY — workspace member, no direct API dependency (9 packages)
+## WORKSPACE-ONLY — workspace member, no direct API dependency (10 packages)
 
 | Package | Name | Declared role |
 |---|---|---|
@@ -130,3 +130,20 @@ INVENTORY (this document, 2026-10-02)
 ```
 
 Do NOT merge blindly. Do NOT delete history. Promote only when earned.
+
+
+## Current manifest reconciliation — 2026-12-22
+
+**Observed source revision:** `main` at `0ba3330a714d293aab29c280436da53df498e6a8` (recursive tree: 1,589 entries; `truncated=false`). This addendum supersedes the 2026-10-02 audit as the latest manifest-count snapshot while preserving the older audit as historical evidence.
+
+**Manifest evidence:** `pnpm-workspace.yaml` SHA `5748b734f19cb08c7d6d859e9c7b9cd377f86f8d`; root `package.json` SHA `25d549bb14e5987defadfec2610c750ae74da97d`; `apps/api/package.json` SHA `f6996ba307c59a34dd726cd3e33f5fb8a62dc9fe`.
+
+- Workspace membership is **19 packages + 2 apps = 21 members**.
+- `apps/api/package.json` declares **9 direct workspace package dependencies**: `@oceanicos/attestation`, `@oceanicos/mini`, `@oceanicos/observer`, `@oceanicos/remember`, `@oceanicos/types`, `@oceanicos/verification`, `@omega-v/kernel`, `@omega-v/mood`, and `@omega-v/oreade`.
+- The remaining **10 workspace-only packages** are `@oceanicos/paper-trading`, `@omega-v/auth`, `@omega-v/compiler`, `@omega-v/coordination`, `@omega-v/evolution`, `@omega-v/gateway`, `@omega-v/ir`, `@omega-v/pipeline`, `@omega-v/webhook`, and `@omega-v/worker`.
+- The workspace applications are `apps/api` and `apps/web`.
+- `tests/integration/repo-inventory-contract.integration.test.ts` is included in both root `test` and `test:e2e` scripts. The test compares the inventory tables and summary counts with the current manifests. This read verified test wiring and source contents; it did not execute the test locally.
+
+**Current-main CI snapshot:** the exact-main-head check response showed the four strict branch-protection checks successful: `verify (22.x)`, `verify (24.x)`, `Windows compatibility`, and `Package and smoke test`. Worker verification, Compose configuration, CodeQL, encrypted Docker staging verification, and full-stack staging verification also reported success. Optional `Publish required status contexts`, `Report pipeline result`, and `Publish attested artifact` jobs were skipped. See [workflow run 50670159578](https://github.com/starofgodmayomi-droid/omega-v-oceanicos/actions/runs/50670159578). CI success is not production deployment or runtime-health evidence.
+
+**Evidence boundary:** workspace membership and direct API dependency declarations are manifest facts, not proof of runtime imports, built capability, active worker execution, deployment, or commercial value. The older root-ledger observations in this document remain dated 2026-11-23 and were not re-audited in this pass. The 10-layer House specification's older `SUPPORTED` claims remain a separate audit item; this inventory update does not promote them.
