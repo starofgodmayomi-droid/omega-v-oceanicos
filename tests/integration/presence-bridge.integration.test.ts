@@ -168,13 +168,16 @@ test('Presence AI routes expose 5-port state, voice bridge synthesis, bounded ac
     assert.equal(houseBody.davInvariants.n8, 57344);
     assert.match(houseBody.bodyDigest, /^[0-9a-f]{64}$/);
     assert.ok(houseBody.synchronization.unknownLimbs.includes('belville'));
+    assert.ok(houseBody.limbs.some((limb) => limb.id === 'entity:mini' && limb.kind === 'ENTITY' && limb.status === 'VERIFIED'));
+    assert.ok(houseBody.limbs.some((limb) => limb.id === 'truth-weaver' && limb.status === 'VERIFIED'));
     assert.equal(houseBody.projection360.notation, '4×4×4×4');
     assert.equal(houseBody.projection360.capacity, 256);
-    assert.equal(houseBody.projection360.records, 8);
+    assert.ok(houseBody.finiteEntityCount >= 20);
+    assert.equal(houseBody.projection360.records, houseBody.limbs.length);
     assert.equal(houseBody.projection360.roundTrip.status, 'VERIFIED');
     assert.equal(houseBody.projection360.roundTrip.lossless, true);
     assert.equal(houseBody.projection360.roundTrip.digestMatches, true);
-    assert.equal(houseBody.projection360.roundTrip.reverseExpandedCount, 8);
+    assert.equal(houseBody.projection360.roundTrip.reverseExpandedCount, houseBody.limbs.length);
     assert.match(houseBody.projection360.compressionDigest, /^[0-9a-f]{64}$/);
 
     const houseAlias = await app.inject({ method: 'GET', url: '/api/v1/house/body' });
@@ -222,7 +225,8 @@ test('Presence AI routes expose 5-port state, voice bridge synthesis, bounded ac
     assert.equal(waterRouteBody.execution, 'NOT_EXECUTED');
     assert.match(waterRouteBody.waterSyncDigest, /^[0-9a-f]{64}$/);
     assert.equal(waterRouteBody.projection360.roundTrip.status, 'VERIFIED');
-    assert.equal(waterRouteBody.projection360.records, 8);
+    assert.ok(waterRouteBody.projection360.records > 8);
+    assert.equal(waterRouteBody.projection360.roundTrip.reverseExpandedCount, waterRouteBody.projection360.records);
 
     const waterBridgeRes = await app.inject({
       method: 'POST',

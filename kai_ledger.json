@@ -3176,6 +3176,28 @@
       "evidence_hash": "0b64e2a33a0f686d48977686fce84e81df1e9630f8278bd8728adc30604c67ef",
       "next_delta": "Review and merge the unified House UI branch after CI passes, then verify the live :3000 surface.",
       "timestamp": "2026-12-22T03:51:13.998Z"
+    },
+    {
+      "timestamp": "2026-12-23T03:07:12Z",
+      "agent_id": "grok",
+      "branch": "agent/grok/finite-entities-current-main",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/single-house-body.ts",
+        "apps/api/src/presence-bridge-route.ts",
+        "apps/api/src/__tests__/single-house-body.test.mjs",
+        "tests/integration/presence-bridge.integration.test.ts",
+        "tests/integration/oceanicos-house-cli.integration.test.ts",
+        "bin/dev-server.mjs",
+        "bin/oceanicos.mjs",
+        "docs/HOUSE-10-MINUTE-QUICKSTART.md",
+        "README.md",
+        "ΩVØØS/ASSIGNMENTS/126-beta-finite-entities-inside-one-house.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "89dd378f8938dd6aa7de0319a3ab6abb56c180a6b8da67f58805e6225e16f3b2",
+      "next_delta": "Do not merge PR 794. Review this branch. Belville and Ollama remain UNKNOWN until observed. Source-only packages outside the workspace were not admitted."
     }
   ]
 }

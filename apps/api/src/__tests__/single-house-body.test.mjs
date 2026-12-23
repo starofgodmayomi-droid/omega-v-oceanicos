@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
-import { foldBrainMindSoulWaterSync, foldSingleHouseBody, formatOceanicosSyncBlock } from '../single-house-body.ts';
+import { foldBrainMindSoulWaterSync, foldSingleHouseBody, formatOceanicosSyncBlock, observeAdmittedEntities } from '../single-house-body.ts';
 
 const verifiedPorts = [
   { id: 'web', port: 3000, label: 'Web', role: 'Skin', online: true, status: 'VERIFIED' },
@@ -114,4 +117,45 @@ test('foldBrainMindSoulWaterSync unifies Brain, Mind, Soul, and Water Formless f
   assert.equal(fullWater.water.properties.incompressibility, 'VERIFIED');
   assert.equal(fullWater.water.flow[0].stage, 'REALITY');
   assert.equal(fullWater.water.flow[7].stage, 'RETURN');
+});
+
+test('observeAdmittedEntities keeps one house and does not treat a missing package as healthy', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'house-entities-'));
+  try {
+    mkdirSync(join(dir, 'packages', 'mini'), { recursive: true });
+    writeFileSync(join(dir, 'packages', 'mini', 'package.json'), '{"name":"mini"}\n');
+    writeFileSync(
+      join(dir, 'pnpm-workspace.yaml'),
+      "packages:\n  - 'packages/mini'\n  - 'packages/missing'\n\nallowBuilds:\n  esbuild: true\n",
+    );
+    const entities = observeAdmittedEntities(dir);
+    assert.deepEqual(
+      entities.map((entity) => [entity.id, entity.status]),
+      [
+        ['entity:mini', 'VERIFIED'],
+        ['entity:missing', 'UNKNOWN'],
+      ],
+    );
+    const body = foldSingleHouseBody({
+      status: 'VERIFIED',
+      presenceDigest: 'f'.repeat(64),
+      ports: verifiedPorts.map((port) => ({ ...port, online: true, status: 'VERIFIED' })),
+      davInvariants: { verified: true, n4: 1536, n6: 12960, n8: 57344 },
+      ledger: { status: 'VERIFIED', count: 1 },
+      voiceOrgans: organs,
+      finiteEntities: entities,
+    });
+    assert.equal(body.entityCount, 1);
+    assert.equal(body.finiteEntityCount, 2);
+    assert.equal(body.execution, 'NOT_EXECUTED');
+    assert.equal(body.ledgerMutation, false);
+    assert.equal(body.projection360.roundTrip.status, 'VERIFIED');
+    assert.equal(body.projection360.records, body.limbs.length);
+    assert.ok(body.synchronization.verifiedLimbs.includes('truth-weaver'));
+    assert.ok(body.synchronization.verifiedLimbs.includes('entity:mini'));
+    assert.ok(body.synchronization.unknownLimbs.includes('entity:missing'));
+    assert.equal(body.synchronization.unknownLimbs.includes('belville'), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

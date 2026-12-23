@@ -18,6 +18,19 @@ Every interactive organ inside the House is wired around one reversible verifica
 
 ## 2. Under-10-Minute Startup (One Command)
 
+### Copy-paste
+
+Node.js 22+ and pnpm 10.34.5. If `pnpm` is not on PATH, `corepack pnpm` is enough. `pnpm dev:house` builds once when `apps/api/dist/index.js` is missing. "10 minutes" here is the intended budget, not a measured stopwatch. This boot is not a deployment.
+
+```bash
+git clone https://github.com/starofgodmayomi-droid/omega-v-oceanicos.git
+cd omega-v-oceanicos
+pnpm install --frozen-lockfile
+pnpm dev:house
+```
+
+`GET /v1/house/body` keeps `entityCount` at 1. Admitted workspace paths are finite entities inside that one body. `VERIFIED` on an entity means `package.json` was observed, not that the package is healthy.
+
 ### Step A — Build Workspace (once after cloning/pulling)
 
 ```bash
