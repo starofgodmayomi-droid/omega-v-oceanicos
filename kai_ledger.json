@@ -3237,6 +3237,20 @@
       "tests_passed": true,
       "evidence_hash": "b132370d310629773be3924098f397d75ad09e1e83dd83442e2e0ebe41822cbb",
       "next_delta": "Audit async failure and retry feedback in the Presence Bridge surface."
+    },
+    {
+      "timestamp": "2026-12-23T11:44:17.896Z",
+      "agent_id": "copilot",
+      "branch": "agent/copilot/house-async-feedback",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/src/components/PresenceBridgeModal.tsx",
+        "apps/web/src/__tests__/dom/PresenceBridgeModal.test.tsx",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "21ea3c82c472ca767c42be6ecdde7ec0b7b7d1d925aa66441e30615f1022f6a4",
+      "next_delta": "Wait for required CI and maintainer review of PR #845; do not merge."
     }
   ]
 }
