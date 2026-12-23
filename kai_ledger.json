@@ -3176,6 +3176,20 @@
       "evidence_hash": "0b64e2a33a0f686d48977686fce84e81df1e9630f8278bd8728adc30604c67ef",
       "next_delta": "Review and merge the unified House UI branch after CI passes, then verify the live :3000 surface.",
       "timestamp": "2026-12-22T03:51:13.998Z"
+    },
+    {
+      "timestamp": "2026-12-23T03:10:54Z",
+      "agent_id": "grok",
+      "branch": "agent/grok/house-body-pill-divergent",
+      "status": "UNKNOWN",
+      "files_touched": [
+        "apps/web/src/VibeOS.tsx",
+        "apps/web/src/__tests__/dom/VibeOS.test.tsx",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "cdeef6796bf250c39154462bdd8c1f3c3d5a617d55f95c4e4716b13156d4cb06",
+      "next_delta": "Human-review the House Body Sync pill. The divergent-body DOM test passed. The rest of the web suite, pnpm build, and pnpm lint were not run. No ledger write from the pill. Do not merge from this node."
     }
   ]
 }
