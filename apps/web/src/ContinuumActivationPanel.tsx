@@ -28,6 +28,9 @@ type ContinuumActivationPayload = {
     reason?: string | null;
   };
   layers?: ContinuumLayer[];
+  entityStatus?: string;
+  totalSync?: boolean;
+  statusScope?: string;
   timestamp?: string;
 };
 
@@ -103,7 +106,7 @@ export function ContinuumActivationPanel() {
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
         <div>
           <span className="whole-ecosystem-label">5-LAYER SAOS CONTINUUM · LIVE ACTIVATION</span>
-          <h3 style={{ margin: '4px 0', color: theme.text }}>Δ → Ψ → Θ → Σ → Ω → 1</h3>
+          <h3 style={{ margin: '4px 0', color: theme.text }}>Δ → Ψ → Θ → Σ → Ω</h3>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <button
@@ -133,8 +136,23 @@ export function ContinuumActivationPanel() {
               fontWeight: 700,
             }}
           >
-            {overallStatus}
+            {overallStatus}{data?.statusScope ? ` · ${data.statusScope}` : ''}
           </span>
+          {data?.entityStatus && (
+            <span
+              style={{
+                padding: '4px 10px',
+                borderRadius: theme.radiusPill,
+                border: '1px solid ' + theme.warning + '55',
+                color: theme.warning,
+                background: theme.warning + '12',
+                fontSize: '11px',
+                fontWeight: 700,
+              }}
+            >
+              {data.entityStatus}{data.totalSync === false ? ' · not total' : ''}
+            </span>
+          )}
         </div>
       </div>
 

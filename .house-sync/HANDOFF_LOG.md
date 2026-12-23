@@ -8,3 +8,13 @@
 - Ran: `node --test scripts/house-use.test.mjs` 3/3, then `pnpm test` exit 0. `pnpm test` includes the package build.
 - Live `node scripts/house-use.mjs`: tensor N=4 `VERIFIED` checksum `1536`; companion `:8088` `LISTEN`; spine `:5000` `GET /health` `200` `readiness: ready` labeled `OBSERVED`, not a full API attestation; Ollama `:11434` `CLOSED`; mirror `:3000` `CLOSED`; `totalSync: false`.
 - Next unblocked priority: start the web mirror on `:3000` and record it as `OBSERVED` only after the page answers. Do not call that `TOTAL_SYNC`.
+
+## 2026-12-23T03:50:00Z — grok
+
+- Branch: `agent/grok/entity-upgrade`
+- Files: `scripts/house-mirror.mjs`, `scripts/house-use.mjs`, `apps/api/src/continuum-activation-route.ts`
+- Claim: the static house page was not started by the ten-minute command. The continuum route still called Θ and the 8K skin `VERIFIED`.
+- Ran: `node --test ONE_FILE_OS.test.js scripts/house-use.test.mjs` 9/9. Live `node scripts/house-use.mjs`: tensor N=4 `VERIFIED` checksum `1536` origin `0`; companion `:8088` `LISTEN`; mirror `:3000` `GET /` `200` `surface: static-public` labeled `OBSERVED`; spine build absent so `NOT_EXECUTED`; Ollama `CLOSED`; `totalSync: false`. Path `../package.json` on the mirror returned `404`.
+- The API build was not present, so the continuum route change was not executed live. The contract test now refuses a `VERIFIED` Θ, Ψ, or Ω layer.
+- Next unblocked priority: build `apps/api` and record `GET /health` as `OBSERVED` only. Do not call route registration or the static page `TOTAL_SYNC`.
+

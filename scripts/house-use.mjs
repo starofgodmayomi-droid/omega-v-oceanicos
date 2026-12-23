@@ -1,7 +1,8 @@
 /**
  * Usable House floor.
- * Starts the Python companion only when :8088 is closed, then recomputes T[i,j,k,l].
- * Other ports are probed. They are not started and not called VERIFIED.
+ * Starts the companion when :8088 is closed, the spine when its build exists and :5000 is closed,
+ * and the static house page when public/index.html exists and :3000 is closed.
+ * HTTP 200 is OBSERVED. It is not VERIFIED and not TOTAL_SYNC.
  */
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -53,23 +54,28 @@ export function attestCompanionTensor(body, n = 4) {
   return { status: 'VERIFIED', n, checksum: sum, origin: 0 };
 }
 
-export function houseReport(tensor, ports, spine = 'NOT_EXECUTED') {
+export function houseReport(tensor, ports, spine = 'NOT_EXECUTED', mirror = 'NOT_EXECUTED') {
   const spineNote = spine === 'NOT_EXECUTED'
     ? 'Spine was not started.'
     : spine.status === 'OBSERVED'
       ? 'Spine /health returned 200 and is only OBSERVED.'
       : `Spine is ${spine.status}.`;
+  const mirrorNote = mirror === 'NOT_EXECUTED'
+    ? 'Mirror was not started.'
+    : mirror.status === 'OBSERVED'
+      ? 'Mirror page returned 200 and is only OBSERVED.'
+      : `Mirror is ${mirror.status}.`;
   return {
     house: HOUSE_NAME,
     entity: tensor.status === 'VERIFIED' ? 'PARTIAL_SYNC' : 'UNKNOWN',
     tensor,
     ports,
     spine,
-    mirror: 'NOT_EXECUTED',
+    mirror,
     cognition: 'NOT_EXECUTED',
     totalSync: false,
     next: tensor.status === 'VERIFIED'
-      ? `Companion floor holds. ${spineNote} Mirror and Ollama were not started.`
+      ? `Companion floor holds. ${spineNote} ${mirrorNote} Ollama was not started.`
       : 'Companion tensor did not verify. Do not treat the house as up.',
   };
 }
@@ -95,9 +101,10 @@ async function pollHttp(fetchImpl, url, attempts, accept) {
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
       const response = await fetchImpl(url, { signal: AbortSignal.timeout(1000) });
+      const raw = await response.text();
       let body = null;
       try {
-        body = await response.json();
+        body = JSON.parse(raw);
       } catch {
         body = null;
       }
@@ -105,6 +112,7 @@ async function pollHttp(fetchImpl, url, attempts, accept) {
         ok: response.ok,
         http: response.status,
         body,
+        html: /<!doctype html/i.test(raw) || /<html[\s>]/i.test(raw),
         detail: response.ok ? null : `HTTP_${response.status}`,
       };
       if (accept(last)) return last;
@@ -137,6 +145,26 @@ export function classifySpine(result, attempted) {
       http: result.http,
       readiness: result.body?.readiness ?? null,
       detail: 'The spine answered, but it was not ready.',
+    };
+  }
+  return { status: 'UNKNOWN', detail: result.detail };
+}
+
+export function classifyMirror(result, attempted) {
+  if (!attempted) return 'NOT_EXECUTED';
+  if (result.http === 200 && result.html) {
+    return {
+      status: 'OBSERVED',
+      http: 200,
+      surface: 'static-public',
+      detail: 'GET / returned the static house page. VibeOS and the 8K render were not attested.',
+    };
+  }
+  if (result.http > 0) {
+    return {
+      status: 'DEGRADED',
+      http: result.http,
+      detail: 'Port 3000 answered, but it was not the house page.',
     };
   }
   return { status: 'UNKNOWN', detail: result.detail };
@@ -177,12 +205,29 @@ export async function runHouse(options) {
       spine = classifySpine(health, true);
     }
   }
+  let startedMirror = false;
+  let mirror = 'NOT_EXECUTED';
+  if (options.mirrorArtifact === true) {
+    const alreadyUp = await probe(3000);
+    if (!alreadyUp) {
+      startedMirror = options.spawnMirror() === true;
+    }
+    if (alreadyUp || startedMirror) {
+      const page = await pollHttp(
+        fetchImpl,
+        'http://127.0.0.1:3000/',
+        attempts,
+        (result) => result.http === 200 && result.html,
+      );
+      mirror = classifyMirror(page, true);
+    }
+  }
   const ports = [];
   for (const entry of HOUSE_PORTS) {
     const open = await probe(entry.port);
     ports.push({ name: entry.name, port: entry.port, state: open ? 'LISTEN' : 'CLOSED' });
   }
-  return { ...houseReport(tensor, ports, spine), startedCompanion, startedSpine };
+  return { ...houseReport(tensor, ports, spine, mirror), startedCompanion, startedSpine, startedMirror };
 }
 
 async function main() {
@@ -214,6 +259,17 @@ async function main() {
           OMEGA_PERSISTENCE: 'off',
           NODE_ENV: 'development',
         },
+      });
+      child.unref();
+      return true;
+    },
+    mirrorArtifact: existsSync(join(root, 'public/index.html')),
+    spawnMirror() {
+      const child = spawn(process.execPath, ['scripts/house-mirror.mjs'], {
+        cwd: root,
+        detached: true,
+        stdio: 'ignore',
+        env: { ...process.env, PORT: '3000' },
       });
       child.unref();
       return true;

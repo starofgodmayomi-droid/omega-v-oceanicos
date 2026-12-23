@@ -171,6 +171,13 @@ test('continuum activation endpoint reports live 5-layer SAOS telemetry and DAV 
     assert.equal(body.davInvariants.n6, 12960);
     assert.equal(body.davInvariants.n8, 57344);
     assert.equal(body.layers.length, 5);
+    assert.equal(body.entityStatus, 'PARTIAL_SYNC');
+    assert.equal(body.totalSync, false);
+    assert.equal(body.statusScope, 'law-and-ledger');
+    assert.notEqual(body.layers.find((layer: { symbol: string }) => layer.symbol === 'Θ')?.status, 'VERIFIED');
+    assert.notEqual(body.layers.find((layer: { symbol: string }) => layer.symbol === 'Ψ')?.status, 'VERIFIED');
+    assert.notEqual(body.layers.find((layer: { symbol: string }) => layer.symbol === 'Ω')?.status, 'VERIFIED');
+    assert.match(String(body.layers.find((layer: { symbol: string }) => layer.symbol === 'Ω')?.detail), /NOT_EXECUTED/);
     assert.match(body.activationDigest, /^[0-9a-f]{64}$/);
   } finally {
     await app.close();

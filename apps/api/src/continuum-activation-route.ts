@@ -127,22 +127,22 @@ export function registerContinuumActivationRoutes(fastify: FastifyInstance): voi
         layer: 3,
         symbol: 'Θ',
         name: 'The Spine (Fastify API :5000)',
-        status: 'VERIFIED',
-        detail: `${API_ROUTE_INVENTORY.length} registered route contracts · bounded execution active`,
+        status: 'UNKNOWN',
+        detail: `${API_ROUTE_INVENTORY.length} route contracts are registered. Composio mesh NOT_EXECUTED. A registered route is not VERIFIED.`,
       },
       {
         layer: 4,
         symbol: 'Ψ',
         name: 'The Brain & Muscle (Local Compute)',
-        status: voiceOnline && ollamaOnline ? 'VERIFIED' : 'UNKNOWN',
-        detail: `Ollama :11434 (${ollamaOnline ? 'ONLINE' : 'UNKNOWN'}) ⊕ Python :8088 (${voiceOnline ? 'ONLINE' : 'UNKNOWN'})`,
+        status: 'UNKNOWN',
+        detail: `Ollama :11434 ${ollamaOnline ? 'HTTP_UP' : 'DOWN'} · generation NOT_EXECUTED. Companion :8088 ${voiceOnline ? 'HTTP_UP' : 'DOWN'}. HTTP up is not a tensor attestation.`,
       },
       {
         layer: 5,
         symbol: 'Ω',
         name: 'The Liquid Skin (React / Vite :3000)',
-        status: 'VERIFIED',
-        detail: 'VibeOS 8K Wave Front · 4D DAV Hypercube Inspector · 432Hz Resonance',
+        status: 'UNKNOWN',
+        detail: 'VibeOS source is in the repo. 8K render NOT_EXECUTED.',
       },
     ];
 
@@ -163,6 +163,9 @@ export function registerContinuumActivationRoutes(fastify: FastifyInstance): voi
       },
       ledger,
       layers,
+      entityStatus: 'PARTIAL_SYNC',
+      totalSync: false,
+      statusScope: 'law-and-ledger',
     };
 
     const activationDigest = createHash('sha256')

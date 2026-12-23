@@ -79,4 +79,44 @@ test('a missing API build does not count as a spine, and a 200 health check is o
   assert.equal(up.spine.status, 'OBSERVED');
   assert.equal(up.spine.http, 200);
   assert.equal(up.totalSync, false);
+  assert.equal(up.mirror, 'NOT_EXECUTED');
+});
+
+test('a house page on :3000 is OBSERVED and is not total sync', async () => {
+  const values = grid(4);
+  let spawned = 0;
+  const page = '<!doctype html><html><body>ΩΔVRØ</body></html>';
+  const idle = await runHouse({
+    attempts: 1,
+    mirrorArtifact: false,
+    probe: async () => false,
+    spawnCompanion() {},
+    spawnMirror() {
+      spawned += 1;
+      return true;
+    },
+    fetchImpl: async () => new Response(JSON.stringify({ values, invariants: { checksum: 1536 } }), { status: 200 }),
+  });
+  assert.equal(spawned, 0);
+  assert.equal(idle.mirror, 'NOT_EXECUTED');
+
+  const up = await runHouse({
+    attempts: 1,
+    mirrorArtifact: true,
+    probe: async (port) => port === 8088 || port === 3000,
+    spawnCompanion() {},
+    spawnMirror() {
+      spawned += 1;
+      return true;
+    },
+    fetchImpl: async (url) => {
+      if (String(url).endsWith(':3000/')) return new Response(page, { status: 200, headers: { 'content-type': 'text/html' } });
+      return new Response(JSON.stringify({ values, invariants: { checksum: 1536 } }), { status: 200 });
+    },
+  });
+  assert.equal(spawned, 0);
+  assert.equal(up.mirror.status, 'OBSERVED');
+  assert.equal(up.mirror.surface, 'static-public');
+  assert.equal(up.totalSync, false);
+  assert.equal(up.entity, 'PARTIAL_SYNC');
 });
