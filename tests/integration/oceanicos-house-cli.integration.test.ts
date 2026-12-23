@@ -113,6 +113,9 @@ test('oceanicos house CLI runs Continuum and Presence Bridge against live API an
     );
     const bodyOut = JSON.parse(bodyRaw);
     assert.equal(bodyOut.mode, 'body');
+    assert.equal(bodyOut.source, 'LIVE_API');
+    assert.equal(bodyOut.houseBody.ledgerMutation, false);
+    assert.equal(bodyOut.houseBody.execution, 'NOT_EXECUTED');
     assert.equal(bodyOut.houseBody.projection360.records, 8);
     assert.equal(bodyOut.houseBody.projection360.roundTrip.lossless, true);
 
@@ -142,6 +145,27 @@ test('oceanicos house CLI runs Continuum and Presence Bridge against live API an
     const offlineJson = JSON.parse(offlineStdout);
     assert.equal(offlineJson.status, 'UNKNOWN');
     assert.equal(offlineJson.dav8.checksum, 57344);
+
+    const { stdout: offlineBodyRaw } = await execFileAsync(
+      process.execPath,
+      [CLI_PATH, 'house', '--body', '--json'],
+      { env: { ...process.env, OMEGA_API_URL: `http://127.0.0.1:${closedPort}` } },
+    );
+    const offlineBody = JSON.parse(offlineBodyRaw);
+    assert.equal(offlineBody.mode, 'body');
+    assert.equal(offlineBody.source, 'LOCAL_CHECKOUT');
+    assert.equal(offlineBody.houseBody.source, 'LOCAL_CHECKOUT');
+    assert.equal(offlineBody.houseBody.liveApi, 'UNREACHABLE');
+    assert.equal(offlineBody.houseBody.status, 'UNKNOWN');
+    assert.equal(offlineBody.houseBody.ledgerMutation, false);
+    assert.equal(offlineBody.houseBody.execution, 'NOT_EXECUTED');
+    assert.equal(offlineBody.houseBody.entityCount, 1);
+    assert.equal(offlineBody.houseBody.davInvariants.n8, 57344);
+    const apiLimb = offlineBody.houseBody.limbs.find((limb: { id: string }) => limb.id === 'api');
+    assert.equal(apiLimb.status, 'UNKNOWN');
+    assert.ok(offlineBody.houseBody.limbs.every((limb: { id: string; status: string }) => (
+      limb.id === 'dav' || limb.status === 'UNKNOWN'
+    )));
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });
