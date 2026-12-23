@@ -37,6 +37,33 @@ describe('Vibe OS surface', () => {
     await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
   });
 
+  it('keeps a divergent water fold divergent', async () => {
+    installFetch({
+      '/api/v1/house/water-sync': () =>
+        json({
+          success: false,
+          status: 'DIVERGENT',
+          organs: [
+            { id: 'brain', status: 'UNKNOWN' },
+            { id: 'mind', status: 'DIVERGENT' },
+            { id: 'soul', status: 'UNKNOWN' },
+          ],
+          water: { stagesCount: 8 },
+          ledgerMutation: false,
+          execution: 'NOT_EXECUTED',
+        }),
+    });
+    render(<VibeOS />);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Water Formless status').querySelector('strong')).toHaveTextContent('DIVERGENT');
+    });
+    const pill = screen.getByLabelText('Water Formless status');
+    expect(pill).toHaveTextContent('mind=DIVERGENT');
+    expect(pill).toHaveTextContent('8-stage Formless Current');
+    expect(pill).toHaveTextContent('No ledger write.');
+  });
+
   it('explains the app/model boundary without claiming a live provider connection', () => {
     installFetch();
     render(<VibeOS active={false} />);
