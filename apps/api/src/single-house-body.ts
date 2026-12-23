@@ -185,9 +185,11 @@ export function foldSingleHouseBody(input: HouseBodyInput) {
     },
   ];
 
-  const status: HouseLimbStatus = !input.davInvariants.verified
+  const status: HouseLimbStatus = limbs.some((limb) => limb.status === 'DIVERGENT')
     ? 'DIVERGENT'
-    : asLimbStatus(input.status);
+    : limbs.length > 0 && limbs.every((limb) => limb.status === 'VERIFIED')
+      ? 'VERIFIED'
+      : 'UNKNOWN';
 
   const verifiedLimbs = limbs.filter((limb) => limb.status === 'VERIFIED').map((limb) => limb.id);
   const unknownLimbs = limbs.filter((limb) => limb.status === 'UNKNOWN').map((limb) => limb.id);
