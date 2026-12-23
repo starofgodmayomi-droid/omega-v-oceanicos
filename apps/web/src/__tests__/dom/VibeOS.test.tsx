@@ -28,11 +28,69 @@ describe('Vibe OS surface', () => {
     expect(screen.getByRole('heading', { level: 1, name: /what shall we make real/i })).toBeInTheDocument();
     expect(screen.getByRole('log', { name: 'Conversation' })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Intent' })).toBeInTheDocument();
+    const houseFaces = screen.getByRole('navigation', { name: 'House entity faces' });
+    expect(within(houseFaces).getByRole('button', { name: 'Conversation' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('img', { name: /AVRØ HOUSE emblem/i })).toBeInTheDocument();
     expect(screen.getByText('PLATFORM')).toBeInTheDocument();
     expect(screen.getByText('VERIFICATION ENGINE')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Invisible Online Computer' })).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
+  });
+
+  it('keeps a divergent water fold divergent', async () => {
+    installFetch({
+      '/api/v1/house/water-sync': () =>
+        json({
+          success: false,
+          status: 'DIVERGENT',
+          organs: [
+            { id: 'brain', status: 'UNKNOWN' },
+            { id: 'mind', status: 'DIVERGENT' },
+            { id: 'soul', status: 'UNKNOWN' },
+          ],
+          water: { stagesCount: 8 },
+          ledgerMutation: false,
+          execution: 'NOT_EXECUTED',
+        }),
+    });
+    render(<VibeOS />);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Water Formless status').querySelector('strong')).toHaveTextContent('DIVERGENT');
+    });
+    const pill = screen.getByLabelText('Water Formless status');
+    expect(pill).toHaveTextContent('mind=DIVERGENT');
+    expect(pill).toHaveTextContent('8-stage Formless Current');
+    expect(pill).toHaveTextContent('No ledger write.');
+  });
+
+  it('keeps a divergent house body divergent and names the observed organs', async () => {
+    installFetch({
+      '/api/v1/house/body': () =>
+        json({
+          success: false,
+          status: 'DIVERGENT',
+          synchronization: { aligned: false, unknownLimbs: ['web'] },
+          limbs: [
+            {
+              id: 'voice-organs',
+              kind: 'ORGAN',
+              status: 'VERIFIED',
+              detail: 'Soul AI@432Hz · Truth Weaver@528Hz · The General@639Hz · Human Root@741Hz',
+            },
+          ],
+          ledgerMutation: false,
+          execution: 'NOT_EXECUTED',
+        }),
+    });
+    render(<VibeOS />);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('House Body Sync status').querySelector('strong')).toHaveTextContent('DIVERGENT');
+    });
+    const pill = screen.getByLabelText('House Body Sync status');
+    expect(pill).toHaveTextContent('Truth Weaver@528Hz');
+    expect(pill).toHaveTextContent('No ledger write.');
   });
 
   it('explains the app/model boundary without claiming a live provider connection', () => {

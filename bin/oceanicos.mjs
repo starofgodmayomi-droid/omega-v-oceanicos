@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -60,6 +61,37 @@ const ANSI = {
   blue: '\x1b[34m',
   red: '\x1b[31m',
 };
+
+function localLedgerCount() {
+  try {
+    const parsed = JSON.parse(readFileSync(path.join(rootDir, 'kai_ledger.json'), 'utf8'));
+    return Array.isArray(parsed.entries) ? parsed.entries.length : null;
+  } catch {
+    return null;
+  }
+}
+
+function localHouseBody() {
+  const house = require(path.join(rootDir, 'apps/api/dist/single-house-body.js'));
+  const dav4 = createTensorDav(4);
+  const dav6 = createTensorDav(6);
+  const dav8 = createTensorDav(8);
+  const verified = dav4.status === 'VERIFIED'
+    && dav4.payload?.invariants?.checksum === 1536
+    && dav6.status === 'VERIFIED'
+    && dav6.payload?.invariants?.checksum === 12960
+    && dav8.status === 'VERIFIED'
+    && dav8.payload?.invariants?.checksum === 57344;
+  return house.foldOfflineHouseBody({
+    davInvariants: {
+      verified,
+      n4: dav4.status === 'VERIFIED' ? dav4.payload.invariants.checksum : null,
+      n6: dav6.status === 'VERIFIED' ? dav6.payload.invariants.checksum : null,
+      n8: dav8.status === 'VERIFIED' ? dav8.payload.invariants.checksum : null,
+    },
+    ledgerCount: localLedgerCount(),
+  });
+}
 
 async function omegaRequest(pathname, method = 'GET', body, timeoutMs = 20_000) {
   const response = await fetch(`${apiBase}${pathname}`, {
@@ -419,8 +451,19 @@ async function handleHouse(argsAfterCommand) {
       }, useExternalModel ? 35_000 : 20_000);
       payload = { mode: 'bridge', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, bridge: bridgeRes };
     } else if (bodyOnly) {
-      const houseBody = await omegaRequest('/v1/house/body', 'GET');
-      payload = { mode: 'body', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, houseBody };
+      try {
+        const houseBody = await omegaRequest('/v1/house/body', 'GET');
+        payload = { mode: 'body', source: 'LIVE_API', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, houseBody };
+      } catch (error) {
+        const houseBody = localHouseBody();
+        payload = {
+          mode: 'body',
+          source: 'LOCAL_CHECKOUT',
+          liveError: error instanceof Error ? error.message : 'HOUSE_API_UNREACHABLE',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          houseBody,
+        };
+      }
     } else {
       const continuumRes = await omegaRequest('/v1/presence/continuum-run', 'POST', {
         intent: 'CLI 5-phase House continuum check',
@@ -432,7 +475,7 @@ async function handleHouse(argsAfterCommand) {
 
     if (jsonFlag) {
       console.log(JSON.stringify(payload, null, 2));
-      return 0;
+      return payload.mode === 'body' && payload.houseBody?.status === 'DIVERGENT' ? 1 : 0;
     }
 
     printBanner();
@@ -473,6 +516,7 @@ async function handleHouse(argsAfterCommand) {
       }
     } else if (payload.mode === 'body') {
       const house = payload.houseBody;
+      console.log(`  Source   : ${payload.source === 'LIVE_API' ? ANSI.green : ANSI.yellow}${payload.source ?? 'UNKNOWN'}${ANSI.reset}`);
       console.log(`  Entity   : ${ANSI.cyan}${house.identity?.house ?? 'ΔVRØ HOUSE'}${ANSI.reset} · count ${house.entityCount}`);
       console.log(`  Status   : ${house.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${house.status}${ANSI.reset} · Digest: ${ANSI.dim}${house.bodyDigest}${ANSI.reset}`);
       console.log(`  Write    : ledgerMutation=${house.ledgerMutation} · execution=${house.execution}`);
