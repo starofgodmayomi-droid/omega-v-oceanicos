@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { createApp } from '../../dist/index.js';
 
-test('POST chat aliases preserve verified output and existing /v1/execute compatibility', async () => {
+test('POST chat aliases return the composed text without calling it verified', async () => {
   for (const url of ['/chat', '/api/chat', '/v1/execute']) {
     const app = createApp(':memory:', false);
     try {
@@ -15,13 +15,13 @@ test('POST chat aliases preserve verified output and existing /v1/execute compat
       const body = response.json();
 
       assert.equal(response.statusCode, 200);
-      assert.equal(body.status, 'VERIFIED');
+      assert.equal(body.status, 'UNKNOWN');
       assert.equal(typeof body.response, 'string');
       assert.equal(
         body.evidence_hash,
         createHash('sha256').update(body.response, 'utf8').digest('hex')
       );
-      assert.equal(body.memory?.status, 'VERIFIED');
+      assert.equal(body.memory, null);
     } finally {
       await app.close();
     }
