@@ -40,7 +40,7 @@ body {
   -webkit-backdrop-filter: blur(18px);
 }
 .house-dock-brand,
-.house-dock-state,
+.house-dock-summary,
 .house-dock-faces {
   display: flex;
   align-items: center;
@@ -97,19 +97,11 @@ body {
 .house-dock-face-short {
   display: none;
 }
-.house-dock-state {
-  gap: 7px;
+.house-dock-summary {
   color: #78978f;
   font: 8px/1 'DM Mono', monospace;
   letter-spacing: 0.12em;
   white-space: nowrap;
-}
-.house-dock-state-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #8ce8c8;
-  box-shadow: 0 0 10px rgba(140, 232, 200, 0.6);
 }
 @media (max-width: 760px) {
   .house-surface-dock {
@@ -119,7 +111,7 @@ body {
     padding: 7px 10px;
   }
   .house-dock-name,
-  .house-dock-state,
+  .house-dock-summary,
   .house-dock-face-label {
     display: none;
   }

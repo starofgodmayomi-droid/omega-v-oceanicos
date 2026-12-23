@@ -30,6 +30,8 @@ describe('Vibe OS surface', () => {
     expect(screen.getByRole('textbox', { name: 'Intent' })).toBeInTheDocument();
     const houseFaces = screen.getByRole('navigation', { name: 'House entity faces' });
     expect(within(houseFaces).getByRole('button', { name: 'Conversation' })).toHaveAttribute('aria-current', 'page');
+    expect(within(houseFaces).getByText('5 SURFACES')).toBeInTheDocument();
+    expect(within(houseFaces).queryByText('SINGLE HOUSE')).not.toBeInTheDocument();
     expect(screen.getByRole('img', { name: /AVRØ HOUSE emblem/i })).toBeInTheDocument();
     expect(screen.getByText('PLATFORM')).toBeInTheDocument();
     expect(screen.getByText('VERIFICATION ENGINE')).toBeInTheDocument();
@@ -91,6 +93,75 @@ describe('Vibe OS surface', () => {
     const pill = screen.getByLabelText('House Body Sync status');
     expect(pill).toHaveTextContent('Truth Weaver@528Hz');
     expect(pill).toHaveTextContent('No ledger write.');
+  });
+
+  it('shows House body and water probes as checking before their async responses arrive', async () => {
+    let releaseHouse: ((response: FakeResponse) => void) | null = null;
+    let releaseWater: ((response: FakeResponse) => void) | null = null;
+    const housePending = new Promise<FakeResponse>((resolve) => {
+      releaseHouse = resolve;
+    });
+    const waterPending = new Promise<FakeResponse>((resolve) => {
+      releaseWater = resolve;
+    });
+    installFetch({
+      '/api/v1/house/body': () => housePending,
+      '/api/v1/house/water-sync': () => waterPending,
+      '/api/v1/continuum/audit': () => json({ error: 'CONTINUUM_UNAVAILABLE' }, { status: 503 }),
+    });
+    render(<VibeOS active={true} />);
+
+    const housePill = screen.getByLabelText('House Body Sync status');
+    expect(await screen.findByText('Checking House body…')).toBeInTheDocument();
+    expect(housePill).toHaveAttribute('aria-busy', 'true');
+
+    await act(async () => {
+      releaseHouse!(
+        json({
+          success: true,
+          status: 'VERIFIED',
+          synchronization: { aligned: true, unknownLimbs: [] },
+        })
+      );
+      await housePending;
+    });
+    expect(await screen.findByText('House body response received.')).toBeInTheDocument();
+    expect(housePill).toHaveAttribute('aria-busy', 'false');
+    expect(housePill).toHaveTextContent('Last response');
+
+    const waterPill = screen.getByLabelText('Water Formless status');
+    expect(await screen.findByText('Checking Water sync…')).toBeInTheDocument();
+    expect(waterPill).toHaveAttribute('aria-busy', 'true');
+    await act(async () => {
+      releaseWater!(
+        json({
+          success: true,
+          status: 'UNKNOWN',
+          organs: [],
+          water: { stagesCount: 0 },
+        })
+      );
+      await waterPending;
+    });
+    expect(await screen.findByText('Water sync response received.')).toBeInTheDocument();
+    expect(waterPill).toHaveAttribute('aria-busy', 'false');
+    expect(waterPill).toHaveTextContent('UNKNOWN');
+    expect(await screen.findByText('Continuum audit unavailable.')).toBeInTheDocument();
+  });
+
+  it('surfaces a failed House body probe and keeps its contract status UNKNOWN', async () => {
+    installFetch({
+      '/api/v1/house/body': () => Promise.reject(new Error('connection refused')),
+      '/api/v1/continuum/audit': () => json({ error: 'CONTINUUM_UNAVAILABLE' }, { status: 503 }),
+    });
+    render(<VibeOS active={true} />);
+
+    const housePill = screen.getByLabelText('House Body Sync status');
+    expect(await screen.findByText('House body probe failed; retrying on the next check.')).toBeInTheDocument();
+    expect(housePill).toHaveTextContent('UNKNOWN');
+    expect(housePill).toHaveAttribute('aria-busy', 'false');
+    expect(housePill).not.toHaveTextContent('Last response');
+    expect(await screen.findByText('Continuum audit unavailable.')).toBeInTheDocument();
   });
 
   it('explains the app/model boundary without claiming a live provider connection', () => {
@@ -887,7 +958,8 @@ describe('Vibe OS surface', () => {
     expect(screen.getByLabelText('5-Layer Continuum status')).toBeInTheDocument();
     expect(screen.getByLabelText('Ledger Receipts status')).toHaveTextContent('VERIFIED');
     expect(screen.getByLabelText('MCP Connectors status')).toHaveTextContent('SUPPORTED');
-    expect(screen.getByLabelText('Real-Time Stream status')).toHaveTextContent('VERIFIED');
+    expect(screen.getByLabelText('Real-Time Stream status')).toHaveTextContent('UNKNOWN');
+    expect(screen.getByLabelText('Real-Time Stream status')).toHaveTextContent('Stream subscription is inactive.');
     expect(screen.getByLabelText('Evals Flywheel status')).toHaveTextContent('VERIFIED');
     expect(screen.getByLabelText('Edge & FinOps status')).toHaveTextContent('SUPPORTED');
   });
@@ -3046,14 +3118,102 @@ describe('Vibe OS surface', () => {
   });
 
   it('keeps Meta-OS Continuum status UNKNOWN when /api/v1/continuum/audit fails closed', async () => {
+    let releaseContinuum: ((response: FakeResponse) => void) | null = null;
+    const continuumPending = new Promise<FakeResponse>((resolve) => {
+      releaseContinuum = resolve;
+    });
     installFetch({
-      '/api/v1/continuum/audit': () => json({ error: 'CONTINUUM_UNAVAILABLE' }, { status: 503 }),
+      '/api/v1/continuum/audit': () => continuumPending,
     });
     render(<VibeOS active={true} />);
 
-    await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
-    expect(screen.getByLabelText('Meta-OS Continuum status')).toHaveTextContent('UNKNOWN');
-    expect(screen.getByLabelText('Meta-OS Continuum status')).toHaveTextContent(/Continuum audit unavailable\./i);
+    const pill = screen.getByLabelText('Meta-OS Continuum status');
+    expect(await screen.findByText('Checking Meta-OS Continuum…')).toBeInTheDocument();
+    expect(pill).toHaveAttribute('aria-busy', 'true');
+
+    await act(async () => {
+      releaseContinuum!(json({ error: 'CONTINUUM_UNAVAILABLE' }, { status: 503 }));
+      await continuumPending;
+    });
+
+    expect(await screen.findByText('Meta-OS Continuum probe failed; retrying on the next check.')).toBeInTheDocument();
+    expect(pill).toHaveTextContent('UNKNOWN');
+    expect(pill).toHaveTextContent(/Continuum audit unavailable\./i);
+    expect(pill).toHaveTextContent('Last response');
+    expect(pill).toHaveAttribute('aria-busy', 'false');
+  });
+
+  it('shows House stream connecting, reconnecting, and connected states from EventSource events', async () => {
+    let streamSource: {
+      readyState: number;
+      onopen: ((event: Event) => void) | null;
+      onerror: ((event: Event) => void) | null;
+      onmessage: ((event: MessageEvent) => void) | null;
+    } | null = null;
+    class MockEventSource {
+      static readonly CONNECTING = 0;
+      static readonly OPEN = 1;
+      static readonly CLOSED = 2;
+      readyState = MockEventSource.CONNECTING;
+      onopen: ((event: Event) => void) | null = null;
+      onerror: ((event: Event) => void) | null = null;
+      onmessage: ((event: MessageEvent) => void) | null = null;
+      constructor(url: string) {
+        if (url.endsWith('/v1/stream')) streamSource = this;
+      }
+      addEventListener() {}
+      close() {
+        this.readyState = MockEventSource.CLOSED;
+      }
+    }
+
+    installFetch();
+    const previous = globalThis.EventSource;
+    globalThis.EventSource = MockEventSource as unknown as typeof EventSource;
+    try {
+      render(<VibeOS active={true} />);
+      const pill = screen.getByLabelText('Real-Time Stream status');
+      expect(pill).toHaveTextContent('UNKNOWN');
+      expect(pill).toHaveTextContent('Connecting to House stream…');
+      expect(pill).toHaveAttribute('aria-busy', 'true');
+
+      act(() => {
+        if (!streamSource) throw new Error('House EventSource was not created');
+        streamSource.readyState = MockEventSource.OPEN;
+        streamSource.onopen?.(new Event('open'));
+      });
+      expect(pill).toHaveTextContent('OBSERVED');
+      expect(pill).toHaveTextContent('Connected to House stream.');
+      expect(pill).toHaveAttribute('aria-busy', 'false');
+
+      act(() => {
+        if (!streamSource) throw new Error('House EventSource was not created');
+        streamSource.onmessage?.({
+          data: JSON.stringify({ event: 'VOICE_SYNTH', data: { organ: 'voice' } }),
+        } as MessageEvent);
+      });
+      expect(pill).toHaveTextContent('Live /v1/stream · VOICE_SYNTH · voice');
+
+      act(() => {
+        if (!streamSource) throw new Error('House EventSource was not created');
+        streamSource.readyState = MockEventSource.CONNECTING;
+        streamSource.onerror?.(new Event('error'));
+      });
+      expect(pill).toHaveTextContent('UNKNOWN');
+      expect(pill).toHaveTextContent('Connection lost; reconnecting automatically.');
+      expect(pill).toHaveAttribute('aria-busy', 'true');
+
+      act(() => {
+        if (!streamSource) throw new Error('House EventSource was not created');
+        streamSource.readyState = MockEventSource.OPEN;
+        streamSource.onopen?.(new Event('open'));
+      });
+      expect(pill).toHaveTextContent('OBSERVED');
+      expect(pill).toHaveTextContent('Connected to House stream.');
+      expect(pill).not.toHaveTextContent('VOICE_SYNTH');
+    } finally {
+      globalThis.EventSource = previous;
+    }
   });
 
   it('refreshes Real-Time Stream detail, Water Formless, and KAI Memory on live EXECUTE_CYCLE frames', async () => {
@@ -3112,7 +3272,8 @@ describe('Vibe OS surface', () => {
     try {
       render(<VibeOS active={true} />);
 
-      await waitFor(() => expect(screen.getByLabelText('Real-Time Stream status')).toHaveTextContent('VERIFIED'));
+      await waitFor(() => expect(screen.getByLabelText('Real-Time Stream status')).toHaveTextContent('UNKNOWN'));
+      expect(screen.getByLabelText('Real-Time Stream status')).toHaveTextContent('Connecting to House stream…');
       expect(await screen.findByText(/360° 4⁴ 8\/256 reverse=VERIFIED/i)).toBeInTheDocument();
       expect(await screen.findByText(/4-stage Formless Current/i)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Toggle KAI Memory live panel/i })).toHaveTextContent('Entries (13)');
@@ -3131,6 +3292,7 @@ describe('Vibe OS surface', () => {
       });
 
       expect(await screen.findByText(/Live \/v1\/stream · EXECUTE_CYCLE · local-deterministic · VERIFIED · cafe4321beef/i)).toBeInTheDocument();
+      expect(screen.getByLabelText('Real-Time Stream status')).toHaveTextContent('OBSERVED');
       expect(await screen.findByText(/8-stage Formless Current/i)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Toggle KAI Memory live panel/i })).toHaveTextContent('Entries (14)');
     } finally {

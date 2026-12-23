@@ -203,6 +203,10 @@
   background: rgba(4, 15, 13, 0.58);
 }
 
+.vibe-status[aria-busy='true'] {
+  border-color: var(--vibe-line-bright);
+}
+
 .vibe-status-dot {
   width: 6px;
   height: 6px;
@@ -256,6 +260,10 @@
   font: 8px 'DM Mono', ui-monospace, monospace;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.vibe-status .vibe-status-activity {
+  color: var(--vibe-ink-muted);
 }
 
 .vibe-kai-memory-panel {
