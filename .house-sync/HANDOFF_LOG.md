@@ -18,3 +18,14 @@
 - The API build was not present, so the continuum route change was not executed live. The contract test now refuses a `VERIFIED` Θ, Ψ, or Ω layer.
 - Next unblocked priority: build `apps/api` and record `GET /health` as `OBSERVED` only. Do not call route registration or the static page `TOTAL_SYNC`.
 
+## 2026-12-23T03:55:00Z — grok
+
+- Branch: `agent/grok/entity-upgrade`
+- Files: `.house-sync/HANDOFF_LOG.md` only. No law file, no ledger receipt.
+- Claim: `apps/api/dist` was absent, so the spine could not be started.
+- Ran: `pnpm install --frozen-lockfile`, `pnpm --filter api... build` (tsc, including the continuum label change). Live `node scripts/house-use.mjs`: tensor N=4 `VERIFIED` checksum `1536` origin `0`; companion `:8088` `LISTEN`; spine `:5000` `GET /health` `200` `readiness: ready` labeled `OBSERVED`; mirror `:3000` `OBSERVED` `static-public`; Ollama `:11434` `CLOSED`; `totalSync: false`.
+- Live `GET /api/v1/continuum/activation`: `status VERIFIED` with `statusScope law-and-ledger`; `entityStatus PARTIAL_SYNC`; `totalSync false`; DAV `1536/12960/57344`; Σ `VERIFIED` (136 receipts); Θ `UNKNOWN`; Ψ `UNKNOWN` (companion HTTP_UP, generation `NOT_EXECUTED`); Ω `UNKNOWN` (`8K render NOT_EXECUTED`).
+- `node --experimental-strip-types --test tests/integration/api-route-contract.integration.test.ts` 8/8.
+- Next unblocked priority: Ollama generation on `:11434` stays `NOT_EXECUTED` until a real completion is attested. Do not promote HTTP_UP, route registration, or the static page to `TOTAL_SYNC`.
+
+
