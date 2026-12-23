@@ -1,70 +1,21 @@
 import type { FastifyInstance } from 'fastify';
-import { AttestationService } from '@oceanicos/attestation';
-import type { Attestation } from '@oceanicos/types';
 import {
   authoritySatisfies,
   compressTowardUpgrade,
   deriveAuthorityLevel,
   executeElion,
   requiredAuthorityFor,
-  expectedOutcomeFor,
   reconcileEvidence,
   scanIntent,
   sha256Hex,
-  verifyOmega,
   type AuthorityLevel,
 } from './invisible-computer.js';
 import { inspectLlmHealth } from './llm-health.js';
-import type { KaiMemoryStore, KaiMemoryRecord, OmegaContract } from './kai-memory.js';
+import type { KaiMemoryStore } from './kai-memory.js';
 
 type JsonError = (reply: any, status: number, error: string, extra?: Record<string, unknown>) => unknown;
 
 const MAX_INTENT_LENGTH = 2000;
-const MIN_ATTESTATION_KEY_LENGTH = 32;
-
-type ExecutionAttestationStatus = 'SIGNED' | 'NOT_CONFIGURED' | 'KEY_TOO_WEAK' | 'NOT_ELIGIBLE';
-
-function attestExecution(input: {
-  status: string;
-  evidenceHash: string | null;
-  contractId: string | null;
-  checks: Array<{ passed: boolean }>;
-  signingKey: string | undefined;
-}): { status: ExecutionAttestationStatus; attestation: Attestation | null } {
-  if (
-    input.status !== 'VERIFIED' ||
-    !input.evidenceHash ||
-    !input.contractId ||
-    input.checks.length === 0
-  ) {
-    return { status: 'NOT_ELIGIBLE', attestation: null };
-  }
-  if (!input.signingKey) return { status: 'NOT_CONFIGURED', attestation: null };
-  if (input.signingKey.length < MIN_ATTESTATION_KEY_LENGTH) {
-    return { status: 'KEY_TOO_WEAK', attestation: null };
-  }
-
-  const passedChecks = input.checks.filter((check) => check.passed).length;
-  const service = new AttestationService({
-    signingKey: input.signingKey,
-    algorithm: 'HMAC-SHA256',
-  });
-  const attestation = service.attest({
-    id: input.contractId,
-    observationId: input.evidenceHash,
-    timestamp: new Date().toISOString(),
-    summary: {
-      passed: true,
-      confidence: passedChecks / input.checks.length,
-      rulesApplied: input.checks.length,
-      rulesPassed: passedChecks,
-      rulesFailed: input.checks.length - passedChecks,
-    },
-    ruleVersions: { 'omega-execution': 'v1' },
-    status: 'completed',
-  });
-  return { status: 'SIGNED', attestation };
-}
 
 export type ExecutionStep = {
   actor: 'KAI' | 'ELION' | 'OMEGA';
@@ -100,6 +51,8 @@ export function registerExecuteRoute(
   attestationSigningKey?: string,
   options: ExecuteRouteOptions = {}
 ): void {
+  // A signing key does not make a composed draft eligible for attestation.
+  void attestationSigningKey;
   const executeHandler = async (request: any, reply: any) => {
     const body = parseObject(request.body);
     if (!body) return jsonError(reply, 400, 'INTENT_REQUIRED');
@@ -191,92 +144,61 @@ export function registerExecuteRoute(
     }
     recordStep('KAI', 'OBSERVE', 'VERIFIED', 'No known fraud pattern matched; authority is sufficient.');
 
-    // The OmegaIR contract is written before execution so the output is
-    // verified against a declared expectation, not against itself.
-    const contract: OmegaContract = store.createContract({
-      intent,
-      authorityLevel,
-      expectedOutcome: expectedOutcomeFor(authorityLevel),
-    });
-
-    // Step 2 — ELION execute: bounded answer, model or local composer.
+    // Composition is not an observation. A local template or a model draft is
+    // returned as text, then left UNKNOWN. It is not contracted, remembered, or signed.
     const elion = await executeElion(intent, authorityLevel, body.useExternalModel === true);
+    const evidenceHash = elion.output ? sha256Hex(elion.output) : null;
     recordStep(
       'ELION',
       'EXECUTE',
-      elion.error ? 'UNKNOWN' : 'VERIFIED',
+      'UNKNOWN',
       elion.error
         ? `Answer unavailable from ${elion.engine}: ${elion.error}. UNKNOWN preserved.`
-        : `Bounded answer composed via ${elion.engine}.`
+        : `Text composed via ${elion.engine}. Composition is not an observation.`
     );
-
-    // Step 3 — OMEGA verify: hash the output, compare it to the contract.
-    const evidenceHash = sha256Hex(elion.output);
-    const omega = verifyOmega({ output: elion.output, evidenceHash, authorityLevel });
     recordStep(
       'OMEGA',
       'VERIFY',
-      omega.status,
-      omega.status === 'VERIFIED'
-        ? 'Output matches the contract and the SHA-256 digest recomputes.'
-        : omega.reason ?? 'Output could not be verified.'
+      'UNKNOWN',
+      'No independent observation was supplied, so the composed text was not verified.'
+    );
+    recordStep(
+      'KAI',
+      'REMEMBER',
+      'NOT_EXECUTED',
+      'Nothing was remembered. A template or model draft is not evidence.'
     );
 
-    // Step 4 — KAI remember: only a verified outcome is written to memory.
-    let memory: KaiMemoryRecord | null = null;
-    if (omega.status === 'VERIFIED') {
-      memory = store.remember({
-        intent,
-        evidenceHash,
-        status: omega.status,
-        contractId: contract.id,
-      });
-      recordStep('KAI', 'REMEMBER', 'VERIFIED', `Evidence stored as ${memory.id}.`);
-    } else {
-      recordStep(
-        'KAI',
-        'REMEMBER',
-        'NOT_EXECUTED',
-        'Nothing was remembered because verification did not pass.'
-      );
-    }
-
-    const executionAttestation = attestExecution({
-      status: omega.status,
-      evidenceHash: elion.output ? evidenceHash : null,
-      contractId: contract.id,
-      checks: omega.checks,
-      signingKey: attestationSigningKey,
-    });
-
     options.onEvent?.('EXECUTE_CYCLE', {
-      status: omega.status,
+      status: 'UNKNOWN',
       engine: elion.engine,
       provenance: elion.provenance,
-      hashPrefix: elion.output ? evidenceHash.slice(0, 12) : null,
+      hashPrefix: evidenceHash ? evidenceHash.slice(0, 12) : null,
     });
 
     return reply.status(200).send({
       success: true,
-      status: omega.status,
+      status: 'UNKNOWN',
       intent,
       response: elion.output || null,
-      evidence_hash: elion.output ? evidenceHash : null,
-      reason: omega.reason,
+      evidence_hash: evidenceHash,
+      reason: elion.error
+        ? `Answer unavailable from ${elion.engine}: ${elion.error}. UNKNOWN preserved.`
+        : 'Composition is not an observation. Nothing was remembered or attested.',
       matched_patterns: [],
-      checks: omega.checks,
+      checks: [],
       steps,
-      contract,
-      memory,
+      contract: null,
+      memory: null,
       engine: elion.engine,
       provenance: elion.provenance,
       model_error: elion.error,
       evaluated_at: new Date().toISOString(),
-      attestation: executionAttestation.attestation,
-      attestation_status: executionAttestation.status,
+      attestation: null,
+      attestation_status: 'NOT_ELIGIBLE',
       upgrade: compressTowardUpgrade({
-        cycleStatus: omega.status,
-        evidenceHash: elion.output ? evidenceHash : null,
+        cycleStatus: 'UNKNOWN',
+        evidenceHash,
       }),
     });
   };
