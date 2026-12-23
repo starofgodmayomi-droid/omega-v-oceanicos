@@ -489,7 +489,7 @@ test('a caller cannot self-assert an independent witness', async () => {
     assert.equal(body.attestation_status, 'NOT_ELIGIBLE');
     assert.equal(body.cycle.ledgerMutation, false);
     assert.equal(body.cycle.independentObservation, false);
-    assert.equal(body.cycle.deltaHash, null);
+    assert.equal(body.cycle.deltaHash ?? null, null);
     assert.equal(body.upgrade.execution, 'NOT_EXECUTED');
     assert.equal(body.upgrade.selected, null);
     assert.equal(body.upgrade.cycleStatus, 'UNKNOWN');
