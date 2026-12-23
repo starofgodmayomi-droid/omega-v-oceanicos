@@ -3176,6 +3176,19 @@
       "evidence_hash": "0b64e2a33a0f686d48977686fce84e81df1e9630f8278bd8728adc30604c67ef",
       "next_delta": "Review and merge the unified House UI branch after CI passes, then verify the live :3000 surface.",
       "timestamp": "2026-12-22T03:51:13.998Z"
+    },
+    {
+      "agent_id": "copilot",
+      "branch": "agent/copilot/belville-house-metadata-main",
+      "status": "VERIFIED",
+      "files_touched": [
+        "project-belville/src/app/layout.tsx",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "d2f0e9c1925390a712f3dc3568740cd73a708d87553fc8d4522c2b0f6ed972d2",
+      "next_delta": "Human review and merge the Belville House metadata slice; keep runtime verification separate from merge authorization.",
+      "timestamp": "2026-12-22T23:59:57Z"
     }
   ]
 }
