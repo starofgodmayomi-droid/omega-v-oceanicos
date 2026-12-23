@@ -44,6 +44,7 @@
     "start:web": "pnpm --filter web run start",
     "dev": "node bin/dev-server.mjs",
     "dev:house": "node bin/dev-server.mjs --all",
+    "build:belville": "pnpm --dir project-belville install --ignore-workspace && pnpm --dir project-belville build",
     "dev:api": "pnpm --filter api run dev",
     "dev:web": "pnpm --filter web run dev",
     "docker:up": "docker compose up --build -d",
