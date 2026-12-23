@@ -203,7 +203,7 @@ export function foldSingleHouseBody(input: HouseBodyInput) {
         'The repository is one declared body. Offline limbs stay UNKNOWN. This read does not deploy, merge, or write the ledger.',
       verifiedLimbs,
       unknownLimbs,
-      aligned: limbs.every((limb) => limb.status !== 'DIVERGENT'),
+      aligned: limbs.length > 0 && limbs.every((limb) => limb.status === 'VERIFIED'),
     },
     limbs,
     projection360,
@@ -382,7 +382,7 @@ export function foldBrainMindSoulWaterSync(
     mode: 'BRAIN_MIND_SOUL_WATER_FORMLESS_SYNC' as const,
     intent,
     status: overallStatus,
-    aligned: overallStatus !== 'DIVERGENT' && body.synchronization.aligned,
+    aligned: overallStatus === 'VERIFIED' && body.synchronization.aligned,
     organs,
     water: {
       law: 'ONE ROOT -> ONE CURRENT -> INFINITE FORMS -> RETURN',

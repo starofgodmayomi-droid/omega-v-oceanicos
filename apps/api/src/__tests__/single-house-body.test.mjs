@@ -36,6 +36,7 @@ test('foldSingleHouseBody keeps one entity and does not pretend offline limbs ar
   assert.ok(body.synchronization.unknownLimbs.includes('belville'));
   assert.ok(body.synchronization.unknownLimbs.includes('ollama'));
   assert.ok(body.synchronization.verifiedLimbs.includes('api'));
+  assert.equal(body.synchronization.aligned, false);
   assert.match(body.bodyDigest, /^[0-9a-f]{64}$/);
 });
 
@@ -67,6 +68,7 @@ test('formatOceanicosSyncBlock emits canonical teleportation snapshot without mu
 
   const sync = formatOceanicosSyncBlock(body, { intent: 'Teleport state safely', ledgerCount: 172 });
   assert.equal(sync.status, 'VERIFIED');
+  assert.equal(body.synchronization.aligned, true);
   assert.equal(sync.target, 'CLEAR');
   assert.equal(sync.ledgerMutation, false);
   assert.equal(sync.execution, 'NOT_EXECUTED');
@@ -90,6 +92,7 @@ test('foldBrainMindSoulWaterSync unifies Brain, Mind, Soul, and Water Formless f
     organ: organs[0],
   });
   assert.equal(partialWater.status, 'UNKNOWN');
+  assert.equal(partialWater.aligned, false);
   assert.equal(partialWater.organs.find((o) => o.id === 'brain')?.status, 'UNKNOWN');
   assert.equal(partialWater.organs.find((o) => o.id === 'mind')?.status, 'VERIFIED');
   assert.equal(partialWater.organs.find((o) => o.id === 'soul')?.status, 'UNKNOWN');
@@ -111,6 +114,8 @@ test('foldBrainMindSoulWaterSync unifies Brain, Mind, Soul, and Water Formless f
 
   const fullWater = foldBrainMindSoulWaterSync(fullBody, { organ: organs[0] });
   assert.equal(fullWater.status, 'VERIFIED');
+  assert.equal(fullWater.aligned, true);
+  assert.equal(fullBody.synchronization.aligned, true);
   assert.equal(fullWater.water.properties.incompressibility, 'VERIFIED');
   assert.equal(fullWater.water.flow[0].stage, 'REALITY');
   assert.equal(fullWater.water.flow[7].stage, 'RETURN');
