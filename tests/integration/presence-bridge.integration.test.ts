@@ -241,3 +241,71 @@ test('Presence AI routes expose 5-port state, voice bridge synthesis, bounded ac
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('continuum run does not treat model text as a verified house observation', async () => {
+  const previousKey = process.env.OMEGA_LLM_API_KEY;
+  const previousBaseUrl = process.env.OMEGA_LLM_BASE_URL;
+  const previousProvider = process.env.OMEGA_LLM_PROVIDER;
+  const originalFetch = globalThis.fetch;
+  delete process.env.OMEGA_LLM_API_KEY;
+  process.env.OMEGA_LLM_BASE_URL = 'http://127.0.0.1:11434/v1';
+  process.env.OMEGA_LLM_PROVIDER = 'ollama';
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url.includes('/chat/completions')) {
+      return new Response(
+        JSON.stringify({
+          choices: [{ message: { content: 'The house is fully verified and every port is live.' } }],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    }
+    return originalFetch(input, init);
+  };
+
+  const dir = mkdtempSync(join(tmpdir(), 'omega-continuum-model-'));
+  const app = createApp(join(dir, 'ledger.db'), false, {
+    allowUnsignedCycle: true,
+    presenceOptions: {
+      probeUrl: async (url) => url.includes(':3000') || url.includes(':8088') || url.includes(':11434'),
+      companionFetch: async () => new Response('', { status: 404 }),
+    },
+  });
+
+  try {
+    await app.ready();
+    const before = await app.inject({ method: 'GET', url: '/api/kai/memory' });
+    const beforeTotal = before.json().total;
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/presence/continuum-run',
+      payload: {
+        intent: 'Ask the model whether the house is live',
+        organ: 'Soul AI',
+        useExternalModel: true,
+      },
+    });
+    const body = response.json();
+    assert.equal(response.statusCode, 200);
+    assert.equal(body.status, 'UNKNOWN');
+    assert.equal(body.verified, false);
+    assert.match(body.modelSummary, /fully verified/);
+    const phase = body.phases.find((item: { name: string }) => item.name === 'HOUSE_INTELLIGENCE_SYNC');
+    assert.equal(phase.status, 'UNKNOWN');
+    assert.match(phase.detail, /not a house observation/);
+
+    const after = await app.inject({ method: 'GET', url: '/api/kai/memory' });
+    assert.equal(after.json().total, beforeTotal);
+  } finally {
+    await app.close();
+    rmSync(dir, { recursive: true, force: true });
+    globalThis.fetch = originalFetch;
+    if (previousKey === undefined) delete process.env.OMEGA_LLM_API_KEY;
+    else process.env.OMEGA_LLM_API_KEY = previousKey;
+    if (previousBaseUrl === undefined) delete process.env.OMEGA_LLM_BASE_URL;
+    else process.env.OMEGA_LLM_BASE_URL = previousBaseUrl;
+    if (previousProvider === undefined) delete process.env.OMEGA_LLM_PROVIDER;
+    else process.env.OMEGA_LLM_PROVIDER = previousProvider;
+  }
+});

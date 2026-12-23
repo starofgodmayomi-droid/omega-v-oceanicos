@@ -3176,6 +3176,20 @@
       "evidence_hash": "0b64e2a33a0f686d48977686fce84e81df1e9630f8278bd8728adc30604c67ef",
       "next_delta": "Review and merge the unified House UI branch after CI passes, then verify the live :3000 surface.",
       "timestamp": "2026-12-22T03:51:13.998Z"
+    },
+    {
+      "agent_id": "grok",
+      "branch": "agent/grok/continuum-model-not-reality",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/presence-bridge-route.ts",
+        "tests/integration/presence-bridge.integration.test.ts",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "c88e1eb3f65c67ddfb85a0e9b2d2522a642c3485af119a1328e222e354b73647",
+      "next_delta": "Human-review this continuum gate. Model text from POST /v1/presence/continuum-run stays UNKNOWN and is not written to KaiMemory. A skipped model still leaves the snapshot verdict untouched. Full pnpm test and pnpm lint were not run. Do not merge from this node.",
+      "timestamp": "2026-12-23T03:20:00.000Z"
     }
   ]
 }
