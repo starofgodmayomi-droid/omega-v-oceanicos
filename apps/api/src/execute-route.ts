@@ -22,7 +22,7 @@ const MIN_ATTESTATION_KEY_LENGTH = 32;
 const WITNESS_DIGEST = /^[a-f0-9]{64}$/;
 
 function readCycleObservation(body: Record<string, unknown>):
-  | { ok: true; observed: string; source: 'caller' | 'independent'; witness: string | null }
+  | { ok: true; observed: string; source: 'caller'; witness: string | null }
   | { ok: false; error: string } {
   const hasObserved = Object.prototype.hasOwnProperty.call(body, 'observed');
   const hasSource = Object.prototype.hasOwnProperty.call(body, 'observationSource');
@@ -36,14 +36,16 @@ function readCycleObservation(body: Record<string, unknown>):
   if (hasSource && body.observationSource !== 'caller' && body.observationSource !== 'independent') {
     return { ok: false, error: 'OBSERVATION_SOURCE_INVALID' };
   }
-  const source = body.observationSource === 'independent' ? 'independent' : 'caller';
+  // Request JSON cannot authenticate its own observer. Until a trusted observer
+  // is injected server-side, every HTTP observation remains caller-supplied.
+  const source = 'caller';
   if (!hasWitness || body.witness === null) {
     return { ok: true, observed, source, witness: null };
   }
   if (typeof body.witness !== 'string' || !WITNESS_DIGEST.test(body.witness)) {
     return { ok: false, error: 'WITNESS_INVALID' };
   }
-  return { ok: true, observed, source, witness: source === 'independent' ? body.witness : null };
+  return { ok: true, observed, source, witness: null };
 }
 
 type ExecutionAttestationStatus = 'SIGNED' | 'NOT_CONFIGURED' | 'KEY_TOO_WEAK' | 'NOT_ELIGIBLE';

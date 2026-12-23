@@ -465,7 +465,7 @@ test('a caller who copies the expected sentence stays UNKNOWN and is not stored'
   }
 });
 
-test('an independent witness can match without writing KaiMemory or naming an upgrade', async () => {
+test('a caller cannot self-assert an independent witness', async () => {
   const app = createApp(':memory:', false);
   const observed = 'No external effect was performed.';
   try {
@@ -481,20 +481,18 @@ test('an independent witness can match without writing KaiMemory or naming an up
     });
     const body = matched.json();
     assert.equal(matched.statusCode, 200);
-    assert.equal(body.status, 'VERIFIED');
+    assert.equal(body.status, 'UNKNOWN');
     assert.equal(body.response, observed);
     assert.equal(body.memory, null);
     assert.equal(body.evidence_hash, null);
-    assert.equal(body.engine, null);
-    assert.equal(body.provenance, null);
     assert.equal(body.attestation, null);
     assert.equal(body.attestation_status, 'NOT_ELIGIBLE');
     assert.equal(body.cycle.ledgerMutation, false);
-    assert.equal(body.cycle.independentObservation, true);
-    assert.match(body.cycle.deltaHash, /^[a-f0-9]{64}$/);
+    assert.equal(body.cycle.independentObservation, false);
+    assert.equal(body.cycle.deltaHash, null);
     assert.equal(body.upgrade.execution, 'NOT_EXECUTED');
     assert.equal(body.upgrade.selected, null);
-    assert.equal(body.upgrade.cycleStatus, 'VERIFIED');
+    assert.equal(body.upgrade.cycleStatus, 'UNKNOWN');
 
     const mismatched = await app.inject({
       method: 'POST',
@@ -506,9 +504,8 @@ test('an independent witness can match without writing KaiMemory or naming an up
         witness: sha256('some other sentence'),
       },
     });
-    assert.equal(mismatched.json().status, 'DIVERGENT');
-    assert.equal(mismatched.json().memory, null);
-
+    assert.equal(mismatched.json().status, 'UNKNOWN');
+    assert.equal(mismatched.json().cycle.independentObservation, false);
     const memory = await app.inject({ method: 'GET', url: '/api/kai/memory' });
     assert.equal(memory.json().total, 0);
   } finally {
