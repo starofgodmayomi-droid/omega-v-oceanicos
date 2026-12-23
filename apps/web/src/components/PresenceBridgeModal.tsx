@@ -173,7 +173,8 @@ export function PresenceBridgeModal({
       roundTripStatus: string;
       digest: string | null;
     } | null;
-  }>({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0, projection360: null });
+    flowNote: string | null;
+  }>({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0, projection360: null, flowNote: null });
   const [waterSync, setWaterSync] = useState<{
     status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN';
     organs: Array<{ id: string; status: string }>;
@@ -226,12 +227,13 @@ export function PresenceBridgeModal({
         headers: { accept: 'application/json' },
       });
       if (!response.ok) {
-        setHouseSync({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0, projection360: null });
+        setHouseSync({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0, projection360: null, flowNote: null });
         return;
       }
       const payload = (await response.json()) as {
         status?: string;
         synchronization?: { aligned?: boolean; unknownLimbs?: string[] };
+        flow?: { cells?: number; verifiedBeforeWitness?: number };
         projection360?: {
           filled?: number;
           capacity?: number;
@@ -246,12 +248,18 @@ export function PresenceBridgeModal({
           : 'UNKNOWN';
       const aligned = payload.synchronization?.aligned;
       const p = payload.projection360;
+      const flow = payload.flow;
+      const flowNote =
+        flow && typeof flow.cells === 'number' && typeof flow.verifiedBeforeWitness === 'number'
+          ? `Action law: ${flow.cells} cells, ${flow.verifiedBeforeWitness} verified before a witness. External work stays NOT_EXECUTED.`
+          : null;
       setHouseSync({
         status,
         aligned: aligned === true || aligned === false ? aligned : null,
         unknownLimbs: Array.isArray(payload.synchronization?.unknownLimbs)
           ? payload.synchronization.unknownLimbs.length
           : 0,
+        flowNote,
         projection360:
           p && typeof p.filled === 'number' && typeof p.capacity === 'number'
             ? {
@@ -264,7 +272,7 @@ export function PresenceBridgeModal({
             : null,
       });
     } catch {
-      setHouseSync({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0, projection360: null });
+      setHouseSync({ status: 'UNKNOWN', aligned: null, unknownLimbs: 0, projection360: null, flowNote: null });
     }
   }, []);
 
@@ -926,6 +934,7 @@ node bin/oceanicos.mjs house --browse https://example.com/ "Summarize safely"`}
                   : houseSync.aligned
                     ? ` Aligned. ${houseSync.unknownLimbs} unknown limbs.`
                     : ` Not aligned. ${houseSync.unknownLimbs} unknown limbs.`}
+                {houseSync.flowNote ? ` ${houseSync.flowNote}` : ''}
               </span>
             </div>
             <div className="presence-stream-item">

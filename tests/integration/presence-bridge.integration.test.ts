@@ -165,6 +165,13 @@ test('Presence AI routes expose 5-port state, voice bridge synthesis, bounded ac
     assert.equal(houseBody.entityCount, 1);
     assert.equal(houseBody.ledgerMutation, false);
     assert.equal(houseBody.execution, 'NOT_EXECUTED');
+    assert.equal(houseBody.flow.cells, 24);
+    assert.equal(houseBody.flow.verifiedBeforeWitness, 0);
+    assert.equal(houseBody.flow.execution, 'NOT_EXECUTED');
+    assert.equal(
+      houseBody.flow.open + houseBody.flow.divergent + houseBody.flow.notExecuted + houseBody.flow.unknown,
+      24,
+    );
     assert.equal(houseBody.davInvariants.n8, 57344);
     assert.match(houseBody.bodyDigest, /^[0-9a-f]{64}$/);
     assert.ok(houseBody.synchronization.unknownLimbs.includes('belville'));
