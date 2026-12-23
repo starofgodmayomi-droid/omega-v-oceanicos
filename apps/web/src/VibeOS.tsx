@@ -56,6 +56,7 @@ export type ChatMessage = {
 type LiveState = 'OBSERVED' | 'UNKNOWN' | 'VERIFIED' | 'SUPPORTED';
 type HealthObservation = { status: LiveState; detail: string };
 type WaterSyncState = { status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN'; detail: string };
+type HouseBodySyncState = { status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN'; detail: string };
 type KaiMemoryEntry = {
   id: string;
   timestamp: string;
@@ -121,6 +122,34 @@ function parseWaterSyncObservation(ok: boolean, httpStatus: number, waterData: a
   return {
     status,
     detail: `${status} · ${organSummary} · ${stages}-stage Formless Current. No ledger write.`,
+  };
+}
+
+function parseHouseBodyObservation(ok: boolean, httpStatus: number, houseData: any): HouseBodySyncState {
+  if (!ok) {
+    return {
+      status: 'UNKNOWN',
+      detail: `GET /v1/house/body · HTTP ${httpStatus}. No ledger write.`,
+    };
+  }
+  const raw = typeof houseData?.status === 'string' ? houseData.status : 'UNKNOWN';
+  const status: HouseBodySyncState['status'] =
+    raw === 'VERIFIED' || raw === 'DIVERGENT' ? raw : 'UNKNOWN';
+  const unknownCount = Array.isArray(houseData?.synchronization?.unknownLimbs)
+    ? houseData.synchronization.unknownLimbs.length
+    : 0;
+  const aligned = houseData?.synchronization?.aligned === true;
+  const projection = houseData?.projection360;
+  const projSuffix =
+    projection && typeof projection.filled === 'number' && typeof projection.capacity === 'number'
+      ? ` · 360° 4⁴ ${projection.filled}/${projection.capacity} reverse=${projection.roundTrip?.status ?? 'UNKNOWN'}`
+      : '';
+  return {
+    status,
+    detail:
+      status === 'DIVERGENT'
+        ? `DIVERGENT · not aligned · ${unknownCount} unknown limbs${projSuffix}. No ledger write.`
+        : `${raw} · ${aligned ? 'aligned' : 'alignment not claimed'} · ${unknownCount} unknown limbs${projSuffix}. No ledger write.`,
   };
 }
 
@@ -919,7 +948,7 @@ export function VibeOS({
     status: 'UNKNOWN',
     detail: 'Single Body 4×4×4×4 unprobed.',
   });
-  const [houseBodySync, setHouseBodySync] = useState<HealthObservation>({
+  const [houseBodySync, setHouseBodySync] = useState<HouseBodySyncState>({
     status: 'UNKNOWN',
     detail: 'GET /v1/house/body unprobed. Offline limbs stay UNKNOWN.',
   });
@@ -1171,30 +1200,7 @@ export function VibeOS({
         });
         const houseData = await houseRes.json();
         if (mounted && !current.signal.aborted) {
-          if (!houseRes.ok) {
-            setHouseBodySync({
-              status: 'UNKNOWN',
-              detail: `GET /v1/house/body · HTTP ${houseRes.status}. No ledger write.`,
-            });
-          } else {
-            const raw = typeof houseData?.status === 'string' ? houseData.status : 'UNKNOWN';
-            const unknownCount = Array.isArray(houseData?.synchronization?.unknownLimbs)
-              ? houseData.synchronization.unknownLimbs.length
-              : 0;
-            const aligned = houseData?.synchronization?.aligned === true;
-            const p = houseData?.projection360;
-            const projSuffix =
-              p && typeof p.filled === 'number' && typeof p.capacity === 'number'
-                ? ` · 360° 4⁴ ${p.filled}/${p.capacity} reverse=${p.roundTrip?.status ?? 'UNKNOWN'}`
-                : '';
-            setHouseBodySync({
-              status: raw === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN',
-              detail:
-                raw === 'DIVERGENT'
-                  ? `DIVERGENT · not aligned · ${unknownCount} unknown limbs${projSuffix}. No ledger write.`
-                  : `${raw} · ${aligned ? 'aligned' : 'alignment not claimed'} · ${unknownCount} unknown limbs${projSuffix}. No ledger write.`,
-            });
-          }
+          setHouseBodySync(parseHouseBodyObservation(houseRes.ok, houseRes.status, houseData));
         }
       } catch {
         if (mounted && !current.signal.aborted) {

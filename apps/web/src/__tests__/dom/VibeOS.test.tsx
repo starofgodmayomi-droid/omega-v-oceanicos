@@ -64,6 +64,28 @@ describe('Vibe OS surface', () => {
     expect(pill).toHaveTextContent('No ledger write.');
   });
 
+  it('keeps a divergent house body divergent', async () => {
+    installFetch({
+      '/api/v1/house/body': () =>
+        json({
+          success: false,
+          status: 'DIVERGENT',
+          synchronization: { aligned: false, unknownLimbs: ['ollama'] },
+          ledgerMutation: false,
+          execution: 'NOT_EXECUTED',
+        }),
+    });
+    render(<VibeOS />);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('House Body Sync status').querySelector('strong')).toHaveTextContent('DIVERGENT');
+    });
+    const pill = screen.getByLabelText('House Body Sync status');
+    expect(pill).toHaveTextContent('not aligned');
+    expect(pill).toHaveTextContent('1 unknown limbs');
+    expect(pill).toHaveTextContent('No ledger write.');
+  });
+
   it('explains the app/model boundary without claiming a live provider connection', () => {
     installFetch();
     render(<VibeOS active={false} />);
