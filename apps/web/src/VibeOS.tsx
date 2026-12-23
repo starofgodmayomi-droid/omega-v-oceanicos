@@ -55,6 +55,7 @@ export type ChatMessage = {
 
 type LiveState = 'OBSERVED' | 'UNKNOWN' | 'VERIFIED' | 'SUPPORTED';
 type HealthObservation = { status: LiveState; detail: string };
+type HouseBodySyncState = { status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN'; detail: string };
 type KaiMemoryEntry = {
   id: string;
   timestamp: string;
@@ -916,7 +917,7 @@ export function VibeOS({
     status: 'UNKNOWN',
     detail: 'Single Body 4×4×4×4 unprobed.',
   });
-  const [houseBodySync, setHouseBodySync] = useState<HealthObservation>({
+  const [houseBodySync, setHouseBodySync] = useState<HouseBodySyncState>({
     status: 'UNKNOWN',
     detail: 'GET /v1/house/body unprobed. Offline limbs stay UNKNOWN.',
   });
@@ -1175,6 +1176,8 @@ export function VibeOS({
             });
           } else {
             const raw = typeof houseData?.status === 'string' ? houseData.status : 'UNKNOWN';
+            const status: HouseBodySyncState['status'] =
+              raw === 'VERIFIED' || raw === 'DIVERGENT' ? raw : 'UNKNOWN';
             const unknownCount = Array.isArray(houseData?.synchronization?.unknownLimbs)
               ? houseData.synchronization.unknownLimbs.length
               : 0;
@@ -1184,12 +1187,19 @@ export function VibeOS({
               p && typeof p.filled === 'number' && typeof p.capacity === 'number'
                 ? ` · 360° 4⁴ ${p.filled}/${p.capacity} reverse=${p.roundTrip?.status ?? 'UNKNOWN'}`
                 : '';
+            const voiceLimb = Array.isArray(houseData?.limbs)
+              ? houseData.limbs.find((limb: { id?: string; detail?: unknown }) => limb?.id === 'voice-organs')
+              : null;
+            const organSuffix =
+              voiceLimb && typeof voiceLimb.detail === 'string' && voiceLimb.detail.trim()
+                ? ` · ${voiceLimb.detail.trim()}`
+                : '';
             setHouseBodySync({
-              status: raw === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN',
+              status,
               detail:
-                raw === 'DIVERGENT'
-                  ? `DIVERGENT · not aligned · ${unknownCount} unknown limbs${projSuffix}. No ledger write.`
-                  : `${raw} · ${aligned ? 'aligned' : 'alignment not claimed'} · ${unknownCount} unknown limbs${projSuffix}. No ledger write.`,
+                status === 'DIVERGENT'
+                  ? `DIVERGENT · not aligned · ${unknownCount} unknown limbs${projSuffix}${organSuffix}. No ledger write.`
+                  : `${status} · ${aligned ? 'aligned' : 'alignment not claimed'} · ${unknownCount} unknown limbs${projSuffix}${organSuffix}. No ledger write.`,
             });
           }
         }
