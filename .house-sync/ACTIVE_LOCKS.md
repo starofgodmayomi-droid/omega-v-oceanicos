@@ -10,3 +10,4 @@ No active locks.
 | grok | `public/index.html` live floor | 2026-12-23T04:00:00Z | committed on `agent/grok/entity-upgrade` |
 | grok | `src/Δ/human-root.ts`, `public/index.html`, house page test | 2026-12-23T03:10:00Z | committed on `agent/grok/entity-upgrade` |
 | grok | continuum activation drop | 2026-12-23T03:15:00Z | committed on `agent/grok/entity-upgrade` |
+| grok | companion tensor observation | 2026-12-23T03:22:00Z | committed on `agent/grok/entity-upgrade` |

@@ -163,7 +163,11 @@ test('continuum activation endpoint reports live 5-layer SAOS telemetry and DAV 
   const app = createApp(join(directory, 'ledger.db'), false, { allowUnsignedCycle: true });
   try {
     await app.ready();
+    const previousCompanion = process.env.OMEGA_COMPANION_URL;
+    process.env.OMEGA_COMPANION_URL = 'http://127.0.0.1:9';
     const res = await app.inject({ method: 'GET', url: '/api/v1/continuum/activation' });
+    if (previousCompanion === undefined) delete process.env.OMEGA_COMPANION_URL;
+    else process.env.OMEGA_COMPANION_URL = previousCompanion;
     assert.equal(res.statusCode, 200);
     const body = res.json();
     assert.equal(body.success, true);
@@ -177,6 +181,8 @@ test('continuum activation endpoint reports live 5-layer SAOS telemetry and DAV 
     assert.equal(body.statusScope, 'law-and-ledger');
     assert.equal(body.drop, DROP);
     assert.equal(body.dropScope, 'name');
+    assert.equal(body.companionTensor.status, 'UNKNOWN');
+    assert.equal(body.companionTensor.checksum, null);
     assert.notEqual(body.layers.find((layer: { symbol: string }) => layer.symbol === 'Θ')?.status, 'VERIFIED');
     assert.notEqual(body.layers.find((layer: { symbol: string }) => layer.symbol === 'Ψ')?.status, 'VERIFIED');
     assert.notEqual(body.layers.find((layer: { symbol: string }) => layer.symbol === 'Ω')?.status, 'VERIFIED');

@@ -98,6 +98,8 @@
           }
           const dropRead = typeof continuum.drop === 'string' && continuum.dropScope === 'name';
           line('drop ' + (dropRead ? 'NAME' : 'UNKNOWN') + ' — ' + (dropRead ? continuum.drop : 'not read from the spine'));
+          const tensor = continuum.companionTensor || {};
+          line('companion tensor ' + (tensor.status || 'UNKNOWN') + (tensor.checksum != null ? ' checksum ' + tensor.checksum : '') + ' — ' + (tensor.detail || 'not read'));
         } catch (error) {
           statusNode.textContent = 'UNKNOWN · spine not read · ' + (error instanceof Error ? error.message : 'NOT_EXECUTED');
         }

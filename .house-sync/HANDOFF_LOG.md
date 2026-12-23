@@ -55,6 +55,16 @@
 - Live `GET /api/v1/continuum/activation`: drop sentence returned, `dropScope name`, DAV `1536/12960/57344`, `status VERIFIED` with `statusScope law-and-ledger`, `totalSync false`.
 - Next unblocked priority: Ollama generation stays `NOT_EXECUTED` until the binary exists and a real completion is attested. Do not change `dropScope` from `name` to `VERIFIED`.
 
+## 2026-12-23T03:22:00Z — grok
+
+- Branch: `agent/grok/entity-upgrade`
+- Files: `apps/api/src/continuum-activation-route.ts`, `public/index.html`, `scripts/house-page.test.mjs`, `tests/integration/api-route-contract.integration.test.ts`
+- Claim: activation checksums were computed inside the API. `GET /tensor/4` was not read.
+- Ran: `pnpm --filter api... build`. Page test 1/1. Contract test 8/8 with the companion URL forced to `:9`, where `companionTensor.status` is `UNKNOWN`.
+- Live `GET /api/v1/continuum/activation`: `companionTensor` `VERIFIED`, checksum `1536`, origin `0`, detail `GET /tensor/4 matched i+j+k+l`. Local DAV `1536/12960/57344`. `status VERIFIED` only for `law-and-ledger`. Ψ stays `UNKNOWN`. `dropScope name`. `totalSync false`.
+- Next unblocked priority: Ollama generation stays `NOT_EXECUTED` until the binary exists and a real completion is attested. Do not promote Ψ because N=4 matched.
+
+
 
 
 
