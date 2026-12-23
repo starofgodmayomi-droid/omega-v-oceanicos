@@ -9,3 +9,4 @@ No active locks.
 | grok | `.house-sync/HANDOFF_LOG.md` spine observation | 2026-12-23T03:55:00Z | committed on `agent/grok/entity-upgrade` |
 | grok | `public/index.html` live floor | 2026-12-23T04:00:00Z | committed on `agent/grok/entity-upgrade` |
 | grok | `src/Δ/human-root.ts`, `public/index.html`, house page test | 2026-12-23T03:10:00Z | committed on `agent/grok/entity-upgrade` |
+| grok | continuum activation drop | 2026-12-23T03:15:00Z | committed on `agent/grok/entity-upgrade` |

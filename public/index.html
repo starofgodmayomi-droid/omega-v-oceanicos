@@ -96,6 +96,8 @@
           for (const layer of continuum.layers || []) {
             line('L' + layer.layer + ' ' + layer.symbol + ' ' + layer.status + ' — ' + layer.detail);
           }
+          const dropRead = typeof continuum.drop === 'string' && continuum.dropScope === 'name';
+          line('drop ' + (dropRead ? 'NAME' : 'UNKNOWN') + ' — ' + (dropRead ? continuum.drop : 'not read from the spine'));
         } catch (error) {
           statusNode.textContent = 'UNKNOWN · spine not read · ' + (error instanceof Error ? error.message : 'NOT_EXECUTED');
         }

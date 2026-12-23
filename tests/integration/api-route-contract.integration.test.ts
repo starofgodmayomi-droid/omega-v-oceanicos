@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import test from 'node:test';
 import { createApp } from '../../apps/api/dist/index.js';
+import { DROP } from '../../src/Δ/human-root.ts';
 import {
   API_ROUTE_INVENTORY,
   parseApiRouteContract,
@@ -174,6 +175,8 @@ test('continuum activation endpoint reports live 5-layer SAOS telemetry and DAV 
     assert.equal(body.entityStatus, 'PARTIAL_SYNC');
     assert.equal(body.totalSync, false);
     assert.equal(body.statusScope, 'law-and-ledger');
+    assert.equal(body.drop, DROP);
+    assert.equal(body.dropScope, 'name');
     assert.notEqual(body.layers.find((layer: { symbol: string }) => layer.symbol === 'Θ')?.status, 'VERIFIED');
     assert.notEqual(body.layers.find((layer: { symbol: string }) => layer.symbol === 'Ψ')?.status, 'VERIFIED');
     assert.notEqual(body.layers.find((layer: { symbol: string }) => layer.symbol === 'Ω')?.status, 'VERIFIED');

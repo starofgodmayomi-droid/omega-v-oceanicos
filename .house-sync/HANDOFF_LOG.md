@@ -46,6 +46,16 @@
 - Ran: `node --test scripts/house-page.test.mjs` 1/1. Full-stack self test 2/2. Live `node scripts/house-use.mjs`: tensor N=4 `VERIFIED` checksum `1536` origin `0`; companion `:8088` `LISTEN`; spine `:5000` `GET /health` `200` `ready` `OBSERVED`; mirror `:3000` `GET /` `200` `static-public` `OBSERVED` and the live HTML contains `id="house-drop"`; Ollama `:11434` `CLOSED`; cognition `NOT_EXECUTED`; `totalSync: false`.
 - Next unblocked priority: Ollama generation stays `NOT_EXECUTED` until the `ollama` binary exists and a real completion is attested. Do not promote the drop sentence to `VERIFIED`.
 
+## 2026-12-23T03:15:00Z — grok
+
+- Branch: `agent/grok/entity-upgrade`
+- Files: `apps/api/src/continuum-activation-route.ts`, `public/index.html`, `scripts/house-page.test.mjs`, `tests/integration/api-route-contract.integration.test.ts`
+- Claim: the drop sentence lived only on the page. The spine did not return it.
+- Ran: `pnpm --filter api... build`. Page test 1/1. Continuum contract test 8/8. `body.drop` equals the root `DROP` constant. `dropScope` is `name`, not `VERIFIED`.
+- Live `GET /api/v1/continuum/activation`: drop sentence returned, `dropScope name`, DAV `1536/12960/57344`, `status VERIFIED` with `statusScope law-and-ledger`, `totalSync false`.
+- Next unblocked priority: Ollama generation stays `NOT_EXECUTED` until the binary exists and a real completion is attested. Do not change `dropScope` from `name` to `VERIFIED`.
+
+
 
 
 

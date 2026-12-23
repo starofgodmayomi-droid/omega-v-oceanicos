@@ -166,6 +166,8 @@ export function registerContinuumActivationRoutes(fastify: FastifyInstance): voi
       entityStatus: 'PARTIAL_SYNC',
       totalSync: false,
       statusScope: 'law-and-ledger',
+      drop: 'Where possibility takes form. Where reality meets creativity. One house. Infinite expressions.',
+      dropScope: 'name',
     };
 
     const activationDigest = createHash('sha256')
