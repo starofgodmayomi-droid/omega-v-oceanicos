@@ -2,7 +2,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { readFileSync } from 'node:fs';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import App from '../../App';
+import App, { HouseSurfaceLoading } from '../../App';
 import { VibeOS } from '../../VibeOS';
 import { installFetch, json, type FakeResponse } from './harness';
 
@@ -10,6 +10,20 @@ const VERIFIED_RESPONSE = 'Observed: the ledger is intact.';
 const VERIFIED_RESPONSE_SHA256 = '7e1fb64de987a8e0f7d01b596fdfe68802338fddc3c33b4fc9c4ef72b2a1124d';
 
 describe('Vibe OS surface', () => {
+  it.each([
+    ['dashboard', 'full system dashboard'],
+    ['belville', 'Project Belville Terminal'],
+    ['browser', 'Reality Browser'],
+    ['presence', 'Presence Bridge'],
+  ] as const)('announces the %s surface while it loads', (surface, label) => {
+    render(<HouseSurfaceLoading surface={surface} />);
+
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent(`Loading ${label}…`);
+    expect(status).toHaveAttribute('aria-busy', 'true');
+    expect(status).toHaveAttribute('aria-live', 'polite');
+  });
+
   it('keeps the AVRØ HOUSE master poster linked in canonical docs and byte-identical in public assets', () => {
     const brandDocument = readFileSync(new URL('../../../../../docs/BRAND.md', import.meta.url), 'utf8');
     const docsPoster = readFileSync(new URL('../../../../../docs/assets/avro-house-master-poster.jpg', import.meta.url));
