@@ -113,7 +113,9 @@ test('oceanicos house CLI runs Continuum and Presence Bridge against live API an
     );
     const bodyOut = JSON.parse(bodyRaw);
     assert.equal(bodyOut.mode, 'body');
-    assert.equal(bodyOut.houseBody.projection360.records, 8);
+    assert.equal(bodyOut.houseBody.entityCount, 1);
+    assert.ok(bodyOut.houseBody.finiteEntityCount >= 20);
+    assert.ok(bodyOut.houseBody.projection360.records > 8);
     assert.equal(bodyOut.houseBody.projection360.roundTrip.lossless, true);
 
     const { stdout: llmRaw } = await execFileAsync(

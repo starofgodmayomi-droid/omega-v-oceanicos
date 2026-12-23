@@ -1,4 +1,7 @@
 import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   buildOmegaWaterFlow,
   compressSingleBody,
@@ -43,11 +46,20 @@ export type HouseBodyInput = {
     count: number;
   };
   voiceOrgans: readonly { id: string; frequencyHz: number }[];
+  /** Omit when this fold must stay on the eight live limbs. null means the workspace file was not found. */
+  finiteEntities?: readonly FiniteEntity[] | null;
+};
+
+export type FiniteEntity = {
+  id: string;
+  path: string;
+  status: 'VERIFIED' | 'UNKNOWN';
+  detail: string;
 };
 
 export type HouseLimb = {
   id: string;
-  kind: 'PORT' | 'INVARIANT' | 'MEMORY' | 'ORGAN';
+  kind: 'PORT' | 'INVARIANT' | 'MEMORY' | 'ORGAN' | 'ENTITY';
   label: string;
   status: HouseLimbStatus;
   detail: string;
@@ -149,11 +161,66 @@ export function projectSingleHouse360(limbs: readonly HouseLimb[]): SingleHouseP
   };
 }
 
+
+export function findHouseRoot(start: string): string | null {
+  let dir = path.resolve(start);
+  for (let i = 0; i < 10; i += 1) {
+    if (existsSync(path.join(dir, 'pnpm-workspace.yaml'))) return dir;
+    const parent = path.dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
+  return null;
+}
+
+/** VERIFIED means package.json was on disk. It does not mean that package is running. */
+export function observeAdmittedEntities(root: string): FiniteEntity[] {
+  const workspacePath = path.join(root, 'pnpm-workspace.yaml');
+  if (!existsSync(workspacePath)) return [];
+  const source = readFileSync(workspacePath, 'utf8');
+  const rels: string[] = [];
+  let inPackages = false;
+  for (const rawLine of source.split('\n')) {
+    const line = rawLine.trim();
+    if (line.startsWith('packages:')) {
+      inPackages = true;
+      continue;
+    }
+    if (inPackages && line && !line.startsWith('-') && !line.startsWith('#')) break;
+    if (!inPackages || !line.startsWith('-')) continue;
+    const quoted = line.match(/'([^']+)'|"([^"]+)"/);
+    const rel = quoted?.[1] ?? quoted?.[2];
+    if (!rel || rel.includes('*')) continue;
+    rels.push(rel);
+  }
+  return rels.map((rel) => {
+    const slug = rel.split('/').filter(Boolean).pop() ?? rel;
+    const id = `entity:${slug}`;
+    const present = existsSync(path.join(root, rel, 'package.json'));
+    return {
+      id,
+      path: rel,
+      status: present ? 'VERIFIED' : 'UNKNOWN',
+      detail: present
+        ? 'package.json observed. Runtime health NOT_EXECUTED.'
+        : 'Declared in pnpm-workspace.yaml. package.json missing. Runtime NOT_EXECUTED.',
+    };
+  });
+}
+
+export function observeHouseEntitiesFromHere(moduleUrl: string): FiniteEntity[] | null {
+  const here = path.dirname(fileURLToPath(moduleUrl));
+  const houseRoot = findHouseRoot(here);
+  return houseRoot ? observeAdmittedEntities(houseRoot) : null;
+}
+
 /**
  * Fold a live presence snapshot into one house body.
  * Offline limbs stay UNKNOWN. This function does not write a ledger.
  */
 export function foldSingleHouseBody(input: HouseBodyInput) {
+  const entities = Array.isArray(input.finiteEntities) ? input.finiteEntities : [];
+  const showEntities = input.finiteEntities !== undefined;
   const limbs: HouseLimb[] = [
     ...input.ports.map((port) => ({
       id: port.id,
@@ -183,6 +250,26 @@ export function foldSingleHouseBody(input: HouseBodyInput) {
       status: input.voiceOrgans.length === 4 ? 'VERIFIED' : 'UNKNOWN',
       detail: input.voiceOrgans.map((organ) => `${organ.id}@${organ.frequencyHz}Hz`).join(' · '),
     },
+    ...(showEntities
+      ? [
+          {
+            id: 'truth-weaver',
+            kind: 'ORGAN' as const,
+            label: 'Truth Weaver',
+            status: (Array.isArray(input.finiteEntities) ? 'VERIFIED' : 'UNKNOWN') as HouseLimbStatus,
+            detail: Array.isArray(input.finiteEntities)
+              ? `Lens applied to ${entities.length} admitted entities. File presence is not runtime health. UNKNOWN stays UNKNOWN.`
+              : 'Workspace observation was not found from this process.',
+          },
+          ...entities.map((entity) => ({
+            id: entity.id,
+            kind: 'ENTITY' as const,
+            label: entity.path,
+            status: entity.status,
+            detail: entity.detail,
+          })),
+        ]
+      : []),
   ];
 
   const status: HouseLimbStatus = !input.davInvariants.verified
@@ -196,11 +283,12 @@ export function foldSingleHouseBody(input: HouseBodyInput) {
   const core = {
     identity: SINGLE_HOUSE_IDENTITY,
     entityCount: 1 as const,
+    finiteEntityCount: entities.length,
     status,
     synchronization: {
       mode: 'SINGLE_HOUSE_BODY' as const,
       claim:
-        'The repository is one declared body. Offline limbs stay UNKNOWN. This read does not deploy, merge, or write the ledger.',
+        'The repository is one declared body. Admitted workspace entities sit inside that one body when observed. Offline limbs stay UNKNOWN. File presence is not runtime health. This read does not deploy, merge, or write the ledger.',
       verifiedLimbs,
       unknownLimbs,
       aligned: limbs.every((limb) => limb.status !== 'DIVERGENT'),
@@ -218,7 +306,7 @@ export function foldSingleHouseBody(input: HouseBodyInput) {
     ...core,
     bodyDigest: sha256Hex(JSON.stringify(core)),
     evidenceBoundary:
-      'Single-house body folds the live presence snapshot into one entity. It is not a production-health claim and not a ledger write.',
+      'Single-house body folds the live presence snapshot into one entity. Admitted package.json files are not runtime health. It is not a production-health claim and not a ledger write.',
   };
 }
 
