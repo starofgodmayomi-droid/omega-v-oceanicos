@@ -3193,6 +3193,20 @@
       "tests_passed": true,
       "evidence_hash": "bbdccf7245e5def27dc3671ec797a87b9c43b62ae9c749218673adae4f9d74d7",
       "next_delta": "Human-review this pull request and required CI; keep merge under authorized maintainer control."
+    },
+    {
+      "timestamp": "2026-12-23T11:05:47.370Z",
+      "agent_id": "copilot",
+      "branch": "agent/copilot/house-async-feedback",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/src/App.tsx",
+        "apps/web/src/__tests__/dom/VibeOS.test.tsx",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "92ec721d3b76507cd467665a20f5313a7bd1bdd70c9eb13218d6505baa8e3a23",
+      "next_delta": "Audit and improve failure/retry feedback on the Project Belville House surface."
     }
   ]
 }
