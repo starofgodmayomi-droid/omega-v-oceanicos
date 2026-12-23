@@ -55,6 +55,7 @@ export type ChatMessage = {
 
 type LiveState = 'OBSERVED' | 'UNKNOWN' | 'VERIFIED' | 'SUPPORTED';
 type HealthObservation = { status: LiveState; detail: string };
+type WaterSyncState = { status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN'; detail: string };
 type KaiMemoryEntry = {
   id: string;
   timestamp: string;
@@ -103,7 +104,7 @@ function parseKaiMemoryObservation(payload: any): {
   };
 }
 
-function parseWaterSyncObservation(ok: boolean, httpStatus: number, waterData: any): HealthObservation {
+function parseWaterSyncObservation(ok: boolean, httpStatus: number, waterData: any): WaterSyncState {
   if (!ok) {
     return {
       status: 'UNKNOWN',
@@ -111,13 +112,15 @@ function parseWaterSyncObservation(ok: boolean, httpStatus: number, waterData: a
     };
   }
   const rawStatus = typeof waterData?.status === 'string' ? waterData.status : 'UNKNOWN';
+  const status: WaterSyncState['status'] =
+    rawStatus === 'VERIFIED' || rawStatus === 'DIVERGENT' ? rawStatus : 'UNKNOWN';
   const stages = typeof waterData?.water?.stagesCount === 'number' ? waterData.water.stagesCount : 0;
   const organSummary = Array.isArray(waterData?.organs)
     ? waterData.organs.map((o: { id?: string; status?: string }) => `${o.id}=${o.status}`).join(' · ')
     : 'organs unprobed';
   return {
-    status: rawStatus === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN',
-    detail: `${rawStatus} · ${organSummary} · ${stages}-stage Formless Current. No ledger write.`,
+    status,
+    detail: `${status} · ${organSummary} · ${stages}-stage Formless Current. No ledger write.`,
   };
 }
 
@@ -920,7 +923,7 @@ export function VibeOS({
     status: 'UNKNOWN',
     detail: 'GET /v1/house/body unprobed. Offline limbs stay UNKNOWN.',
   });
-  const [waterSyncState, setWaterSyncState] = useState<HealthObservation>({
+  const [waterSyncState, setWaterSyncState] = useState<WaterSyncState>({
     status: 'UNKNOWN',
     detail: 'GET /v1/house/water-sync unprobed. Offline organs stay UNKNOWN.',
   });
