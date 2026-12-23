@@ -13,6 +13,8 @@ export const IDENTITY = "(Δ + ∅) = AVRO HOUSE · ATTEST, DON'T ASSERT.";
 export const MARK = "ΩΔVRØ";
 /** Human spelling was "intelegency". The title is a name, not a cognition claim. */
 export const HOUSE = "ΩΔVRØ House of Intelligence";
+/** Human words for the drop. Not a measurement of possibility, reality, or creativity. */
+export const DROP = "Where possibility takes form. Where reality meets creativity. One house. Infinite expressions.";
 export const FLIP_SWITCH = false as const;
 export const FLIP_MODE = "Δ→flesh human-authorized only" as const;
 

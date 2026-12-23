@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { FLIP_MODE, FLIP_SWITCH, HOUSE, MARK, assertHumanAuthorized } from "../../src/Δ/human-root.ts";
+import { FLIP_MODE, FLIP_SWITCH, DROP, HOUSE, MARK, assertHumanAuthorized } from "../../src/Δ/human-root.ts";
 import { CELL_ORIGIN, expectedChecksum, validateLedgerEntry, verifyInvariantLaw } from "../../src/Σ/kai.ts";
 import { spineState } from "../../src/Θ/spine.ts";
 import { speakPidgin } from "../../src/Ψ/pidgin.ts";
@@ -14,6 +14,7 @@ test("FULL_STACK_SELF enforces FLIP_SWITCH=false, 2·N^4·(N-1), T0=0, and STUB 
   assert.equal(FLIP_SWITCH, false);
   assert.equal(MARK, "ΩΔVRØ");
   assert.equal(HOUSE, "ΩΔVRØ House of Intelligence");
+  assert.equal(DROP, "Where possibility takes form. Where reality meets creativity. One house. Infinite expressions.");
   assert.equal(FLIP_MODE, "Δ→flesh human-authorized only");
   assert.throws(
     () =>

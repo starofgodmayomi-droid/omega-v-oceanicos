@@ -5,7 +5,9 @@ import test from 'node:test';
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 
 test('the house page reads the spine and does not assert total sync', () => {
-  assert.match(html, /id="house-live"/);
+  assert.match(html, /id="house-drop"/);
+  assert.match(html, /Where possibility takes form/);
+  assert.match(html, /not a measurement/);
   assert.match(html, /\/api\/v1\/continuum\/activation/);
   assert.match(html, /N4=1536/);
   assert.match(html, /T\[0,0,0,0\]=0/);

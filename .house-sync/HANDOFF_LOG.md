@@ -37,5 +37,15 @@
 - The page prints `UNKNOWN` if the spine cannot be read. It does not invent a total sync.
 - Next unblocked priority: Ollama generation on `:11434` stays `NOT_EXECUTED` until a real completion is attested. Do not promote the live floor card to `TOTAL_SYNC`.
 
+## 2026-12-23T03:10:00Z — grok
+
+- Branch: `agent/grok/entity-upgrade`
+- Files: `src/Δ/human-root.ts`, `public/index.html`, `scripts/house-page.test.mjs`, `tests/integration/full-stack-self.integration.test.ts`
+- Claim: the human drop was not stored. Ollama is not installed (`command -v ollama` empty), so generation was not attempted.
+- Drop, corrected spelling, labeled as a name not a measurement: "Where possibility takes form. Where reality meets creativity. One house. Infinite expressions."
+- Ran: `node --test scripts/house-page.test.mjs` 1/1. Full-stack self test 2/2. Live `node scripts/house-use.mjs`: tensor N=4 `VERIFIED` checksum `1536` origin `0`; companion `:8088` `LISTEN`; spine `:5000` `GET /health` `200` `ready` `OBSERVED`; mirror `:3000` `GET /` `200` `static-public` `OBSERVED` and the live HTML contains `id="house-drop"`; Ollama `:11434` `CLOSED`; cognition `NOT_EXECUTED`; `totalSync: false`.
+- Next unblocked priority: Ollama generation stays `NOT_EXECUTED` until the `ollama` binary exists and a real completion is attested. Do not promote the drop sentence to `VERIFIED`.
+
+
 
 
