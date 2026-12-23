@@ -74,7 +74,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  min-height: 104px;
+  min-height: 84px;
   border-bottom: 1px solid var(--vibe-line);
 }
 
@@ -91,7 +91,7 @@
 
 .vibe-brand-emblem {
   display: block;
-  width: min(168px, 38vw);
+  width: min(136px, 34vw);
   height: auto;
   flex: 0 0 auto;
 }
@@ -114,9 +114,13 @@
 .vibe-header-actions {
   flex-wrap: wrap;
   justify-content: flex-end;
+  gap: 10px;
 }
 
 .vibe-header-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: 1px solid var(--vibe-line-bright);
   border-radius: 999px;
   background: transparent;
@@ -124,6 +128,51 @@
   padding: 8px 13px;
   font-size: 11px !important;
   transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
+}
+
+.vibe-utility-menu {
+  position: relative;
+}
+
+.vibe-utility-menu > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.vibe-utility-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.vibe-utility-menu:not([open]) .vibe-utility-menu-panel {
+  display: none;
+}
+
+.vibe-utility-menu[open] > summary {
+  background: rgba(140, 232, 200, 0.09);
+  color: var(--vibe-current);
+}
+
+.vibe-utility-menu-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  display: grid;
+  min-width: 220px;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--vibe-line-bright);
+  border-radius: 12px;
+  background: var(--vibe-surface-solid);
+  box-shadow: 0 16px 36px rgba(2, 8, 7, 0.44);
+}
+
+.vibe-utility-menu-panel .vibe-header-button {
+  width: 100%;
+  justify-content: flex-start;
+  border-color: transparent;
+  border-radius: 8px;
+  text-align: left;
 }
 
 .vibe-header-button:hover:not(:disabled) {
@@ -144,8 +193,8 @@
 }
 
 .vibe-current {
-  margin: 20px 0 0;
-  padding: 15px 17px 12px;
+  margin: 14px 0 0;
+  padding: 12px 14px 10px;
   border: 1px solid var(--vibe-line);
   border-radius: 15px;
   background: linear-gradient(115deg, rgba(12, 34, 29, 0.9), rgba(7, 20, 18, 0.82));
@@ -153,6 +202,7 @@
 
 .vibe-current-heading {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
@@ -186,8 +236,8 @@
 
 .vibe-status-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
 }
 
 .vibe-status {
@@ -197,7 +247,7 @@
   align-items: center;
   column-gap: 8px;
   row-gap: 4px;
-  padding: 9px 10px;
+  padding: 8px 9px;
   border: 1px solid var(--vibe-line);
   border-radius: 10px;
   background: rgba(4, 15, 13, 0.58);
@@ -805,7 +855,7 @@
   }
 
   .vibe-status-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .vibe-current {
@@ -855,7 +905,11 @@
 
 @media (max-width: 420px) {
   .vibe-brand-emblem {
-    width: min(132px, 42vw);
+    width: min(112px, 38vw);
+  }
+
+  .vibe-status-grid {
+    grid-template-columns: 1fr;
   }
 
   .vibe-brand-caption {

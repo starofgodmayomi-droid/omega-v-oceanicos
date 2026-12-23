@@ -4523,45 +4523,6 @@ export function VibeOS({
             </span>
           </div>
           <div className="vibe-header-actions">
-            {onOpenPresence && (
-              <button
-                type="button"
-                className="vibe-header-button"
-                onClick={() => onOpenPresence()}
-                aria-label="Open House Presence AI and Voice Bridge"
-              >
-                ⚡ Presence AI
-              </button>
-            )}
-            {onOpenBrowser && (
-              <button
-                type="button"
-                className="vibe-header-button"
-                onClick={() => onOpenBrowser()}
-                aria-label="Open Real-Time Reality Browser"
-              >
-                🌐 Reality Browser
-              </button>
-            )}
-            <button
-              type="button"
-              className="vibe-header-button"
-              onClick={() => setMirrorMode(true)}
-              aria-label="Enter Divine Mirror Mode"
-            >
-              🌊 Divine Mirror
-            </button>
-            <button
-              type="button"
-              className="vibe-header-button"
-              onClick={() => setStudioOpen(true)}
-              aria-label="Open Studio and Settings"
-            >
-              🎨 Studio &amp; Settings
-            </button>
-            <button type="button" className="vibe-header-button" onClick={newChat} disabled={verifying}>
-              New chat
-            </button>
             {onOpenDashboard && (
               <ExperienceSwitcher
                 active="vibe"
@@ -4570,6 +4531,57 @@ export function VibeOS({
                 }}
               />
             )}
+            <details className="vibe-utility-menu">
+              <summary className="vibe-header-button vibe-header-button--primary">
+                More tools
+              </summary>
+              <div className="vibe-utility-menu-panel">
+                {onOpenPresence && (
+                  <button
+                    type="button"
+                    className="vibe-header-button"
+                    onClick={() => onOpenPresence()}
+                    aria-label="Open House Presence AI and Voice Bridge"
+                  >
+                    ⚡ Presence AI
+                  </button>
+                )}
+                {onOpenBrowser && (
+                  <button
+                    type="button"
+                    className="vibe-header-button"
+                    onClick={() => onOpenBrowser()}
+                    aria-label="Open Real-Time Reality Browser"
+                  >
+                    🌐 Reality Browser
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="vibe-header-button"
+                  onClick={() => setMirrorMode(true)}
+                  aria-label="Enter Divine Mirror Mode"
+                >
+                  🌊 Divine Mirror
+                </button>
+                <button
+                  type="button"
+                  className="vibe-header-button"
+                  onClick={() => setStudioOpen(true)}
+                  aria-label="Open Studio and Settings"
+                >
+                  🎨 Studio &amp; Settings
+                </button>
+                <button
+                  type="button"
+                  className="vibe-header-button"
+                  onClick={newChat}
+                  disabled={verifying}
+                >
+                  New chat
+                </button>
+              </div>
+            </details>
           </div>
         </header>
 

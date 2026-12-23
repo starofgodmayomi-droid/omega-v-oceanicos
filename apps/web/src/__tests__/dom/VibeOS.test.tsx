@@ -9,6 +9,11 @@ import { installFetch, json, type FakeResponse } from './harness';
 const VERIFIED_RESPONSE = 'Observed: the ledger is intact.';
 const VERIFIED_RESPONSE_SHA256 = '7e1fb64de987a8e0f7d01b596fdfe68802338fddc3c33b4fc9c4ef72b2a1124d';
 
+async function enterDivineMirror(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByText('More tools'));
+  await user.click(screen.getByRole('button', { name: /Enter Divine Mirror Mode/i }));
+}
+
 describe('Vibe OS surface', () => {
   it.each([
     ['dashboard', 'full system dashboard'],
@@ -22,6 +27,28 @@ describe('Vibe OS surface', () => {
     expect(status).toHaveTextContent(`Loading ${label}…`);
     expect(status).toHaveAttribute('aria-busy', 'true');
     expect(status).toHaveAttribute('aria-live', 'polite');
+  });
+
+  it('keeps secondary House actions in a compact, accessible tools disclosure', async () => {
+    const user = userEvent.setup();
+    render(
+      <VibeOS
+        active={false}
+        onOpenPresence={() => {}}
+        onOpenBrowser={() => {}}
+      />,
+    );
+
+    const toolsMenu = screen.getByText('More tools').closest('details');
+    expect(toolsMenu).not.toHaveAttribute('open');
+    await user.click(screen.getByText('More tools'));
+    expect(toolsMenu).toHaveAttribute('open');
+
+    expect(screen.getByRole('button', { name: /Open House Presence AI and Voice Bridge/i })).toBeVisible();
+    expect(screen.getByRole('button', { name: /Open Real-Time Reality Browser/i })).toBeVisible();
+    expect(screen.getByRole('button', { name: /Enter Divine Mirror Mode/i })).toBeVisible();
+    expect(screen.getByRole('button', { name: /Open Studio and Settings/i })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'New chat' })).toBeVisible();
   });
 
   it('keeps the AVRØ HOUSE master poster linked in canonical docs and byte-identical in public assets', () => {
@@ -2233,7 +2260,7 @@ describe('Vibe OS surface', () => {
     const user = userEvent.setup();
     render(<VibeOS active={false} />);
 
-    await user.click(screen.getByRole('button', { name: /Enter Divine Mirror Mode/i }));
+    await enterDivineMirror(user);
     const mirrorInput = await screen.findByPlaceholderText('What shall we reflect?');
     expect(mirrorInput).toBeInTheDocument();
 
@@ -2250,6 +2277,7 @@ describe('Vibe OS surface', () => {
     expect(screen.queryByRole('menuitem', { name: /DAV Tensors/i })).not.toBeInTheDocument();
     await user.keyboard('{Escape}');
 
+    await user.click(screen.getByText('More tools'));
     expect(await screen.findByRole('button', { name: /Enter Divine Mirror Mode/i })).toBeInTheDocument();
   });
 
@@ -2739,7 +2767,7 @@ describe('Vibe OS surface', () => {
     const user = userEvent.setup();
     render(<VibeOS active={false} />);
 
-    await user.click(screen.getByRole('button', { name: /Enter Divine Mirror Mode/i }));
+    await enterDivineMirror(user);
     await screen.findByPlaceholderText('What shall we reflect?');
 
     await user.click(screen.getByRole('button', { name: /Toggle hidden organs/i }));
@@ -2902,7 +2930,7 @@ describe('Vibe OS surface', () => {
       screen.queryByRole('region', { name: /Notion Meaning & Repo Unification panel/i })
     ).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Enter Divine Mirror Mode/i }));
+    await enterDivineMirror(user);
     await user.click(screen.getByRole('button', { name: /Toggle hidden organs/i }));
     await user.click(screen.getByRole('menuitem', { name: /Notion · 12-Surface Meaning/i }));
 
@@ -2952,7 +2980,7 @@ describe('Vibe OS surface', () => {
       screen.queryByRole('region', { name: /Ecosystem Release Attestation panel/i })
     ).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Enter Divine Mirror Mode/i }));
+    await enterDivineMirror(user);
     await user.click(screen.getByRole('button', { name: /Toggle hidden organs/i }));
     await user.click(screen.getByRole('menuitem', { name: /Release Attestation Seal/i }));
 
@@ -3024,7 +3052,7 @@ describe('Vibe OS surface', () => {
       screen.queryByRole('region', { name: /Trusted Capability Catalogue panel/i })
     ).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Enter Divine Mirror Mode/i }));
+    await enterDivineMirror(user);
     await user.click(screen.getByRole('button', { name: /Toggle hidden organs/i }));
     await user.click(screen.getByRole('menuitem', { name: /Capability & Worker Catalogue/i }));
 
@@ -3122,7 +3150,7 @@ describe('Vibe OS surface', () => {
       screen.queryByRole('region', { name: /Meta-OS Continuum live panel/i })
     ).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Enter Divine Mirror Mode/i }));
+    await enterDivineMirror(user);
     await user.click(screen.getByRole('button', { name: /Toggle hidden organs/i }));
     await user.click(screen.getByRole('menuitem', { name: /Meta-OS Continuum & Human Root/i }));
 
