@@ -778,7 +778,7 @@ export function registerPresenceBridgeRoutes(
       modelEngine = elion.engine;
       if (elion.output.trim()) {
         modelSummary = elion.output.trim();
-        modelStatus = 'VERIFIED';
+        modelStatus = 'UNKNOWN';
       } else {
         modelSummary = elion.error ?? 'Ollama returned empty response.';
         modelStatus = 'UNKNOWN';
@@ -814,7 +814,10 @@ export function registerPresenceBridgeRoutes(
         order: 5,
         name: 'HOUSE_INTELLIGENCE_SYNC',
         status: modelStatus,
-        detail: modelSummary ?? `Deterministic spine ready (${modelEngine})`,
+        detail:
+          modelStatus === 'SKIPPED'
+            ? `Deterministic spine ready (${modelEngine})`
+            : `Model text is not a house observation (${modelEngine}).`,
       },
     ];
 
