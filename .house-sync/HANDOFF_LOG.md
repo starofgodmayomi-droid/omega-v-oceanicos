@@ -28,4 +28,14 @@
 - `node --experimental-strip-types --test tests/integration/api-route-contract.integration.test.ts` 8/8.
 - Next unblocked priority: Ollama generation on `:11434` stays `NOT_EXECUTED` until a real completion is attested. Do not promote HTTP_UP, route registration, or the static page to `TOTAL_SYNC`.
 
+## 2026-12-23T04:00:00Z — grok
+
+- Branch: `agent/grok/entity-upgrade`
+- Files: `public/index.html`, `scripts/house-page.test.mjs`, `package.json`
+- Claim: the house page did not read the running spine. Ollama is not installed in this environment.
+- Ran: `node --test scripts/house-page.test.mjs` 1/1. The mirror on `:3000` serves the new page. Composed from the live spine: House `PARTIAL_SYNC` · floor `VERIFIED` (`law-and-ledger`) · `totalSync false` · spine `ready` · N4/N6/N8 `1536/12960/57344`.
+- The page prints `UNKNOWN` if the spine cannot be read. It does not invent a total sync.
+- Next unblocked priority: Ollama generation on `:11434` stays `NOT_EXECUTED` until a real completion is attested. Do not promote the live floor card to `TOTAL_SYNC`.
+
+
 

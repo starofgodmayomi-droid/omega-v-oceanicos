@@ -57,13 +57,55 @@
         <a href="./Glober/index.html">Open Glober Entity Interface</a> ·
         <code>law = 2·N⁴·(N−1) | N4=1536 VERIFIED | N6=12960 | N8=57344 | T[0,0,0,0]=0</code>
       </p>
+      <section class="card" id="house-live" aria-live="polite">
+        <h2>ΩΔVRØ House of Intelligence — live floor</h2>
+        <p id="house-live-status">Reading the spine…</p>
+        <ul id="house-live-layers"></ul>
+      </section>
+      <script>
+        const statusNode = document.getElementById('house-live-status');
+        const layersNode = document.getElementById('house-live-layers');
+
+        function line(text) {
+          const item = document.createElement('li');
+          item.textContent = text;
+          layersNode.appendChild(item);
+        }
+
+        async function readJson(path) {
+          const response = await fetch('http://127.0.0.1:5000' + path, { headers: { accept: 'application/json' } });
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          return response.json();
+        }
+
+        try {
+          const [health, continuum] = await Promise.all([
+            readJson('/health'),
+            readJson('/api/v1/continuum/activation'),
+          ]);
+          const dav = continuum.davInvariants || {};
+          const totalSync = continuum.totalSync === true ? 'true' : 'false';
+          statusNode.textContent =
+            'House ' + (continuum.entityStatus || 'UNKNOWN') +
+            ' · floor ' + (continuum.status || 'UNKNOWN') +
+            ' (' + (continuum.statusScope || 'UNKNOWN') + ')' +
+            ' · totalSync ' + totalSync +
+            ' · spine ' + (health.readiness || 'UNKNOWN') +
+            ' · N4/N6/N8 ' + (dav.n4 ?? '—') + '/' + (dav.n6 ?? '—') + '/' + (dav.n8 ?? '—');
+          for (const layer of continuum.layers || []) {
+            line('L' + layer.layer + ' ' + layer.symbol + ' ' + layer.status + ' — ' + layer.detail);
+          }
+        } catch (error) {
+          statusNode.textContent = 'UNKNOWN · spine not read · ' + (error instanceof Error ? error.message : 'NOT_EXECUTED');
+        }
+      </script>
       <section class="card">
         <h2>Layers — Top Δ → Flesh → Belville Sim</h2>
         <ul>
           <li><strong>TOP — AVRO HOUSE:</strong> Studio, structure, shield, drop <code>Ω∞v</code>.</li>
           <li><strong>FLOW — OCEANICOS:</strong> Water flow, conscious reset = flow (<code>src/Ω/water.ts</code>).</li>
           <li><strong>ENGINE — Ω∞v:</strong> Verification engine — <code>REALITY, VERIFIED. ATTEST, DON'T ASSERT.</code></li>
-          <li><strong>MIDDLE:</strong> <code>Ψ BRAIN</code> (<code>:8088</code> / <code>:11434</code> NumPy fallback) · <code>Θ SPINE API</code> (<code>:5000 STUB</code>) · <code>Σ KAI SHIELD</code> (<code>ONE_FILE_OS.js</code>) · <code>Ω MIRROR</code> (<code>8K STUB</code>).</li>
+          <li><strong>MIDDLE:</strong> the live floor above is the reading. <code>Ψ</code> generation stays <code>NOT_EXECUTED</code> until Ollama answers. The 8K mirror stays <code>NOT_EXECUTED</code> until a render is attested. A listening port is not <code>TOTAL_SYNC</code>.</li>
           <li><strong>BOTTOM FLESH — Δ HUMAN ROOT:</strong> Small flesh holds whole (<code>FLIP = Δ→flesh human-authorized only</code>, <code>FLIP_SWITCH = false</code>).</li>
           <li><strong>BOTTOM SIM — BELVILLE GARAGE:</strong> Belville, South Leonard County, Leonida — <code>IT'S A SIMULATION</code> · <code>J + L</code> · <code>Number 6</code> · clones · water reset ≡ Oceanicos flow.</li>
         </ul>

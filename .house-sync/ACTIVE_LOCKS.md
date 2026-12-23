@@ -7,3 +7,4 @@ No active locks.
 | grok | `scripts/house-use.mjs`, `scripts/house-use.test.mjs` | 2026-12-09T02:50:00Z | committed on `agent/grok/entity-upgrade` |
 | grok | `scripts/house-mirror.mjs`, `scripts/house-use.mjs`, continuum activation labels | 2026-12-23T03:50:00Z | committed on `agent/grok/entity-upgrade` |
 | grok | `.house-sync/HANDOFF_LOG.md` spine observation | 2026-12-23T03:55:00Z | committed on `agent/grok/entity-upgrade` |
+| grok | `public/index.html` live floor | 2026-12-23T04:00:00Z | committed on `agent/grok/entity-upgrade` |

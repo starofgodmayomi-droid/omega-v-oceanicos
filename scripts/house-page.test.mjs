@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+
+const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+
+test('the house page reads the spine and does not assert total sync', () => {
+  assert.match(html, /id="house-live"/);
+  assert.match(html, /\/api\/v1\/continuum\/activation/);
+  assert.match(html, /N4=1536/);
+  assert.match(html, /T\[0,0,0,0\]=0/);
+  assert.match(html, /continuum\.totalSync === true \? 'true' : 'false'/);
+  assert.match(html, /is not <code>TOTAL_SYNC<\/code>/);
+  assert.equal((html.match(/TOTAL_SYNC/g) || []).length, 1);
+  assert.equal(html.includes('totalSync = true'), false);
+});
