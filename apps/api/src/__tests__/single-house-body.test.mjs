@@ -37,6 +37,13 @@ test('foldSingleHouseBody keeps one entity and does not pretend offline limbs ar
   assert.ok(body.synchronization.unknownLimbs.includes('ollama'));
   assert.ok(body.synchronization.verifiedLimbs.includes('api'));
   assert.match(body.bodyDigest, /^[0-9a-f]{64}$/);
+  assert.equal(body.flow.equation, 'omega.flow.matrix.v1');
+  assert.equal(body.flow.cells, 24);
+  assert.equal(body.flow.open, 2);
+  assert.equal(body.flow.verifiedBeforeWitness, 0);
+  assert.equal(body.flow.execution, 'NOT_EXECUTED');
+  assert.equal(body.flow.ledgerMutation, false);
+  assert.equal(body.projection360.records, 8);
 });
 
 test('foldSingleHouseBody halts DIVERGENT when DAV invariants fail', () => {

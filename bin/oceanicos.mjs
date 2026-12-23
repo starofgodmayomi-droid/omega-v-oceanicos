@@ -476,6 +476,11 @@ async function handleHouse(argsAfterCommand) {
       console.log(`  Entity   : ${ANSI.cyan}${house.identity?.house ?? 'ΔVRØ HOUSE'}${ANSI.reset} · count ${house.entityCount}`);
       console.log(`  Status   : ${house.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${house.status}${ANSI.reset} · Digest: ${ANSI.dim}${house.bodyDigest}${ANSI.reset}`);
       console.log(`  Write    : ledgerMutation=${house.ledgerMutation} · execution=${house.execution}`);
+      if (house.flow) {
+        console.log(
+          `  Flow     : ${house.flow.cells} cells · open ${house.flow.open} · not-executed ${house.flow.notExecuted} · verified-before-witness ${house.flow.verifiedBeforeWitness}`,
+        );
+      }
       printProjection360(house.projection360);
       for (const limb of house.limbs ?? []) {
         console.log(`  [${limb.status}] ${limb.id}: ${limb.detail}`);
