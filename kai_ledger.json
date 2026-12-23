@@ -3176,6 +3176,20 @@
       "evidence_hash": "0b64e2a33a0f686d48977686fce84e81df1e9630f8278bd8728adc30604c67ef",
       "next_delta": "Review and merge the unified House UI branch after CI passes, then verify the live :3000 surface.",
       "timestamp": "2026-12-22T03:51:13.998Z"
+    },
+    {
+      "agent_id": "grok",
+      "branch": "agent/grok/alignment-requires-verified",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/single-house-body.ts",
+        "apps/api/src/__tests__/single-house-body.test.mjs",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "288148496fbffdcda1a87fa3988092b48636b4584adfed08bed4c2550e1b096a",
+      "next_delta": "Human-review this alignment gate. aligned is true only when every folded limb is VERIFIED. UNKNOWN water is not aligned. Full pnpm test and pnpm lint were not run. Do not merge from this node.",
+      "timestamp": "2026-12-23T03:30:00.000Z"
     }
   ]
 }
