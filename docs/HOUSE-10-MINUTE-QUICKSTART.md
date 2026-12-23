@@ -38,7 +38,7 @@ pnpm dev:house
 | `:5000` | Fastify API Spine + SSE `/v1/stream` | Always started (`OMEGA_LLM_PROVIDER=ollama` defaults for local dev) |
 | `:3000` | Vite Web OS + Reality Browser + Presence AI | Always started (`/?presence=1`, `/?browser=1`, `/?terminal=belville`) |
 | `:8088` | Python Voice Bridge & DAV Companion | Auto-started if `python` / `python3` is installed (else Web Audio fallback) |
-| `:3001` | Project Belville (Next.js) | Auto-started if `project-belville/.next` is built (else skipped cleanly) |
+| `:3001` | Project Belville (Next.js) | Auto-started if `project-belville/.next/BUILD_ID` exists. Belville is outside the root workspace. Build with `pnpm build:belville`, then restart `pnpm dev:house`. |
 | `:11434` | Local Ollama LLM (`qwen2.5:0.5b`) | Probed on boot; deterministic House Intelligence stays active if offline |
 
 ---
