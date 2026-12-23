@@ -29,7 +29,7 @@ test('foldSingleHouseBody keeps one entity and does not pretend offline limbs ar
 
   assert.equal(body.identity.house, 'ΔVRØ HOUSE');
   assert.equal(body.entityCount, 1);
-  assert.equal(body.status, 'VERIFIED');
+  assert.equal(body.status, 'UNKNOWN');
   assert.equal(body.ledgerMutation, false);
   assert.equal(body.execution, 'NOT_EXECUTED');
   assert.equal(body.synchronization.mode, 'SINGLE_HOUSE_BODY');

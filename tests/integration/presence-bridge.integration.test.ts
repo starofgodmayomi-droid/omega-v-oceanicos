@@ -201,7 +201,8 @@ test('Presence AI routes expose 5-port state, voice bridge synthesis, bounded ac
     });
     assert.equal(teleportRes.statusCode, 200);
     const teleportBody = teleportRes.json();
-    assert.equal(teleportBody.status, 'VERIFIED');
+    assert.equal(teleportBody.status, 'UNKNOWN');
+    assert.ok(teleportBody.unknownLimbs.includes('belville'));
     assert.equal(teleportBody.ledgerMutation, false);
     assert.match(teleportBody.syncDigest, /^[0-9a-f]{64}$/);
     assert.ok(teleportBody.syncBlock.includes('# OCEANICOS::SYNC [ENTITY]'));
