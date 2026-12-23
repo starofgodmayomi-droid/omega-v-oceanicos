@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { FLOW_MATRIX_ID, compressFlowMatrix } from './flow-matrix.js';
+import { compressFlowMatrix } from './flow-matrix.js';
 import {
   buildOmegaWaterFlow,
   compressSingleBody,
@@ -211,7 +211,6 @@ export function foldSingleHouseBody(input: HouseBodyInput) {
     presenceDigest: input.presenceDigest,
     davInvariants: input.davInvariants,
     flow: {
-      equation: FLOW_MATRIX_ID,
       ...compressFlowMatrix(),
       ledgerMutation: false as const,
       execution: 'NOT_EXECUTED' as const,
