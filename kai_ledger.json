@@ -3190,6 +3190,23 @@
       "evidence_hash": "14dce99498fc8bf1f5e3de5800eee800f431a12f6917bca791b2c353086fbf9e",
       "next_delta": "Review this PR and merge only after required CI and maintainer approval; worker must not merge to main.",
       "timestamp": "2026-12-24T10:28:37Z"
+    },
+    {
+      "agent_id": "grok",
+      "branch": "agent/grok/saos-map-not-probed",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/saos-flow-route.ts",
+        "apps/web/src/VibeOS.tsx",
+        "apps/web/src/__tests__/dom/VibeOS.test.tsx",
+        "package.json",
+        "tests/integration/saos-flow.integration.test.ts",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "1d5b4c82177a94c78490ffecb6dcb792f5607b3fd45f1b497cf505415fe6ca50",
+      "next_delta": "Human-review this map. GET /v1/saos/flow is NOT_EXECUTED until a port, ledger, or tensor probe exists. upgrade.execution stays NOT_EXECUTED. PR 847 remains a separate review.",
+      "timestamp": "2026-12-24T10:58:00Z"
     }
   ]
 }

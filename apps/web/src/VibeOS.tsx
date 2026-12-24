@@ -295,11 +295,13 @@ function parseSaosFlowObservation(payload: any): {
         status: String(h?.status ?? 'UNKNOWN'),
       }))
     : [];
-  const verified = payload.status === 'VERIFIED';
+  const attested = payload.status === 'VERIFIED';
   return {
     observation: {
-      status: verified ? 'VERIFIED' : 'OBSERVED',
-      detail: `${growthPhase} (Ease ${growthEase}) · ${environments.length} star nodes · ${housePositioning.length} tiers`,
+      status: attested ? 'VERIFIED' : 'UNKNOWN',
+      detail: attested
+        ? `${growthPhase} (Ease ${growthEase}) · ${environments.length} star nodes · ${housePositioning.length} tiers`
+        : `${growthPhase} (Ease ${growthEase}) · map only · ${String(payload.status ?? 'UNKNOWN')} · ports not probed`,
     },
     info: {
       symbol,
@@ -4223,12 +4225,17 @@ export function VibeOS({
       } else {
         setSaosInfo(parsed.info);
         setSaosState(parsed.observation);
+        const attested = parsed.observation.status === 'VERIFIED';
         result = {
           role: 'ai',
-          content: `🌊 SAOS Entity Ecosystem Platform Active [Symbol: ${parsed.info.symbol}]: Growth Phase: ${parsed.info.growthPhase} (Ease: ${parsed.info.growthEase}). Star Topology: 6 environments active (Web, LLM, KAI Shield, Sandboxes, Ledger, Bridges). House Positioning: 10 tiers (Crown to Ground) verified. Doctrine: "${parsed.info.doctrine}". Soul: "${parsed.info.soul}".`,
-          verified: true,
-          status: 'VERIFIED',
-          detail: 'GET /v1/saos/flow · SAOS entity star topology and house positioning verified.',
+          content: attested
+            ? `🌊 SAOS Entity Ecosystem Platform Active [Symbol: ${parsed.info.symbol}]: Growth Phase: ${parsed.info.growthPhase} (Ease: ${parsed.info.growthEase}). Star Topology: 6 environments active (Web, LLM, KAI Shield, Sandboxes, Ledger, Bridges). House Positioning: 10 tiers (Crown to Ground) verified. Doctrine: "${parsed.info.doctrine}". Soul: "${parsed.info.soul}".`
+            : `SAOS map only [Symbol: ${parsed.info.symbol}]. Growth Phase: ${parsed.info.growthPhase} (Ease: ${parsed.info.growthEase}). Star nodes and house tiers were not probed. Status: ${payload?.status ?? 'UNKNOWN'}.`,
+          verified: attested,
+          status: attested ? 'VERIFIED' : 'UNKNOWN',
+          detail: attested
+            ? 'GET /v1/saos/flow · SAOS entity star topology and house positioning verified.'
+            : `GET /v1/saos/flow · map only · ${payload?.status ?? 'UNKNOWN'}. No port was probed.`,
         };
       }
     } catch (error) {

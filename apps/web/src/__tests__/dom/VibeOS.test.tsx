@@ -2717,6 +2717,34 @@ describe('Vibe OS surface', () => {
     expect(screen.getByLabelText('SAOS Entity · 30013030 status')).toHaveTextContent(/SAOS Entity Meta-OS unprobed\./i);
   });
 
+  it('does not verify a SAOS map that was not probed', async () => {
+    installFetch({
+      '/api/v1/saos/flow': () =>
+        json({
+          success: true,
+          status: 'NOT_EXECUTED',
+          saos: {
+            symbol: '30013030',
+            doctrine: "ATTEST, DON'T ASSERT.",
+            soul: 'evidence go carry the claim.',
+            growth: { phase: 'PLATEAU', ease: 0.727 },
+            topology: { environments: [{ id: 'web', target: 'Port 3000', status: 'NOT_EXECUTED' }] },
+            housePositioning: [{ tier: 'Crown', layer: 1, name: 'Frontend Surface', host: 'Ω:3000', status: 'NOT_EXECUTED' }],
+            equations: { davInvariantN8: 57344 },
+          },
+        }),
+    });
+    const user = userEvent.setup();
+    render(<VibeOS active={true} />);
+
+    expect(await screen.findByText(/ports not probed/i)).toBeInTheDocument();
+    expect(screen.getByLabelText('SAOS Entity · 30013030 status')).toHaveTextContent('UNKNOWN');
+
+    await user.click(screen.getByRole('button', { name: /🌊 SAOS Entity Flow/i }));
+    expect(await screen.findByText(/SAOS map only \[Symbol: 30013030\]/i)).toBeInTheDocument();
+    expect(screen.queryByText(/House Positioning: 10 tiers \(Crown to Ground\) verified/i)).not.toBeInTheDocument();
+  });
+
   it('syncs Notion Meaning unification into status grid, toggles 12-surface panel & schema sync, and surfaces organ in DivineMirror', async () => {
     const user = userEvent.setup();
     installFetch({
