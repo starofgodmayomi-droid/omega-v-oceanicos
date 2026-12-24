@@ -815,9 +815,6 @@ export function LegacyDashboard({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
-        <InvisibleComputer />
-        <TensorDavVisualizer />
-
         {/* Compressed front view: the whole body is summarized here; detailed organs stay in the background workspace. */}
         <section
           aria-label="Compressed whole ecosystem front view"
@@ -864,6 +861,18 @@ export function LegacyDashboard({ onClose }: { onClose: () => void }) {
           aria-hidden={!backgroundWorkspaceOpen}
           style={{ display: backgroundWorkspaceOpen ? 'block' : 'none' }}
         >
+          <DeepSection
+            id="execution-proof"
+            title="Execution & proof tools"
+            subtitle="Invisible Online Computer · Entity tensor projection"
+            isOpen={!!openSections['execution-proof']}
+            onToggle={toggleSection}
+          >
+            <div style={{ display: 'grid', gap: '14px', padding: '14px' }}>
+              <InvisibleComputer />
+              <TensorDavVisualizer />
+            </div>
+          </DeepSection>
           <WholeEcosystemDashboard
             streamConnected={streamConnected}
             simulationMode={simulationMode}
