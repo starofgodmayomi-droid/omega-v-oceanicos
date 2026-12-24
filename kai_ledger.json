@@ -3178,6 +3178,81 @@
       "timestamp": "2026-12-22T03:51:13.998Z"
     },
     {
+      "timestamp": "2026-12-23T10:54:20.026Z",
+      "agent_id": "copilot",
+      "branch": "agent/copilot/house-async-feedback",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/src/App.css",
+        "apps/web/src/HouseSurfaceDock.tsx",
+        "apps/web/src/VibeOS.css",
+        "apps/web/src/VibeOS.tsx",
+        "apps/web/src/__tests__/dom/VibeOS.test.tsx",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "bbdccf7245e5def27dc3671ec797a87b9c43b62ae9c749218673adae4f9d74d7",
+      "next_delta": "Human-review this pull request and required CI; keep merge under authorized maintainer control."
+    },
+    {
+      "timestamp": "2026-12-23T11:05:47.370Z",
+      "agent_id": "copilot",
+      "branch": "agent/copilot/house-async-feedback",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/src/App.tsx",
+        "apps/web/src/__tests__/dom/VibeOS.test.tsx",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "92ec721d3b76507cd467665a20f5313a7bd1bdd70c9eb13218d6505baa8e3a23",
+      "next_delta": "Audit and improve failure/retry feedback on the Project Belville House surface."
+    },
+    {
+      "timestamp": "2026-12-23T11:18:22.072Z",
+      "agent_id": "copilot",
+      "branch": "agent/copilot/house-async-feedback",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/src/VibeOS.tsx",
+        "apps/web/src/VibeOS.css",
+        "apps/web/src/__tests__/dom/VibeOS.test.tsx",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "b1d3033481b3b095e75875f08773e5dfd374ec5e8eaa09864cc4d863081caf9d",
+      "next_delta": "Audit the Full Stack dashboard hierarchy and reduce visual density without removing House entity routes."
+    },
+    {
+      "timestamp": "2026-12-23T11:29:55.428Z",
+      "agent_id": "copilot",
+      "branch": "agent/copilot/house-async-feedback",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/src/LegacyDashboard.tsx",
+        "apps/web/src/__tests__/dom/App.test.tsx",
+        "apps/web/src/__tests__/dom/VibeOS.test.tsx",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "b132370d310629773be3924098f397d75ad09e1e83dd83442e2e0ebe41822cbb",
+      "next_delta": "Audit async failure and retry feedback in the Presence Bridge surface."
+    },
+    {
+      "timestamp": "2026-12-23T11:44:17.896Z",
+      "agent_id": "copilot",
+      "branch": "agent/copilot/house-async-feedback",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/src/components/PresenceBridgeModal.tsx",
+        "apps/web/src/__tests__/dom/PresenceBridgeModal.test.tsx",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "21ea3c82c472ca767c42be6ecdde7ec0b7b7d1d925aa66441e30615f1022f6a4",
+      "next_delta": "Wait for required CI and maintainer review of PR #845; do not merge."
+    },
+    {
       "agent_id": "copilot",
       "branch": "agent/copilot/one-file-ledger-readonly",
       "status": "VERIFIED",
@@ -3190,6 +3265,19 @@
       "evidence_hash": "14dce99498fc8bf1f5e3de5800eee800f431a12f6917bca791b2c353086fbf9e",
       "next_delta": "Review this PR and merge only after required CI and maintainer approval; worker must not merge to main.",
       "timestamp": "2026-12-24T10:28:37Z"
+    },
+    {
+      "agent_id": "copilot",
+      "branch": "agent/copilot/presence-web-probe-target",
+      "status": "VERIFIED",
+      "files_touched": [
+        "docker-compose.base44.yml",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "138764d2a0cbfceace12d67cedf77c2acac1a07918b7e37c66ac62c328bc36d0",
+      "next_delta": "Review and merge the Compose probe-target change; recreate the API with the dashboard env file present, then verify /v1/presence/state.",
+      "timestamp": "2026-12-24T10:38:20Z"
     },
     {
       "agent_id": "grok",
@@ -3207,6 +3295,35 @@
       "evidence_hash": "1d5b4c82177a94c78490ffecb6dcb792f5607b3fd45f1b497cf505415fe6ca50",
       "next_delta": "Human-review this map. GET /v1/saos/flow is NOT_EXECUTED until a port, ledger, or tensor probe exists. upgrade.execution stays NOT_EXECUTED. PR 847 remains a separate review.",
       "timestamp": "2026-12-24T10:58:00Z"
+    },
+    {
+      "timestamp": "2026-12-24T12:33:13Z",
+      "agent_id": "copilot",
+      "branch": "agent/copilot/house-async-feedback",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/src/App.css",
+        "apps/web/src/VibeOS.css",
+        "apps/web/src/VibeOS.tsx",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "6780e41b0661e2855b889382289708dff445e22a9a0440bf4725cf4d89d1c38a",
+      "next_delta": "Wait for PR #845 CI and maintainer approval; worker must not merge to main."
+    },
+    {
+      "timestamp": "2026-12-24T13:11:50Z",
+      "agent_id": "copilot",
+      "branch": "agent/copilot/senderbox-api-base-url",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/src/SenderboxPanel.tsx",
+        "apps/web/src/__tests__/dom/SenderboxPanel.test.tsx",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "a10dd4300bbf7f21dbcf523ba6b14dbd2015d017fed369487254eacb3d8ffeea",
+      "next_delta": "Review the Senderbox PR and merge only after required CI and maintainer approval; worker must not merge to main."
     }
   ]
 }

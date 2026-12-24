@@ -144,6 +144,7 @@ export function PresenceBridgeModal({
 }) {
   const [state, setState] = useState<PresenceStatePayload | null>(null);
   const [loadingState, setLoadingState] = useState(true);
+  const [presenceNotice, setPresenceNotice] = useState<string | null>(null);
   const [selectedOrgan, setSelectedOrgan] = useState<VoiceOrganSpec['id']>('Soul AI');
   const [speakReplies, setSpeakReplies] = useState(false);
   const [useOllama, setUseOllama] = useState(false);
@@ -283,20 +284,24 @@ export function PresenceBridgeModal({
     }
   }, []);
 
-  const refreshPresenceState = useCallback(async () => {
+  const refreshPresenceState = useCallback(async (announceSuccess = false) => {
+    if (announceSuccess) setPresenceNotice(null);
     setLoadingState(true);
     try {
       const response = await fetch(apiPath('/v1/presence/state'), {
         headers: { accept: 'application/json' },
       });
       if (!response.ok) {
-        setVoiceNote(`Presence probe returned HTTP ${response.status}`);
+        setState(null);
+        setPresenceNotice(`Presence probe returned HTTP ${response.status}`);
         return;
       }
       const payload = (await response.json()) as PresenceStatePayload;
       setState(payload);
+      setPresenceNotice(announceSuccess ? 'Presence state response received.' : null);
     } catch (err) {
-      setVoiceNote(
+      setState(null);
+      setPresenceNotice(
         `Presence state unreachable: ${err instanceof Error ? err.message : 'offline'}`,
       );
     } finally {
@@ -499,13 +504,19 @@ export function PresenceBridgeModal({
           </span>
           <span
             className={`presence-badge ${
-              state?.status === 'VERIFIED' ? 'presence-badge--verified' : 'presence-badge--unknown'
+              loadingState
+                ? 'presence-badge--unknown'
+                : state?.status === 'VERIFIED'
+                  ? 'presence-badge--verified'
+                  : state?.status === 'DIVERGENT'
+                    ? 'presence-badge--divergent'
+                    : 'presence-badge--unknown'
             }`}
           >
-            {state
+            {loadingState
+              ? 'PROBING…'
+              : state
               ? `${state.status} · ${state.activePortsCount}/${state.totalPorts} PORTS`
-              : loadingState
-                ? 'PROBING…'
                 : 'UNKNOWN'}
           </span>
         </div>
@@ -529,7 +540,7 @@ export function PresenceBridgeModal({
           <button
             type="button"
             className="presence-btn"
-            onClick={() => void refreshPresenceState()}
+            onClick={() => void refreshPresenceState(true)}
             disabled={loadingState}
           >
             🔄 Refresh 5-Port Pulse
@@ -565,8 +576,13 @@ export function PresenceBridgeModal({
       </header>
 
       <div className="presence-body">
-        <section className="presence-card" aria-label="Live 5-Port Pulse and Voice Bridge">
+        <section className="presence-card" aria-label="Live 5-Port Pulse and Voice Bridge" aria-busy={loadingState}>
           <h2 className="presence-card-title">Live 5-Port House Presence</h2>
+          {presenceNotice && (
+            <div className="presence-meta-line" role="status" aria-live="polite" aria-atomic="true">
+              {presenceNotice}
+            </div>
+          )}
           <div className="presence-ports-grid">
             {(state?.ports ?? []).map((port) => (
               <div key={port.id} className="presence-port-row">

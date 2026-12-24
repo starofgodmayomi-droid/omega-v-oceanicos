@@ -16,7 +16,7 @@ describe('local senderbox panel', () => {
 
     expect(await screen.findByText('0/64 in-memory drafts · no transport')).toBeInTheDocument();
     expect(screen.getByText(/No mailbox, credentials, network transport, or message delivery/)).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledWith('/v1/senderbox/drafts', { headers: { accept: 'application/json' } });
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/senderbox/drafts', { headers: { accept: 'application/json' } });
   });
 
   it('preserves a rejected API response as visible local feedback', async () => {
@@ -64,5 +64,6 @@ describe('local senderbox panel', () => {
 
     expect(await screen.findByText(/CREATED · LOCAL_ONLY · NOT_EXECUTED/)).toBeInTheDocument();
     expect(await screen.findByText(/draft-1 · review · NOT_EXECUTED/)).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/senderbox/drafts', expect.objectContaining({ method: 'POST' }));
   });
 });
