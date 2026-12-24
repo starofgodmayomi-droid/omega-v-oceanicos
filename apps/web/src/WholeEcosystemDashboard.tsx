@@ -5,6 +5,7 @@ import { AgentSafetyBoundaryPanel } from './AgentSafetyBoundaryPanel';
 import { WorkerCoordinationPanel } from './WorkerCoordinationPanel';
 import { SingleBodyPanel } from './SingleBodyPanel';
 import { ContinuumActivationPanel } from './ContinuumActivationPanel';
+import { HouseBlueprintPanel } from './HouseBlueprintPanel';
 
 export type NotionSchemaSyncSummary = {
   status: string;
@@ -162,6 +163,7 @@ export function WholeEcosystemDashboard(props: Props) {
         <article className="whole-current-card">
           <span className="whole-ecosystem-label">MIRROR-WATER · CURRENT STATE</span>
           <EcosystemMap />
+          <HouseBlueprintPanel />
           <p className="whole-question">WHAT MATTERS NOW?</p>
           <div className="whole-core-heading">
             <span className="whole-ecosystem-label">ONE GOVERNANCE SPINE</span>

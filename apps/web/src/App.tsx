@@ -24,18 +24,19 @@ const LazyPresenceBridgeModal = lazy(() =>
 function DashboardLoading() {
   return (
     <div role="status" aria-live="polite" style={{ padding: '24px', textAlign: 'center' }}>
-      Loading full system dashboard…
+      Loading ÃVRØ HOUSE command center…
     </div>
   );
 }
 
 /*
- * Two levels, one door each.
+ * One house, two workspaces.
  *
- * The main view is the Vibe OS chat. The full instrument panel is mounted only
- * when asked for. The chat stays mounted but hidden while the dashboard is open
- * so a user's draft and conversation survive the view switch; its health probe
- * is paused in that state.
+ * Vibe OS is the conversational front door; the full command center is mounted
+ * only when requested. The chat stays mounted but hidden while the command
+ * center is open so a user's draft and conversation survive the view switch;
+ * its health probe is paused in that state. Auxiliary tools retain their own
+ * explicit entry points and lifecycle boundaries.
  */
 export function App() {
   const [dashboardOpen, setDashboardOpen] = useState(false);
