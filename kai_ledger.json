@@ -3190,6 +3190,19 @@
       "evidence_hash": "14dce99498fc8bf1f5e3de5800eee800f431a12f6917bca791b2c353086fbf9e",
       "next_delta": "Review this PR and merge only after required CI and maintainer approval; worker must not merge to main.",
       "timestamp": "2026-12-24T10:28:37Z"
+    },
+    {
+      "agent_id": "copilot",
+      "branch": "agent/copilot/presence-web-probe-target",
+      "status": "VERIFIED",
+      "files_touched": [
+        "docker-compose.base44.yml",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "138764d2a0cbfceace12d67cedf77c2acac1a07918b7e37c66ac62c328bc36d0",
+      "next_delta": "Review and merge the Compose probe-target change; recreate the API with the dashboard env file present, then verify /v1/presence/state.",
+      "timestamp": "2026-12-24T10:38:20Z"
     }
   ]
 }
