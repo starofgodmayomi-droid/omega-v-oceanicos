@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { appendSwarmReceipt, bootEntity, buildTensor, projectTensor, runtimeLedgerEntry, verifyTensor } from './ONE_FILE_OS.js';
 
 test('DAV floor matches 1536, 12960, and 57344, and the origin cell is 0', () => {
@@ -82,7 +84,7 @@ test('a verified floor is PARTIAL_SYNC when Ollama is down, and the ledger appen
 test('boot verifies a companion grid and still does not call the mesh or promote Ollama', async () => {
   const grid = projectTensor(4);
   const report = await bootEntity({
-    intent: 'look',
+    intent: '∆VRØ💧',
     fetchImpl: async (url) => {
       if (String(url).endsWith('/tensor/4')) {
         return new Response(JSON.stringify({ values: grid }), { status: 200 });
@@ -91,6 +93,7 @@ test('boot verifies a companion grid and still does not call the mesh or promote
     },
   });
   assert.equal(report.root.status, 'OBSERVED');
+  assert.equal(report.root.chars, 5);
   assert.equal(report.companion.status, 'VERIFIED');
   assert.equal(report.companion.checksum, 1536);
   assert.equal(report.ollama.status, 'DEGRADED');
@@ -99,4 +102,28 @@ test('boot verifies a companion grid and still does not call the mesh or promote
   assert.equal(report.ledgerAppend, 'NOT_EXECUTED');
   assert.equal(report.entity, 'PARTIAL_SYNC');
   assert.equal(runtimeLedgerEntry(report, new Date('2026-12-02T19:11:00.000Z')).status, 'UNKNOWN');
+});
+
+test('direct boot leaves the shared swarm ledger unchanged', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'one-file-boot-'));
+  const ledgerPath = join(directory, 'kai_ledger.json');
+  const prior = {
+    timestamp: '2020-01-01T00:00:00.000Z',
+    agent_id: 'test',
+    branch: 'agent/test/prior',
+    status: 'UNKNOWN',
+    files_touched: ['prior'],
+    tests_passed: null,
+    evidence_hash: null,
+    next_delta: 'prior',
+  };
+  writeFileSync(ledgerPath, JSON.stringify({ entries: [prior] }, null, 2) + '\n');
+  const ledgerBefore = readFileSync(ledgerPath, 'utf8');
+
+  const scriptPath = fileURLToPath(new URL('./ONE_FILE_OS.js', import.meta.url));
+  const result = spawnSync(process.execPath, [scriptPath], { cwd: directory, encoding: 'utf8' });
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(result.stdout).ledgerAppend, 'NOT_EXECUTED');
+  assert.equal(readFileSync(ledgerPath, 'utf8'), ledgerBefore);
 });

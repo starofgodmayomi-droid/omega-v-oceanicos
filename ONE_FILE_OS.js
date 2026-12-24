@@ -2,11 +2,10 @@
  * One-process view of the five layers.
  * T[i,j,k,l] = i + j + k + l. Checksum = 2·N^4·(N-1). The cell sum is not 1.
  * Ollama downtime degrades the brain to NumPy. It does not erase a verified floor.
- * The CLI appends one swarm receipt. It does not append a raw JSON line.
+ * Direct boot is read-only with respect to the shared ledger.
  */
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export const DAV_SIZES = Object.freeze([4, 6, 8]);
@@ -210,7 +209,7 @@ export async function bootEntity(options = {}) {
   const report = {
     law: 'T[i,j,k,l]=i+j+k+l; checksum=2*N^4*(N-1). T[0,0,0,0]=0, not 1.',
     identityClaim: 'DIVERGENT',
-    root: intent ? { status: 'OBSERVED', chars: intent.length } : { status: 'UNKNOWN', detail: 'INTENT is empty' },
+    root: intent ? { status: 'OBSERVED', chars: Array.from(intent).length } : { status: 'UNKNOWN', detail: 'INTENT is empty' },
     tensorFloor: floor.map(({ n, checksum, sha256 }) => ({ n, checksum, sha256 })),
     companion,
     ollama,
@@ -230,13 +229,6 @@ export async function bootEntity(options = {}) {
 const direct = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (direct) {
   const report = await bootEntity();
-  try {
-    appendSwarmReceipt(join(process.cwd(), 'kai_ledger.json'), runtimeLedgerEntry(report));
-    report.ledgerAppend = 'APPENDED';
-  } catch (error) {
-    report.ledgerAppend = 'NOT_EXECUTED';
-    report.ledgerDetail = error instanceof Error ? error.message : 'LEDGER_WRITE_FAILED';
-  }
   process.stdout.write(JSON.stringify(report, null, 2) + '\n');
   const floorHolds = report.entity === 'PARTIAL_SYNC'
     && report.tensorFloor.every((item) => item.checksum === expectedChecksum(item.n));
