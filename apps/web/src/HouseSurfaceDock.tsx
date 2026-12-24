@@ -36,9 +36,8 @@ export function HouseSurfaceDock({ active, onChange }: Props) {
           </button>
         ))}
       </div>
-      <div className="house-dock-state" aria-label="House synchronization state">
-        <span className="house-dock-state-dot" aria-hidden="true" />
-        <span>SINGLE HOUSE</span>
+      <div className="house-dock-summary">
+        <span>{SURFACES.length} SURFACES</span>
       </div>
     </nav>
   );
