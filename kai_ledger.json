@@ -3267,6 +3267,19 @@
       "timestamp": "2026-12-24T10:28:37Z"
     },
     {
+      "agent_id": "copilot",
+      "branch": "agent/copilot/presence-web-probe-target",
+      "status": "VERIFIED",
+      "files_touched": [
+        "docker-compose.base44.yml",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "138764d2a0cbfceace12d67cedf77c2acac1a07918b7e37c66ac62c328bc36d0",
+      "next_delta": "Review and merge the Compose probe-target change; recreate the API with the dashboard env file present, then verify /v1/presence/state.",
+      "timestamp": "2026-12-24T10:38:20Z"
+    },
+    {
       "timestamp": "2026-12-24T12:33:13Z",
       "agent_id": "copilot",
       "branch": "agent/copilot/house-async-feedback",
