@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
+const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
+const DRAFTS_URL = `${API_BASE_URL}/v1/senderbox/drafts`;
+
 type Draft = {
   draftId: string;
   recipientLabel: string;
@@ -21,7 +24,7 @@ export function SenderboxPanel() {
 
   const loadDrafts = async () => {
     try {
-      const response = await fetch('/v1/senderbox/drafts', { headers: { accept: 'application/json' } });
+      const response = await fetch(DRAFTS_URL, { headers: { accept: 'application/json' } });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.error ?? `HTTP ${response.status}`);
       if (!mountedRef.current) return;
@@ -41,7 +44,7 @@ export function SenderboxPanel() {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     try {
-      const response = await fetch('/v1/senderbox/drafts', {
+      const response = await fetch(DRAFTS_URL, {
         method: 'POST',
         headers: { accept: 'application/json', 'content-type': 'application/json' },
         body: JSON.stringify({ draftId, recipientLabel, subject, body }),
