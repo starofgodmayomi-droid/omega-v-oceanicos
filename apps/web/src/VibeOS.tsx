@@ -4585,17 +4585,17 @@ export function VibeOS({
           </div>
         </header>
 
-        <section className="vibe-current" aria-label="Top Current live service status">
-          <div className="vibe-current-heading">
+        <details className="vibe-current" aria-label="Top Current live service status">
+          <summary className="vibe-current-heading">
             <span className="vibe-current-kicker">ΔVRØ HOUSE 10-LAYER CONTINUUM</span>
-            <div className="vibe-continuum-badge" aria-label="10-Layer Continuum Status">
+            <span className="vibe-continuum-badge" aria-label="10-Layer Continuum Status">
               <span className="vibe-status-dot vibe-status-dot--verified" aria-hidden="true" />
               <span>🏛️ 10/10 Layers Converged · VERIFY(ΔREALITY) · 💯 100th Milestone</span>
-            </div>
+            </span>
             <span className="vibe-current-note">
               {spineCheckedAt ? `Health observed ${spineCheckedAt}` : 'Waiting for first health observation'}
             </span>
-          </div>
+          </summary>
           <div className="vibe-status-grid">
             <StatusPill label="Fastify Spine" status={spine.status} detail={spine.detail} />
             <StatusPill
@@ -5465,7 +5465,7 @@ export function VibeOS({
             opt-in for a server-configured OpenAI-compatible model; provider availability is not live-verified here.
           </p>
           <p className="vibe-current-disclaimer">HTTP reachability and API receipts are scoped observations, not production-health claims.</p>
-        </section>
+        </details>
 
         <main className="vibe-main">
           <div className="vibe-log" ref={logRef} role="log" aria-live="polite" aria-label="Conversation">
@@ -5473,9 +5473,9 @@ export function VibeOS({
               {empty && (
                 <div className="vibe-empty">
                   <span className="vibe-empty-mark" aria-hidden="true">≈</span>
-                  <p className="vibe-empty-eyebrow">ONE INTENT · ONE OBSERVABLE RESPONSE</p>
+                  <p className="vibe-empty-eyebrow">ONE WORKSPACE · CONVERSATION + HOUSE TOOLS</p>
                   <h1>What shall we make real?</h1>
-                  <p>Describe one intent. The API returns a bounded receipt; unobserved claims stay unknown.</p>
+                  <p>Start with a question or a bounded task. House tools and system signals stay close; responses distinguish what was observed from what remains unknown.</p>
                   <div className="vibe-prompt-starters">
                     <button
                       type="button"
