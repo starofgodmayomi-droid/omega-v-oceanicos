@@ -3280,6 +3280,23 @@
       "timestamp": "2026-12-24T10:38:20Z"
     },
     {
+      "agent_id": "grok",
+      "branch": "agent/grok/saos-map-not-probed",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/saos-flow-route.ts",
+        "apps/web/src/VibeOS.tsx",
+        "apps/web/src/__tests__/dom/VibeOS.test.tsx",
+        "package.json",
+        "tests/integration/saos-flow.integration.test.ts",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "1d5b4c82177a94c78490ffecb6dcb792f5607b3fd45f1b497cf505415fe6ca50",
+      "next_delta": "Human-review this map. GET /v1/saos/flow is NOT_EXECUTED until a port, ledger, or tensor probe exists. upgrade.execution stays NOT_EXECUTED. PR 847 remains a separate review.",
+      "timestamp": "2026-12-24T10:58:00Z"
+    },
+    {
       "timestamp": "2026-12-24T12:33:13Z",
       "agent_id": "copilot",
       "branch": "agent/copilot/house-async-feedback",
