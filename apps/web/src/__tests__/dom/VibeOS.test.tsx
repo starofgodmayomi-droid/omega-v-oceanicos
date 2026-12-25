@@ -2251,6 +2251,28 @@ describe('Vibe OS surface', () => {
     expect(screen.getByText(/DAV N=4\/6\/8: 1536\/12960\/57344/i)).toBeInTheDocument();
   });
 
+  it('keeps a divergent continuum organ divergent in the mirror', async () => {
+    installFetch({
+      '/api/v1/continuum/activation': () =>
+        json({
+          success: false,
+          status: 'DIVERGENT',
+          ledger: { count: 0 },
+          davInvariants: { n4: null, n6: null, n8: null },
+          activationDigest: 'abc123def456abc1abc123def456abc1',
+        }),
+    });
+    const user = userEvent.setup();
+    render(<VibeOS active={false} />);
+
+    await enterDivineMirror(user);
+    await user.click(await screen.findByRole('button', { name: /Toggle hidden organs/i }));
+    await user.click(screen.getByRole('menuitem', { name: /Ledger & Continuum/i }));
+
+    expect(await screen.findByText(/5-Layer Continuum: DIVERGENT/i)).toBeInTheDocument();
+    expect(screen.getByText('DIVERGENT · KAI Shield Halt')).toBeInTheDocument();
+  });
+
   it('enters Divine Mirror Mode, reflects verified intent, discloses hidden organs, and exits', async () => {
     installFetch({
       '/api/chat': () =>
