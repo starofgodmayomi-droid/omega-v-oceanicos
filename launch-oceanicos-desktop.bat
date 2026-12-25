@@ -52,7 +52,13 @@ netstat -ano | findstr ":3001 " | findstr "LISTENING" >nul 2>&1
 if %ERRORLEVEL% NEQ 0 (
     if exist "project-belville\.next\BUILD_ID" (
         echo Starting Project Belville on port 3001...
-        start "OceanicOS Belville :3001" /b cmd /c "cd project-belville && call ..\pnpm.cmd exec next start -H 127.0.0.1 -p 3001"
+        if exist "project-belville\node_modules\next\dist\bin\next" (
+            start "OceanicOS Belville :3001" /b cmd /c "cd /d project-belville && node node_modules\next\dist\bin\next start -H 127.0.0.1 -p 3001"
+        ) else if exist "project-belville\node_modules\.bin\next.cmd" (
+            start "OceanicOS Belville :3001" /b cmd /c "cd /d project-belville && call node_modules\.bin\next.cmd start -H 127.0.0.1 -p 3001"
+        ) else (
+            start "OceanicOS Belville :3001" /b cmd /c "cd /d project-belville && call ..\pnpm.cmd exec next start -H 127.0.0.1 -p 3001"
+        )
         timeout /t 2 /nobreak >nul
     ) else (
         echo Project Belville build missing (.next\BUILD_ID); run pnpm --filter project-belville build.

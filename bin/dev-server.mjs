@@ -105,17 +105,46 @@ if (fullHouseMode) {
 
   const belvilleDir = path.join(root, 'project-belville');
   const belvilleBuildId = path.join(belvilleDir, '.next', 'BUILD_ID');
+  const belvilleNextEntry = path.join(belvilleDir, 'node_modules', 'next', 'dist', 'bin', 'next');
+  const belvilleNextBin = path.join(
+    belvilleDir,
+    'node_modules',
+    '.bin',
+    process.platform === 'win32' ? 'next.cmd' : 'next',
+  );
   if (existsSync(belvilleBuildId)) {
     console.log(`${ANSI.blue}▸ Starting Project Belville on http://127.0.0.1:3001${ANSI.reset}`);
-    spawnProcess(
-      '3001',
-      ANSI.blue,
-      pnpm,
-      ['exec', 'next', 'start', '-H', '127.0.0.1', '-p', '3001'],
-      belvilleDir,
-      {},
-      process.platform === 'win32',
-    );
+    if (existsSync(belvilleNextEntry)) {
+      spawnProcess(
+        '3001',
+        ANSI.blue,
+        process.execPath,
+        [belvilleNextEntry, 'start', '-H', '127.0.0.1', '-p', '3001'],
+        belvilleDir,
+        {},
+        false,
+      );
+    } else if (existsSync(belvilleNextBin)) {
+      spawnProcess(
+        '3001',
+        ANSI.blue,
+        `node_modules/.bin/${process.platform === 'win32' ? 'next.cmd' : 'next'}`,
+        ['start', '-H', '127.0.0.1', '-p', '3001'],
+        belvilleDir,
+        {},
+        process.platform === 'win32',
+      );
+    } else {
+      spawnProcess(
+        '3001',
+        ANSI.blue,
+        pnpm,
+        ['exec', 'next', 'start', '-H', '127.0.0.1', '-p', '3001'],
+        belvilleDir,
+        {},
+        process.platform === 'win32',
+      );
+    }
   } else {
     console.log(`${ANSI.yellow}▸ Project Belville :3001 skipped (build with pnpm --filter project-belville build)${ANSI.reset}`);
   }

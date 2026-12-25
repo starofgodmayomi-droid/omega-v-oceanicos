@@ -3727,6 +3727,22 @@
       "tests_passed": true,
       "evidence_hash": "2c2eebdf558c98e46f47e37d6cb0c1a4aac18f4d62eb9da90c184f8a4fb009b4",
       "next_delta": "Order 145: Reconcile PR #811 cleanly with origin/main (57166634), enforce non-collapse House body/water-sync/continuum/mirror truth, and upgrade launch-oceanicos-desktop.bat to 5-port parity. Maintainer review/merge of PR #811 only; worker must not merge to main."
+    },
+    {
+      "timestamp": "2026-12-25T09:43:30.000Z",
+      "agent_id": "agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui",
+      "branch": "agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui",
+      "status": "VERIFIED",
+      "files_touched": [
+        "bin/dev-server.mjs",
+        "launch-oceanicos-desktop.bat",
+        "tests/integration/project-belville-nextjs.integration.test.ts",
+        "ΩVØØS/ASSIGNMENTS/146-alpha-belville-local-next-entrypoint-launchers.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "7ea8ae1b3048eb1322bcd999dc34a33b0290aaa52b191b9da0087f66253e2c80",
+      "next_delta": "Order 146: Harden Project Belville :3001 startup in launch-oceanicos-desktop.bat and bin/dev-server.mjs to run local node_modules/next/dist/bin/next before pnpm exec fallback. Maintainer review/merge of PR #811 only; worker must not merge to main."
     }
   ]
 }
