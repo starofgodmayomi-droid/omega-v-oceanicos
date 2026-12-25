@@ -205,6 +205,29 @@ describe('Vibe OS surface', () => {
     expect(await screen.findByText('Continuum audit unavailable.')).toBeInTheDocument();
   });
 
+  it('keeps a divergent continuum fold divergent', async () => {
+    installFetch({
+      '/api/v1/continuum/activation': () =>
+        json({
+          success: false,
+          status: 'DIVERGENT',
+          layers: [
+            { layer: 1, symbol: 'Δ', status: 'HUMAN_GOVERNED' },
+            { layer: 2, symbol: 'Σ', status: 'DIVERGENT' },
+          ],
+          ledger: { count: 0, status: 'UNKNOWN' },
+          davInvariants: { n4: null, n6: null, n8: null },
+        }),
+    });
+    render(<VibeOS />);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('5-Layer Continuum status').querySelector('strong')).toHaveTextContent('DIVERGENT');
+    });
+    const pill = screen.getByLabelText('5-Layer Continuum status');
+    expect(pill).toHaveTextContent('L2(Σ):DIVERGENT');
+  });
+
   it('explains the app/model boundary without claiming a live provider connection', () => {
     installFetch();
     render(<VibeOS active={false} />);
