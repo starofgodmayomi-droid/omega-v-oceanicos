@@ -3762,6 +3762,31 @@
       "tests_passed": true,
       "evidence_hash": "6eeb6dde325ef759e4b1cee7c5864677efd2b05f9ba82a0691b08e6d6329bee9",
       "next_delta": "Order 147: Enforce prototype-safe Composio redaction and strict per-tool argument contracts, plus non-collapse external model truth on /v1/presence/continuum-run. Maintainer review/merge of PR #811 only; worker must not merge to main."
+    },
+    {
+      "timestamp": "2026-12-25T10:47:50.000Z",
+      "agent_id": "agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui",
+      "branch": "agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/single-house-body.ts",
+        "apps/web/src/App.tsx",
+        "apps/web/src/HouseSurfaceDock.tsx",
+        "apps/web/src/components/PresenceBridgeModal.css",
+        "apps/web/src/components/PresenceBridgeModal.tsx",
+        "apps/web/src/components/RealityBrowserModal.tsx",
+        "apps/web/src/components/useModalFocusTrap.ts",
+        "apps/web/src/__tests__/dom/PresenceBridgeModal.test.tsx",
+        "apps/web/src/__tests__/dom/RealityBrowserModal.test.tsx",
+        "project-belville/package.json",
+        "project-belville/src/app/layout.tsx",
+        "tests/integration/presence-bridge.integration.test.ts",
+        "ΩVØØS/ASSIGNMENTS/148-alpha-modal-focus-360-singularity-ui-and-belville-branding.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "9f871c5162a684675e6273df460e82409ec96d6bef80d2f7a66b6edd3ab2b0cf",
+      "next_delta": "Order 148: Add accessible modal focus trap & surface dock focus continuity, 360-degree 4x4x4x4 Singular Body expandedEntries + ring UI, and Project Belville House metadata branding + dependency prune. Maintainer review/merge of PR #811 only; worker must not merge to main."
     }
   ]
 }

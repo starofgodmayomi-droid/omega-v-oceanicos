@@ -98,6 +98,7 @@ export type SingleHouseProjection360 = {
     lossless: boolean;
     digestMatches: boolean;
     reverseExpandedCount: number;
+    expandedEntries: readonly SingleBodyEntry[];
   };
   coordinates: readonly SingleHouseCoordinate360[];
   compression: CompressedSingleBody | null;
@@ -180,6 +181,7 @@ export function projectSingleHouse360(limbs: readonly HouseLimb[]): SingleHouseP
         lossless: false,
         digestMatches: false,
         reverseExpandedCount: 0,
+        expandedEntries: [],
       },
       coordinates: [],
       compression: null,
@@ -218,6 +220,7 @@ export function projectSingleHouse360(limbs: readonly HouseLimb[]): SingleHouseP
       lossless: expandedOk,
       digestMatches: expandedOk,
       reverseExpandedCount: expandedOk ? expansion.entries.length : 0,
+      expandedEntries: expandedOk ? expansion.entries : [],
     },
     coordinates,
     compression: compression.body,

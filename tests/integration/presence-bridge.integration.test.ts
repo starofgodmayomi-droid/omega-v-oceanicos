@@ -190,6 +190,24 @@ test('Presence AI routes expose 5-port state, voice fallback synthesis, bounded 
     assert.equal(houseBody.projection360.roundTrip.lossless, true);
     assert.equal(houseBody.projection360.roundTrip.digestMatches, true);
     assert.equal(houseBody.projection360.roundTrip.reverseExpandedCount, 8);
+    assert.deepEqual(
+      houseBody.projection360.roundTrip.expandedEntries.map(
+        ({ id, name, source, status }: { id: string; name: string; source: string; status: string }) => ({
+          id,
+          name,
+          source,
+          status,
+        }),
+      ),
+      houseBody.limbs.map(
+        ({ id, label, kind, status }: { id: string; label: string; kind: string; status: string }) => ({
+          id,
+          name: label,
+          source: kind,
+          status,
+        }),
+      ),
+    );
     assert.match(houseBody.projection360.compressionDigest, /^[0-9a-f]{64}$/);
     assert.equal(houseBody.projection360.coordinates.length, 8);
     assert.equal(houseBody.projection360.coordinates[0].id, 'web');

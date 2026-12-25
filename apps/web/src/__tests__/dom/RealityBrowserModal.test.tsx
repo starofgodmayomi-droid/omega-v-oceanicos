@@ -116,7 +116,12 @@ describe('RealityBrowserModal', () => {
     const previous = globalThis.EventSource;
     globalThis.EventSource = MockEventSource as unknown as typeof EventSource;
     try {
+      const user = userEvent.setup();
       render(<RealityBrowserModal initialUrl="https://example.com/" />);
+      const dialog = screen.getByRole('dialog', { name: 'Ω∞v Real-Time Reality Browser' });
+      expect(dialog.contains(document.activeElement)).toBe(true);
+      await user.tab({ shift: true });
+      expect(dialog.contains(document.activeElement)).toBe(true);
       expect(await screen.findByText(/Real-Time Ecosystem Stream \(CONNECTED\)/i)).toBeInTheDocument();
 
       act(() => {

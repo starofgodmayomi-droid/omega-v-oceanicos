@@ -75,8 +75,11 @@ export function App() {
         : dashboardOpen
           ? 'dashboard'
           : 'conversation';
+  const previousSurface = useRef(activeSurface);
+  const requestedDockSurface = useRef<HouseSurface | null>(null);
 
   const openSurface = (surface: HouseSurface) => {
+    requestedDockSurface.current = surface === activeSurface ? null : surface;
     setDashboardOpen(surface === 'dashboard');
     setBelvilleOpen(surface === 'belville');
     setBrowserOpen(surface === 'browser');
@@ -84,8 +87,28 @@ export function App() {
   };
 
   useEffect(() => {
+    const priorSurface = previousSurface.current;
+    previousSurface.current = activeSurface;
+    const dockTarget = requestedDockSurface.current;
+    requestedDockSurface.current = null;
     if (!hasNavigated.current) {
       hasNavigated.current = true;
+      return;
+    }
+
+    if (dockTarget && dockTarget !== 'presence' && dockTarget !== 'browser') {
+      const frame = window.requestAnimationFrame(() => {
+        document.getElementById(`house-face-${dockTarget}`)?.focus();
+      });
+      return () => window.cancelAnimationFrame(frame);
+    }
+
+    if (
+      priorSurface === 'presence' ||
+      priorSurface === 'browser' ||
+      activeSurface === 'presence' ||
+      activeSurface === 'browser'
+    ) {
       return;
     }
 
@@ -95,7 +118,7 @@ export function App() {
         ?.focus();
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [dashboardOpen]);
+  }, [activeSurface, dashboardOpen]);
 
   return (
     <div className="house-app">

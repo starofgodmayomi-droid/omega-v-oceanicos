@@ -25,6 +25,7 @@ export function HouseSurfaceDock({ active, onChange }: Props) {
           <button
             key={surface.id}
             type="button"
+            id={`house-face-${surface.id}`}
             className="house-dock-face"
             data-active={active === surface.id}
             aria-current={active === surface.id ? 'page' : undefined}

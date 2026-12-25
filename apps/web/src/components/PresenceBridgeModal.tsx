@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { probeLlmHealth } from '../lib/llm-client';
 import { summarizeHouseStreamEvent } from '../lib/stream-events';
+import { useModalFocusTrap } from './useModalFocusTrap';
 import './PresenceBridgeModal.css';
 
 type PortObservation = {
@@ -120,6 +121,10 @@ type HouseProjection360State = {
   capacity: number;
   records: number;
   roundTripStatus: string;
+  lossless: boolean;
+  digestMatches: boolean;
+  reverseExpandedCount: number;
+  expandedEntries: HouseExpandedEntry[];
   digest: string | null;
   coordinates: HouseCoordinate360[];
   compression: unknown | null;
@@ -199,6 +204,7 @@ export function PresenceBridgeModal({
   onOpenBrowser?: (initialUrl?: string, initialIntent?: string) => void;
   onOpenStudio?: () => void;
 }) {
+  const dialogRef = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<PresenceStatePayload | null>(null);
   const [loadingState, setLoadingState] = useState(true);
   const [presenceNotice, setPresenceNotice] = useState<string | null>(null);
@@ -261,6 +267,8 @@ export function PresenceBridgeModal({
     detail: string;
   }>({ status: 'UNKNOWN', detail: 'GET /v1/llm/health unprobed.' });
   const mountedRef = useRef(true);
+
+  useModalFocusTrap(dialogRef);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -417,7 +425,13 @@ export function PresenceBridgeModal({
           capacity?: number;
           records?: number;
           compressionDigest?: string | null;
-          roundTrip?: { status?: string };
+          roundTrip?: {
+            status?: string;
+            lossless?: boolean;
+            digestMatches?: boolean;
+            reverseExpandedCount?: number;
+            expandedEntries?: HouseExpandedEntry[];
+          };
           coordinates?: HouseCoordinate360[];
           compression?: unknown;
         };
@@ -448,6 +462,25 @@ export function PresenceBridgeModal({
                 capacity: p.capacity,
                 records: typeof p.records === 'number' ? p.records : 0,
                 roundTripStatus: typeof p.roundTrip?.status === 'string' ? p.roundTrip.status : 'UNKNOWN',
+                lossless: p.roundTrip?.lossless === true,
+                digestMatches: p.roundTrip?.digestMatches === true,
+                reverseExpandedCount:
+                  typeof p.roundTrip?.reverseExpandedCount === 'number'
+                    ? p.roundTrip.reverseExpandedCount
+                    : 0,
+                expandedEntries: Array.isArray(p.roundTrip?.expandedEntries)
+                  ? p.roundTrip.expandedEntries.filter(
+                      (entry): entry is HouseExpandedEntry =>
+                        typeof entry?.id === 'string' &&
+                        typeof entry?.name === 'string' &&
+                        typeof entry?.source === 'string' &&
+                        typeof entry?.status === 'string' &&
+                        typeof entry?.layer === 'string' &&
+                        typeof entry?.organ === 'string' &&
+                        typeof entry?.form === 'string' &&
+                        typeof entry?.evidence === 'string',
+                    )
+                  : [],
                 digest: typeof p.compressionDigest === 'string' ? p.compressionDigest : null,
                 coordinates: Array.isArray(p.coordinates) ? p.coordinates : [],
                 compression: p.compression ?? null,
@@ -690,6 +723,7 @@ export function PresenceBridgeModal({
         playSafeToneHz(payload.organ.frequencyHz);
       }
       void refreshKaiMemory();
+      void refreshHouseBody();
       void refreshWaterSync();
       void refreshLlmHealth();
     } catch (err) {
@@ -727,6 +761,7 @@ export function PresenceBridgeModal({
       }
       playSafeToneHz(528);
       void refreshKaiMemory();
+      void refreshHouseBody();
       void refreshWaterSync();
       void refreshLlmHealth();
     } catch {
@@ -791,7 +826,14 @@ export function PresenceBridgeModal({
   const receiptBadgeClass = `presence-badge presence-badge--${String(receipt?.status ?? 'UNKNOWN').toLowerCase()}`;
 
   return (
-    <div className="presence-backdrop" role="dialog" aria-modal="true" aria-label="House Presence AI and Voice Bridge">
+    <div
+      ref={dialogRef}
+      className="presence-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="House Presence AI and Voice Bridge"
+      tabIndex={-1}
+    >
       <header className="presence-header">
         <div className="presence-brand">
           <span>⚡ ΔVRØ HOUSE PRESENCE AI · VOICE BRIDGE · ACTION SPINE</span>
@@ -1311,22 +1353,70 @@ node bin/oceanicos.mjs house --browse https://example.com/ "Summarize safely"`}
               </span>
             </div>
             {houseSync.projection360 && (
-              <div className="presence-stream-item">
-                <span>
-                  360° 4⁴ Projection: {houseSync.projection360.filled}/{houseSync.projection360.capacity} cells ·{' '}
-                  {houseSync.projection360.records} limbs · reverse {houseSync.projection360.roundTripStatus}
-                  {houseSync.projection360.digest ? ` · ${houseSync.projection360.digest.slice(0, 12)}…` : ''}
-                </span>
-                {Boolean(houseSync.projection360.compression) && (
-                  <button
-                    type="button"
-                    className="presence-btn"
-                    disabled={expandingHouseBody}
-                    onClick={() => void expandHouseProjection()}
-                  >
-                    {expandingHouseBody ? 'Expanding 4⁴…' : 'Reverse-Expand 4⁴'}
-                  </button>
+              <div className="presence-singularity" aria-label="360 degree House singularity projection">
+                <div className="presence-singularity-core" aria-hidden="true">
+                  <span className="presence-singularity-orbit presence-singularity-orbit--outer" />
+                  <span className="presence-singularity-orbit presence-singularity-orbit--inner" />
+                  <strong>Ω∞</strong>
+                </div>
+                <div className="presence-singularity-proof">
+                  <span className="presence-singularity-title">360° 4⁴ Singular Body</span>
+                  <strong>
+                    {houseSync.projection360.filled}/{houseSync.projection360.capacity} cells ·{' '}
+                    {houseSync.projection360.records} limbs
+                  </strong>
+                  <span>
+                    reverse {houseSync.projection360.roundTripStatus} ·{' '}
+                    {houseSync.projection360.lossless ? 'lossless' : 'not lossless'} ·{' '}
+                    {houseSync.projection360.digestMatches ? 'digest matched' : 'digest mismatch'}
+                  </span>
+                  <span>
+                    restored {houseSync.projection360.reverseExpandedCount}/{houseSync.projection360.records}
+                    {houseSync.projection360.digest ? ` · ${houseSync.projection360.digest.slice(0, 12)}…` : ''}
+                  </span>
+                  {Boolean(houseSync.projection360.compression) && (
+                    <button
+                      type="button"
+                      className="presence-btn presence-singularity-actions"
+                      disabled={expandingHouseBody}
+                      onClick={() => void expandHouseProjection()}
+                    >
+                      {expandingHouseBody ? 'Expanding 4⁴…' : 'Reverse-Expand 4⁴'}
+                    </button>
+                  )}
+                </div>
+                {houseSync.projection360.expandedEntries.length > 0 && (
+                  <details className="presence-singularity-expanded">
+                    <summary>
+                      Reverse-expanded records ({houseSync.projection360.expandedEntries.length})
+                    </summary>
+                    <ul>
+                      {houseSync.projection360.expandedEntries.map((entry) => (
+                        <li key={entry.id}>
+                          <strong>{entry.name}</strong>
+                          <span>{entry.status} · {entry.source}</span>
+                          <small>
+                            {entry.layer} / {entry.organ} / {entry.form} / {entry.evidence}
+                          </small>
+                        </li>
+                      ))}
+                    </ul>
+                    <small>Local projection records only; not deployment or external-reality proof.</small>
+                  </details>
                 )}
+                <div
+                  className="presence-singularity-cells"
+                  role="img"
+                  aria-label={`${houseSync.projection360.filled} of ${houseSync.projection360.capacity} 4 by 4 by 4 by 4 cells filled`}
+                >
+                  {Array.from({ length: houseSync.projection360.capacity }, (_, index) => (
+                    <i
+                      key={index}
+                      className={index < houseSync.projection360!.filled ? 'is-filled' : ''}
+                      aria-hidden="true"
+                    />
+                  ))}
+                </div>
               </div>
             )}
             {houseExpandReceipt?.status === 'EXPANDED' && (
