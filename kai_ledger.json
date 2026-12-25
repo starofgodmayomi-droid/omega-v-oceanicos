@@ -3308,5 +3308,23 @@
       "evidence_hash": "a10dd4300bbf7f21dbcf523ba6b14dbd2015d017fed369487254eacb3d8ffeea",
       "next_delta": "Review the Senderbox PR and merge only after required CI and maintainer approval; worker must not merge to main."
     }
-  ]
+    ,{
+      "timestamp": "2026-12-25T02:53:30Z",
+      "agent_id": "manus",
+      "branch": "agent/manus/presence-action-unknown",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/presence-bridge-route.ts",
+        "packages/replay/src/index.ts",
+        "packages/replay/src/__tests__/replay.test.ts",
+        "tests/integration/fullstack_e2e.integration.test.ts",
+        "tests/integration/presence-bridge.integration.test.ts",
+        "tests/integration/oceanicos-house-cli.integration.test.ts",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "62a55be571a7e210469c502af0413b8c8a25a59d8f1d672b6352246095887686",
+      "next_delta": "Review the pull request and run the inactive replay package graph only after its workspace dependencies are explicitly restored."
+    }
+]
 }

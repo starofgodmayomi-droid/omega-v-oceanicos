@@ -80,7 +80,8 @@ test('oceanicos house CLI runs Continuum and Presence Bridge against live API an
     );
     const bridgeOut = JSON.parse(bridgeRaw);
     assert.equal(bridgeOut.mode, 'bridge');
-    assert.equal(bridgeOut.bridge.status, 'VERIFIED');
+    assert.equal(bridgeOut.bridge.status, 'UNKNOWN');
+    assert.equal(bridgeOut.bridge.verified, false);
     assert.equal(bridgeOut.bridge.actionId, 'dav-tensor-verify');
 
     const { stdout: syncRaw } = await execFileAsync(
