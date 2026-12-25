@@ -9,7 +9,32 @@ import {
   parseApiRouteContract,
   validateApiRouteInventory,
 } from '../../apps/api/src/route-contract.ts';
-import { readLiveLedgerSummary } from '../../apps/api/dist/continuum-activation-route.js';
+import { probeRuntimeEndpoints, readLiveLedgerSummary } from '../../apps/api/dist/continuum-activation-route.js';
+
+test('runtime companion probe hits /health and does not treat /voice as the companion', async () => {
+  const seen: string[] = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    seen.push(String(input));
+    return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
+  }) as typeof fetch;
+  const previousCompanion = process.env.OMEGA_COMPANION_URL;
+  const previousLlm = process.env.OMEGA_LLM_BASE_URL;
+  process.env.OMEGA_COMPANION_URL = 'http://127.0.0.1:8088';
+  process.env.OMEGA_LLM_BASE_URL = 'http://127.0.0.1:11434/v1';
+  try {
+    const result = await probeRuntimeEndpoints();
+    assert.equal(result.companionOnline, true);
+    assert.ok(seen.includes('http://127.0.0.1:8088/health'));
+    assert.equal(seen.some((url) => url.endsWith('/voice') || url.endsWith('/voice/synthesize')), false);
+  } finally {
+    globalThis.fetch = original;
+    if (previousCompanion === undefined) delete process.env.OMEGA_COMPANION_URL;
+    else process.env.OMEGA_COMPANION_URL = previousCompanion;
+    if (previousLlm === undefined) delete process.env.OMEGA_LLM_BASE_URL;
+    else process.env.OMEGA_LLM_BASE_URL = previousLlm;
+  }
+});
 
 test('compiled API registers every inventoried method/path pair', async () => {
   validateApiRouteInventory();
