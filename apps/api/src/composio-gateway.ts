@@ -121,7 +121,7 @@ export function redactComposioData(value: unknown, depth = 0): unknown {
   if (depth > 8) return '[TRUNCATED]';
   if (Array.isArray(value)) return value.slice(0, 100).map((entry) => redactComposioData(entry, depth + 1));
   if (value && typeof value === 'object') {
-    const output: Record<string, unknown> = {};
+    const output: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
     for (const [key, entry] of Object.entries(value as Record<string, unknown>).slice(0, 200)) {
       output[key] = SECRET_FIELD.test(key) ? '[REDACTED]' : redactComposioData(entry, depth + 1);
     }
