@@ -130,6 +130,29 @@ export function redactComposioData(value: unknown, depth = 0): unknown {
   if (typeof value === 'string' && value.length > 8192) return value.slice(0, 8192) + '…[TRUNCATED]';
   return value;
 }
+async function readBoundedResponseBody(response: Response): Promise<string | null> {
+  if (!response.body) return '';
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let totalBytes = 0;
+  let text = '';
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_RESPONSE_BYTES) {
+        try { await reader.cancel(); } catch { /* the size limit already failed closed */ }
+        return null;
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    return text + decoder.decode();
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 export class ComposioGateway {
   constructor(private readonly config: ComposioGatewayConfig | null, private readonly fetcher: typeof fetch = fetch) {}
   isConfigured(): boolean { return Boolean(this.config); }
@@ -156,8 +179,8 @@ export class ComposioGateway {
           : 0;
         return { success: false, error: 'COMPOSIO_HTTP_' + status };
       }
-      const raw = await response.text();
-      if (Buffer.byteLength(raw, 'utf8') > MAX_RESPONSE_BYTES) return { success: false, error: 'COMPOSIO_RESPONSE_TOO_LARGE' };
+      const raw = await readBoundedResponseBody(response);
+      if (raw === null) return { success: false, error: 'COMPOSIO_RESPONSE_TOO_LARGE' };
       let payload: unknown;
       try { payload = JSON.parse(raw); } catch { return { success: false, error: 'COMPOSIO_RESPONSE_NOT_JSON' }; }
       if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return { success: false, error: 'COMPOSIO_RESPONSE_INVALID' };
