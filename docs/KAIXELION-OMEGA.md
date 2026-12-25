@@ -25,4 +25,4 @@ KAI observe → authority → ELION compose → OMEGA compare → remember or ha
 
 The expected state is bound by the function: `No external effect was performed.`
 
-`/api/execute` on main is a different organ. It can still mark a local template `VERIFIED`. This document does not change that route.
+`POST /api/execute` calls `runKaixelionOmega` and does not write `KaiMemory`. A missing observation and a caller-supplied match stay `UNKNOWN`. This document is not a deployment claim.

@@ -28,7 +28,7 @@ Decide these before any hash is appended:
 
 ## What this skill must not do
 
-- Do not label `/api/execute`'s local template as this function. On main that route can still remember a local composition as `VERIFIED`. Rebinding it is a separate change with its own suite.
+- `POST /api/execute` calls `runKaixelionOmega` and does not write `KaiMemory`. A request field cannot make the observation `independent`. Do not treat a composed sentence, or a caller who repeats the expected state, as `VERIFIED`.
 - Do not merge, deploy, or write `KaiMemory` from this function.
 - Do not treat a green test of the cycle as production health.
 - Do not set `source: "independent"` from a user-typed sentence. The desk and the API caller path stay `caller`.

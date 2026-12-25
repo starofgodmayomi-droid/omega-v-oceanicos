@@ -47,7 +47,7 @@ KAI × ELION × OMEGA is this equation applied to one intent, in order:
 
 Code: `runKaixelionOmega` in [packages/mini/src/kaixelion-omega.ts](packages/mini/src/kaixelion-omega.ts). Skill: [skills/kaixelion-omega/SKILL.md](skills/kaixelion-omega/SKILL.md).
 
-`/api/execute` on main can still label a local template `VERIFIED` and remember it. That route is not this function. Routing it through the cycle is a later step, not this one.
+`POST /api/execute` calls `runKaixelionOmega`. No observation stays `UNKNOWN`. A caller who repeats the expected sentence stays `UNKNOWN`. The HTTP body cannot set `source` to `independent`. The route does not write `KaiMemory`. `evidence_hash` stays null, and `upgrade.execution` stays `NOT_EXECUTED`.
 
 ### THE FIXPOINT
 
