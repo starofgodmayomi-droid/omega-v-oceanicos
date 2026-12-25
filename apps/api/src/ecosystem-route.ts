@@ -27,8 +27,8 @@ export interface OneBodyStatus {
   invariant: 'VERIFY(ΔREALITY)';
   stage: 'FULL STACK → ECOSYSTEM';
   evidenceStatus: 'SUPPORTED';
-  evidence: 'runtime-observed';
-  scope: 'local-runtime';
+  evidence: 'contract-snapshot';
+  scope: 'repository-contract';
   organs: Array<{
     name: string;
     status: EvidenceStatus;
@@ -236,14 +236,15 @@ export function registerEcosystemRoute(
         invariant: 'VERIFY(ΔREALITY)',
         stage: 'FULL STACK → ECOSYSTEM',
         evidenceStatus: 'SUPPORTED',
-        evidence: 'runtime-observed',
-        scope: 'local-runtime',
+        evidence: 'contract-snapshot',
+        scope: 'repository-contract',
         organs: layers.map((layer) => ({
           name: layer.layer,
           status: layer.evidenceStatus,
           source: layer.provenance,
         })),
         limitations: [
+          'this endpoint reports a repository contract snapshot, not an independent runtime probe',
           'does not prove deployment or external service availability',
           'does not prove community, economy, or real-world outcomes',
           'does not grant authority to execute consequential actions',
