@@ -185,9 +185,13 @@ export function foldSingleHouseBody(input: HouseBodyInput) {
     },
   ];
 
-  const status: HouseLimbStatus = !input.davInvariants.verified
+  const hasDivergentLimb = limbs.some((limb) => limb.status === 'DIVERGENT');
+  const everyLimbVerified = limbs.every((limb) => limb.status === 'VERIFIED');
+  const status: HouseLimbStatus = hasDivergentLimb
     ? 'DIVERGENT'
-    : asLimbStatus(input.status);
+    : everyLimbVerified
+      ? 'VERIFIED'
+      : 'UNKNOWN';
 
   const verifiedLimbs = limbs.filter((limb) => limb.status === 'VERIFIED').map((limb) => limb.id);
   const unknownLimbs = limbs.filter((limb) => limb.status === 'UNKNOWN').map((limb) => limb.id);
@@ -203,7 +207,7 @@ export function foldSingleHouseBody(input: HouseBodyInput) {
         'The repository is one declared body. Offline limbs stay UNKNOWN. This read does not deploy, merge, or write the ledger.',
       verifiedLimbs,
       unknownLimbs,
-      aligned: limbs.every((limb) => limb.status !== 'DIVERGENT'),
+      aligned: limbs.every((limb) => limb.status === 'VERIFIED'),
     },
     limbs,
     projection360,

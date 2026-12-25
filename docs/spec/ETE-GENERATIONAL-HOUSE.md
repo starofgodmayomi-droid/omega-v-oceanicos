@@ -101,3 +101,51 @@ For every slice: inspect → distinguish → implement → test → observe → 
 ETE is not a surveillance system, genealogy scraper, family ranking engine, automated therapist, medical diagnostic service, legal identity authority, or unrestricted home-automation agent. It does not claim software has a soul or that one person can surrender another person’s privacy.
 
 **Build a household that can learn without being watched, remember without pretending memory is truth, connect without losing its sanctuary, and evolve without sacrificing dignity.** 💧∆ V R Ø
+
+
+## 11. Fourteen semantic coordinates and the civic-family bridge
+
+The wider OCEANICOS 14D model is the shared coordinate vocabulary for entities, events, decisions, capabilities, and outcomes. These are **semantic dimensions**, not fourteen physical dimensions or a new runtime schema. Reuse the existing 14D contract; do not create a competing coordinate system. Missing values remain UNKNOWN, not applicable, conflicting, or time-bounded as appropriate.
+
+| 14D coordinate | Meaning | ETE House connection |
+|---|---|---|
+| X — Structure | What exists and where | Body / Origin: household, place, resources, and bounded system components |
+| Y — Flow | What moves through the system | 💧 Flow: resources, communication, and daily transitions |
+| Z — Verification | What evidence supports a claim | Ω∞v cross-cutting: observed facts, evidence scope, and uncertainty |
+| T — Continuity | When state changed | R Resonance + ∆ Delta: lineage, history, learning, and versioned change |
+| A — Authority | Who may do what | Ø Origin: consent, identity, permission, expiry, and revocation |
+| P — Policy | What constraints govern action | Ø Origin + House governance: privacy, safety, and stop conditions |
+| R — Relationships | How entities connect | R Resonance: family, community, culture, and provenance-bearing edges |
+| I — Intelligence | What was reasoned or proposed | Spirit + ∆ Delta: hypotheses, plans, learning, and explicit uncertainty |
+| V — Value | What outcome matters and was measured | Body + Soul: beneficiary, baseline, actual outcome, and cost |
+| ∆ — Adaptation | What controlled change comes next | ∆ Delta: finite, reversible evolution |
+| ID — Identity | Which actor or resource this is | Ø Origin: verified identity and ownership boundaries |
+| C — Communication | How meaning is transferred | 💧 Flow + R Resonance: messages, protocols, and shared understanding |
+| H — Resilience | How failure and recovery work | V Vitality + Body: safe failure, manual override, recovery, and continuity |
+| E — Emergence | What composition creates | Whole House: admit only after evaluation and evidence, never by metaphor alone |
+
+### Civic-family principle
+
+The family-to-city idea is represented through existing coordinates, not an extra axis: **R Relationships** links household, neighbours, community, and city; **Y Flow** describes consented movement of resources and support; **V Value** asks whether the exchange produces a real shared benefit. The household remains a sanctuary inside that larger network. A city may become more connected through mutual care and goodness, but civic connectivity does not grant access to private household records or override a person's consent.
+
+### Agent ecology: map existing workers, do not invent autonomous agents
+
+The repository's registered worker descriptors remain the executable role inventory. The following is a responsibility map across the 14D coordinates, not a claim that each worker is a separately running agent or that all have active leases.
+
+| Registered worker | Primary dimensions | Bounded responsibility | Boundary |
+|---|---|---|---|
+| observer | X, Y, Z, T | Normalize supplied observations and preserve their source/time | Supplied observations do not prove external reality |
+| researcher | X, Z, R | Collect cited repository/document evidence and lineage | Cannot authorize actions |
+| planner | I, ∆, V, P | Produce bounded declarative plans and identify expected outcomes | Plans contain no executable code |
+| tester | Z, H, ∆ | Run allowlisted repository tests/builds and report results | Local-mutating; human approval required |
+| security-reviewer | A, P, Z, H | Review proposed commands, diffs, and trust boundaries | Review is not authorization |
+| governance-reviewer | A, P, R | Preserve dissent, policy concerns, and affected-party boundaries | Cannot approve its own proposal |
+| mirror | X, T, R, Z | Reflect repository state and change surfaces into bounded evidence | Does not mutate repository or claim runtime truth |
+| repo-builder | Y, ∆, H | Prepare allowlisted repository changes | Human approval required; no arbitrary shell, credentials, deployment, or self-authorization |
+| repo-verifier | Z, T, H | Verify repository evidence and reconcile proposed versus observed state | No authorization or merge authority |
+
+Notion's Receive / Reflect / Return workflow labels may inform intake, prioritization, and artifact delivery, but they are not additional executable workers unless registered, versioned, permissioned, and observed in the repository. Human Root remains the authority for consequential decisions.
+
+### Evidence rule for the House mirror
+
+A worker definition is not a worker instance; a worker instance is not an active lease; a lease is not completed work; completed work is not verified outcome. The House mirror must display each state separately and preserve UNKNOWN when its source is unavailable.
