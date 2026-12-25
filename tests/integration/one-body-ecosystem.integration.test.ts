@@ -34,7 +34,9 @@ test('One Body ecosystem status binds full-stack organs to bounded evidence', as
     assert.equal(body.oneBody.invariant, 'VERIFY(ΔREALITY)');
     assert.equal(body.oneBody.stage, 'FULL STACK → ECOSYSTEM');
     assert.equal(body.oneBody.evidenceStatus, 'SUPPORTED');
-    assert.equal(body.oneBody.evidence, 'runtime-observed');
+    assert.equal(body.oneBody.evidence, 'contract-snapshot');
+    assert.equal(body.oneBody.scope, 'repository-contract');
+    assert.ok(body.oneBody.limitations.some((item: string) => item.includes('not an independent runtime probe')));
     assert.ok(body.oneBody.organs.some((organ: { name: string }) => organ.name === 'Reality Observation'));
     assert.ok(body.oneBody.organs.some((organ: { name: string }) => organ.name === 'API & Web Interface'));
     assert.ok(body.oneBody.organs.some((organ: { name: string }) => organ.name === 'External Connectors'));
