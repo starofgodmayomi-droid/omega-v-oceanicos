@@ -3307,6 +3307,20 @@
       "tests_passed": true,
       "evidence_hash": "a10dd4300bbf7f21dbcf523ba6b14dbd2015d017fed369487254eacb3d8ffeea",
       "next_delta": "Review the Senderbox PR and merge only after required CI and maintainer approval; worker must not merge to main."
+    },
+    {
+      "timestamp": "2026-12-25T02:23:12Z",
+      "agent_id": "grok",
+      "branch": "agent/grok/presence-action-unknown",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/presence-bridge-route.ts",
+        "tests/integration/presence-bridge.integration.test.ts",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "58c3b78ce301c27a0a98b29a7502b8a9bfc84ec971ddfb82b07dd21fbccdcf9d",
+      "next_delta": "Human-review that a presence action stays UNKNOWN and is not remembered. Continuum-run can still store a port snapshot as VERIFIED. Full pnpm test and pnpm dev:house were not run. Do not merge from this node."
     }
   ]
 }
