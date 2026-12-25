@@ -23,7 +23,7 @@ describe('legacy OceanicOS dashboard', () => {
     await renderApp();
 
     expect(screen.getByRole('heading', { level: 1, name: /what shall we make real/i })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Invisible Online Computer' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Invisible Online Computer' })).not.toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: /open background full-stack/i })
     ).toHaveAttribute('aria-expanded', 'false');
@@ -31,6 +31,21 @@ describe('legacy OceanicOS dashboard', () => {
       'aria-hidden',
       'true'
     );
+  });
+
+  it('reveals execution and tensor tools inside the background workspace on demand', async () => {
+    const user = userEvent.setup();
+    await renderApp();
+
+    await user.click(screen.getByRole('button', { name: /open background full-stack/i }));
+    const toolsToggle = screen.getByRole('button', { name: /execution & proof tools/i });
+    expect(toolsToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('region', { name: 'Invisible Online Computer' })).not.toBeInTheDocument();
+
+    await user.click(toolsToggle);
+
+    expect(await screen.findByRole('region', { name: 'Invisible Online Computer' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Entity tensor projection' })).toBeInTheDocument();
   });
 
   it('shows a proposed command receipt without executing it', async () => {

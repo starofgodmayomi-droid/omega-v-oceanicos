@@ -36,6 +36,8 @@ services:
       - OMEGA_AUTH_MODE=local
       - OMEGA_DB_PATH=/app/data/oceanicos.db
       - OMEGA_ALLOW_UNSIGNED_CYCLE=true
+      # Use Compose DNS: API-container loopback does not reach the Vite service.
+      - OMEGA_WEB_URL=http://web:3000
     env_file:
       - ./.env.base44-defaults
       - /run/base44/app.env

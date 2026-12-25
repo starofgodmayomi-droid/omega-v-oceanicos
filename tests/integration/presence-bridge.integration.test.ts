@@ -176,6 +176,8 @@ test('Presence AI routes expose 5-port state, voice fallback synthesis, bounded 
     const houseBody = houseRes.json();
     assert.equal(houseBody.identity.house, 'ΔVRØ HOUSE');
     assert.equal(houseBody.entityCount, 1);
+    assert.equal(houseBody.status, 'UNKNOWN');
+    assert.equal(houseBody.synchronization.aligned, false);
     assert.equal(houseBody.ledgerMutation, false);
     assert.equal(houseBody.execution, 'NOT_EXECUTED');
     assert.equal(houseBody.davInvariants.n8, 57344);
@@ -248,7 +250,8 @@ test('Presence AI routes expose 5-port state, voice fallback synthesis, bounded 
     });
     assert.equal(teleportRes.statusCode, 200);
     const teleportBody = teleportRes.json();
-    assert.equal(teleportBody.status, 'VERIFIED');
+    assert.equal(teleportBody.status, 'UNKNOWN');
+    assert.ok(teleportBody.unknownLimbs.includes('belville'));
     assert.equal(teleportBody.ledgerMutation, false);
     assert.match(teleportBody.syncDigest, /^[0-9a-f]{64}$/);
     assert.ok(teleportBody.syncBlock.includes('# OCEANICOS::SYNC [ENTITY]'));
@@ -349,6 +352,15 @@ test('Companion tensor async check fails closed to UNKNOWN when :8088 offline an
       continuumRun.json().phases.find((p: any) => p.name === 'VOICE_BRIDGE_SYNC')?.status,
       'UNKNOWN',
     );
+
+    const fullHouseBody = (await app.inject({ method: 'GET', url: '/v1/house/body' })).json();
+    assert.equal(fullHouseBody.status, 'VERIFIED');
+    assert.equal(fullHouseBody.synchronization.aligned, true);
+    assert.equal(fullHouseBody.synchronization.unknownLimbs.length, 0);
+
+    const fullTeleport = (await app.inject({ method: 'GET', url: '/v1/house/sync' })).json();
+    assert.equal(fullTeleport.status, 'VERIFIED');
+    assert.equal(fullTeleport.target, 'CLEAR');
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });

@@ -217,6 +217,61 @@ describe('PresenceBridgeModal', () => {
     expect(onOpenBrowser).toHaveBeenCalledWith('https://example.com/', expect.any(String));
   });
 
+  it('clears stale presence after failed refreshes and announces retry outcomes', async () => {
+    const user = userEvent.setup();
+    let presenceRequests = 0;
+    const presenceState = {
+      success: true,
+      status: 'VERIFIED',
+      presenceDigest: 'a'.repeat(64),
+      activePortsCount: 1,
+      totalPorts: 5,
+      ports: [
+        { id: 'web', port: 3000, label: 'VibeOS', role: 'UI', online: true, status: 'VERIFIED', detail: 'OK' },
+      ],
+      davInvariants: { verified: true, n4: 1536, n6: 12960, n8: 57344 },
+      ledger: { status: 'VERIFIED', count: 1, latestHash: 'b'.repeat(64) },
+      voiceOrgans: [],
+      actionCatalog: [],
+      evidenceBoundary: 'Direct local probes only.',
+      observedAt: '2026-12-23T11:00:00.000Z',
+    };
+
+    installFetch({
+      '/api/v1/presence/state': () => {
+        presenceRequests += 1;
+        if (presenceRequests === 2) return json({}, { status: 503 });
+        if (presenceRequests === 3) throw new Error('network offline');
+        return json(presenceState);
+      },
+    });
+
+    render(<PresenceBridgeModal onClose={jest.fn()} />);
+    expect(await screen.findByText(/VERIFIED · 1\/5 PORTS/i)).toBeInTheDocument();
+    expect(screen.getByText(/:3000 · VibeOS/i)).toBeInTheDocument();
+
+    const refreshButton = screen.getByRole('button', { name: /Refresh 5-Port Pulse/i });
+    await user.click(refreshButton);
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('Presence probe returned HTTP 503'),
+    );
+    expect(screen.getByText('UNKNOWN')).toBeInTheDocument();
+    expect(screen.queryByText(/:3000 · VibeOS/i)).not.toBeInTheDocument();
+
+    await user.click(refreshButton);
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('Presence state unreachable: network offline'),
+    );
+    expect(screen.getByText('UNKNOWN')).toBeInTheDocument();
+
+    await user.click(refreshButton);
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('Presence state response received.'),
+    );
+    expect(screen.getByText(/VERIFIED · 1\/5 PORTS/i)).toBeInTheDocument();
+    expect(screen.getByText(/:3000 · VibeOS/i)).toBeInTheDocument();
+  });
+
   it('keeps house alignment UNKNOWN when the body omits the flag', async () => {
     installFetch({
       '/api/v1/presence/state': () =>

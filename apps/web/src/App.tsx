@@ -21,10 +21,19 @@ const LazyPresenceBridgeModal = lazy(() =>
   }))
 );
 
-function DashboardLoading() {
+type LazyHouseSurface = Exclude<HouseSurface, 'conversation'>;
+
+const HOUSE_SURFACE_LOADING_LABELS: Record<LazyHouseSurface, string> = {
+  dashboard: 'full system dashboard',
+  belville: 'Project Belville Terminal',
+  browser: 'Reality Browser',
+  presence: 'Presence Bridge',
+};
+
+export function HouseSurfaceLoading({ surface }: { surface: LazyHouseSurface }) {
   return (
-    <div role="status" aria-live="polite" style={{ padding: '24px', textAlign: 'center' }}>
-      Loading full system dashboard…
+    <div role="status" aria-live="polite" aria-busy="true" style={{ padding: '24px', textAlign: 'center' }}>
+      Loading {HOUSE_SURFACE_LOADING_LABELS[surface]}…
     </div>
   );
 }
@@ -110,21 +119,21 @@ export function App() {
       </div>
       {dashboardOpen && !belvilleOpen && !browserOpen && !presenceOpen && (
         <div className="house-app-surface">
-          <Suspense fallback={<DashboardLoading />}>
+          <Suspense fallback={<HouseSurfaceLoading surface="dashboard" />}>
             <LazyLegacyDashboard onClose={() => setDashboardOpen(false)} />
           </Suspense>
         </div>
       )}
       {belvilleOpen && !browserOpen && !presenceOpen && (
         <div className="house-app-surface">
-          <Suspense fallback={<DashboardLoading />}>
+          <Suspense fallback={<HouseSurfaceLoading surface="belville" />}>
             <LazyProjectBelvilleTerminal onExit={() => setBelvilleOpen(false)} />
           </Suspense>
         </div>
       )}
       {browserOpen && !presenceOpen && (
         <div className="house-app-surface">
-          <Suspense fallback={<DashboardLoading />}>
+          <Suspense fallback={<HouseSurfaceLoading surface="browser" />}>
             <LazyRealityBrowserModal
               initialUrl={browserInitialUrl}
               initialIntent={browserInitialIntent}
@@ -135,7 +144,7 @@ export function App() {
       )}
       {presenceOpen && (
         <div className="house-app-surface">
-          <Suspense fallback={<DashboardLoading />}>
+          <Suspense fallback={<HouseSurfaceLoading surface="presence" />}>
             <LazyPresenceBridgeModal
               onClose={() => setPresenceOpen(false)}
               onOpenBrowser={(initialUrl, initialIntent) => {

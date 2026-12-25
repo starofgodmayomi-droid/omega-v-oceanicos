@@ -55,6 +55,23 @@ export type ChatMessage = {
 
 type LiveState = 'OBSERVED' | 'UNKNOWN' | 'VERIFIED' | 'SUPPORTED';
 type HealthObservation = { status: LiveState; detail: string };
+type WaterSyncState = { status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN'; detail: string };
+type HouseBodySyncState = { status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN'; detail: string };
+type ContinuumObservation = { status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN'; detail: string };
+
+function continuumObservation(rawStatus: unknown, layerSummary: string): ContinuumObservation {
+  const status: ContinuumObservation['status'] =
+    rawStatus === 'VERIFIED' || rawStatus === 'DIVERGENT' ? rawStatus : 'UNKNOWN';
+  return { status, detail: `${status} · ${layerSummary}` };
+}
+type ProbeActivity = {
+  phase: 'IDLE' | 'CHECKING' | 'RESPONDED' | 'FAILED';
+  lastResponseAt: string | null;
+};
+type HouseStreamState = {
+  phase: 'IDLE' | 'CONNECTING' | 'LIVE' | 'RECONNECTING' | 'UNAVAILABLE';
+  detail: string;
+};
 type KaiMemoryEntry = {
   id: string;
   timestamp: string;
@@ -103,7 +120,7 @@ function parseKaiMemoryObservation(payload: any): {
   };
 }
 
-function parseWaterSyncObservation(ok: boolean, httpStatus: number, waterData: any): HealthObservation {
+function parseWaterSyncObservation(ok: boolean, httpStatus: number, waterData: any): WaterSyncState {
   if (!ok) {
     return {
       status: 'UNKNOWN',
@@ -111,13 +128,15 @@ function parseWaterSyncObservation(ok: boolean, httpStatus: number, waterData: a
     };
   }
   const rawStatus = typeof waterData?.status === 'string' ? waterData.status : 'UNKNOWN';
+  const status: WaterSyncState['status'] =
+    rawStatus === 'VERIFIED' || rawStatus === 'DIVERGENT' ? rawStatus : 'UNKNOWN';
   const stages = typeof waterData?.water?.stagesCount === 'number' ? waterData.water.stagesCount : 0;
   const organSummary = Array.isArray(waterData?.organs)
     ? waterData.organs.map((o: { id?: string; status?: string }) => `${o.id}=${o.status}`).join(' · ')
     : 'organs unprobed';
   return {
-    status: rawStatus === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN',
-    detail: `${rawStatus} · ${organSummary} · ${stages}-stage Formless Current. No ledger write.`,
+    status,
+    detail: `${status} · ${organSummary} · ${stages}-stage Formless Current. No ledger write.`,
   };
 }
 
@@ -790,21 +809,63 @@ function StatusPill({
   status,
   detail,
   action,
+  activity,
+  lastResponseAt,
+  busy = false,
 }: {
   label: string;
   status: LiveState | Verdict;
   detail: string;
   action?: React.ReactNode;
+  activity?: string;
+  lastResponseAt?: string | null;
+  busy?: boolean;
 }) {
   return (
-    <div className="vibe-status" aria-label={`${label} status`} title={detail}>
+    <div className="vibe-status" aria-label={`${label} status`} aria-busy={busy} title={detail}>
       <span className={`vibe-status-dot vibe-status-dot--${status.toLowerCase()}`} aria-hidden="true" />
       <span className="vibe-status-label">{label}</span>
       <strong className={`vibe-status-value vibe-status-value--${status.toLowerCase()}`}>{status}</strong>
       <small>{detail}</small>
+      {activity && (
+        <small className="vibe-status-activity" aria-live="polite" aria-atomic="true">
+          {activity}
+        </small>
+      )}
+      {lastResponseAt && (
+        <small>Last response {new Date(lastResponseAt).toLocaleTimeString()}</small>
+      )}
       {action}
     </div>
   );
+}
+
+function probeActivityLabel(label: string, activity: ProbeActivity): string | undefined {
+  switch (activity.phase) {
+    case 'IDLE':
+      return undefined;
+    case 'CHECKING':
+      return activity.lastResponseAt ? `Refreshing ${label}…` : `Checking ${label}…`;
+    case 'RESPONDED':
+      return `${label} response received.`;
+    case 'FAILED':
+      return `${label} probe failed; retrying on the next check.`;
+  }
+}
+
+function streamActivityLabel(phase: HouseStreamState['phase']): string {
+  switch (phase) {
+    case 'IDLE':
+      return 'Stream subscription is inactive.';
+    case 'CONNECTING':
+      return 'Connecting to House stream…';
+    case 'LIVE':
+      return 'Connected to House stream.';
+    case 'RECONNECTING':
+      return 'Connection lost; reconnecting automatically.';
+    case 'UNAVAILABLE':
+      return 'House stream is unavailable.';
+  }
 }
 
 function playHarmonicTone(frequencyHz = 432, durationSeconds = 1.2) {
@@ -940,7 +1001,7 @@ export function VibeOS({
   const [waveActive, setWaveActive] = useState<boolean>(false);
   const [mirrorMode, setMirrorMode] = useState<boolean>(false);
   const [ledgerCount, setLedgerCount] = useState<number>(0);
-  const [continuumState, setContinuumState] = useState<HealthObservation>({
+  const [continuumState, setContinuumState] = useState<ContinuumObservation>({
     status: 'UNKNOWN',
     detail: '5-Layer continuum unprobed.',
   });
@@ -955,13 +1016,25 @@ export function VibeOS({
     status: 'UNKNOWN',
     detail: 'Single Body 4×4×4×4 unprobed.',
   });
-  const [houseBodySync, setHouseBodySync] = useState<HealthObservation>({
+  const [houseBodySync, setHouseBodySync] = useState<HouseBodySyncState>({
     status: 'UNKNOWN',
     detail: 'GET /v1/house/body unprobed. Offline limbs stay UNKNOWN.',
   });
-  const [waterSyncState, setWaterSyncState] = useState<HealthObservation>({
+  const [houseBodyProbe, setHouseBodyProbe] = useState<ProbeActivity>({
+    phase: 'IDLE',
+    lastResponseAt: null,
+  });
+  const [waterSyncState, setWaterSyncState] = useState<WaterSyncState>({
     status: 'UNKNOWN',
     detail: 'GET /v1/house/water-sync unprobed. Offline organs stay UNKNOWN.',
+  });
+  const [waterSyncProbe, setWaterSyncProbe] = useState<ProbeActivity>({
+    phase: 'IDLE',
+    lastResponseAt: null,
+  });
+  const [houseStream, setHouseStream] = useState<HouseStreamState>({
+    phase: 'IDLE',
+    detail: 'Live stream has not been started.',
   });
   const [streamEventDetail, setStreamEventDetail] = useState<string | null>(null);
   const [singleBodyPayload, setSingleBodyPayload] = useState<any>(null);
@@ -1014,6 +1087,10 @@ export function VibeOS({
     status: 'UNKNOWN',
     detail: 'Meta-OS continuum unprobed.',
   });
+  const [continuumAuditProbe, setContinuumAuditProbe] = useState<ProbeActivity>({
+    phase: 'IDLE',
+    lastResponseAt: null,
+  });
   const [continuumAuditInfo, setContinuumAuditInfo] = useState<ContinuumAuditInfo | null>(null);
   const [continuumAuditOpen, setContinuumAuditOpen] = useState<boolean>(false);
 
@@ -1053,6 +1130,9 @@ export function VibeOS({
         : Promise.resolve(),
       includeWater
         ? (async () => {
+            if (canCommit()) {
+              setWaterSyncProbe((previous) => ({ ...previous, phase: 'CHECKING' }));
+            }
             try {
               const waterRes = await fetch(apiUrl('/v1/house/water-sync'), {
                 headers: { accept: 'application/json' },
@@ -1061,9 +1141,15 @@ export function VibeOS({
               const waterData = await waterRes.json();
               if (canCommit()) {
                 setWaterSyncState(parseWaterSyncObservation(waterRes.ok, waterRes.status, waterData));
+                setWaterSyncProbe({
+                  phase: waterRes.ok ? 'RESPONDED' : 'FAILED',
+                  lastResponseAt: new Date().toISOString(),
+                });
               }
             } catch {
-              // Water Formless probe gracefully fails closed to UNKNOWN
+              if (canCommit()) {
+                setWaterSyncProbe((previous) => ({ ...previous, phase: 'FAILED' }));
+              }
             }
           })()
         : Promise.resolve(),
@@ -1195,10 +1281,7 @@ export function VibeOS({
                 const layerSummary = continuumData.layers
                   .map((l: { symbol?: string; layer?: number; status?: string }) => `L${l.layer}(${l.symbol}):${l.status}`)
                   .join(' · ');
-                setContinuumState({
-                  status: continuumData.status === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN',
-                  detail: `${continuumData.status} · ${layerSummary}`,
-                });
+                setContinuumState(continuumObservation(continuumData.status, layerSummary));
               }
             }
           } catch {
@@ -1225,6 +1308,9 @@ export function VibeOS({
           }
         })(),
         (async () => {
+          if (canCommit()) {
+            setHouseBodyProbe((previous) => ({ ...previous, phase: 'CHECKING' }));
+          }
           try {
             const houseRes = await fetch(apiUrl('/v1/house/body'), {
               headers: { accept: 'application/json' },
@@ -1232,6 +1318,10 @@ export function VibeOS({
             });
             const houseData = await houseRes.json();
             if (canCommit()) {
+              setHouseBodyProbe({
+                phase: houseRes.ok ? 'RESPONDED' : 'FAILED',
+                lastResponseAt: new Date().toISOString(),
+              });
               if (!houseRes.ok) {
                 setHouseBodySync({
                   status: 'UNKNOWN',
@@ -1239,6 +1329,8 @@ export function VibeOS({
                 });
               } else {
                 const raw = typeof houseData?.status === 'string' ? houseData.status : 'UNKNOWN';
+                const status: HouseBodySyncState['status'] =
+                  raw === 'VERIFIED' || raw === 'DIVERGENT' ? raw : 'UNKNOWN';
                 const unknownCount = Array.isArray(houseData?.synchronization?.unknownLimbs)
                   ? houseData.synchronization.unknownLimbs.length
                   : 0;
@@ -1248,17 +1340,25 @@ export function VibeOS({
                   p && typeof p.filled === 'number' && typeof p.capacity === 'number'
                     ? ` · 360° 4⁴ ${p.filled}/${p.capacity} reverse=${p.roundTrip?.status ?? 'UNKNOWN'}`
                     : '';
+                const voiceLimb = Array.isArray(houseData?.limbs)
+                  ? houseData.limbs.find((limb: { id?: string; detail?: unknown }) => limb?.id === 'voice-organs')
+                  : null;
+                const organSuffix =
+                  voiceLimb && typeof voiceLimb.detail === 'string' && voiceLimb.detail.trim()
+                    ? ` · ${voiceLimb.detail.trim()}`
+                    : '';
                 setHouseBodySync({
-                  status: raw === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN',
+                  status,
                   detail:
-                    raw === 'DIVERGENT'
-                      ? `DIVERGENT · not aligned · ${unknownCount} unknown limbs${projSuffix}. No ledger write.`
-                      : `${raw} · ${aligned ? 'aligned' : 'alignment not claimed'} · ${unknownCount} unknown limbs${projSuffix}. No ledger write.`,
+                    status === 'DIVERGENT'
+                      ? `DIVERGENT · not aligned · ${unknownCount} unknown limbs${projSuffix}${organSuffix}. No ledger write.`
+                      : `${status} · ${aligned ? 'aligned' : 'alignment not claimed'} · ${unknownCount} unknown limbs${projSuffix}${organSuffix}. No ledger write.`,
                 });
               }
             }
           } catch {
             if (canCommit()) {
+              setHouseBodyProbe((previous) => ({ ...previous, phase: 'FAILED' }));
               setHouseBodySync({
                 status: 'UNKNOWN',
                 detail: 'GET /v1/house/body unreachable. Offline limbs stay UNKNOWN.',
@@ -1371,6 +1471,9 @@ export function VibeOS({
           }
         })(),
         (async () => {
+          if (canCommit()) {
+            setContinuumAuditProbe((previous) => ({ ...previous, phase: 'CHECKING' }));
+          }
           try {
             const contRes = await fetch(apiUrl('/v1/continuum/audit'), {
               headers: { accept: 'application/json' },
@@ -1384,6 +1487,10 @@ export function VibeOS({
             }
             if (canCommit()) {
               const parsed = contRes.ok ? parseContinuumAuditObservation(contData) : null;
+              setContinuumAuditProbe({
+                phase: parsed ? 'RESPONDED' : 'FAILED',
+                lastResponseAt: new Date().toISOString(),
+              });
               if (parsed) {
                 setContinuumAuditInfo(parsed.info);
                 setContinuumAuditState(parsed.observation);
@@ -1394,6 +1501,7 @@ export function VibeOS({
             }
           } catch {
             if (canCommit()) {
+              setContinuumAuditProbe((previous) => ({ ...previous, phase: 'FAILED' }));
               setContinuumAuditInfo(null);
               setContinuumAuditState({ status: 'UNKNOWN', detail: 'Continuum audit unavailable.' });
             }
@@ -1411,13 +1519,55 @@ export function VibeOS({
   }, [active, davTensorN]);
 
   useEffect(() => {
-    if (!active || typeof EventSource === 'undefined') return;
     let mounted = true;
     let controller: AbortController | null = null;
-    const source = new EventSource(apiUrl('/v1/stream'));
+    if (!active) {
+      setHouseStream({ phase: 'IDLE', detail: 'VibeOS is inactive; no live stream connection is claimed.' });
+      return () => {
+        mounted = false;
+      };
+    }
+    if (typeof EventSource === 'undefined') {
+      setHouseStream({ phase: 'UNAVAILABLE', detail: 'EventSource is unavailable in this browser.' });
+      return () => {
+        mounted = false;
+      };
+    }
+
+    setHouseStream({ phase: 'CONNECTING', detail: 'Connecting to /v1/stream.' });
+    let source: EventSource;
+    try {
+      source = new EventSource(apiUrl('/v1/stream'));
+    } catch (error) {
+      setHouseStream({
+        phase: 'UNAVAILABLE',
+        detail: error instanceof Error ? `Unable to open /v1/stream: ${error.message}` : 'Unable to open /v1/stream.',
+      });
+      return () => {
+        mounted = false;
+      };
+    }
+
+    source.onopen = () => {
+      if (mounted) {
+        setStreamEventDetail(null);
+        setHouseStream({ phase: 'LIVE', detail: 'Connected to /v1/stream; awaiting events.' });
+      }
+    };
+    source.onerror = () => {
+      if (!mounted) return;
+      const closed = source.readyState === EventSource.CLOSED;
+      setHouseStream({
+        phase: closed ? 'UNAVAILABLE' : 'RECONNECTING',
+        detail: closed
+          ? '/v1/stream closed; the browser will not retry this connection.'
+          : '/v1/stream connection lost; EventSource will retry automatically.',
+      });
+    };
     source.onmessage = (evt) => {
       const parsed = summarizeHouseStreamEvent(evt.data);
       if (!parsed || !parsed.vibeBannerWorthy || !mounted) return;
+      setHouseStream({ phase: 'LIVE', detail: `Live /v1/stream · ${parsed.event}.` });
       setStreamEventDetail(`Live /v1/stream · ${parsed.event} · ${parsed.summary}`);
       if (parsed.liveRefreshWorthy) {
         controller?.abort();
@@ -3604,7 +3754,22 @@ export function VibeOS({
       } catch {
         payload = null;
       }
-      if (!response.ok || !payload?.success || !Array.isArray(payload?.layers)) {
+      if (response.ok && payload && Array.isArray(payload.layers) && payload.status) {
+        const layerSummary = payload.layers
+          .map((l: { symbol?: string; layer?: number; status?: string }) => `L${l.layer}(${l.symbol}):${l.status}`)
+          .join(' · ');
+        const observation = continuumObservation(payload.status, layerSummary);
+        if (observation.status === 'VERIFIED') triggerWavePulse(432);
+        setContinuumState(observation);
+        result = {
+          role: 'ai',
+          content: `Continuum Activation [${payload.status}]: ${layerSummary}. Ledger: ${payload.ledger?.count ?? 0} receipts. DAV N=4/6/8: ${payload.davInvariants?.n4}/${payload.davInvariants?.n6}/${payload.davInvariants?.n8}. Digest: ${(payload.activationDigest || '').slice(0, 16)}…`,
+          verified: observation.status === 'VERIFIED',
+          status: payload.status,
+          hash: payload.activationDigest,
+          detail: `GET /v1/continuum/activation · 5-layer SAOS live telemetry digest`,
+        };
+      } else if (!response.ok || !payload?.success || !Array.isArray(payload?.layers)) {
         const status = payload?.status === 'DIVERGENT' ? 'DIVERGENT' : 'UNKNOWN';
         result = {
           role: 'ai',
@@ -3614,22 +3779,12 @@ export function VibeOS({
           detail: `GET /v1/continuum/activation · HTTP ${response.status}`,
         };
       } else {
-        const layerSummary = payload.layers
-          .map((l: { symbol?: string; layer?: number; status?: string }) => `L${l.layer}(${l.symbol}):${l.status}`)
-          .join(' · ');
-        const isVerified = payload.status === 'VERIFIED';
-        if (isVerified) triggerWavePulse(432);
-        setContinuumState({
-          status: isVerified ? 'VERIFIED' : 'UNKNOWN',
-          detail: `${payload.status} · ${layerSummary}`,
-        });
         result = {
           role: 'ai',
-          content: `Continuum Activation [${payload.status}]: ${layerSummary}. Ledger: ${payload.ledger?.count ?? 0} receipts. DAV N=4/6/8: ${payload.davInvariants?.n4}/${payload.davInvariants?.n6}/${payload.davInvariants?.n8}. Digest: ${(payload.activationDigest || '').slice(0, 16)}…`,
-          verified: isVerified,
-          status: payload.status,
-          hash: payload.activationDigest,
-          detail: `GET /v1/continuum/activation · 5-layer SAOS live telemetry digest`,
+          content: '[UNKNOWN]',
+          verified: false,
+          status: 'UNKNOWN',
+          detail: 'GET /v1/continuum/activation returned no readable layer fold.',
         };
       }
     } catch (error) {
@@ -3880,7 +4035,7 @@ export function VibeOS({
             `• Òkun.OS (${okunContract}): ${Array.isArray(okunData?.kernel?.basins) ? okunData.kernel.basins.join('|') : 'water|oil|money'} × ${Array.isArray(okunData?.kernel?.domains) ? okunData.kernel.domains.length : 6} domains · Receipt Ledger: ${evals.swarmReceipts ?? 0} (${evals.swarmProtocol ?? 'UNKNOWN'}) · Config Specs: ${evals.domTests ?? 0} DOM / ${evals.integrationSuites ?? 0} integration.`,
           ].join('\n'),
           verified: aligned,
-          status: aligned ? 'VERIFIED' : houseData.status === 'DIVERGENT' ? 'DIVERGENT' : 'OBSERVED',
+          status: aligned ? 'VERIFIED' : houseData.status === 'DIVERGENT' ? 'DIVERGENT' : 'UNKNOWN',
           engine: 'whole-house-sync-matrix',
           detail: 'Live read across /v1/house/body, /v1/continuum/audit, /v1/evals/status, and /v1/okun/state (no ledger mutation).',
         };
@@ -4710,45 +4865,6 @@ export function VibeOS({
             </span>
           </div>
           <div className="vibe-header-actions">
-            {onOpenPresence && (
-              <button
-                type="button"
-                className="vibe-header-button"
-                onClick={() => onOpenPresence()}
-                aria-label="Open House Presence AI and Voice Bridge"
-              >
-                ⚡ Presence AI
-              </button>
-            )}
-            {onOpenBrowser && (
-              <button
-                type="button"
-                className="vibe-header-button"
-                onClick={() => onOpenBrowser()}
-                aria-label="Open Real-Time Reality Browser"
-              >
-                🌐 Reality Browser
-              </button>
-            )}
-            <button
-              type="button"
-              className="vibe-header-button"
-              onClick={() => setMirrorMode(true)}
-              aria-label="Enter Divine Mirror Mode"
-            >
-              🌊 Divine Mirror
-            </button>
-            <button
-              type="button"
-              className="vibe-header-button"
-              onClick={() => setStudioOpen(true)}
-              aria-label="Open Studio and Settings"
-            >
-              🎨 Studio &amp; Settings
-            </button>
-            <button type="button" className="vibe-header-button" onClick={newChat} disabled={verifying}>
-              New chat
-            </button>
             {onOpenDashboard && (
               <ExperienceSwitcher
                 active="vibe"
@@ -4757,20 +4873,71 @@ export function VibeOS({
                 }}
               />
             )}
+            <details className="vibe-utility-menu">
+              <summary className="vibe-header-button vibe-header-button--primary">
+                More tools
+              </summary>
+              <div className="vibe-utility-menu-panel">
+                {onOpenPresence && (
+                  <button
+                    type="button"
+                    className="vibe-header-button"
+                    onClick={() => onOpenPresence()}
+                    aria-label="Open House Presence AI and Voice Bridge"
+                  >
+                    ⚡ Presence AI
+                  </button>
+                )}
+                {onOpenBrowser && (
+                  <button
+                    type="button"
+                    className="vibe-header-button"
+                    onClick={() => onOpenBrowser()}
+                    aria-label="Open Real-Time Reality Browser"
+                  >
+                    🌐 Reality Browser
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="vibe-header-button"
+                  onClick={() => setMirrorMode(true)}
+                  aria-label="Enter Divine Mirror Mode"
+                >
+                  🌊 Divine Mirror
+                </button>
+                <button
+                  type="button"
+                  className="vibe-header-button"
+                  onClick={() => setStudioOpen(true)}
+                  aria-label="Open Studio and Settings"
+                >
+                  🎨 Studio &amp; Settings
+                </button>
+                <button
+                  type="button"
+                  className="vibe-header-button"
+                  onClick={newChat}
+                  disabled={verifying}
+                >
+                  New chat
+                </button>
+              </div>
+            </details>
           </div>
         </header>
 
-        <section className="vibe-current" aria-label="Top Current live service status">
-          <div className="vibe-current-heading">
+        <details className="vibe-current" aria-label="Top Current live service status">
+          <summary className="vibe-current-heading">
             <span className="vibe-current-kicker">ΔVRØ HOUSE 10-LAYER CONTINUUM</span>
-            <div className="vibe-continuum-badge" aria-label="10-Layer Continuum Status">
+            <span className="vibe-continuum-badge" aria-label="10-Layer Continuum Status">
               <span className="vibe-status-dot vibe-status-dot--verified" aria-hidden="true" />
               <span>🏛️ 10/10 Layers Converged · VERIFY(ΔREALITY) · 💯 100th Milestone</span>
-            </div>
+            </span>
             <span className="vibe-current-note">
               {spineCheckedAt ? `Health observed ${spineCheckedAt}` : 'Waiting for first health observation'}
             </span>
-          </div>
+          </summary>
           <div className="vibe-status-grid">
             <StatusPill label="Fastify Spine" status={spine.status} detail={spine.detail} />
             <StatusPill
@@ -4870,8 +5037,12 @@ export function VibeOS({
             />
             <StatusPill
               label="Real-Time Stream"
-              status="VERIFIED"
-              detail={streamEventDetail ?? 'Layer 7: Real-time multimodal streaming pipeline (/v1/stream).'}
+              status={houseStream.phase === 'LIVE' ? 'OBSERVED' : 'UNKNOWN'}
+              detail={houseStream.phase === 'LIVE'
+                ? (streamEventDetail ?? houseStream.detail)
+                : houseStream.detail}
+              activity={streamActivityLabel(houseStream.phase)}
+              busy={houseStream.phase === 'CONNECTING' || houseStream.phase === 'RECONNECTING'}
             />
             <StatusPill
               label="Evals Flywheel"
@@ -4887,11 +5058,17 @@ export function VibeOS({
               label="House Body Sync"
               status={houseBodySync.status}
               detail={houseBodySync.detail}
+              activity={probeActivityLabel('House body', houseBodyProbe)}
+              lastResponseAt={houseBodyProbe.lastResponseAt}
+              busy={houseBodyProbe.phase === 'CHECKING'}
             />
             <StatusPill
               label="Water Formless"
               status={waterSyncState.status}
               detail={waterSyncState.detail}
+              activity={probeActivityLabel('Water sync', waterSyncProbe)}
+              lastResponseAt={waterSyncProbe.lastResponseAt}
+              busy={waterSyncProbe.phase === 'CHECKING'}
               action={
                 onOpenPresence && (
                   <button
@@ -5036,6 +5213,9 @@ export function VibeOS({
               label="Meta-OS Continuum"
               status={continuumAuditState.status}
               detail={continuumAuditState.detail}
+              activity={probeActivityLabel('Meta-OS Continuum', continuumAuditProbe)}
+              lastResponseAt={continuumAuditProbe.lastResponseAt}
+              busy={continuumAuditProbe.phase === 'CHECKING'}
               action={
                 <button
                   type="button"
@@ -5645,7 +5825,7 @@ export function VibeOS({
             opt-in for a server-configured OpenAI-compatible model; provider availability is not live-verified here.
           </p>
           <p className="vibe-current-disclaimer">HTTP reachability and API receipts are scoped observations, not production-health claims.</p>
-        </section>
+        </details>
 
         <main className="vibe-main">
           <div className="vibe-log" ref={logRef} role="log" aria-live="polite" aria-label="Conversation">
@@ -5653,9 +5833,9 @@ export function VibeOS({
               {empty && (
                 <div className="vibe-empty">
                   <span className="vibe-empty-mark" aria-hidden="true">≈</span>
-                  <p className="vibe-empty-eyebrow">ONE INTENT · ONE OBSERVABLE RESPONSE</p>
+                  <p className="vibe-empty-eyebrow">ONE WORKSPACE · CONVERSATION + HOUSE TOOLS</p>
                   <h1>What shall we make real?</h1>
-                  <p>Describe one intent. The API returns a bounded receipt; unobserved claims stay unknown.</p>
+                  <p>Start with a question or a bounded task. House tools and system signals stay close; responses distinguish what was observed from what remains unknown.</p>
                   <div className="vibe-prompt-starters">
                     <button
                       type="button"
