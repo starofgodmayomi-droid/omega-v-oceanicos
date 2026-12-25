@@ -15,7 +15,6 @@ import {
   requiredAuthorityFor,
   scanIntent,
   sha256Hex,
-  verifyOmega,
   type AuthorityLevel,
 } from './invisible-computer.js';
 
@@ -603,14 +602,8 @@ export function registerPresenceBridgeRoutes(
       at: new Date().toISOString(),
     });
 
-    // 4. Create bounded contract & run ELION
-    const expectedOutcome = `Presence response grounded in ${actionId} with ${organ.id} (${organ.frequencyHz} Hz).`;
-    const contract = kaiMemory.createContract({
-      intent,
-      authorityLevel: grantedAuthority,
-      expectedOutcome,
-    });
-
+    // A presence action returns a bounded read. The text is not an observation,
+    // so it is not contracted, remembered, or marked VERIFIED.
     const elionInput = useExternalModel
       ? `Presence Organ: ${organ.id} (${organ.frequencyHz} Hz) | Action: ${actionId} -> ${actionOutcome} | User Intent: ${intent}`
       : intent;
@@ -624,34 +617,19 @@ export function registerPresenceBridgeRoutes(
         : actionOutcome;
     const evidenceHash = finalOutput ? sha256Hex(finalOutput) : '';
 
-    const verified = verifyOmega({
-      authorityLevel: grantedAuthority,
-      output: finalOutput,
-      evidenceHash,
-    });
-
-    if (verified.status === 'VERIFIED') {
-      kaiMemory.remember({
-        intent,
-        evidenceHash,
-        status: 'VERIFIED',
-        contractId: contract.id,
-      });
-    }
-
     steps.push({
       actor: 'OMEGA',
       phase: 'VERIFY',
-      status: verified.status,
+      status: 'UNKNOWN',
       detail: evidenceHash
-        ? `Digest ${evidenceHash.slice(0, 12)}… · ${elion.engine} (${elion.provenance})`
+        ? `Digest ${evidenceHash.slice(0, 12)}… · ${elion.engine} (${elion.provenance}). Composition was not verified.`
         : `${elion.error || 'No model output'} · ${elion.engine}`,
       at: new Date().toISOString(),
     });
 
     onEvent?.('PRESENCE_ACTION', {
       actionId,
-      status: verified.status,
+      status: 'UNKNOWN',
       organ: organ.id,
       frequencyHz: organ.frequencyHz,
       engine: elion.engine,
@@ -659,18 +637,18 @@ export function registerPresenceBridgeRoutes(
     });
 
     return reply.status(200).send({
-      success: verified.status === 'VERIFIED',
-      status: verified.status,
-      verified: verified.status === 'VERIFIED',
+      success: true,
+      status: 'UNKNOWN',
+      verified: false,
       actionId,
       actionResult: actionOutcome,
       organ,
       authority: { granted: grantedAuthority, required: requiredAuthority },
       output: finalOutput || null,
-      reason: verified.reason,
+      reason: 'A presence action is a bounded read. The composed text was not verified or remembered.',
       hash: evidenceHash || null,
       evidence_hash: evidenceHash || null,
-      contractId: contract.id,
+      contractId: null,
       engine: elion.engine,
       provenance: elion.provenance,
       modelError: elion.error,

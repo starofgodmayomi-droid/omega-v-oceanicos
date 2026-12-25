@@ -404,6 +404,27 @@ describe('Ω∞v Oceanicos — Full Stack End-to-End Verification Suite', () => 
       expect(summary.tags).toContain('e2e');
       expect(summary.tags).toContain('replay');
     });
+
+    it('marks a failed replay terminal without changing captured provenance', async () => {
+      const replayEngine = new VerificationReplayEngine();
+      const baselineResult = await sdk.runLoop({
+        claim: 'E2E Replay Failure Boundary',
+        category: 'e2e-replay',
+        observedBy: 'e2e-test',
+        sourceSystem: 'jest',
+      });
+      const baseline = replayEngine.capture('E2E Replay Failure Boundary', baselineResult, 'Failure baseline');
+      const fingerprint = baseline.fingerprint;
+      const failingClient = {
+        runLoop: async () => { throw new Error('replay observer unavailable'); },
+      } as unknown as OceanicosClient;
+
+      await expect(replayEngine.replay(baseline.id, failingClient)).rejects.toThrow('replay observer unavailable');
+
+      expect(replayEngine.getSnapshot(baseline.id)?.status).toBe('FAILED');
+      expect(replayEngine.getSnapshot(baseline.id)?.fingerprint).toBe(fingerprint);
+      expect(replayEngine.getSnapshots()).toHaveLength(1);
+    });
   });
 
   describe('12. Formal Schema & Behavioral Contract Engine E2E', () => {
