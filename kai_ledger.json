@@ -3743,6 +3743,25 @@
       "tests_passed": true,
       "evidence_hash": "7ea8ae1b3048eb1322bcd999dc34a33b0290aaa52b191b9da0087f66253e2c80",
       "next_delta": "Order 146: Harden Project Belville :3001 startup in launch-oceanicos-desktop.bat and bin/dev-server.mjs to run local node_modules/next/dist/bin/next before pnpm exec fallback. Maintainer review/merge of PR #811 only; worker must not merge to main."
+    },
+    {
+      "timestamp": "2026-12-25T10:05:45.000Z",
+      "agent_id": "agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui",
+      "branch": "agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/composio-gateway.ts",
+        "apps/api/src/__tests__/composio-gateway.test.ts",
+        "apps/api/src/presence-bridge-route.ts",
+        "package.json",
+        "tests/integration/composio-gateway.integration.test.ts",
+        "tests/integration/presence-bridge.integration.test.ts",
+        "ΩVØØS/ASSIGNMENTS/147-alpha-composio-security-contracts-and-continuum-model-truth.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "6eeb6dde325ef759e4b1cee7c5864677efd2b05f9ba82a0691b08e6d6329bee9",
+      "next_delta": "Order 147: Enforce prototype-safe Composio redaction and strict per-tool argument contracts, plus non-collapse external model truth on /v1/presence/continuum-run. Maintainer review/merge of PR #811 only; worker must not merge to main."
     }
   ]
 }

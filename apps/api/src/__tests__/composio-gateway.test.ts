@@ -1,5 +1,6 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { createApp } from '../../dist/index.js';
+import { redactComposioData } from '../../dist/composio-gateway.js';
 const config = {
   apiKey: 'composio-test-key-never-return-this',
   userId: 'oceanicos-test-user',
@@ -11,6 +12,36 @@ const response = (payload: unknown, status = 200) => new Response(JSON.stringify
   status, headers: { 'content-type': 'application/json' },
 });
 describe('Composio read-only gateway', () => {
+  it('keeps provider-controlled __proto__ keys as data without mutating output prototypes', () => {
+    const providerData = JSON.parse('{"safe":"value","__proto__":{"polluted":true},"nested":{"__proto__":{"polluted":true}}}') as Record<string, unknown>;
+    const redacted = redactComposioData(providerData) as Record<string, unknown>;
+    const nested = redacted.nested as Record<string, unknown>;
+    expect(Object.getPrototypeOf(redacted)).toBeNull();
+    expect(Object.getPrototypeOf(nested)).toBeNull();
+    expect(Object.prototype.hasOwnProperty.call(redacted, '__proto__')).toBe(true);
+    expect(redacted['__proto__']).toEqual({ polluted: true });
+    expect(nested['__proto__']).toEqual({ polluted: true });
+    expect(({} as { polluted?: boolean }).polluted).toBeUndefined();
+  });
+  it('enforces per-tool argument fields, required keys, and top-level types before provider calls', async () => {
+    const fetchMock = jest.fn<typeof fetch>();
+    const app = createApp(':memory:', false, { composioGatewayConfig: config, composioFetch: fetchMock, connectorAdmissionEvidence: admitted });
+    try {
+      const invalidPayloads = [
+        { toolSlug: 'GITHUB_GET_A_REPOSITORY', arguments: { owner: 'owner', repo: 'repo', extra: true } },
+        { toolSlug: 'GITHUB_GET_A_REPOSITORY', arguments: { owner: 'owner' } },
+        { toolSlug: 'GITHUB_LIST_BRANCHES', arguments: { owner: 'owner', repo: 'repo', per_page: '100' } },
+        { toolSlug: 'NOTION_FETCH_ALL_BLOCK_CONTENTS', arguments: { recursive: true } },
+        { toolSlug: 'NOTION_FETCH_ALL_BLOCK_CONTENTS', arguments: { block_id: 'page-id', page_url: 'https://example.com' } },
+      ];
+      for (const payload of invalidPayloads) {
+        const result = await app.inject({ method: 'POST', url: '/v1/omega/composio/read', payload });
+        expect(result.statusCode).toBe(400);
+        expect(result.json().error).toBe('INVALID_COMPOSIO_ARGUMENTS');
+      }
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally { await app.close(); }
+  });
   it('keeps provider output UNKNOWN pending independent verification and redacts secrets', async () => {
     const fetchMock = jest.fn<typeof fetch>().mockResolvedValue(response({
       successful: true,
