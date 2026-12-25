@@ -1,8 +1,16 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: dark;
+  --background: #070809;
+  --foreground: #c9cfd6;
+  --house-obsidian: #070809;
+  --house-chrome: #c9cfd6;
+  --house-gold: #c4a259;
+  --house-water: #38bdf8;
+  --house-panel: #0b1115;
+  --house-border: rgba(201, 207, 214, 0.14);
+  --house-focus: rgba(56, 189, 248, 0.72);
 }
 
 @theme inline {
@@ -12,15 +20,60 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-height: 100%;
+  background: var(--house-obsidian);
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
+  min-height: 100vh;
+  margin: 0;
+  background:
+    radial-gradient(ellipse at 50% -18%, rgba(196, 162, 89, 0.10), transparent 42%),
+    radial-gradient(ellipse at 50% 110%, rgba(56, 189, 248, 0.08), transparent 38%),
+    var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: rgba(56, 189, 248, 0.24);
+  color: #f4f7fa;
+}
+
+:focus-visible {
+  outline: 2px solid var(--house-focus);
+  outline-offset: 3px;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button {
+  touch-action: manipulation;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
