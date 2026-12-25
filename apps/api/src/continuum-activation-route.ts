@@ -95,7 +95,7 @@ export async function probeRuntimeEndpoints(): Promise<{
   const companionUrl = (process.env.OMEGA_COMPANION_URL || 'http://127.0.0.1:8088').replace(/\/$/, '');
   const llmBaseUrl = (process.env.OMEGA_LLM_BASE_URL || 'http://127.0.0.1:11434/v1').replace(/\/v1\/?$/, '');
   const [companionOnline, ollamaOnline] = await Promise.all([
-    probeLocalEndpoint(`${companionUrl}/voice`),
+    probeLocalEndpoint(`${companionUrl}/health`),
     probeLocalEndpoint(`${llmBaseUrl}/api/tags`),
   ]);
   return { companionOnline, ollamaOnline, companionUrl, llmBaseUrl };

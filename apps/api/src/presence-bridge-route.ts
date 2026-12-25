@@ -264,7 +264,7 @@ export async function collectHousePresenceSnapshot(probeFn: ProbeFetcher = defau
   const [webOnline, belvilleOnline, voiceOnline, ollamaOnline, warmModels] = await Promise.all([
     probeFn(`${webBase}/`),
     probeFn(`${belvilleBase}/`),
-    probeFn(`${companionBase}/voice`),
+    probeFn(`${companionBase}/health`),
     probeFn(`${llmBase}/api/tags`),
     probeFn === defaultProbeUrl ? extractOllamaModelNames(`${llmBase}/api/ps`, 800) : Promise.resolve(null),
   ]);
@@ -314,11 +314,11 @@ export async function collectHousePresenceSnapshot(probeFn: ProbeFetcher = defau
     {
       id: 'voice',
       port: 8088,
-      label: 'Python Voice Bridge',
-      role: 'Ψ · 432-741 Hz Acoustic & NumPy Companion',
+      label: 'Python DAV Companion',
+      role: 'Ψ · tensor surface on /health. /voice is not this process',
       online: voiceOnline,
       status: voiceOnline ? 'VERIFIED' : 'UNKNOWN',
-      detail: voiceOnline ? 'Companion :8088 /voice active' : 'Companion :8088 offline (Web Audio fallback ready)',
+      detail: voiceOnline ? 'Companion :8088 /health active (tensor surface; no /voice route)' : 'Companion :8088 /health unreachable (Web Audio fallback ready)',
     },
     {
       id: 'ollama',

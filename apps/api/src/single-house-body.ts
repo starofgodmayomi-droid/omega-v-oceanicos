@@ -226,7 +226,7 @@ const OFFLINE_HOUSE_PORTS: readonly HouseBodyPort[] = Object.freeze([
   Object.freeze({ id: 'web', port: 3000, label: 'VibeOS & Reality Browser', role: 'Ω · Liquid Skin', online: false, status: 'UNKNOWN' }),
   Object.freeze({ id: 'belville', port: 3001, label: 'Project Belville', role: 'Ω · Continuity terminal', online: false, status: 'UNKNOWN' }),
   Object.freeze({ id: 'api', port: 5000, label: 'Fastify API Spine', role: 'Θ · Verification gate', online: false, status: 'UNKNOWN' }),
-  Object.freeze({ id: 'voice', port: 8088, label: 'Python Voice Bridge', role: 'Ψ · Companion', online: false, status: 'UNKNOWN' }),
+  Object.freeze({ id: 'voice', port: 8088, label: 'Python DAV Companion', role: 'Ψ · tensor /health', online: false, status: 'UNKNOWN' }),
   Object.freeze({ id: 'ollama', port: 11434, label: 'Ollama Local Brain', role: 'Ψ · Local inference', online: false, status: 'UNKNOWN' }),
 ]);
 
