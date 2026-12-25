@@ -57,6 +57,13 @@ type LiveState = 'OBSERVED' | 'UNKNOWN' | 'VERIFIED' | 'SUPPORTED';
 type HealthObservation = { status: LiveState; detail: string };
 type WaterSyncState = { status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN'; detail: string };
 type HouseBodySyncState = { status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN'; detail: string };
+type ContinuumObservation = { status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN'; detail: string };
+
+function continuumObservation(rawStatus: unknown, layerSummary: string): ContinuumObservation {
+  const status: ContinuumObservation['status'] =
+    rawStatus === 'VERIFIED' || rawStatus === 'DIVERGENT' ? rawStatus : 'UNKNOWN';
+  return { status, detail: `${status} · ${layerSummary}` };
+}
 type ProbeActivity = {
   phase: 'IDLE' | 'CHECKING' | 'RESPONDED' | 'FAILED';
   lastResponseAt: string | null;
@@ -955,7 +962,7 @@ export function VibeOS({
   const [waveActive, setWaveActive] = useState<boolean>(false);
   const [mirrorMode, setMirrorMode] = useState<boolean>(false);
   const [ledgerCount, setLedgerCount] = useState<number>(0);
-  const [continuumState, setContinuumState] = useState<HealthObservation>({
+  const [continuumState, setContinuumState] = useState<ContinuumObservation>({
     status: 'UNKNOWN',
     detail: '5-Layer continuum unprobed.',
   });
@@ -1214,10 +1221,7 @@ export function VibeOS({
             const layerSummary = continuumData.layers
               .map((l: { symbol?: string; layer?: number; status?: string }) => `L${l.layer}(${l.symbol}):${l.status}`)
               .join(' · ');
-            setContinuumState({
-              status: continuumData.status === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN',
-              detail: `${continuumData.status} · ${layerSummary}`,
-            });
+            setContinuumState(continuumObservation(continuumData.status, layerSummary));
           }
         }
       } catch {
@@ -3653,7 +3657,22 @@ export function VibeOS({
       } catch {
         payload = null;
       }
-      if (!response.ok || !payload?.success || !Array.isArray(payload?.layers)) {
+      if (response.ok && payload && Array.isArray(payload.layers) && payload.status) {
+        const layerSummary = payload.layers
+          .map((l: { symbol?: string; layer?: number; status?: string }) => `L${l.layer}(${l.symbol}):${l.status}`)
+          .join(' · ');
+        const observation = continuumObservation(payload.status, layerSummary);
+        if (observation.status === 'VERIFIED') triggerWavePulse(432);
+        setContinuumState(observation);
+        result = {
+          role: 'ai',
+          content: `Continuum Activation [${payload.status}]: ${layerSummary}. Ledger: ${payload.ledger?.count ?? 0} receipts. DAV N=4/6/8: ${payload.davInvariants?.n4}/${payload.davInvariants?.n6}/${payload.davInvariants?.n8}. Digest: ${(payload.activationDigest || '').slice(0, 16)}…`,
+          verified: observation.status === 'VERIFIED',
+          status: payload.status,
+          hash: payload.activationDigest,
+          detail: `GET /v1/continuum/activation · 5-layer SAOS live telemetry digest`,
+        };
+      } else if (!response.ok || !payload?.success || !Array.isArray(payload?.layers)) {
         const status = payload?.status === 'DIVERGENT' ? 'DIVERGENT' : 'UNKNOWN';
         result = {
           role: 'ai',
@@ -3663,22 +3682,12 @@ export function VibeOS({
           detail: `GET /v1/continuum/activation · HTTP ${response.status}`,
         };
       } else {
-        const layerSummary = payload.layers
-          .map((l: { symbol?: string; layer?: number; status?: string }) => `L${l.layer}(${l.symbol}):${l.status}`)
-          .join(' · ');
-        const isVerified = payload.status === 'VERIFIED';
-        if (isVerified) triggerWavePulse(432);
-        setContinuumState({
-          status: isVerified ? 'VERIFIED' : 'UNKNOWN',
-          detail: `${payload.status} · ${layerSummary}`,
-        });
         result = {
           role: 'ai',
-          content: `Continuum Activation [${payload.status}]: ${layerSummary}. Ledger: ${payload.ledger?.count ?? 0} receipts. DAV N=4/6/8: ${payload.davInvariants?.n4}/${payload.davInvariants?.n6}/${payload.davInvariants?.n8}. Digest: ${(payload.activationDigest || '').slice(0, 16)}…`,
-          verified: isVerified,
-          status: payload.status,
-          hash: payload.activationDigest,
-          detail: `GET /v1/continuum/activation · 5-layer SAOS live telemetry digest`,
+          content: '[UNKNOWN]',
+          verified: false,
+          status: 'UNKNOWN',
+          detail: 'GET /v1/continuum/activation returned no readable layer fold.',
         };
       }
     } catch (error) {
