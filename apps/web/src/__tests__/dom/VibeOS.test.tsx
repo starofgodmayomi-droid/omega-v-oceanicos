@@ -71,11 +71,13 @@ describe('Vibe OS surface', () => {
     expect(screen.getByRole('textbox', { name: 'Intent' })).toBeInTheDocument();
     const houseFaces = screen.getByRole('navigation', { name: 'House entity faces' });
     expect(within(houseFaces).getByRole('button', { name: 'Conversation' })).toHaveAttribute('aria-current', 'page');
-    expect(within(houseFaces).getByText('5 SURFACES')).toBeInTheDocument();
-    expect(within(houseFaces).queryByText('SINGLE HOUSE')).not.toBeInTheDocument();
+    expect(within(houseFaces).getByRole('button', { name: '💧 ∆VRØ House' })).toBeInTheDocument();
+    expect(within(houseFaces).getByText('6 SURFACES')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /AVRØ HOUSE emblem/i })).toBeInTheDocument();
     expect(screen.getByText('PLATFORM')).toBeInTheDocument();
     expect(screen.getByText('VERIFICATION ENGINE')).toBeInTheDocument();
+    expect(screen.getByLabelText('SYNC ↔ ASYNC Bridge status')).toHaveTextContent('UNKNOWN');
+    expect(screen.getByText(/Ø consent unobserved · HOUSE → CITY outbox NOT_EXECUTED/i)).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Invisible Online Computer' })).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
   });
@@ -134,6 +136,34 @@ describe('Vibe OS surface', () => {
     const pill = screen.getByLabelText('House Body Sync status');
     expect(pill).toHaveTextContent('Truth Weaver@528Hz');
     expect(pill).toHaveTextContent('No ledger write.');
+  });
+
+  it('does not cancel an in-flight House probe when the polling delay elapses', async () => {
+    jest.useFakeTimers();
+    let releaseHealth: ((response: FakeResponse) => void) | null = null;
+    const healthPending = new Promise<FakeResponse>((resolve) => {
+      releaseHealth = resolve;
+    });
+    const fetchMock = installFetch({ '/api/health': () => healthPending });
+    const view = render(<VibeOS active={true} />);
+
+    const healthCalls = () => fetchMock.mock.calls.filter((call: unknown[]) => String(call[0]) === '/api/health');
+    expect(healthCalls()).toHaveLength(1);
+    const [, healthInit] = healthCalls()[0] as unknown as [string, { signal: AbortSignal }];
+
+    await act(async () => {
+      jest.advanceTimersByTime(15_000);
+    });
+
+    expect(healthInit.signal.aborted).toBe(false);
+    expect(healthCalls()).toHaveLength(1);
+
+    await act(async () => {
+      releaseHealth!(json({ status: 'ok' }));
+      await healthPending;
+    });
+    view.unmount();
+    jest.useRealTimers();
   });
 
   it('shows House body and water probes as checking before their async responses arrive', async () => {
