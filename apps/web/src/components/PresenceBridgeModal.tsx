@@ -966,6 +966,7 @@ export function PresenceBridgeModal({
             className="presence-btn"
             onClick={() => void runAsyncSweepPass()}
             disabled={runningAsyncSweep}
+            aria-busy={runningAsyncSweep}
           >
             {runningAsyncSweep ? 'Sweeping 5 Tasks…' : '⚡ Async Sweep (5 Tasks)'}
           </button>
@@ -1236,10 +1237,13 @@ export function PresenceBridgeModal({
             <button
               type="button"
               className="presence-btn"
+              aria-expanded={syncOpen}
+              aria-controls="presence-house-sync"
               onClick={() => {
                 const nextOpen = !syncOpen;
                 setSyncOpen(nextOpen);
                 if (!nextOpen) return;
+                setSyncBlockText('Fetching lossless /v1/house/sync snapshot…');
                 void fetch(apiPath('/v1/house/sync'), { headers: { accept: 'application/json' } })
                   .then((r) => r.json())
                   .then((data: { syncBlock?: string; syncDigest?: string }) => {
@@ -1489,7 +1493,14 @@ export function PresenceBridgeModal({
           )}
 
           {syncOpen && (
-            <pre className="presence-cli-box" aria-label="Lossless Entity Teleportation Sync Block">
+            <pre
+              id="presence-house-sync"
+              className="presence-cli-box"
+              aria-label="Lossless Entity Teleportation Sync Block"
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+            >
               {syncBlockText}
             </pre>
           )}
@@ -1597,7 +1608,13 @@ node bin/oceanicos.mjs house --browse https://example.com/ "Summarize safely"`}
           )}
 
           {asyncSweepReceipt && (
-            <div className="presence-receipt" aria-label="Whole-House Async Sweep Receipt">
+            <div
+              className="presence-receipt"
+              aria-label="Whole-House Async Sweep Receipt"
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+            >
               <div className="presence-controls-row">
                 <span className={`presence-badge presence-badge--${String(asyncSweepReceipt.status).toLowerCase()}`}>
                   {asyncSweepReceipt.status}

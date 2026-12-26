@@ -240,7 +240,10 @@ describe('PresenceBridgeModal', () => {
     expect(screen.getByText(/N8=57344/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /⚡ Async Sweep \(5 Tasks\)/i }));
-    expect(await screen.findByLabelText(/Whole-House Async Sweep Receipt/i)).toHaveTextContent(
+    const asyncReceipt = await screen.findByLabelText(/Whole-House Async Sweep Receipt/i);
+    expect(asyncReceipt).toHaveAttribute('role', 'status');
+    expect(asyncReceipt).toHaveAttribute('aria-live', 'polite');
+    expect(asyncReceipt).toHaveTextContent(
       /Concurrent Async Sweep · 5 tasks \(6ms\).*Digest d1d2d3d4e5e6/i,
     );
 
