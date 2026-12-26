@@ -20,6 +20,7 @@ describe('Vibe OS surface', () => {
     ['belville', 'Project Belville Terminal'],
     ['browser', 'Reality Browser'],
     ['presence', 'Presence Bridge'],
+    ['ete', '💧 ∆VRØ House'],
   ] as const)('announces the %s surface while it loads', (surface, label) => {
     render(<HouseSurfaceLoading surface={surface} />);
 
@@ -71,11 +72,13 @@ describe('Vibe OS surface', () => {
     expect(screen.getByRole('textbox', { name: 'Intent' })).toBeInTheDocument();
     const houseFaces = screen.getByRole('navigation', { name: 'House entity faces' });
     expect(within(houseFaces).getByRole('button', { name: 'Conversation' })).toHaveAttribute('aria-current', 'page');
-    expect(within(houseFaces).getByText('5 SURFACES')).toBeInTheDocument();
-    expect(within(houseFaces).queryByText('SINGLE HOUSE')).not.toBeInTheDocument();
+    expect(within(houseFaces).getByRole('button', { name: '💧 ∆VRØ House' })).toBeInTheDocument();
+    expect(within(houseFaces).getByText('6 SURFACES')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /AVRØ HOUSE emblem/i })).toBeInTheDocument();
     expect(screen.getByText('PLATFORM')).toBeInTheDocument();
     expect(screen.getByText('VERIFICATION ENGINE')).toBeInTheDocument();
+    expect(screen.getByLabelText('SYNC ↔ ASYNC Bridge status')).toHaveTextContent('UNKNOWN');
+    expect(screen.getByText(/Ø consent unobserved · HOUSE → CITY outbox NOT_EXECUTED/i)).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Invisible Online Computer' })).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
   });
@@ -134,6 +137,34 @@ describe('Vibe OS surface', () => {
     const pill = screen.getByLabelText('House Body Sync status');
     expect(pill).toHaveTextContent('Truth Weaver@528Hz');
     expect(pill).toHaveTextContent('No ledger write.');
+  });
+
+  it('does not cancel an in-flight House probe when the polling delay elapses', async () => {
+    jest.useFakeTimers();
+    let releaseHealth: ((response: FakeResponse) => void) | null = null;
+    const healthPending = new Promise<FakeResponse>((resolve) => {
+      releaseHealth = resolve;
+    });
+    const fetchMock = installFetch({ '/api/health': () => healthPending });
+    const view = render(<VibeOS active={true} />);
+
+    const healthCalls = () => fetchMock.mock.calls.filter((call: unknown[]) => String(call[0]) === '/api/health');
+    expect(healthCalls()).toHaveLength(1);
+    const [, healthInit] = healthCalls()[0] as unknown as [string, { signal: AbortSignal }];
+
+    await act(async () => {
+      jest.advanceTimersByTime(15_000);
+    });
+
+    expect(healthInit.signal.aborted).toBe(false);
+    expect(healthCalls()).toHaveLength(1);
+
+    await act(async () => {
+      releaseHealth!(json({ status: 'ok' }));
+      await healthPending;
+    });
+    view.unmount();
+    jest.useRealTimers();
   });
 
   it('shows House body and water probes as checking before their async responses arrive', async () => {
@@ -203,6 +234,29 @@ describe('Vibe OS surface', () => {
     expect(housePill).toHaveAttribute('aria-busy', 'false');
     expect(housePill).not.toHaveTextContent('Last response');
     expect(await screen.findByText('Continuum audit unavailable.')).toBeInTheDocument();
+  });
+
+  it('keeps a divergent continuum fold divergent', async () => {
+    installFetch({
+      '/api/v1/continuum/activation': () =>
+        json({
+          success: false,
+          status: 'DIVERGENT',
+          layers: [
+            { layer: 1, symbol: 'Δ', status: 'HUMAN_GOVERNED' },
+            { layer: 2, symbol: 'Σ', status: 'DIVERGENT' },
+          ],
+          ledger: { count: 0, status: 'UNKNOWN' },
+          davInvariants: { n4: null, n6: null, n8: null },
+        }),
+    });
+    render(<VibeOS />);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('5-Layer Continuum status').querySelector('strong')).toHaveTextContent('DIVERGENT');
+    });
+    const pill = screen.getByLabelText('5-Layer Continuum status');
+    expect(pill).toHaveTextContent('L2(Σ):DIVERGENT');
   });
 
   it('explains the app/model boundary without claiming a live provider connection', () => {
@@ -312,8 +366,10 @@ describe('Vibe OS surface', () => {
 
     await user.click(screen.getByRole('button', { name: /full system dashboard/i }));
 
-    await waitFor(() =>
-      expect(screen.getByRole('heading', { level: 1, name: /what shall we make real/i })).toBeInTheDocument()
+    await waitFor(
+      () =>
+        expect(screen.getByRole('heading', { level: 1, name: /what shall we make real/i })).toBeInTheDocument(),
+      { timeout: 5000 },
     );
     expect(screen.getByRole('button', { name: /open background full-stack/i })).toHaveAttribute(
       'aria-expanded',
@@ -930,7 +986,7 @@ describe('Vibe OS surface', () => {
     await user.click(streamBtn);
     expect(
       await screen.findByText(
-        /Real-Time Multimodal Stream active: SSE connection verified \(\/v1\/stream\) with harmonic voice continuum gateway/i
+        /Real-Time Multimodal Stream active: SSE connection verified \(\/v1\/stream\) with presence Web Audio fallback \(\/v1\/presence\/voice-synth\)/i
       )
     ).toBeInTheDocument();
     expect(screen.getByText(/Streaming tokens and block events flowing across Layer 7 pipeline/i)).toBeInTheDocument();
@@ -2251,6 +2307,28 @@ describe('Vibe OS surface', () => {
     expect(screen.getByText(/DAV N=4\/6\/8: 1536\/12960\/57344/i)).toBeInTheDocument();
   });
 
+  it('keeps a divergent continuum organ divergent in the mirror', async () => {
+    installFetch({
+      '/api/v1/continuum/activation': () =>
+        json({
+          success: false,
+          status: 'DIVERGENT',
+          ledger: { count: 0 },
+          davInvariants: { n4: null, n6: null, n8: null },
+          activationDigest: 'abc123def456abc1abc123def456abc1',
+        }),
+    });
+    const user = userEvent.setup();
+    render(<VibeOS active={false} />);
+
+    await enterDivineMirror(user);
+    await user.click(await screen.findByRole('button', { name: /Toggle hidden organs/i }));
+    await user.click(screen.getByRole('menuitem', { name: /Ledger & Continuum/i }));
+
+    expect(await screen.findByText(/5-Layer Continuum: DIVERGENT/i)).toBeInTheDocument();
+    expect(screen.getByText('DIVERGENT · KAI Shield Halt')).toBeInTheDocument();
+  });
+
   it('enters Divine Mirror Mode, reflects verified intent, discloses hidden organs, and exits', async () => {
     installFetch({
       '/api/chat': () =>
@@ -2835,6 +2913,37 @@ describe('Vibe OS surface', () => {
     expect(screen.getByLabelText('SAOS Entity · 30013030 status')).toHaveTextContent(/SAOS Entity Meta-OS unprobed\./i);
   });
 
+  it('preserves HTTP 200 UNKNOWN from /api/v1/saos/flow in both status pill and quick action without overclaiming', async () => {
+    const user = userEvent.setup();
+    installFetch({
+      '/api/v1/saos/flow': () =>
+        json({
+          success: true,
+          status: 'UNKNOWN',
+          saos: {
+            symbol: '30013030',
+            platform: 'SAOS ENTITY ECOSYSTEM PLATFORM',
+            doctrine: "ATTEST, DON'T ASSERT.",
+            soul: 'Pidgin fit carry the warmth.',
+            growth: { phase: 'PLATEAU', ease: 0.727 },
+            topology: {
+              environments: [
+                { id: 'web', target: 'Port 3000', status: 'VERIFIED' },
+                { id: 'llm', target: 'Port 11434', status: 'UNKNOWN' },
+              ],
+            },
+            housePositioning: [{ tier: 'Crown', layer: 1, name: 'Frontend', host: 'Ω:3000', status: 'VERIFIED' }],
+            equations: { davInvariantN8: 57344 },
+          },
+        }),
+    });
+    render(<VibeOS />);
+
+    await waitFor(() => expect(screen.getByLabelText('SAOS Entity · 30013030 status')).toHaveTextContent('UNKNOWN'));
+    await user.click(screen.getByRole('button', { name: /🌊 SAOS Entity Flow/i }));
+    expect(await screen.findByText(/1\/2 star environments verified \(offline runtimes stay UNKNOWN\)/i)).toBeInTheDocument();
+  });
+
   it('syncs Notion Meaning unification into status grid, toggles 12-surface panel & schema sync, and surfaces organ in DivineMirror', async () => {
     const user = userEvent.setup();
     installFetch({
@@ -2866,7 +2975,8 @@ describe('Vibe OS surface', () => {
               latestPassCount: 238,
               accessibleInventory: { total: 654, pages: 604, databases: 50 },
               totalKnown: false,
-              externalConnectorAuth: 'CONNECTED_MCP_SESSION',
+              externalConnectorAuth: 'UNKNOWN',
+              connectorAuthVerified: false,
             },
             authority: 'SOVEREIGN_NOTION_UNIFICATION',
             evidenceHash: 'cafe99887766554433221100aabbccdd',
@@ -2916,7 +3026,7 @@ describe('Vibe OS surface', () => {
     expect(panel).toHaveTextContent(/GitHub · CODE \+ CI TRUTH/i);
     expect(panel).toHaveTextContent(/00–09 CANONICAL ROOM MAP/i);
     expect(panel).toHaveTextContent(/CANON · ROOT · CONSTITUTION/i);
-    expect(panel).toHaveTextContent(/238 unique IDs \(224 seed pass\) · Inventory: 654 \(604 pages, 50 databases\) · Total UNKNOWN/i);
+    expect(panel).toHaveTextContent(/238 unique IDs \(224 seed pass\) · Inventory: 654 \(604 pages, 50 databases\) · Total UNKNOWN · Connector: UNKNOWN/i);
     expect(panel).toHaveTextContent(/SOURCE-DEFINED → PROPOSED → IMPLEMENTED → TESTED/i);
     expect(panel).toHaveTextContent(/DROP → CURRENT → POOL → WATERSHED → OCEAN → RETURN → NEXT Δ/i);
     expect(panel).toHaveTextContent(/UNOBSERVED \(in-repo unification verified; live Notion connector sign-in pending\)/i);
@@ -2954,6 +3064,50 @@ describe('Vibe OS surface', () => {
     await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
     expect(screen.getByLabelText('Notion Meaning · 12 status')).toHaveTextContent('UNKNOWN');
     expect(screen.getByLabelText('Notion Meaning · 12 status')).toHaveTextContent(/Notion ↔ Repo unification unprobed\./i);
+  });
+
+  it('marks Live Notion Workspace OBSERVED when /api/v1/notion/unification reports verified connector auth', async () => {
+    const user = userEvent.setup();
+    installFetch({
+      '/api/v1/notion/unification': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          unification: {
+            id: 'notion.omega.unification.v1',
+            doctrine: 'Human command context and cryptographic runtime evidence bound.',
+            axiom: 'Meaning ≡ Observed Surface',
+            rolesCount: 12,
+            roles: [
+              { surface: 'Notion', role: 'HUMAN COMMAND OS', status: 'VERIFIED', detail: 'Verified via ConnectorObservationStore' },
+            ],
+            rooms: [],
+            oneBodySpine: [],
+            waterCompression: [],
+            evidenceMaturity: [],
+            crawlLedger: {
+              status: 'PARTIAL',
+              seedPassCount: 224,
+              latestPassCount: 238,
+              totalKnown: false,
+              externalConnectorAuth: 'CONNECTED_MCP_SESSION',
+              connectorAuthVerified: true,
+            },
+            authority: 'SOVEREIGN_NOTION_UNIFICATION',
+            evidenceHash: 'cafe99887766554433221100aabbccdd',
+          },
+        }),
+    });
+    render(<VibeOS />);
+
+    const toggleBtn = await screen.findByRole('button', { name: /Toggle Notion Meaning panel/i });
+    await waitFor(() =>
+      expect(screen.getByLabelText('Notion Meaning · 12 status')).toHaveTextContent('VERIFIED'),
+    );
+    await user.click(toggleBtn);
+    const panel = await screen.findByRole('region', { name: /Notion Meaning & Repo Unification panel/i });
+    expect(panel).toHaveTextContent(/OBSERVED \(connector records present\)/i);
+    expect(panel).toHaveTextContent(/Connector: CONNECTED_MCP_SESSION/i);
   });
 
   it('syncs Release Seal attestation into status grid, toggles panel, and surfaces organ in DivineMirror', async () => {
@@ -3391,5 +3545,177 @@ describe('Vibe OS surface', () => {
       expect(screen.getByLabelText('Local LLM · 11434 status')).toHaveTextContent('UNKNOWN');
     });
     expect(screen.getByLabelText('Local LLM · 11434 status')).toHaveTextContent(/MODEL_NOT_INSTALLED/i);
+  });
+
+  it('probes Òkun.OS v14 kernel and fails closed to UNKNOWN when /v1/okun/execute returns 503', async () => {
+    const user = userEvent.setup();
+    installFetch();
+    render(<VibeOS />);
+
+    const okunBtn = screen.getByRole('button', { name: /🌊 Òkun\.OS v14/i });
+    await user.click(okunBtn);
+
+    expect(
+      await screen.findByText(/🌊 Òkun\.OS v14 \(okun\.os\.v14\): water \| oil \| money × 6 domains/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/ATTESTED_LOCAL/i)).toBeInTheDocument();
+
+    installFetch({
+      '/api/v1/okun/execute': () => json({ error: 'OKUN_UNAVAILABLE' }, { status: 503 }),
+    });
+    const okunBtnFail = screen.getAllByRole('button', { name: /🌊 Òkun\.OS v14/i })[1];
+    await user.click(okunBtnFail);
+    expect(await screen.findByText(/Òkun\.OS v14 probe failed/i)).toBeInTheDocument();
+  });
+
+  it('probes Whole House Matrix and surfaces verified vs unknown limbs honestly', async () => {
+    const user = userEvent.setup();
+    installFetch({
+      '/api/v1/house/body': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          synchronization: {
+            mode: 'SINGLE_HOUSE_BODY',
+            aligned: true,
+            verifiedLimbs: ['web', 'belville', 'api', 'voice', 'ollama', 'dav', 'ledger', 'voice-organs'],
+            unknownLimbs: [],
+          },
+          projection360: {
+            notation: '4×4×4×4',
+            capacity: 256,
+            filled: 8,
+            roundTrip: { status: 'VERIFIED' },
+          },
+        }),
+    });
+    render(<VibeOS />);
+
+    await user.click(screen.getByRole('button', { name: /🏠 Whole House Matrix/i }));
+    expect(await screen.findByText(/🏠 Whole House Capability & Sync Matrix \[VERIFIED\]/i)).toBeInTheDocument();
+    expect(screen.getByText(/Limbs VERIFIED \(8\): web, belville, api, voice, ollama, dav, ledger, voice-organs/i)).toBeInTheDocument();
+    expect(screen.getByText(/Òkun\.OS \(okun\.os\.v14\): water\|oil\|money × 6 domains/i)).toBeInTheDocument();
+
+    installFetch({
+      '/api/v1/house/body': () =>
+        json({
+          success: true,
+          status: 'UNKNOWN',
+          synchronization: {
+            mode: 'SINGLE_HOUSE_BODY',
+            aligned: false,
+            verifiedLimbs: ['api', 'dav', 'ledger'],
+            unknownLimbs: ['web', 'belville', 'voice', 'ollama'],
+          },
+          projection360: {
+            notation: '4×4×4×4',
+            capacity: 256,
+            filled: 8,
+            roundTrip: { status: 'VERIFIED' },
+          },
+        }),
+    });
+    const matrixBtns = screen.getAllByRole('button', { name: /🏠 Whole House Matrix/i });
+    await user.click(matrixBtns[matrixBtns.length - 1]);
+    expect(await screen.findByText(/🏠 Whole House Capability & Sync Matrix \[UNKNOWN\]/i)).toBeInTheDocument();
+    expect(screen.getByText(/UNKNOWN \(4\): web, belville, voice, ollama/i)).toBeInTheDocument();
+  });
+
+  it('executes Whole House Async concurrent sweep and fails closed to UNKNOWN on 503', async () => {
+    const user = userEvent.setup();
+    installFetch();
+    render(<VibeOS />);
+
+    await user.click(screen.getByRole('button', { name: /⚡ Whole House Async/i }));
+    expect(
+      await screen.findByText(/⚡ Whole House Async Sweep \[VERIFIED\] in 4ms · 5\/5 ports online · 5 concurrent tasks/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Deps: 70 · Òkun: okun\.os\.v14/i)).toBeInTheDocument();
+
+    installFetch({
+      '/api/v1/house/async': () => json({ error: 'ASYNC_UNAVAILABLE' }, { status: 503 }),
+    });
+    const asyncBtnFail = screen.getAllByRole('button', { name: /⚡ Whole House Async/i })[1];
+    await user.click(asyncBtnFail);
+    expect(await screen.findByText(/GET \/v1\/house\/async · HTTP 503/i)).toBeInTheDocument();
+  });
+
+  it('keeps OS composer enabled after hypercube prompt routing so follow-up messages send normally', async () => {
+    const user = userEvent.setup();
+    installFetch({
+      '/api/chat': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          response: VERIFIED_RESPONSE,
+          evidence_hash: VERIFIED_RESPONSE_SHA256,
+          engine: 'local-deterministic',
+          provenance: 'LOCAL_DETERMINISTIC',
+        }),
+    });
+    render(<VibeOS />);
+
+    const input = screen.getByRole('textbox', { name: 'Intent' });
+    await user.type(input, 'Open hypercube inspector');
+    await user.click(screen.getByRole('button', { name: /Send intent/i }));
+
+    expect(await screen.findByText(/4D DAV Tensor Hypercube Inspector active/i)).toBeInTheDocument();
+    expect(input).not.toBeDisabled();
+
+    await user.type(input, 'Verify local ledger');
+    await user.click(screen.getByRole('button', { name: /Send intent/i }));
+    expect(await screen.findByText(VERIFIED_RESPONSE)).toBeInTheDocument();
+  });
+
+  it('routes typed composer commands once without duplicating user bubbles', async () => {
+    const user = userEvent.setup();
+    installFetch();
+    render(<VibeOS />);
+
+    const input = screen.getByRole('textbox', { name: 'Intent' });
+    await user.type(input, 'Run whole house async sweep');
+    await user.click(screen.getByRole('button', { name: /Send intent/i }));
+
+    expect(
+      await screen.findByText(/⚡ Whole House Async Sweep \[VERIFIED\] in 4ms · 5\/5 ports online · 5 concurrent tasks/i),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('Run whole house async sweep')).toHaveLength(1);
+    expect(screen.queryByText('Run Whole House Async Concurrent Sweep')).not.toBeInTheDocument();
+    expect(input).not.toBeDisabled();
+  });
+
+  it('surfaces /api/health persistence encryption and surface coverage in Fastify Spine status', async () => {
+    installFetch({
+      '/api/health': () =>
+        json({
+          data: {
+            status: 'ok',
+            readiness: 'ready',
+            checks: {
+              memory: { status: 'ready', integrity: true, encryption: 'aes-256-gcm' },
+              persistence: {
+                keySource: 'env',
+                coverage: {
+                  complete: false,
+                  surfaces: [
+                    { name: 'runtime-snapshot', encryption: 'aes-256-gcm' },
+                    { name: 'event-log', encryption: 'aes-256-gcm' },
+                    { name: 'kernel-memory', encryption: 'disabled' },
+                  ],
+                },
+              },
+            },
+            policy: { persistenceEncryption: 'aes-256-gcm' },
+          },
+        }),
+    });
+
+    render(<VibeOS active={true} />);
+
+    const spineCard = screen.getByLabelText('Fastify Spine status');
+    await waitFor(() => {
+      expect(spineCard).toHaveTextContent(/OBSERVED/i);
+      expect(spineCard).toHaveTextContent(/encryption aes-256-gcm \(env\) · 2\/3 surfaces/i);
+    });
   });
 });

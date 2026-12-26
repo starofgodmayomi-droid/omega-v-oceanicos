@@ -22,6 +22,27 @@ const MAX_ARGUMENT_BYTES = 16 * 1024;
 const MAX_RESPONSE_BYTES = 64 * 1024;
 const MAX_DEPTH = 6;
 
+type ArgumentFieldType = 'string' | 'integer' | 'boolean' | 'array' | 'object';
+interface ToolArgumentContract {
+  readonly required: readonly string[];
+  readonly fields: Readonly<Record<string, ArgumentFieldType>>;
+}
+const TOOL_ARGUMENT_CONTRACTS: Readonly<Record<string, ToolArgumentContract>> = Object.freeze({
+  GITHUB_GET_A_REPOSITORY: { required: ['owner', 'repo'], fields: { owner: 'string', repo: 'string' } },
+  GITHUB_GET_A_BRANCH: { required: ['owner', 'repo', 'branch'], fields: { owner: 'string', repo: 'string', branch: 'string' } },
+  GITHUB_GET_REPOSITORY_CONTENT: { required: ['owner', 'repo', 'path'], fields: { owner: 'string', repo: 'string', path: 'string', ref: 'string' } },
+  GITHUB_LIST_BRANCHES: { required: ['owner', 'repo'], fields: { owner: 'string', repo: 'string', page: 'integer', per_page: 'integer', protected: 'boolean' } },
+  GITHUB_LIST_COMMITS: { required: ['owner', 'repo'], fields: { owner: 'string', repo: 'string', sha: 'string', page: 'integer', path: 'string', since: 'string', until: 'string', author: 'string', per_page: 'integer', committer: 'string' } },
+  NOTION_SEARCH_NOTION_PAGE: { required: [], fields: { query: 'string', direction: 'string', page_size: 'integer', timestamp: 'string', filter_value: 'string', start_cursor: 'string', filter_property: 'string', filter_properties: 'array' } },
+  NOTION_RETRIEVE_PAGE: { required: ['page_id'], fields: { page_id: 'string' } },
+  NOTION_FETCH_DATABASE: { required: ['database_id'], fields: { database_id: 'string' } },
+  NOTION_GET_PAGE_MARKDOWN: { required: ['page_id'], fields: { page_id: 'string', include_transcript: 'boolean' } },
+  NOTION_FETCH_BLOCK_CONTENTS: { required: ['block_id'], fields: { block_id: 'string', page_size: 'integer', start_cursor: 'string' } },
+  NOTION_FETCH_ALL_BLOCK_CONTENTS: { required: [], fields: { block_id: 'string', page_url: 'string', max_depth: 'integer', page_size: 'integer', recursive: 'boolean', max_blocks: 'integer' } },
+  NOTION_FETCH_ROW: { required: ['page_id'], fields: { page_id: 'string' } },
+  NOTION_QUERY_DATABASE_WITH_FILTER: { required: ['database_id'], fields: { database_id: 'string', sorts: 'array', filter: 'object', page_size: 'integer', start_cursor: 'string', composio_execution_message: 'string' } },
+});
+
 export interface ComposioGatewayConfig {
   readonly apiKey: string;
   readonly userId: string;
@@ -91,6 +112,31 @@ function validateJsonValue(value: unknown, depth = 0): void {
 export function validateComposioArguments(toolSlug: string, value: unknown): Record<string, unknown> {
   if (!composioToolkitForTool(toolSlug)) throw new Error('TOOL_NOT_ALLOWLISTED');
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('ARGUMENTS_OBJECT_REQUIRED');
+  const contract = TOOL_ARGUMENT_CONTRACTS[toolSlug];
+  if (!contract) throw new Error('ARGUMENT_CONTRACT_MISSING');
+  const input = value as Record<string, unknown>;
+  for (const key of Object.keys(input)) {
+    if (!Object.prototype.hasOwnProperty.call(contract.fields, key)) throw new Error('ARGUMENT_FIELD_NOT_ALLOWED');
+    const expected = contract.fields[key];
+    const candidate = input[key];
+    const valid =
+      expected === 'array'
+        ? Array.isArray(candidate)
+        : expected === 'object'
+          ? candidate !== null && typeof candidate === 'object' && !Array.isArray(candidate)
+          : expected === 'integer'
+            ? typeof candidate === 'number' && Number.isInteger(candidate)
+            : typeof candidate === expected;
+    if (!valid) throw new Error('ARGUMENT_FIELD_TYPE_INVALID');
+  }
+  for (const key of contract.required) {
+    if (!Object.prototype.hasOwnProperty.call(input, key)) throw new Error('ARGUMENT_REQUIRED_FIELD_MISSING');
+  }
+  if (toolSlug === 'NOTION_FETCH_ALL_BLOCK_CONTENTS') {
+    const hasBlockId = typeof input.block_id === 'string' && input.block_id.trim().length > 0;
+    const hasPageUrl = typeof input.page_url === 'string' && input.page_url.trim().length > 0;
+    if (hasBlockId === hasPageUrl) throw new Error('ARGUMENT_BLOCK_ID_OR_PAGE_URL_REQUIRED');
+  }
   validateJsonValue(value);
   const serialized = JSON.stringify(value);
   if (Buffer.byteLength(serialized, 'utf8') > MAX_ARGUMENT_BYTES) throw new Error('ARGUMENTS_TOO_LARGE');
@@ -121,7 +167,7 @@ export function redactComposioData(value: unknown, depth = 0): unknown {
   if (depth > 8) return '[TRUNCATED]';
   if (Array.isArray(value)) return value.slice(0, 100).map((entry) => redactComposioData(entry, depth + 1));
   if (value && typeof value === 'object') {
-    const output: Record<string, unknown> = {};
+    const output: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
     for (const [key, entry] of Object.entries(value as Record<string, unknown>).slice(0, 200)) {
       output[key] = SECRET_FIELD.test(key) ? '[REDACTED]' : redactComposioData(entry, depth + 1);
     }
@@ -129,6 +175,33 @@ export function redactComposioData(value: unknown, depth = 0): unknown {
   }
   if (typeof value === 'string' && value.length > 8192) return value.slice(0, 8192) + '…[TRUNCATED]';
   return value;
+}
+
+async function readBoundedResponseBody(response: Response): Promise<string | null> {
+  if (!response.body) return '';
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let totalBytes = 0;
+  let text = '';
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_RESPONSE_BYTES) {
+        try {
+          await reader.cancel();
+        } catch {
+          // Size limit already failed closed before buffering past 64 KiB.
+        }
+        return null;
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    return text + decoder.decode();
+  } finally {
+    reader.releaseLock();
+  }
 }
 export class ComposioGateway {
   constructor(private readonly config: ComposioGatewayConfig | null, private readonly fetcher: typeof fetch = fetch) {}
@@ -156,8 +229,8 @@ export class ComposioGateway {
           : 0;
         return { success: false, error: 'COMPOSIO_HTTP_' + status };
       }
-      const raw = await response.text();
-      if (Buffer.byteLength(raw, 'utf8') > MAX_RESPONSE_BYTES) return { success: false, error: 'COMPOSIO_RESPONSE_TOO_LARGE' };
+      const raw = await readBoundedResponseBody(response);
+      if (raw === null) return { success: false, error: 'COMPOSIO_RESPONSE_TOO_LARGE' };
       let payload: unknown;
       try { payload = JSON.parse(raw); } catch { return { success: false, error: 'COMPOSIO_RESPONSE_NOT_JSON' }; }
       if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return { success: false, error: 'COMPOSIO_RESPONSE_INVALID' };

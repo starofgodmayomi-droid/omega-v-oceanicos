@@ -20,6 +20,9 @@ const LazyPresenceBridgeModal = lazy(() =>
     default: PresenceBridgeModal,
   }))
 );
+const LazyEteHousePanel = lazy(() =>
+  import('./EteHousePanel').then(({ EteHousePanel }) => ({ default: EteHousePanel }))
+);
 
 type LazyHouseSurface = Exclude<HouseSurface, 'conversation'>;
 
@@ -28,6 +31,7 @@ const HOUSE_SURFACE_LOADING_LABELS: Record<LazyHouseSurface, string> = {
   belville: 'Project Belville Terminal',
   browser: 'Reality Browser',
   presence: 'Presence Bridge',
+  ete: '💧 ∆VRØ House',
 };
 
 export function HouseSurfaceLoading({ surface }: { surface: LazyHouseSurface }) {
@@ -60,6 +64,7 @@ export function App() {
     if (typeof window === 'undefined') return false;
     return new URLSearchParams(window.location.search).get('presence') === '1';
   });
+  const [eteOpen, setEteOpen] = useState(false);
   const [browserInitialUrl, setBrowserInitialUrl] = useState<string>(
     'http://127.0.0.1:5000/v1/continuum/audit',
   );
@@ -72,20 +77,46 @@ export function App() {
       ? 'browser'
       : belvilleOpen
         ? 'belville'
+        : eteOpen
+          ? 'ete'
         : dashboardOpen
           ? 'dashboard'
           : 'conversation';
+  const previousSurface = useRef(activeSurface);
+  const requestedDockSurface = useRef<HouseSurface | null>(null);
 
   const openSurface = (surface: HouseSurface) => {
+    requestedDockSurface.current = surface === activeSurface ? null : surface;
     setDashboardOpen(surface === 'dashboard');
     setBelvilleOpen(surface === 'belville');
     setBrowserOpen(surface === 'browser');
     setPresenceOpen(surface === 'presence');
+    setEteOpen(surface === 'ete');
   };
 
   useEffect(() => {
+    const priorSurface = previousSurface.current;
+    previousSurface.current = activeSurface;
+    const dockTarget = requestedDockSurface.current;
+    requestedDockSurface.current = null;
     if (!hasNavigated.current) {
       hasNavigated.current = true;
+      return;
+    }
+
+    if (dockTarget && dockTarget !== 'presence' && dockTarget !== 'browser') {
+      const frame = window.requestAnimationFrame(() => {
+        document.getElementById(`house-face-${dockTarget}`)?.focus();
+      });
+      return () => window.cancelAnimationFrame(frame);
+    }
+
+    if (
+      priorSurface === 'presence' ||
+      priorSurface === 'browser' ||
+      activeSurface === 'presence' ||
+      activeSurface === 'browser'
+    ) {
       return;
     }
 
@@ -95,18 +126,18 @@ export function App() {
         ?.focus();
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [dashboardOpen]);
+  }, [activeSurface, dashboardOpen]);
 
   return (
     <div className="house-app">
       <HouseSurfaceDock active={activeSurface} onChange={openSurface} />
       <div
         className="house-app-surface"
-        hidden={dashboardOpen || belvilleOpen || browserOpen || presenceOpen}
-        aria-hidden={dashboardOpen || belvilleOpen || browserOpen || presenceOpen}
+        hidden={dashboardOpen || belvilleOpen || browserOpen || presenceOpen || eteOpen}
+        aria-hidden={dashboardOpen || belvilleOpen || browserOpen || presenceOpen || eteOpen}
       >
         <VibeOS
-          active={!dashboardOpen && !belvilleOpen && !browserOpen && !presenceOpen}
+          active={!dashboardOpen && !belvilleOpen && !browserOpen && !presenceOpen && !eteOpen}
           onOpenDashboard={() => setDashboardOpen(true)}
           onOpenBelville={() => setBelvilleOpen(true)}
           onOpenBrowser={(initialUrl, initialIntent) => {
@@ -158,6 +189,13 @@ export function App() {
                 window.dispatchEvent(new CustomEvent('omega:open-studio'));
               }}
             />
+          </Suspense>
+        </div>
+      )}
+      {eteOpen && (
+        <div className="house-app-surface">
+          <Suspense fallback={<HouseSurfaceLoading surface="ete" />}>
+            <LazyEteHousePanel onClose={() => setEteOpen(false)} />
           </Suspense>
         </div>
       )}

@@ -1,0 +1,15 @@
+# Assignment 143-alpha: Reconcile PR #811 with `origin/main` (#812/#814/#815/#816/#824) & Align Tensor-Only Companion + ΔVRØ Dock
+
+- **Branch:** `agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui`
+- **Status:** `VERIFIED`
+
+## Problems Observed
+1. Worker branch `agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui` (`f0bf6491`, PR `#811`) had `CONFLICTING` merge state against `origin/main` (`052d2f52`) across 8 files (`apps/api/src/presence-bridge-route.ts`, `apps/api/src/reality-tools-route.ts`, `apps/web/package.json`, `apps/web/src/VibeOS.tsx`, `companion/python/main.py`, `kai_ledger.json`, `packages/mini/tsconfig.json`, `tests/integration/presence-bridge.integration.test.ts`).
+2. `origin/main` intentionally merged PR `#812` (`local-senderbox`), PR `#814` (tensor-only Python companion `:8088` + external LLM deny-before-egress fail-closed hardening), PR `#815` (align VibeOS voice probe with browser Web Audio fallback), PR `#816` (React `act(...)` async safety), and PR `#824` (`HouseSurfaceDock` unified House entity navigation), whereas earlier `presence-bridge-route.ts`, `reality-tools-route.ts`, `continuum-activation-route.ts`, `studio-route.ts`, and `StudioSettingsModal.tsx` still probed retired `:8088/voice` or `/v1/companion/synthesize`.
+3. `apps/web/src/App.css` `.house-surface-dock` needed alignment with the sovereign ΔVRØ House palette (`#070809` crude-black, `#101215` surface, `#C9CFD6` chrome, `#8E9AA6` silver, `#C4A259` gold).
+
+## Bounded Scope
+1. Merge `origin/main` (`052d2f52`) cleanly into `agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui` preserving PRs `#812`, `#814`, `#815`, `#816`, and `#824` alongside Orders `126`–`142` (`okun-os`, `evals`, `release`, `edge`, `dependencies`, `house/async`, `saos`, `notion`, `presence`).
+2. Reconcile `companion/python/main.py` as tensor-only (`GET /health`, `GET /tensor/{4|6|8}`, removing retired `/voice` & `test_oceanicos_companion.py`), replace `fetchVerifiedCompanionVoice` with `checkCompanionTensorHealth` (`:8088/tensor/4` checksum `1536` check) in `apps/api/src/presence-bridge-route.ts`, update `:8088` probes in `continuum-activation-route.ts`, `studio-route.ts`, and `reality-tools-route.ts`, and route `StudioSettingsModal.tsx` acoustic preview cleanly to `/v1/presence/voice-synth` (`WEB_AUDIO_SYNTH_FALLBACK`).
+3. Theme `.house-surface-dock` in `apps/web/src/App.css` to `#070809` / `#101215` / `#C9CFD6` / `#8E9AA6` / `#C4A259`.
+4. Update `tests/integration/presence-bridge.integration.test.ts`, `tests/integration/okun-evals-release-truth.integration.test.ts`, `apps/web/src/__tests__/dom/VibeOS.test.tsx`, `apps/web/src/__tests__/dom/StudioSettingsModal.test.tsx`, and `apps/web/src/__tests__/dom/harness.tsx`; verify full `pnpm typecheck`, `pnpm --filter web test`, `pnpm test`, `local-senderbox*`, Python `unittest`, `pnpm validate:*`, `pnpm format:check`, and `node scripts/smoke-api.cjs`; append Receipt `#204` (`kai_ledger.json`) monotonically, push branch, and verify all 5 live House ports (`:3000`, `:3001`, `:5000`, `:8088`, `:11434`).

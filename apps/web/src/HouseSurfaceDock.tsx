@@ -1,4 +1,4 @@
-export type HouseSurface = 'conversation' | 'dashboard' | 'presence' | 'belville' | 'browser';
+export type HouseSurface = 'conversation' | 'dashboard' | 'presence' | 'belville' | 'browser' | 'ete';
 
 type Props = {
   active: HouseSurface;
@@ -7,6 +7,7 @@ type Props = {
 
 const SURFACES: Array<{ id: HouseSurface; label: string; shortLabel: string }> = [
   { id: 'conversation', label: 'Conversation', shortLabel: 'Chat' },
+  { id: 'ete', label: '💧 ∆VRØ House', shortLabel: 'House' },
   { id: 'dashboard', label: 'Full stack', shortLabel: 'Full stack' },
   { id: 'presence', label: 'Presence AI', shortLabel: 'Presence' },
   { id: 'belville', label: 'Belville', shortLabel: 'Belville' },
@@ -25,6 +26,7 @@ export function HouseSurfaceDock({ active, onChange }: Props) {
           <button
             key={surface.id}
             type="button"
+            id={`house-face-${surface.id}`}
             className="house-dock-face"
             data-active={active === surface.id}
             aria-current={active === surface.id ? 'page' : undefined}

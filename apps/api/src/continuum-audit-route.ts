@@ -4,7 +4,14 @@ import { resolve } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { createTensorDav } from '@oceanicos/verification';
 import type { BelvilleStore } from './belville-store.js';
-import { probeRuntimeEndpoints, readLiveLedgerSummary } from './continuum-activation-route.js';
+import {
+  probeLocalEndpoint,
+  probeRuntimeEndpoints,
+  probeWebEndpoint,
+  readLiveLedgerSummary,
+  type ContinuumRouteOptions,
+} from './continuum-activation-route.js';
+import { readWorkspaceEvalManifestCounts } from './evals-status-route.js';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
 
 const UNIFIED_DROP_SURFACES = [
@@ -47,7 +54,7 @@ const UNIFIED_DROP_SURFACES = [
   'docs/PROJECT-BELVILLE.md',
 ] as const;
 
-function resolveCheckoutRoot(): string | null {
+export function resolveCheckoutRoot(): string | null {
   const candidates = [process.cwd(), resolve(process.cwd(), '../..'), resolve(process.cwd(), '..')];
   for (const candidate of candidates) {
     if (existsSync(resolve(candidate, 'kai_ledger.json'))) {
@@ -65,13 +72,23 @@ function resolveCheckoutRoot(): string | null {
  *   MCP/Search ⊕ WebRTC_Streaming ⊕ Guardrails/Eval_Flywheel
  * ) | Σ_KAI[DAV T[i,j,k,l] = i+j+k+l] → Attested_Reality
  */
-export function registerContinuumAuditRoutes(fastify: FastifyInstance, belvilleStore?: BelvilleStore): void {
+export function registerContinuumAuditRoutes(
+  fastify: FastifyInstance,
+  belvilleStore?: BelvilleStore,
+  options: ContinuumRouteOptions = {},
+): void {
+  const probeRuntime = options.probeRuntime ?? probeRuntimeEndpoints;
+  const probeUrlFn = options.probeUrl ?? probeLocalEndpoint;
+
   fastify.get('/v1/continuum/audit', async () => {
-    const [ledgerSummary, runtimeProbes] = await Promise.all([
-      Promise.resolve(readLiveLedgerSummary()),
-      probeRuntimeEndpoints(),
+    const [ledgerSummary, runtimeProbes, webProbe] = await Promise.all([
+      Promise.resolve(readLiveLedgerSummary(options.ledgerPath)),
+      probeRuntime(),
+      probeWebEndpoint(probeUrlFn),
     ]);
+    const webOnline = webProbe.webOnline;
     const belvilleState = belvilleStore ? belvilleStore.getState() : null;
+    const manifests = readWorkspaceEvalManifestCounts();
     const dav4 = createTensorDav(4);
     const dav6 = createTensorDav(6);
     const dav8 = createTensorDav(8);
@@ -128,14 +145,31 @@ export function registerContinuumAuditRoutes(fastify: FastifyInstance, belvilleS
         convergence: overallStatus === 'VERIFIED' ? 'CONVERGED' : 'DEGRADED',
         totalLayers: 10,
         activeLayers: overallStatus === 'VERIFIED' ? 10 : ledgerSummary.status === 'VERIFIED' ? 9 : 8,
+        verifiedLayers: [
+          webOnline,
+          true,
+          runtimeProbes.ollamaOnline && runtimeProbes.companionOnline,
+          true,
+          ledgerSummary.status === 'VERIFIED',
+          true,
+          runtimeProbes.companionOnline,
+          davVerified,
+          manifests.manifestsObserved,
+          true,
+        ].filter(Boolean).length,
         layers: [
-          { index: 1, name: 'Frontend Surface', target: 'Ω_:3000 + /Glober/index.html', status: 'VERIFIED' },
+          {
+            index: 1,
+            name: 'Frontend Surface',
+            target: `Ω_:3000 (${webOnline ? 'ONLINE' : 'UNKNOWN'}) + /Glober/index.html`,
+            status: webOnline ? 'VERIFIED' : 'UNKNOWN',
+          },
           { index: 2, name: 'Backend Spine & Orchestrator', target: `Θ_:5000 (${routesCount} registered routes)`, status: 'VERIFIED' },
           {
             index: 3,
             name: 'Inference Engine & Acceleration',
             target: `Ψ_:11434 (${runtimeProbes.ollamaOnline ? 'ONLINE' : 'OPTIONAL'}) ⊕ :8088 (${runtimeProbes.companionOnline ? 'ONLINE' : 'OPTIONAL'})`,
-            status: 'VERIFIED',
+            status: runtimeProbes.ollamaOnline && runtimeProbes.companionOnline ? 'VERIFIED' : 'UNKNOWN',
           },
           { index: 4, name: 'Autonomous Sandbox & Bounded Actions', target: '/v1/local-actions (FLIP_SWITCH=false)', status: 'VERIFIED' },
           {
@@ -149,7 +183,7 @@ export function registerContinuumAuditRoutes(fastify: FastifyInstance, belvilleS
             index: 7,
             name: 'Real-Time Multimodal Streaming',
             target: `/v1/stream + :8088 voice (${runtimeProbes.companionOnline ? 'ONLINE' : 'OPTIONAL'})`,
-            status: 'VERIFIED',
+            status: runtimeProbes.companionOnline ? 'VERIFIED' : 'UNKNOWN',
           },
           {
             index: 8,
@@ -157,7 +191,14 @@ export function registerContinuumAuditRoutes(fastify: FastifyInstance, belvilleS
             target: `DAV T[i,j,k,l]=i+j+k+l (N4=${n4Checksum ?? 'ERR'}/N6=${n6Checksum ?? 'ERR'}/N8=${n8Checksum ?? 'ERR'})`,
             status: davVerified ? 'VERIFIED' : 'DIVERGENT',
           },
-          { index: 9, name: 'Automated Evals & Continuous Flywheel', target: 'vitest DOM + node --test + validate:swarm', status: 'VERIFIED' },
+          {
+            index: 9,
+            name: 'Automated Evals & Continuous Flywheel',
+            target: manifests.manifestsObserved
+              ? `${manifests.domTests} DOM + ${manifests.integrationSuites} integration + validate:swarm (manifest count)`
+              : 'manifests unobserved',
+            status: manifests.manifestsObserved ? 'VERIFIED' : 'UNKNOWN',
+          },
           { index: 10, name: 'Edge, Caching & FinOps Infrastructure', target: 'V = (Outcome × Evidence) − (Cost + Risk)', status: 'VERIFIED' },
         ],
         invariant: 'VERIFY(ΔREALITY)',
@@ -209,6 +250,7 @@ export function registerContinuumAuditRoutes(fastify: FastifyInstance, belvilleS
             composioToolCount: composioConfigured ? 6000 : 0,
             companionOnline: runtimeProbes.companionOnline,
             ollamaOnline: runtimeProbes.ollamaOnline,
+            webOnline,
             flipSwitchDefault: false,
             daemonAutoWrite: false,
           },
@@ -269,8 +311,25 @@ export function registerContinuumAuditRoutes(fastify: FastifyInstance, belvilleS
           { id: 'delta-root', symbol: 'Δ', name: 'Human Root & Safety Boundary', surface: 'src/delta/human-root.ts + InvisibleComputer.tsx', state: 'HUMAN_GOVERNED' },
           { id: 'sigma-kai', symbol: 'Σ', name: 'KAI Shield & DAV Tensor', surface: 'src/sigma/kai.ts + @oceanicos/verification', state: davVerified ? 'VERIFIED' : 'DIVERGENT' },
           { id: 'theta-spine', symbol: 'Θ', name: 'Fastify API Spine & Route Contracts', surface: 'apps/api/src + /v1/kernel/capabilities', state: 'VERIFIED' },
-          { id: 'psi-brain', symbol: 'Ψ', name: 'Local Brain & Pidgin Framing', surface: 'src/psi/brain.ts + src/psi/pidgin.ts', state: 'OPTIONAL_LOCAL' },
-          { id: 'omega-water', symbol: 'Ω', name: 'Water Spiral & Mirror Surface', surface: 'src/omega/water.ts + src/omega/mirror.ts', state: 'VERIFIED' },
+          {
+            id: 'psi-brain',
+            symbol: 'Ψ',
+            name: 'Local Brain & Pidgin Framing',
+            surface: 'src/psi/brain.ts + src/psi/pidgin.ts',
+            state:
+              runtimeProbes.ollamaOnline && runtimeProbes.companionOnline
+                ? 'VERIFIED'
+                : runtimeProbes.ollamaOnline || runtimeProbes.companionOnline
+                  ? 'OBSERVED'
+                  : 'UNKNOWN',
+          },
+          {
+            id: 'omega-water',
+            symbol: 'Ω',
+            name: 'Water Spiral & Mirror Surface',
+            surface: 'src/omega/water.ts + src/omega/mirror.ts',
+            state: webOnline ? 'VERIFIED' : 'OBSERVED',
+          },
           { id: 'ledger-memory', symbol: 'K', name: 'Append-Only Swarm Ledger', surface: 'kai_ledger.json', state: ledgerSummary.status },
           { id: 'single-body', symbol: 'B', name: '4x4x4x4 Single-Body Projection', surface: 'GET /v1/ecosystem/body', state: 'VERIFIED' },
           { id: 'capability-catalogue', symbol: 'P1', name: 'Read-Only vs Human-Gated Workers', surface: 'GET /v1/kernel/capabilities', state: 'VERIFIED' },

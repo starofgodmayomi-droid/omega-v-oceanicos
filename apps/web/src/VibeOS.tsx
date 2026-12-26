@@ -57,6 +57,13 @@ type LiveState = 'OBSERVED' | 'UNKNOWN' | 'VERIFIED' | 'SUPPORTED';
 type HealthObservation = { status: LiveState; detail: string };
 type WaterSyncState = { status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN'; detail: string };
 type HouseBodySyncState = { status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN'; detail: string };
+type ContinuumObservation = { status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN'; detail: string };
+
+function continuumObservation(rawStatus: unknown, layerSummary: string): ContinuumObservation {
+  const status: ContinuumObservation['status'] =
+    rawStatus === 'VERIFIED' || rawStatus === 'DIVERGENT' ? rawStatus : 'UNKNOWN';
+  return { status, detail: `${status} · ${layerSummary}` };
+}
 type ProbeActivity = {
   phase: 'IDLE' | 'CHECKING' | 'RESPONDED' | 'FAILED';
   lastResponseAt: string | null;
@@ -303,11 +310,18 @@ function parseSaosFlowObservation(payload: any): {
         status: String(h?.status ?? 'UNKNOWN'),
       }))
     : [];
-  const verified = payload.status === 'VERIFIED';
+  const rawStatus =
+    payload.status === 'VERIFIED' || payload.status === 'DIVERGENT' || payload.status === 'UNKNOWN'
+      ? payload.status
+      : 'UNKNOWN';
+  const status: LiveState = rawStatus === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN';
   return {
     observation: {
-      status: verified ? 'VERIFIED' : 'OBSERVED',
-      detail: `${growthPhase} (Ease ${growthEase}) · ${environments.length} star nodes · ${housePositioning.length} tiers`,
+      status,
+      detail:
+        rawStatus === 'DIVERGENT'
+          ? `DIVERGENT · ${growthPhase} (Ease ${growthEase}) · ${environments.length} star nodes · ${housePositioning.length} tiers`
+          : `${growthPhase} (Ease ${growthEase}) · ${environments.length} star nodes · ${housePositioning.length} tiers`,
     },
     info: {
       symbol,
@@ -348,6 +362,7 @@ type NotionCrawlLedger = {
   accessibleInventory?: { total: number; pages: number; databases: number } | null;
   totalKnown: boolean;
   externalConnectorAuth: string;
+  connectorAuthVerified: boolean;
 };
 
 type NotionMeaningInfo = {
@@ -412,7 +427,11 @@ function parseNotionUnificationObservation(payload: any): {
           latestPassCount: Number(u.crawlLedger.latestPassCount ?? 238),
           accessibleInventory,
           totalKnown: Boolean(u.crawlLedger.totalKnown),
-          externalConnectorAuth: String(u.crawlLedger.externalConnectorAuth ?? 'SIGN_IN_REQUIRED'),
+          externalConnectorAuth: String(u.crawlLedger.externalConnectorAuth ?? 'UNKNOWN'),
+          connectorAuthVerified:
+            typeof u.crawlLedger.connectorAuthVerified === 'boolean'
+              ? u.crawlLedger.connectorAuthVerified
+              : String(u.crawlLedger.externalConnectorAuth ?? '') === 'CONNECTED_MCP_SESSION',
         }
       : null;
   const rolesCount = typeof u.rolesCount === 'number' ? u.rolesCount : roles.length;
@@ -477,11 +496,13 @@ function parseEcosystemReleaseObservation(payload: any): {
   const release = String(att.release ?? 'Ω∞v-1.0.0-CONTINUUM');
   const signer = String(seal.signer ?? 'ΔVRØ-KAI-OMEGA-SEAL');
   const evidenceHash = typeof seal.evidenceHash === 'string' ? seal.evidenceHash : '';
-  const verified = payload.status === 'VERIFIED' && String(seal.verdict ?? 'UNKNOWN') === 'VERIFIED';
+  const verdict = String(seal.verdict ?? 'UNKNOWN');
+  const verified = payload.status === 'VERIFIED' && verdict === 'VERIFIED';
+  const observationStatus: HealthObservation['status'] = verified ? 'VERIFIED' : 'UNKNOWN';
   const digestShort = evidenceHash ? ` · ${evidenceHash.slice(0, 8)}…` : '';
   return {
     observation: {
-      status: verified ? 'VERIFIED' : 'OBSERVED',
+      status: observationStatus,
       detail: `${release} · ${signer}${digestShort}`,
     },
     info: {
@@ -723,9 +744,34 @@ async function observeSpineHealth(signal?: AbortSignal): Promise<HealthObservati
       headers: { accept: 'application/json' },
       signal,
     });
-    return response.ok
-      ? { status: 'OBSERVED', detail: `GET /health · HTTP ${response.status}` }
-      : { status: 'UNKNOWN', detail: `GET /health · HTTP ${response.status}` };
+    if (!response.ok) {
+      return { status: 'UNKNOWN', detail: `GET /health · HTTP ${response.status}` };
+    }
+    const raw =
+      typeof (response as { json?: unknown }).json === 'function'
+        ? await response.json().catch(() => null)
+        : null;
+    const body =
+      raw && typeof raw === 'object' && 'data' in raw && raw.data && typeof raw.data === 'object'
+        ? (raw.data as Record<string, any>)
+        : (raw as Record<string, any> | null);
+    const enc = body?.policy?.persistenceEncryption ?? body?.checks?.memory?.encryption;
+    const keySource = body?.checks?.persistence?.keySource;
+    const surfaces = Array.isArray(body?.checks?.persistence?.coverage?.surfaces)
+      ? body.checks.persistence.coverage.surfaces
+      : [];
+    const parts = [`GET /health · HTTP ${response.status}`];
+    if (typeof enc === 'string' && enc.trim()) {
+      const keyNote = typeof keySource === 'string' && keySource.trim() ? ` (${keySource.trim()})` : '';
+      parts.push(`encryption ${enc.trim()}${keyNote}`);
+    }
+    if (surfaces.length > 0) {
+      const encryptedCount = surfaces.filter(
+        (surface: any) => typeof surface?.encryption === 'string' && surface.encryption !== 'disabled',
+      ).length;
+      parts.push(`${encryptedCount}/${surfaces.length} surfaces`);
+    }
+    return { status: 'OBSERVED', detail: parts.join(' · ') };
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') {
       return { status: 'UNKNOWN', detail: 'Health observation cancelled.' };
@@ -955,7 +1001,7 @@ export function VibeOS({
   const [waveActive, setWaveActive] = useState<boolean>(false);
   const [mirrorMode, setMirrorMode] = useState<boolean>(false);
   const [ledgerCount, setLedgerCount] = useState<number>(0);
-  const [continuumState, setContinuumState] = useState<HealthObservation>({
+  const [continuumState, setContinuumState] = useState<ContinuumObservation>({
     status: 'UNKNOWN',
     detail: '5-Layer continuum unprobed.',
   });
@@ -1060,48 +1106,54 @@ export function VibeOS({
     includeMemory = true,
     includeWater = true
   ) => {
-    if (includeMemory) {
-      try {
-        const memRes = await fetch(apiUrl('/kai/memory?limit=5'), {
-          headers: { accept: 'application/json' },
-          signal,
-        });
-        const memData = await memRes.json();
-        if (canCommit() && memRes.ok) {
-          const parsed = parseKaiMemoryObservation(memData);
-          if (parsed) {
-            setKaiMemoryTotal(parsed.total);
-            setKaiMemoryRecords(parsed.records);
-            setKaiMemoryState(parsed.observation);
-          }
-        }
-      } catch {
-        // KAI memory probe gracefully fails closed to UNKNOWN
-      }
-    }
-    if (includeWater) {
-      if (canCommit()) {
-        setWaterSyncProbe((previous) => ({ ...previous, phase: 'CHECKING' }));
-      }
-      try {
-        const waterRes = await fetch(apiUrl('/v1/house/water-sync'), {
-          headers: { accept: 'application/json' },
-          signal,
-        });
-        const waterData = await waterRes.json();
-        if (canCommit()) {
-          setWaterSyncState(parseWaterSyncObservation(waterRes.ok, waterRes.status, waterData));
-          setWaterSyncProbe({
-            phase: waterRes.ok ? 'RESPONDED' : 'FAILED',
-            lastResponseAt: new Date().toISOString(),
-          });
-        }
-      } catch {
-        if (canCommit()) {
-          setWaterSyncProbe((previous) => ({ ...previous, phase: 'FAILED' }));
-        }
-      }
-    }
+    await Promise.allSettled([
+      includeMemory
+        ? (async () => {
+            try {
+              const memRes = await fetch(apiUrl('/kai/memory?limit=5'), {
+                headers: { accept: 'application/json' },
+                signal,
+              });
+              const memData = await memRes.json();
+              if (canCommit() && memRes.ok) {
+                const parsed = parseKaiMemoryObservation(memData);
+                if (parsed) {
+                  setKaiMemoryTotal(parsed.total);
+                  setKaiMemoryRecords(parsed.records);
+                  setKaiMemoryState(parsed.observation);
+                }
+              }
+            } catch {
+              // KAI memory probe gracefully fails closed to UNKNOWN
+            }
+          })()
+        : Promise.resolve(),
+      includeWater
+        ? (async () => {
+            if (canCommit()) {
+              setWaterSyncProbe((previous) => ({ ...previous, phase: 'CHECKING' }));
+            }
+            try {
+              const waterRes = await fetch(apiUrl('/v1/house/water-sync'), {
+                headers: { accept: 'application/json' },
+                signal,
+              });
+              const waterData = await waterRes.json();
+              if (canCommit()) {
+                setWaterSyncState(parseWaterSyncObservation(waterRes.ok, waterRes.status, waterData));
+                setWaterSyncProbe({
+                  phase: waterRes.ok ? 'RESPONDED' : 'FAILED',
+                  lastResponseAt: new Date().toISOString(),
+                });
+              }
+            } catch {
+              if (canCommit()) {
+                setWaterSyncProbe((previous) => ({ ...previous, phase: 'FAILED' }));
+              }
+            }
+          })()
+        : Promise.resolve(),
+    ]);
   };
 
   useEffect(() => {
@@ -1109,325 +1161,363 @@ export function VibeOS({
 
     let mounted = true;
     let controller: AbortController | null = null;
+    let timeout: number | null = null;
     const probe = async () => {
-      controller?.abort();
+      if (!mounted) return;
       const current = new AbortController();
       controller = current;
-      const observation = await observeSpineHealth(current.signal);
-      if (mounted && !current.signal.aborted) {
-        setSpine(observation);
-        setSpineCheckedAt(new Date().toLocaleTimeString());
-      }
-      try {
-        const moodRes = await fetch(apiUrl('/v1/mood'), {
-          headers: { accept: 'application/json' },
-          signal: current.signal,
-        });
-        const moodData = await moodRes.json().catch(() => null);
-        if (mounted && !current.signal.aborted) {
-          if (moodRes.ok && moodData?.success) {
-            setMoodState({
-              status: moodData.evaluation?.state === 'HIGH_INTEGRITY' ? 'OBSERVED' : 'UNKNOWN',
-              detail: `${moodData.status} · ${moodData.evaluation?.description ?? 'Mood observed.'}`,
-            });
-          } else {
-            setMoodState({
-              status: 'UNKNOWN',
-              detail: moodData?.error ?? `GET /v1/mood · HTTP ${moodRes.status}.`,
-            });
+      const canCommit = () => mounted && !current.signal.aborted;
+
+      await Promise.allSettled([
+        (async () => {
+          const observation = await observeSpineHealth(current.signal);
+          if (canCommit()) {
+            setSpine(observation);
+            setSpineCheckedAt(new Date().toLocaleTimeString());
           }
-        }
-      } catch {
-        if (mounted && !current.signal.aborted) {
-          setMoodState({ status: 'UNKNOWN', detail: 'GET /v1/mood unavailable.' });
-        }
-      }
-      try {
-        const voiceRes = await fetch(apiUrl('/v1/presence/voice-synth'), {
-          method: 'POST',
-          headers: { accept: 'application/json', 'content-type': 'application/json' },
-          body: JSON.stringify({ organ: 'Soul AI', text: '' }),
-          signal: current.signal,
-        });
-        const voiceData = await voiceRes.json().catch(() => null);
-        if (mounted && !current.signal.aborted) {
-          if (voiceRes.ok && voiceData?.status === 'VERIFIED' && voiceData?.companionOnline === true) {
-            setVoiceState({
-              status: 'VERIFIED',
-              detail: `432 Hz · ${voiceData.resonance?.mode ?? 'harmonic-pure'} · SHA: ${voiceData.sha256?.slice(0, 8)}`,
-            });
-          } else {
-            setVoiceState({
-              status: 'UNKNOWN',
-              detail: voiceData?.bridgeMode === 'WEB_AUDIO_SYNTH_FALLBACK'
-                ? 'Companion voice unavailable; Web Audio fallback ready.'
-                : voiceData?.error ?? 'Presence voice synthesis unavailable.',
-            });
-          }
-        }
-      } catch {
-        if (mounted && !current.signal.aborted) {
-          setVoiceState({
-            status: 'UNKNOWN',
-            detail: 'Presence voice synthesis unavailable (Web Audio fallback ready).',
-          });
-        }
-      }
-      const nextLlm = await probeLlmHealth(apiUrl('/v1/llm/health'), current.signal);
-      if (mounted && !current.signal.aborted) {
-        setLlmState(nextLlm);
-      }
-      try {
-        const davRes = await fetch(apiUrl(`/tensor/${davTensorN}`), {
-          headers: { accept: 'application/json' },
-          signal: current.signal,
-        });
-        const davData = await davRes.json();
-        const expected = davTensorN === 4 ? 1536 : davTensorN === 6 ? 12960 : 57344;
-        if (active && !current.signal.aborted && davRes.ok) {
-          if (davData?.status === 'VERIFIED' && davData?.invariants?.checksum === expected) {
-            setDavSummary({
-              status: 'VERIFIED',
-              detail: `N=${davTensorN} · checksum ${expected.toLocaleString()} · SHA: ${davData.sha256?.slice(0, 8) ?? 'verified'}`,
-            });
-          } else {
-            setDavSummary({
-              status: 'UNKNOWN',
-              detail: `DAV checksum ${davData?.invariants?.checksum ?? 'missing'} ≠ ${expected}`,
-            });
-          }
-        }
-      } catch {
-        // DAV probe gracefully fails closed to UNKNOWN
-      }
-      try {
-        const continuumRes = await fetch(apiUrl('/v1/continuum/activation'), {
-          headers: { accept: 'application/json' },
-          signal: current.signal,
-        });
-        const continuumData = await continuumRes.json();
-        if (mounted && !current.signal.aborted && continuumRes.ok) {
-          if (typeof continuumData?.ledger?.count === 'number') {
-            setLedgerCount(continuumData.ledger.count);
-          }
-          if (continuumData?.status && Array.isArray(continuumData?.layers)) {
-            const layerSummary = continuumData.layers
-              .map((l: { symbol?: string; layer?: number; status?: string }) => `L${l.layer}(${l.symbol}):${l.status}`)
-              .join(' · ');
-            setContinuumState({
-              status: continuumData.status === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN',
-              detail: `${continuumData.status} · ${layerSummary}`,
-            });
-          }
-        }
-      } catch {
-        // Continuum probe gracefully fails closed; ledgerCount retains last known value
-      }
-      await syncKaiMemoryAndWater(current.signal, () => mounted && !current.signal.aborted, true, false);
-      try {
-        const bodyRes = await fetch(apiUrl('/v1/ecosystem/body'), {
-          headers: { accept: 'application/json' },
-          signal: current.signal,
-        });
-        const bodyData = await bodyRes.json();
-        if (mounted && !current.signal.aborted && bodyRes.ok) {
-          const parsed = parseSingleBodyObservation(bodyData);
-          if (parsed) {
-            setSingleBodyPayload(bodyData);
-            setSingleBodyState(parsed.observation);
-          }
-        }
-      } catch {
-        // Single Body 4×4×4×4 probe gracefully fails closed to UNKNOWN
-      }
-      if (mounted && !current.signal.aborted) {
-        setHouseBodyProbe((previous) => ({ ...previous, phase: 'CHECKING' }));
-      }
-      try {
-        const houseRes = await fetch(apiUrl('/v1/house/body'), {
-          headers: { accept: 'application/json' },
-          signal: current.signal,
-        });
-        const houseData = await houseRes.json();
-        if (mounted && !current.signal.aborted) {
-          setHouseBodyProbe({
-            phase: houseRes.ok ? 'RESPONDED' : 'FAILED',
-            lastResponseAt: new Date().toISOString(),
-          });
-          if (!houseRes.ok) {
-            setHouseBodySync({
-              status: 'UNKNOWN',
-              detail: `GET /v1/house/body · HTTP ${houseRes.status}. No ledger write.`,
-            });
-          } else {
-            const raw = typeof houseData?.status === 'string' ? houseData.status : 'UNKNOWN';
-            const status: HouseBodySyncState['status'] =
-              raw === 'VERIFIED' || raw === 'DIVERGENT' ? raw : 'UNKNOWN';
-            const unknownCount = Array.isArray(houseData?.synchronization?.unknownLimbs)
-              ? houseData.synchronization.unknownLimbs.length
-              : 0;
-            const aligned = houseData?.synchronization?.aligned === true;
-            const p = houseData?.projection360;
-            const projSuffix =
-              p && typeof p.filled === 'number' && typeof p.capacity === 'number'
-                ? ` · 360° 4⁴ ${p.filled}/${p.capacity} reverse=${p.roundTrip?.status ?? 'UNKNOWN'}`
-                : '';
-            const voiceLimb = Array.isArray(houseData?.limbs)
-              ? houseData.limbs.find((limb: { id?: string; detail?: unknown }) => limb?.id === 'voice-organs')
-              : null;
-            const organSuffix =
-              voiceLimb && typeof voiceLimb.detail === 'string' && voiceLimb.detail.trim()
-                ? ` · ${voiceLimb.detail.trim()}`
-                : '';
-            setHouseBodySync({
-              status,
-              detail:
-                status === 'DIVERGENT'
-                  ? `DIVERGENT · not aligned · ${unknownCount} unknown limbs${projSuffix}${organSuffix}. No ledger write.`
-                  : `${status} · ${aligned ? 'aligned' : 'alignment not claimed'} · ${unknownCount} unknown limbs${projSuffix}${organSuffix}. No ledger write.`,
-            });
-          }
-        }
-      } catch {
-        if (mounted && !current.signal.aborted) {
-          setHouseBodyProbe((previous) => ({ ...previous, phase: 'FAILED' }));
-          setHouseBodySync({
-            status: 'UNKNOWN',
-            detail: 'GET /v1/house/body unreachable. Offline limbs stay UNKNOWN.',
-          });
-        }
-      }
-      await syncKaiMemoryAndWater(current.signal, () => mounted && !current.signal.aborted, false, true);
-      try {
-        const eqRes = await fetch(apiUrl('/v1/ecosystem/equation'), {
-          headers: { accept: 'application/json' },
-          signal: current.signal,
-        });
-        const eqData = await eqRes.json();
-        if (mounted && !current.signal.aborted && eqRes.ok) {
-          const parsed = parseEquationObservation(eqData);
-          if (parsed) {
-            setEquationInfo(parsed.info);
-            setEquationState(parsed.observation);
-          }
-        }
-      } catch {
-        // Ecosystem equation probe gracefully fails closed to UNKNOWN
-      }
-      try {
-        const saosRes = await fetch(apiUrl('/v1/saos/flow'), {
-          headers: { accept: 'application/json' },
-          signal: current.signal,
-        });
-        const saosData = await saosRes.json();
-        if (mounted && !current.signal.aborted && saosRes.ok) {
-          const parsed = parseSaosFlowObservation(saosData);
-          if (parsed) {
-            setSaosInfo(parsed.info);
-            setSaosState(parsed.observation);
-          }
-        }
-      } catch {
-        // SAOS Entity probe gracefully fails closed to UNKNOWN
-      }
-      try {
-        const notionRes = await fetch(apiUrl('/v1/notion/unification'), {
-          headers: { accept: 'application/json' },
-          signal: current.signal,
-        });
-        const notionData = await notionRes.json();
-        if (mounted && !current.signal.aborted && notionRes.ok) {
-          const parsed = parseNotionUnificationObservation(notionData);
-          if (parsed) {
-            setNotionMeaningInfo(parsed.info);
-            setNotionMeaningState(parsed.observation);
-          }
-        }
-      } catch {
-        // Notion unification probe gracefully fails closed to UNKNOWN
-      }
-      try {
-        const relRes = await fetch(apiUrl('/v1/ecosystem/release'), {
-          headers: { accept: 'application/json' },
-          signal: current.signal,
-        });
-        const relData = await relRes.json();
-        if (mounted && !current.signal.aborted && relRes.ok) {
-          const parsed = parseEcosystemReleaseObservation(relData);
-          if (parsed) {
-            setReleaseInfo(parsed.info);
-            setReleaseState(parsed.observation);
-          }
-        }
-      } catch {
-        // Release attestation probe gracefully fails closed to UNKNOWN
-      }
-      try {
-        const [workersRes, kernelRes] = await Promise.all([
-          fetch(apiUrl('/v1/omega/workers'), { headers: { accept: 'application/json' }, signal: current.signal }),
-          fetch(apiUrl('/v1/kernel/capabilities'), { headers: { accept: 'application/json' }, signal: current.signal }).catch(() => null),
-        ]);
-        const workersData = await workersRes.json();
-        let kernelData: any = null;
-        if (kernelRes && kernelRes.ok) {
+        })(),
+        (async () => {
           try {
-            kernelData = await kernelRes.json();
+            const moodRes = await fetch(apiUrl('/v1/mood'), {
+              headers: { accept: 'application/json' },
+              signal: current.signal,
+            });
+            const moodData = await moodRes.json().catch(() => null);
+            if (canCommit()) {
+              if (moodRes.ok && moodData?.success) {
+                setMoodState({
+                  status: moodData.evaluation?.state === 'HIGH_INTEGRITY' ? 'OBSERVED' : 'UNKNOWN',
+                  detail: `${moodData.status} · ${moodData.evaluation?.description ?? 'Mood observed.'}`,
+                });
+              } else {
+                setMoodState({
+                  status: 'UNKNOWN',
+                  detail: moodData?.error ?? `GET /v1/mood · HTTP ${moodRes.status}.`,
+                });
+              }
+            }
           } catch {
-            kernelData = null;
+            if (canCommit()) {
+              setMoodState({ status: 'UNKNOWN', detail: 'GET /v1/mood unavailable.' });
+            }
           }
-        }
-        if (mounted && !current.signal.aborted && workersRes.ok) {
-          const parsed = parseCapabilityCatalogueObservation(workersData, kernelData);
-          if (parsed) {
-            setCapabilityInfo(parsed.info);
-            setCapabilityState(parsed.observation);
+        })(),
+        (async () => {
+          try {
+            const voiceRes = await fetch(apiUrl('/v1/presence/voice-synth'), {
+              method: 'POST',
+              headers: { accept: 'application/json', 'content-type': 'application/json' },
+              body: JSON.stringify({ organ: 'Soul AI', text: '' }),
+              signal: current.signal,
+            });
+            const voiceData = await voiceRes.json().catch(() => null);
+            if (canCommit()) {
+              if (voiceRes.ok && voiceData?.status === 'VERIFIED' && voiceData?.companionOnline === true) {
+                setVoiceState({
+                  status: 'VERIFIED',
+                  detail: `432 Hz · ${voiceData.resonance?.mode ?? 'harmonic-pure'} · SHA: ${voiceData.sha256?.slice(0, 8)}`,
+                });
+              } else {
+                setVoiceState({
+                  status: 'UNKNOWN',
+                  detail:
+                    voiceData?.bridgeMode === 'WEB_AUDIO_SYNTH_FALLBACK'
+                      ? 'Companion voice unavailable; Web Audio fallback ready.'
+                      : voiceData?.error ?? 'Presence voice synthesis unavailable.',
+                });
+              }
+            }
+          } catch {
+            if (canCommit()) {
+              setVoiceState({
+                status: 'UNKNOWN',
+                detail: 'Presence voice synthesis unavailable (Web Audio fallback ready).',
+              });
+            }
           }
-        }
-      } catch {
-        // Capability catalogue probe gracefully fails closed to UNKNOWN
-      }
+        })(),
+        (async () => {
+          const nextLlm = await probeLlmHealth(apiUrl('/v1/llm/health'), current.signal);
+          if (canCommit()) {
+            setLlmState(nextLlm);
+          }
+        })(),
+        (async () => {
+          try {
+            const davRes = await fetch(apiUrl(`/tensor/${davTensorN}`), {
+              headers: { accept: 'application/json' },
+              signal: current.signal,
+            });
+            const davData = await davRes.json();
+            const expected = davTensorN === 4 ? 1536 : davTensorN === 6 ? 12960 : 57344;
+            if (active && canCommit() && davRes.ok) {
+              if (davData?.status === 'VERIFIED' && davData?.invariants?.checksum === expected) {
+                setDavSummary({
+                  status: 'VERIFIED',
+                  detail: `N=${davTensorN} · checksum ${expected.toLocaleString()} · SHA: ${davData.sha256?.slice(0, 8) ?? 'verified'}`,
+                });
+              } else {
+                setDavSummary({
+                  status: 'UNKNOWN',
+                  detail: `DAV checksum ${davData?.invariants?.checksum ?? 'missing'} ≠ ${expected}`,
+                });
+              }
+            }
+          } catch {
+            // DAV probe gracefully fails closed to UNKNOWN
+          }
+        })(),
+        (async () => {
+          try {
+            const continuumRes = await fetch(apiUrl('/v1/continuum/activation'), {
+              headers: { accept: 'application/json' },
+              signal: current.signal,
+            });
+            const continuumData = await continuumRes.json();
+            if (canCommit() && continuumRes.ok) {
+              if (typeof continuumData?.ledger?.count === 'number') {
+                setLedgerCount(continuumData.ledger.count);
+              }
+              if (continuumData?.status && Array.isArray(continuumData?.layers)) {
+                const layerSummary = continuumData.layers
+                  .map((l: { symbol?: string; layer?: number; status?: string }) => `L${l.layer}(${l.symbol}):${l.status}`)
+                  .join(' · ');
+                setContinuumState(continuumObservation(continuumData.status, layerSummary));
+              }
+            }
+          } catch {
+            // Continuum probe gracefully fails closed; ledgerCount retains last known value
+          }
+        })(),
+        syncKaiMemoryAndWater(current.signal, canCommit, true, true),
+        (async () => {
+          try {
+            const bodyRes = await fetch(apiUrl('/v1/ecosystem/body'), {
+              headers: { accept: 'application/json' },
+              signal: current.signal,
+            });
+            const bodyData = await bodyRes.json();
+            if (canCommit() && bodyRes.ok) {
+              const parsed = parseSingleBodyObservation(bodyData);
+              if (parsed) {
+                setSingleBodyPayload(bodyData);
+                setSingleBodyState(parsed.observation);
+              }
+            }
+          } catch {
+            // Single Body 4×4×4×4 probe gracefully fails closed to UNKNOWN
+          }
+        })(),
+        (async () => {
+          if (canCommit()) {
+            setHouseBodyProbe((previous) => ({ ...previous, phase: 'CHECKING' }));
+          }
+          try {
+            const houseRes = await fetch(apiUrl('/v1/house/body'), {
+              headers: { accept: 'application/json' },
+              signal: current.signal,
+            });
+            const houseData = await houseRes.json();
+            if (canCommit()) {
+              setHouseBodyProbe({
+                phase: houseRes.ok ? 'RESPONDED' : 'FAILED',
+                lastResponseAt: new Date().toISOString(),
+              });
+              if (!houseRes.ok) {
+                setHouseBodySync({
+                  status: 'UNKNOWN',
+                  detail: `GET /v1/house/body · HTTP ${houseRes.status}. No ledger write.`,
+                });
+              } else {
+                const raw = typeof houseData?.status === 'string' ? houseData.status : 'UNKNOWN';
+                const status: HouseBodySyncState['status'] =
+                  raw === 'VERIFIED' || raw === 'DIVERGENT' ? raw : 'UNKNOWN';
+                const unknownCount = Array.isArray(houseData?.synchronization?.unknownLimbs)
+                  ? houseData.synchronization.unknownLimbs.length
+                  : 0;
+                const aligned = houseData?.synchronization?.aligned === true;
+                const p = houseData?.projection360;
+                const projSuffix =
+                  p && typeof p.filled === 'number' && typeof p.capacity === 'number'
+                    ? ` · 360° 4⁴ ${p.filled}/${p.capacity} reverse=${p.roundTrip?.status ?? 'UNKNOWN'}`
+                    : '';
+                const voiceLimb = Array.isArray(houseData?.limbs)
+                  ? houseData.limbs.find((limb: { id?: string; detail?: unknown }) => limb?.id === 'voice-organs')
+                  : null;
+                const organSuffix =
+                  voiceLimb && typeof voiceLimb.detail === 'string' && voiceLimb.detail.trim()
+                    ? ` · ${voiceLimb.detail.trim()}`
+                    : '';
+                setHouseBodySync({
+                  status,
+                  detail:
+                    status === 'DIVERGENT'
+                      ? `DIVERGENT · not aligned · ${unknownCount} unknown limbs${projSuffix}${organSuffix}. No ledger write.`
+                      : `${status} · ${aligned ? 'aligned' : 'alignment not claimed'} · ${unknownCount} unknown limbs${projSuffix}${organSuffix}. No ledger write.`,
+                });
+              }
+            }
+          } catch {
+            if (canCommit()) {
+              setHouseBodyProbe((previous) => ({ ...previous, phase: 'FAILED' }));
+              setHouseBodySync({
+                status: 'UNKNOWN',
+                detail: 'GET /v1/house/body unreachable. Offline limbs stay UNKNOWN.',
+              });
+            }
+          }
+        })(),
+        (async () => {
+          try {
+            const eqRes = await fetch(apiUrl('/v1/ecosystem/equation'), {
+              headers: { accept: 'application/json' },
+              signal: current.signal,
+            });
+            const eqData = await eqRes.json();
+            if (canCommit() && eqRes.ok) {
+              const parsed = parseEquationObservation(eqData);
+              if (parsed) {
+                setEquationInfo(parsed.info);
+                setEquationState(parsed.observation);
+              }
+            }
+          } catch {
+            // Ecosystem equation probe gracefully fails closed to UNKNOWN
+          }
+        })(),
+        (async () => {
+          try {
+            const saosRes = await fetch(apiUrl('/v1/saos/flow'), {
+              headers: { accept: 'application/json' },
+              signal: current.signal,
+            });
+            const saosData = await saosRes.json();
+            if (canCommit() && saosRes.ok) {
+              const parsed = parseSaosFlowObservation(saosData);
+              if (parsed) {
+                setSaosInfo(parsed.info);
+                setSaosState(parsed.observation);
+              }
+            }
+          } catch {
+            // SAOS Entity probe gracefully fails closed to UNKNOWN
+          }
+        })(),
+        (async () => {
+          try {
+            const notionRes = await fetch(apiUrl('/v1/notion/unification'), {
+              headers: { accept: 'application/json' },
+              signal: current.signal,
+            });
+            const notionData = await notionRes.json();
+            if (canCommit() && notionRes.ok) {
+              const parsed = parseNotionUnificationObservation(notionData);
+              if (parsed) {
+                setNotionMeaningInfo(parsed.info);
+                setNotionMeaningState(parsed.observation);
+                setNotionLiveObserved(
+                  Boolean(
+                    parsed.info.crawlLedger?.connectorAuthVerified ||
+                      parsed.info.roles.some((r) => r.surface === 'Notion' && r.status === 'VERIFIED'),
+                  ),
+                );
+              }
+            }
+          } catch {
+            // Notion unification probe gracefully fails closed to UNKNOWN
+          }
+        })(),
+        (async () => {
+          try {
+            const relRes = await fetch(apiUrl('/v1/ecosystem/release'), {
+              headers: { accept: 'application/json' },
+              signal: current.signal,
+            });
+            const relData = await relRes.json();
+            if (canCommit() && relRes.ok) {
+              const parsed = parseEcosystemReleaseObservation(relData);
+              if (parsed) {
+                setReleaseInfo(parsed.info);
+                setReleaseState(parsed.observation);
+              }
+            }
+          } catch {
+            // Release attestation probe gracefully fails closed to UNKNOWN
+          }
+        })(),
+        (async () => {
+          try {
+            const [workersRes, kernelRes] = await Promise.all([
+              fetch(apiUrl('/v1/omega/workers'), { headers: { accept: 'application/json' }, signal: current.signal }),
+              fetch(apiUrl('/v1/kernel/capabilities'), { headers: { accept: 'application/json' }, signal: current.signal }).catch(() => null),
+            ]);
+            const workersData = await workersRes.json();
+            let kernelData: any = null;
+            if (kernelRes && kernelRes.ok) {
+              try {
+                kernelData = await kernelRes.json();
+              } catch {
+                kernelData = null;
+              }
+            }
+            if (canCommit() && workersRes.ok) {
+              const parsed = parseCapabilityCatalogueObservation(workersData, kernelData);
+              if (parsed) {
+                setCapabilityInfo(parsed.info);
+                setCapabilityState(parsed.observation);
+              }
+            }
+          } catch {
+            // Capability catalogue probe gracefully fails closed to UNKNOWN
+          }
+        })(),
+        (async () => {
+          if (canCommit()) {
+            setContinuumAuditProbe((previous) => ({ ...previous, phase: 'CHECKING' }));
+          }
+          try {
+            const contRes = await fetch(apiUrl('/v1/continuum/audit'), {
+              headers: { accept: 'application/json' },
+              signal: current.signal,
+            });
+            let contData: any = null;
+            try {
+              contData = await contRes.json();
+            } catch {
+              contData = null;
+            }
+            if (canCommit()) {
+              const parsed = contRes.ok ? parseContinuumAuditObservation(contData) : null;
+              setContinuumAuditProbe({
+                phase: parsed ? 'RESPONDED' : 'FAILED',
+                lastResponseAt: new Date().toISOString(),
+              });
+              if (parsed) {
+                setContinuumAuditInfo(parsed.info);
+                setContinuumAuditState(parsed.observation);
+              } else {
+                setContinuumAuditInfo(null);
+                setContinuumAuditState({ status: 'UNKNOWN', detail: 'Continuum audit unavailable.' });
+              }
+            }
+          } catch {
+            if (canCommit()) {
+              setContinuumAuditProbe((previous) => ({ ...previous, phase: 'FAILED' }));
+              setContinuumAuditInfo(null);
+              setContinuumAuditState({ status: 'UNKNOWN', detail: 'Continuum audit unavailable.' });
+            }
+          }
+        })(),
+      ]);
       if (mounted && !current.signal.aborted) {
-        setContinuumAuditProbe((previous) => ({ ...previous, phase: 'CHECKING' }));
-      }
-      try {
-        const contRes = await fetch(apiUrl('/v1/continuum/audit'), {
-          headers: { accept: 'application/json' },
-          signal: current.signal,
-        });
-        let contData: any = null;
-        try {
-          contData = await contRes.json();
-        } catch {
-          contData = null;
-        }
-        if (mounted && !current.signal.aborted) {
-          const parsed = contRes.ok ? parseContinuumAuditObservation(contData) : null;
-          setContinuumAuditProbe({
-            phase: parsed ? 'RESPONDED' : 'FAILED',
-            lastResponseAt: new Date().toISOString(),
-          });
-          if (parsed) {
-            setContinuumAuditInfo(parsed.info);
-            setContinuumAuditState(parsed.observation);
-          } else {
-            setContinuumAuditInfo(null);
-            setContinuumAuditState({ status: 'UNKNOWN', detail: 'Continuum audit unavailable.' });
-          }
-        }
-      } catch {
-        if (mounted && !current.signal.aborted) {
-          setContinuumAuditProbe((previous) => ({ ...previous, phase: 'FAILED' }));
-          setContinuumAuditInfo(null);
-          setContinuumAuditState({ status: 'UNKNOWN', detail: 'Continuum audit unavailable.' });
-        }
+        timeout = window.setTimeout(() => void probe(), 15_000);
       }
     };
     void probe();
-    const interval = window.setInterval(() => void probe(), 15_000);
     return () => {
       mounted = false;
       controller?.abort();
-      window.clearInterval(interval);
+      if (timeout !== null) window.clearTimeout(timeout);
     };
   }, [active, davTensorN]);
 
@@ -1748,15 +1838,15 @@ export function VibeOS({
       return;
     }
     if (lower.includes('circuit breaker') || lower.includes('breaker status')) {
-      await runRealityCircuitBreakerCheck();
+      await runRealityCircuitBreakerCheck(true);
       return;
     }
     if (lower.includes('failsafe') || lower.includes('quarantine')) {
-      await runRealityFailsafeCheck();
+      await runRealityFailsafeCheck(true);
       return;
     }
     if (lower.includes('activate continuum') || lower.includes('continuum activation')) {
-      await runContinuumActivationCheck();
+      await runContinuumActivationCheck(true);
       return;
     }
     if (lower.includes('hypercube') || lower.includes('inspect tensor') || lower.includes('tensor modal')) {
@@ -1764,53 +1854,65 @@ export function VibeOS({
       return;
     }
     if (lower.includes('notion sync') || lower.includes('schema sync') || lower.includes('sync notion')) {
-      await runNotionSchemaSync();
+      await runNotionSchemaSync(true);
       return;
     }
     if (lower.includes('notion') || lower.includes('notion unification') || lower.includes('notion bridge')) {
-      await runNotionUnificationCheck();
+      await runNotionUnificationCheck(true);
       return;
     }
     if (lower.includes('reality tools status') || lower.includes('tools status') || lower.includes('tools health')) {
-      await runRealityToolsStatusCheck();
+      await runRealityToolsStatusCheck(true);
       return;
     }
     if (lower.includes('dispatch tool') || lower.includes('tool dispatch') || lower.includes('reality dispatch')) {
-      await runRealityToolDispatchCheck();
+      await runRealityToolDispatchCheck(true);
       return;
     }
     if (lower.includes('reality tools') || lower.includes('tools gateway')) {
-      await runRealityToolsGatewayCheck();
+      await runRealityToolsGatewayCheck(true);
       return;
     }
     if (lower.includes('orchestrate') || lower.includes('reality orchestration')) {
-      await runRealityOrchestrationCheck();
+      await runRealityOrchestrationCheck(true);
       return;
     }
     if (lower.includes('execute pipeline') || lower.includes('pipeline execute')) {
-      await runRealityPipelineExecuteCheck();
+      await runRealityPipelineExecuteCheck(true);
       return;
     }
     if (lower.includes('pipeline stream') || lower.includes('subscribe pipeline')) {
-      await runPipelineCanvasStream();
+      await runPipelineCanvasStream(true);
       return;
     }
     if (lower.includes('voice bridge') || lower.includes('432hz') || lower.includes('harmonic resonance')) {
-      await runVoiceBridgeCheck();
+      await runVoiceBridgeCheck(true);
       return;
     }
     if (lower.includes('tensor') || lower.includes('dav proof') || lower.includes('dav visualizer')) {
       setDavOpen(true);
-      await runKernelCheck();
+      await runKernelCheck(true);
       return;
     }
     if (lower.includes('synthesize') || lower.includes('multimodal asset')) {
-      await runStudioSynthesisCheck();
+      await runStudioSynthesisCheck(true);
       return;
     }
     if (lower.includes('water flow') || lower.includes('water magic') || lower.includes('biomimetic water')) {
       setWaterFrames(generateWaterFlowFrames('VERIFIED', intent));
       setWaterOpen(true);
+    }
+    if (lower.includes('okun kernel') || lower.includes('okun state') || lower.includes('okun v14')) {
+      await runOkunKernelCheck(true);
+      return;
+    }
+    if (lower.includes('whole house async') || lower.includes('async sweep') || lower.includes('house async')) {
+      await runWholeHouseAsyncCheck(true);
+      return;
+    }
+    if (lower.includes('whole house matrix') || lower.includes('house matrix')) {
+      await runWholeHouseMatrixCheck(true);
+      return;
     }
 
     const receipt = await submitIntent(intent, undefined, useExternalModel);
@@ -1842,8 +1944,10 @@ export function VibeOS({
     setKaiStatus('UNKNOWN');
   };
 
-  const beginQuickAction = (label: string) => {
-    setMessages((previous) => [...previous, { role: 'user', content: label, verified: false }]);
+  const beginQuickAction = (label: string, fromComposer = false) => {
+    if (!fromComposer) {
+      setMessages((previous) => [...previous, { role: 'user', content: label, verified: false }]);
+    }
     setVerifying(true);
   };
 
@@ -1974,9 +2078,9 @@ export function VibeOS({
     setVerifying(false);
   };
 
-  const runVoiceBridgeCheck = async () => {
-    if (verifying) return;
-    beginQuickAction('Probe Voice Fallback (432Hz)');
+  const runVoiceBridgeCheck = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Probe Voice Fallback (432Hz)', fromComposer);
     let result: ChatMessage;
     try {
       const response = await fetch(apiUrl('/v1/presence/voice-synth'), {
@@ -2031,9 +2135,9 @@ export function VibeOS({
     setVerifying(false);
   };
 
-  const runKernelCheck = async () => {
-    if (verifying) return;
-    beginQuickAction('Inspect Kernel Capabilities');
+  const runKernelCheck = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Inspect Kernel Capabilities', fromComposer);
     let result: ChatMessage;
     try {
       const response = await fetch(apiUrl('/v1/kernel/capabilities'), { headers: { accept: 'application/json' } });
@@ -3517,7 +3621,7 @@ export function VibeOS({
         result = {
           role: 'ai',
           content:
-            'Real-Time Multimodal Stream active: SSE connection verified (/v1/stream) with harmonic voice continuum gateway (/v1/companion/voice). Streaming tokens and block events flowing across Layer 7 pipeline.',
+            'Real-Time Multimodal Stream active: SSE connection verified (/v1/stream) with presence Web Audio fallback (/v1/presence/voice-synth). Streaming tokens and block events flowing across Layer 7 pipeline.',
           verified: true,
           status: 'VERIFIED',
           detail: 'GET /v1/stream · Layer 7 Real-Time Multimodal & Streaming Pipeline verified.',
@@ -3639,9 +3743,9 @@ export function VibeOS({
     setVerifying(false);
   };
 
-  const runContinuumActivationCheck = async () => {
-    if (verifying) return;
-    beginQuickAction('Activate 5-Layer Continuum');
+  const runContinuumActivationCheck = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Activate 5-Layer Continuum', fromComposer);
     let result: ChatMessage;
     try {
       const response = await fetch(apiUrl('/v1/continuum/activation'), {
@@ -3653,7 +3757,22 @@ export function VibeOS({
       } catch {
         payload = null;
       }
-      if (!response.ok || !payload?.success || !Array.isArray(payload?.layers)) {
+      if (response.ok && payload && Array.isArray(payload.layers) && payload.status) {
+        const layerSummary = payload.layers
+          .map((l: { symbol?: string; layer?: number; status?: string }) => `L${l.layer}(${l.symbol}):${l.status}`)
+          .join(' · ');
+        const observation = continuumObservation(payload.status, layerSummary);
+        if (observation.status === 'VERIFIED') triggerWavePulse(432);
+        setContinuumState(observation);
+        result = {
+          role: 'ai',
+          content: `Continuum Activation [${payload.status}]: ${layerSummary}. Ledger: ${payload.ledger?.count ?? 0} receipts. DAV N=4/6/8: ${payload.davInvariants?.n4}/${payload.davInvariants?.n6}/${payload.davInvariants?.n8}. Digest: ${(payload.activationDigest || '').slice(0, 16)}…`,
+          verified: observation.status === 'VERIFIED',
+          status: payload.status,
+          hash: payload.activationDigest,
+          detail: `GET /v1/continuum/activation · 5-layer SAOS live telemetry digest`,
+        };
+      } else if (!response.ok || !payload?.success || !Array.isArray(payload?.layers)) {
         const status = payload?.status === 'DIVERGENT' ? 'DIVERGENT' : 'UNKNOWN';
         result = {
           role: 'ai',
@@ -3663,22 +3782,12 @@ export function VibeOS({
           detail: `GET /v1/continuum/activation · HTTP ${response.status}`,
         };
       } else {
-        const layerSummary = payload.layers
-          .map((l: { symbol?: string; layer?: number; status?: string }) => `L${l.layer}(${l.symbol}):${l.status}`)
-          .join(' · ');
-        const isVerified = payload.status === 'VERIFIED';
-        if (isVerified) triggerWavePulse(432);
-        setContinuumState({
-          status: isVerified ? 'VERIFIED' : 'UNKNOWN',
-          detail: `${payload.status} · ${layerSummary}`,
-        });
         result = {
           role: 'ai',
-          content: `Continuum Activation [${payload.status}]: ${layerSummary}. Ledger: ${payload.ledger?.count ?? 0} receipts. DAV N=4/6/8: ${payload.davInvariants?.n4}/${payload.davInvariants?.n6}/${payload.davInvariants?.n8}. Digest: ${(payload.activationDigest || '').slice(0, 16)}…`,
-          verified: isVerified,
-          status: payload.status,
-          hash: payload.activationDigest,
-          detail: `GET /v1/continuum/activation · 5-layer SAOS live telemetry digest`,
+          content: '[UNKNOWN]',
+          verified: false,
+          status: 'UNKNOWN',
+          detail: 'GET /v1/continuum/activation returned no readable layer fold.',
         };
       }
     } catch (error) {
@@ -3725,12 +3834,23 @@ export function VibeOS({
         const platform = att.platform ?? 'ΔVRØ HOUSE × Ω∞v OCEANICOS';
         const conv = att.convergence ?? {};
         const seal = att.seal ?? {};
+        const isVerified = parsedRelease.observation.status === 'VERIFIED';
+        const releaseStatus: ChatMessage['status'] =
+          payload.status === 'DIVERGENT' || seal.verdict === 'DIVERGENT'
+            ? 'DIVERGENT'
+            : isVerified
+              ? 'VERIFIED'
+              : 'UNKNOWN';
         result = {
           role: 'ai',
-          content: `🏆 Ecosystem Release Attestation Verified [${release}]: Platform: ${platform}. Convergence: ${conv.tenLayers ?? '10/10 CONVERGED'}, Single Body: ${conv.singleBodyCoordinates ?? '256/256'}, Outward Ring: ${conv.outwardRingCompressed ?? '33/33 files'}, Swarm Receipts: ${conv.swarmLedgerReceipts ?? '96 receipts'}, Tests: ${conv.testSuitesPassed ?? '73 DOM + 49 integration'}. DAV N=8 Invariant: 57,344. Seal: ${seal.algorithm ?? 'HMAC-SHA256'} (SHA: ${seal.evidenceHash?.slice(0, 16) ?? 'c4e976db57fcb596'}).`,
-          verified: true,
-          status: 'VERIFIED',
-          detail: 'GET /v1/ecosystem/release · Whole ecosystem release attestation verified.',
+          content: isVerified
+            ? `🏆 Ecosystem Release Attestation Verified [${release}]: Platform: ${platform}. Convergence: ${conv.tenLayers ?? 'CONVERGED'}, Single Body: ${conv.singleBodyCoordinates ?? '256/256'}, Outward Ring: ${conv.outwardRingCompressed ?? 'OBSERVED'}, Swarm Receipts: ${conv.swarmLedgerReceipts ?? 'OBSERVED'}, Tests: ${conv.testSuitesPassed ?? 'CONFIG OBSERVED'}. DAV N=8 Invariant: ${typeof att.equations?.davChecksumN8 === 'number' ? att.equations.davChecksumN8.toLocaleString('en-US') : 'UNKNOWN'}. Seal: ${seal.algorithm ?? 'SHA256-LEDGER-LINKED'} (SHA: ${seal.evidenceHash?.slice(0, 16) ?? '—'}).`
+            : `Ecosystem Release Attestation [${release}] ${releaseStatus}: Convergence: ${conv.tenLayers ?? 'DEGRADED'}, Outward Ring: ${conv.outwardRingCompressed ?? 'UNOBSERVED'}, Swarm Receipts: ${conv.swarmLedgerReceipts ?? 'UNVERIFIED'}.`,
+          verified: isVerified,
+          status: releaseStatus,
+          detail: isVerified
+            ? 'GET /v1/ecosystem/release · Whole ecosystem release attestation verified.'
+            : `GET /v1/ecosystem/release · Release attestation reported ${releaseStatus}.`,
         };
       }
     } catch (error) {
@@ -3770,13 +3890,29 @@ export function VibeOS({
         };
       } else {
         const c = payload.century;
+        const proofs = c.proofs ?? {};
+        const sealVerdict = c.seal?.verdict ?? payload.status ?? 'UNKNOWN';
+        const isVerified = payload.status === 'VERIFIED' && sealVerdict === 'VERIFIED';
+        const milestoneStatus = isVerified ? 'VERIFIED' : payload.status === 'DIVERGENT' ? 'DIVERGENT' : 'UNKNOWN';
+        const layersLabel =
+          typeof proofs.tenLayers === 'string' && /layers converged/i.test(proofs.tenLayers)
+            ? proofs.tenLayers
+            : '10/10 Layers Converged';
+        const coordsLabel =
+          typeof proofs.singleBodyCoordinates === 'string' && /tensor coordinates/i.test(proofs.singleBodyCoordinates)
+            ? proofs.singleBodyCoordinates
+            : '256/256 Tensor Coordinates';
         result = {
           role: 'ai',
-          content: `💯 Century Milestone Attested [Receipt #100]: ${c.platform} · 10/10 Layers Converged · 256/256 Tensor Coordinates · 33/33 Outward Files · 8/8 Water Skills · 77 DOM Tests. Seal: ${c.seal.signer} (${c.seal.verdict}).`,
-          verified: true,
-          status: 'VERIFIED',
+          content: isVerified
+            ? `💯 Century Milestone Attested [Receipt #${proofs.totalReceipts ?? c.receiptNumber ?? 100}]: ${c.platform} · ${layersLabel} · ${coordsLabel} · ${proofs.outwardRingFiles ?? 'Outward Ring'} · ${proofs.waterFlowSkills ?? 'Water Skills'} · ${proofs.domTests ?? 'DOM Tests'}. Seal: ${c.seal?.signer ?? 'ΔVRØ-CENTURY-COUNCIL'} (${sealVerdict}).`
+            : `Century Milestone [${milestoneStatus}]: Receipts=${proofs.totalReceipts ?? 0} · Outward=${proofs.outwardRingFiles ?? 'UNOBSERVED'} · Seal: ${c.seal?.signer ?? '—'} (${sealVerdict}).`,
+          verified: isVerified,
+          status: milestoneStatus,
           engine: 'century-milestone-council',
-          detail: 'GET /v1/ecosystem/century · 100 consecutive sovereign swarm receipts verified in immutable kai_ledger.json.',
+          detail: isVerified
+            ? `GET /v1/ecosystem/century · ${proofs.totalReceipts ?? c.receiptNumber ?? 100} consecutive sovereign swarm receipts verified in kai_ledger.json.`
+            : `GET /v1/ecosystem/century · Century milestone check returned ${milestoneStatus}.`,
         };
       }
     } catch (error) {
@@ -3792,9 +3928,216 @@ export function VibeOS({
     setVerifying(false);
   };
 
-  const runRealityToolsGatewayCheck = async () => {
-    if (verifying) return;
-    beginQuickAction('Inspect Sovereign Reality Tools Gateway');
+  const runOkunKernelCheck = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Inspect & Run Òkun.OS v14 Kernel', fromComposer);
+    let result: ChatMessage;
+    try {
+      const [stateRes, execRes] = await Promise.all([
+        fetch(apiUrl('/v1/okun/state'), { headers: { accept: 'application/json' } }),
+        fetch(apiUrl('/v1/okun/execute'), {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', accept: 'application/json' },
+          body: JSON.stringify({
+            intent: 'Inspect Òkun.OS basins and run bounded local software verification',
+            basin: 'water',
+            domain: 'software',
+            mode: 'verified_local',
+            artifactKind: 'audit_log',
+          }),
+        }),
+      ]);
+      const statePayload = await stateRes.json().catch(() => null);
+      const execPayload = await execRes.json().catch(() => null);
+      if (!stateRes.ok || !execRes.ok || !statePayload?.kernel || !execPayload?.status) {
+        result = {
+          role: 'ai',
+          content: '[UNKNOWN]',
+          verified: false,
+          status: 'UNKNOWN',
+          detail: `Òkun.OS v14 probe failed (state HTTP ${stateRes.status}, execute HTTP ${execRes.status}).`,
+        };
+      } else {
+        const k = statePayload.kernel;
+        const mem = statePayload.olokunMemory ?? {};
+        const basins = Array.isArray(k.basins) ? k.basins.join(' | ') : 'water | oil | money';
+        const domainsCount = Array.isArray(k.domains) ? k.domains.length : 0;
+        const execStatus: Verdict =
+          execPayload.status === 'VERIFIED' ||
+          execPayload.status === 'DIVERGENT' ||
+          execPayload.status === 'NOT_EXECUTED'
+            ? execPayload.status
+            : 'UNKNOWN';
+        const verified = execStatus === 'VERIFIED' && execPayload.tensorChecksumN4 === 1536;
+        result = {
+          role: 'ai',
+          content: `${execPayload.stamp ?? `mode: "${execPayload.mode ?? 'verified_local'}" | basin: "water" | domain: "software" | active_ui_cards: 0`}\n🌊 Òkun.OS v14 (${k.contract}): ${basins} × ${domainsCount} domains · DAV N=4 ${execPayload.tensorChecksumN4 ?? '—'} · Cycle ${execStatus} (${execPayload.code ?? 'OBSERVED'}) · OlokunMemory: ${mem.memoryCount ?? 0} memories / ${mem.ledgerEntryCount ?? 0} ledger entries · Gate: ${execPayload.gate ?? 'clear'}.`,
+          verified,
+          status: verified ? 'VERIFIED' : execStatus,
+          hash: typeof execPayload.cycleDigest === 'string' ? execPayload.cycleDigest : undefined,
+          engine: 'okun-os-v14',
+          detail: `GET /v1/okun/state + POST /v1/okun/execute · OjuOmiSurface dissolved (active_ui_cards: ${execPayload.active_ui_cards ?? 0}).`,
+        };
+      }
+    } catch (error) {
+      result = {
+        role: 'ai',
+        content: '[UNKNOWN]',
+        verified: false,
+        status: 'UNKNOWN',
+        detail: `Òkun.OS v14 unavailable${error instanceof Error ? ` · ${error.message}` : ''}`,
+      };
+    }
+    setMessages((previous) => [...previous, result]);
+    setVerifying(false);
+  };
+
+  const runWholeHouseMatrixCheck = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Probe Whole House Synchronization & Capability Matrix', fromComposer);
+    let result: ChatMessage;
+    try {
+      const [houseRes, auditRes, evalsRes, okunRes] = await Promise.all([
+        fetch(apiUrl('/v1/house/body'), { headers: { accept: 'application/json' } }),
+        fetch(apiUrl('/v1/continuum/audit'), { headers: { accept: 'application/json' } }),
+        fetch(apiUrl('/v1/evals/status'), { headers: { accept: 'application/json' } }),
+        fetch(apiUrl('/v1/okun/state'), { headers: { accept: 'application/json' } }),
+      ]);
+      const [houseData, auditData, evalsData, okunData] = await Promise.all([
+        houseRes.json().catch(() => null),
+        auditRes.json().catch(() => null),
+        evalsRes.json().catch(() => null),
+        okunRes.json().catch(() => null),
+      ]);
+      if (!houseRes.ok || !auditRes.ok || !houseData?.synchronization || !auditData?.continuum) {
+        result = {
+          role: 'ai',
+          content: '[UNKNOWN]',
+          verified: false,
+          status: 'UNKNOWN',
+          detail: `Whole House Matrix incomplete (house HTTP ${houseRes.status}, continuum HTTP ${auditRes.status}).`,
+        };
+      } else {
+        const verifiedLimbs: string[] = Array.isArray(houseData.synchronization.verifiedLimbs)
+          ? houseData.synchronization.verifiedLimbs
+          : [];
+        const unknownLimbs: string[] = Array.isArray(houseData.synchronization.unknownLimbs)
+          ? houseData.synchronization.unknownLimbs
+          : [];
+        const layersVerified = auditData.continuum.verifiedLayers ?? 0;
+        const layersTotal = auditData.continuum.totalLayers ?? 10;
+        const evals = evalsData?.evals ?? {};
+        const okunContract = okunData?.kernel?.contract ?? 'okun.os.v14';
+        const aligned = houseData.status === 'VERIFIED' && unknownLimbs.length === 0;
+        result = {
+          role: 'ai',
+          content: [
+            `🏠 Whole House Capability & Sync Matrix [${houseData.status ?? 'UNKNOWN'}]:`,
+            `• Limbs VERIFIED (${verifiedLimbs.length}): ${verifiedLimbs.join(', ') || 'none'} · UNKNOWN (${unknownLimbs.length}): ${unknownLimbs.join(', ') || 'none'}.`,
+            `• 10-Layer Continuum: ${layersVerified}/${layersTotal} verified · Single Body: ${houseData.projection360?.filled ?? 8}/${houseData.projection360?.capacity ?? 256} (reverse=${houseData.projection360?.roundTrip?.status ?? 'UNKNOWN'}).`,
+            `• Òkun.OS (${okunContract}): ${Array.isArray(okunData?.kernel?.basins) ? okunData.kernel.basins.join('|') : 'water|oil|money'} × ${Array.isArray(okunData?.kernel?.domains) ? okunData.kernel.domains.length : 6} domains · Receipt Ledger: ${evals.swarmReceipts ?? 0} (${evals.swarmProtocol ?? 'UNKNOWN'}) · Config Specs: ${evals.domTests ?? 0} DOM / ${evals.integrationSuites ?? 0} integration.`,
+          ].join('\n'),
+          verified: aligned,
+          status: aligned ? 'VERIFIED' : houseData.status === 'DIVERGENT' ? 'DIVERGENT' : 'UNKNOWN',
+          engine: 'whole-house-sync-matrix',
+          detail: 'Live read across /v1/house/body, /v1/continuum/audit, /v1/evals/status, and /v1/okun/state (no ledger mutation).',
+        };
+      }
+    } catch (error) {
+      result = {
+        role: 'ai',
+        content: '[UNKNOWN]',
+        verified: false,
+        status: 'UNKNOWN',
+        detail: `Whole House Matrix unavailable${error instanceof Error ? ` · ${error.message}` : ''}`,
+      };
+    }
+    setMessages((previous) => [...previous, result]);
+    setVerifying(false);
+  };
+
+  const runWholeHouseAsyncCheck = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Run Whole House Async Concurrent Sweep', fromComposer);
+    let result: ChatMessage;
+    try {
+      const response = await fetch(apiUrl('/v1/house/async'), {
+        headers: { accept: 'application/json' },
+      });
+      let payload: any = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+      if (!response.ok || typeof payload?.mode !== 'string' || !Array.isArray(payload?.tasks)) {
+        result = {
+          role: 'ai',
+          content: '[UNKNOWN]',
+          verified: false,
+          status: 'UNKNOWN',
+          detail: `GET /v1/house/async · HTTP ${response.status}`,
+        };
+      } else {
+        const statusRaw: Verdict =
+          payload.status === 'VERIFIED' || payload.status === 'DIVERGENT'
+            ? payload.status
+            : 'UNKNOWN';
+        const verified = statusRaw === 'VERIFIED';
+        const activePorts = payload.presence?.activePortsCount ?? 0;
+        const totalPorts = payload.presence?.totalPorts ?? 5;
+        const tasksSummary = payload.tasks
+          .map((t: { id?: string; status?: string; elapsedMs?: number | null }) =>
+            `${t.id ?? 'task'}=${t.status ?? 'UNKNOWN'}${typeof t.elapsedMs === 'number' ? `(${t.elapsedMs}ms)` : ''}`,
+          )
+          .join(' · ');
+        const depsTotal = payload.dependencies?.total ?? 0;
+        const okunContract = payload.okun?.contract ?? 'okun.os.v14';
+        const rv = payload.eteHouse?.resourceVisibility;
+        const resourceSuffix = rv
+          ? `, Resources=${rv.status ?? 'UNKNOWN'}(fresh:${rv.fresh ?? 0},stale:${rv.stale ?? 0})`
+          : '';
+        const ag = payload.eteHouse?.actionGovernance;
+        const actionSuffix = ag
+          ? `, Actions=${ag.status ?? 'UNKNOWN'}(approved:${ag.approved ?? 0},recovered:${ag.recovered ?? 0})`
+          : '';
+        const gm = payload.eteHouse?.generationalMemory;
+        const memorySuffix = gm
+          ? `, Memories=${gm.status ?? 'UNKNOWN'}(active:${gm.active ?? 0},corrected:${gm.corrected ?? 0})`
+          : '';
+        const cb = payload.eteHouse?.civicBridge;
+        const bridgeSuffix = cb
+          ? `, Bridge=${cb.status ?? 'UNKNOWN'}(queued:${cb.queuedLocal ?? 0},observed:${cb.observed ?? 0})`
+          : '';
+        const etePart = payload.eteHouse
+          ? ` · ETE: ${payload.eteHouse.status ?? 'UNKNOWN'} (Sanctuary=${payload.eteHouse.sanctuaryRuntime?.enforcement ?? 'UNKNOWN'}${resourceSuffix}${actionSuffix}${memorySuffix}${bridgeSuffix})`
+          : '';
+        result = {
+          role: 'ai',
+          content: `⚡ Whole House Async Sweep [${statusRaw}] in ${payload.wallClockMs ?? 0}ms · ${activePorts}/${totalPorts} ports online · ${payload.concurrentTasks ?? payload.tasks.length} concurrent tasks: ${tasksSummary} · Deps: ${depsTotal} · Òkun: ${okunContract}${etePart}.`,
+          verified,
+          status: statusRaw,
+          hash: typeof payload.asyncDigest === 'string' ? payload.asyncDigest : undefined,
+          engine: 'whole-house-async-sweep',
+          detail: `GET /v1/house/async · Promise.allSettled concurrent fan-out (ledgerMutation: false, execution: ${payload.execution ?? 'NOT_EXECUTED'}).`,
+        };
+      }
+    } catch (error) {
+      result = {
+        role: 'ai',
+        content: '[UNKNOWN]',
+        verified: false,
+        status: 'UNKNOWN',
+        detail: `GET /v1/house/async unavailable${error instanceof Error ? ` · ${error.message}` : ''}`,
+      };
+    }
+    setMessages((previous) => [...previous, result]);
+    setVerifying(false);
+  };
+
+  const runRealityToolsGatewayCheck = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Inspect Sovereign Reality Tools Gateway', fromComposer);
     let result: ChatMessage;
     try {
       const response = await fetch(apiUrl('/v1/reality/tools'), {
@@ -3838,9 +4181,9 @@ export function VibeOS({
     setVerifying(false);
   };
 
-  const runRealityToolDispatchCheck = async () => {
-    if (verifying) return;
-    beginQuickAction('Dispatch Reality Tool');
+  const runRealityToolDispatchCheck = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Dispatch Reality Tool', fromComposer);
     let result: ChatMessage;
     try {
       const response = await fetch(apiUrl('/v1/reality/dispatch'), {
@@ -3886,9 +4229,9 @@ export function VibeOS({
     setVerifying(false);
   };
 
-  const runRealityOrchestrationCheck = async () => {
-    if (verifying) return;
-    beginQuickAction('Orchestrate Reality Continuum');
+  const runRealityOrchestrationCheck = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Orchestrate Reality Continuum', fromComposer);
     let result: ChatMessage;
     try {
       const response = await fetch(apiUrl('/v1/reality/orchestrate'), {
@@ -3941,9 +4284,9 @@ export function VibeOS({
     setVerifying(false);
   };
 
-  const runRealityPipelineExecuteCheck = async () => {
-    if (verifying) return;
-    beginQuickAction('Execute Reality Continuum Pipeline');
+  const runRealityPipelineExecuteCheck = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Execute Reality Continuum Pipeline', fromComposer);
     let result: ChatMessage;
     try {
       const response = await fetch(apiUrl('/v1/reality/pipeline/execute'), {
@@ -3996,9 +4339,9 @@ export function VibeOS({
     setVerifying(false);
   };
 
-  const runPipelineCanvasStream = async () => {
-    if (verifying) return;
-    beginQuickAction('Subscribe pipeline canvas');
+  const runPipelineCanvasStream = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Subscribe pipeline canvas', fromComposer);
     if (typeof EventSource === 'undefined') {
       setMessages((previous) => [
         ...previous,
@@ -4057,9 +4400,9 @@ export function VibeOS({
     });
   };
 
-  const runRealityToolsStatusCheck = async () => {
-    if (verifying) return;
-    beginQuickAction('Probe Reality Tools Status');
+  const runRealityToolsStatusCheck = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Probe Reality Tools Status', fromComposer);
     let result: ChatMessage;
     try {
       const response = await fetch(apiUrl('/v1/reality/tools/status'), {
@@ -4099,9 +4442,9 @@ export function VibeOS({
     setVerifying(false);
   };
 
-  const runRealityCircuitBreakerCheck = async () => {
-    if (verifying) return;
-    beginQuickAction('Probe Reality Circuit Breaker');
+  const runRealityCircuitBreakerCheck = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Probe Reality Circuit Breaker', fromComposer);
     let result: ChatMessage;
     try {
       const response = await fetch(apiUrl('/v1/reality/tools/circuit-breaker'), {
@@ -4143,9 +4486,9 @@ export function VibeOS({
     setVerifying(false);
   };
 
-  const runRealityFailsafeCheck = async () => {
-    if (verifying) return;
-    beginQuickAction('Probe Reality Failsafe Quarantine');
+  const runRealityFailsafeCheck = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Probe Reality Failsafe Quarantine', fromComposer);
     let result: ChatMessage;
     try {
       const response = await fetch(apiUrl('/v1/reality/tools/failsafe'), {
@@ -4187,9 +4530,9 @@ export function VibeOS({
     setVerifying(false);
   };
 
-  const runNotionUnificationCheck = async () => {
-    if (verifying) return;
-    beginQuickAction('Probe Notion Unified Ecosystem Bridge');
+  const runNotionUnificationCheck = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Probe Notion Unified Ecosystem Bridge', fromComposer);
     let result: ChatMessage;
     try {
       const response = await fetch(apiUrl('/v1/notion/unification'), {
@@ -4202,6 +4545,12 @@ export function VibeOS({
         const u = payload.unification;
         setNotionMeaningInfo(parsed.info);
         setNotionMeaningState(parsed.observation);
+        setNotionLiveObserved(
+          Boolean(
+            parsed.info.crawlLedger?.connectorAuthVerified ||
+              parsed.info.roles.some((r) => r.surface === 'Notion' && r.status === 'VERIFIED'),
+          ),
+        );
         result = {
           role: 'ai',
           content: `Notion Unified Ecosystem Bridge VERIFIED: ${u.rolesCount} canonical roles bound. Axiom: "${u.axiom}". Evidence Hash: ${(u.evidenceHash || '').slice(0, 16)}… Authority: ${u.authority ?? 'SOVEREIGN_NOTION_UNIFICATION'}`,
@@ -4232,9 +4581,9 @@ export function VibeOS({
     setVerifying(false);
   };
 
-  const runNotionSchemaSync = async () => {
-    if (verifying) return;
-    beginQuickAction('Sync Notion Database Schema');
+  const runNotionSchemaSync = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Sync Notion Database Schema', fromComposer);
     let result: ChatMessage;
     try {
       const response = await fetch(apiUrl('/v1/notion/schema-sync'), {
@@ -4328,6 +4677,7 @@ export function VibeOS({
         detail: 'GET /api/tensor/:size · deterministic hypercube projection inspected.',
       },
     ]);
+    setVerifying(false);
   };
 
   const runSaosFlowCheck = async () => {
@@ -4356,13 +4706,27 @@ export function VibeOS({
       } else {
         setSaosInfo(parsed.info);
         setSaosState(parsed.observation);
-        result = {
-          role: 'ai',
-          content: `🌊 SAOS Entity Ecosystem Platform Active [Symbol: ${parsed.info.symbol}]: Growth Phase: ${parsed.info.growthPhase} (Ease: ${parsed.info.growthEase}). Star Topology: 6 environments active (Web, LLM, KAI Shield, Sandboxes, Ledger, Bridges). House Positioning: 10 tiers (Crown to Ground) verified. Doctrine: "${parsed.info.doctrine}". Soul: "${parsed.info.soul}".`,
-          verified: true,
-          status: 'VERIFIED',
-          detail: 'GET /v1/saos/flow · SAOS entity star topology and house positioning verified.',
-        };
+        const rawVerdict: Verdict =
+          payload?.status === 'VERIFIED' || payload?.status === 'DIVERGENT'
+            ? payload.status
+            : 'UNKNOWN';
+        const isVerified = rawVerdict === 'VERIFIED';
+        const verifiedEnvs = parsed.info.environments.filter((e) => e.status === 'VERIFIED').length;
+        result = isVerified
+          ? {
+              role: 'ai',
+              content: `🌊 SAOS Entity Ecosystem Platform Active [Symbol: ${parsed.info.symbol}]: Growth Phase: ${parsed.info.growthPhase} (Ease: ${parsed.info.growthEase}). Star Topology: ${verifiedEnvs} environments active (Web, LLM, KAI Shield, Sandboxes, Ledger, Bridges). House Positioning: ${parsed.info.housePositioning.length} tiers (Crown to Ground) verified. Doctrine: "${parsed.info.doctrine}". Soul: "${parsed.info.soul}".`,
+              verified: true,
+              status: 'VERIFIED',
+              detail: 'GET /v1/saos/flow · SAOS entity star topology and house positioning verified.',
+            }
+          : {
+              role: 'ai',
+              content: `🌊 SAOS Entity [${parsed.info.symbol}] · ${rawVerdict}: ${verifiedEnvs}/${parsed.info.environments.length} star environments verified (offline runtimes stay UNKNOWN).`,
+              verified: false,
+              status: rawVerdict,
+              detail: `GET /v1/saos/flow · SAOS status ${rawVerdict} (${verifiedEnvs}/${parsed.info.environments.length} environments verified).`,
+            };
       }
     } catch (error) {
       result = {
@@ -4423,9 +4787,9 @@ export function VibeOS({
     setVerifying(false);
   };
 
-  const runStudioSynthesisCheck = async () => {
-    if (verifying) return;
-    beginQuickAction('Synthesize Multimodal Asset');
+  const runStudioSynthesisCheck = async (fromComposer = false) => {
+    if (!fromComposer && verifying) return;
+    beginQuickAction('Synthesize Multimodal Asset', fromComposer);
     let result: ChatMessage;
     try {
       const response = await fetch(apiUrl('/v1/studio/synthesize'), {
@@ -4719,6 +5083,11 @@ export function VibeOS({
               activity={probeActivityLabel('House body', houseBodyProbe)}
               lastResponseAt={houseBodyProbe.lastResponseAt}
               busy={houseBodyProbe.phase === 'CHECKING'}
+            />
+            <StatusPill
+              label="SYNC ↔ ASYNC Bridge"
+              status="UNKNOWN"
+              detail="Ø consent unobserved · HOUSE → CITY outbox NOT_EXECUTED · no NATS/Kafka sender enabled."
             />
             <StatusPill
               label="Water Formless"
@@ -5286,17 +5655,35 @@ export function VibeOS({
                   </p>
                   <ul className="vibe-kai-memory-list">
                     <li className="vibe-kai-memory-item">
-                      <span className="vibe-status-value vibe-status-value--verified">{releaseInfo.verdict}</span>
+                      <span
+                        className={`vibe-status-value ${
+                          releaseInfo.verdict === 'VERIFIED' ? 'vibe-status-value--verified' : 'vibe-status-value--divergent'
+                        }`}
+                      >
+                        {releaseInfo.verdict}
+                      </span>
                       <span className="vibe-kai-memory-intent">10-Layer Convergence · {releaseInfo.tenLayers}</span>
                       <code className="vibe-kai-memory-hash">{releaseInfo.singleBodyCoordinates}</code>
                     </li>
                     <li className="vibe-kai-memory-item">
-                      <span className="vibe-status-value vibe-status-value--verified">{releaseInfo.algorithm}</span>
+                      <span
+                        className={`vibe-status-value ${
+                          releaseInfo.verdict === 'VERIFIED' ? 'vibe-status-value--verified' : 'vibe-status-value--unknown'
+                        }`}
+                      >
+                        {releaseInfo.algorithm}
+                      </span>
                       <span className="vibe-kai-memory-intent">Outward Ring · {releaseInfo.outwardRingCompressed}</span>
                       <code className="vibe-kai-memory-hash">{releaseInfo.evidenceHash ? `${releaseInfo.evidenceHash.slice(0, 16)}…` : '—'}</code>
                     </li>
                     <li className="vibe-kai-memory-item">
-                      <span className="vibe-status-value vibe-status-value--verified">LEDGER</span>
+                      <span
+                        className={`vibe-status-value ${
+                          releaseInfo.verdict === 'VERIFIED' ? 'vibe-status-value--verified' : 'vibe-status-value--unknown'
+                        }`}
+                      >
+                        LEDGER
+                      </span>
                       <span className="vibe-kai-memory-intent">{releaseInfo.swarmLedgerReceipts}</span>
                       <code className="vibe-kai-memory-hash">{releaseInfo.testSuitesPassed}</code>
                     </li>
@@ -5875,6 +6262,15 @@ export function VibeOS({
               </button>
               <button type="button" className="vibe-action" onClick={() => void runCenturyMilestoneCheck()} disabled={verifying}>
                 💯 Century Milestone
+              </button>
+              <button type="button" className="vibe-action" onClick={() => void runOkunKernelCheck()} disabled={verifying}>
+                🌊 Òkun.OS v14
+              </button>
+              <button type="button" className="vibe-action" onClick={() => void runWholeHouseMatrixCheck()} disabled={verifying}>
+                🏠 Whole House Matrix
+              </button>
+              <button type="button" className="vibe-action" onClick={() => void runWholeHouseAsyncCheck()} disabled={verifying}>
+                ⚡ Whole House Async
               </button>
               <button type="button" className="vibe-action" onClick={() => void runRealityToolsGatewayCheck()} disabled={verifying}>
                 🛠️ Reality Tools

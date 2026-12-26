@@ -25,6 +25,7 @@ const skills = [
   'unified-entity-dav',
   'omega-repository-continuation',
   'oceanicos-unified',
+  'full-stack-verified-systems-operator',
 ];
 const required = [
   'POSSIBLE',

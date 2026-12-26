@@ -15,6 +15,7 @@ import {
   type AuthorityLevel,
 } from './invisible-computer.js';
 import { inspectLlmHealth } from './llm-health.js';
+import type { EteOutboundCheckResult } from './ete-consent-store.js';
 import type { KaiMemoryStore, KaiMemoryRecord, OmegaContract } from './kai-memory.js';
 
 type JsonError = (reply: any, status: number, error: string, extra?: Record<string, unknown>) => unknown;
@@ -91,6 +92,11 @@ function parseObject(body: unknown): Record<string, unknown> | null {
  */
 export type ExecuteRouteOptions = {
   onEvent?: (event: string, data: Record<string, unknown>) => void;
+  checkSanctuaryEgress?: (input: {
+    route: 'external-llm-egress';
+    host: string;
+    url?: string;
+  }) => EteOutboundCheckResult;
 };
 
 export function registerExecuteRoute(
@@ -190,6 +196,55 @@ export function registerExecuteRoute(
       });
     }
     recordStep('KAI', 'OBSERVE', 'VERIFIED', 'No known fraud pattern matched; authority is sufficient.');
+
+    // Step 1c — SANCTUARY: external non-loopback model egress is blocked when Sanctuary Mode is enforced.
+    if (body.useExternalModel === true && options.checkSanctuaryEgress) {
+      const configuredBaseUrl = process.env.OMEGA_LLM_BASE_URL?.trim();
+      const configuredProvider = process.env.OMEGA_LLM_PROVIDER?.trim();
+      const requestedBaseUrl =
+        configuredBaseUrl || (configuredProvider === 'ollama' ? 'http://127.0.0.1:11434/v1' : 'https://api.openai.com/v1');
+      let parsedUrl: URL | null = null;
+      try {
+        parsedUrl = new URL(requestedBaseUrl);
+      } catch {
+        parsedUrl = null;
+      }
+      const isLocalOllama = Boolean(
+        parsedUrl &&
+          parsedUrl.port === '11434' &&
+          ['127.0.0.1', 'localhost', '[::1]', '::1'].includes(parsedUrl.hostname),
+      );
+      if (!isLocalOllama) {
+        const sanctuary = options.checkSanctuaryEgress({
+          route: 'external-llm-egress',
+          host: parsedUrl?.hostname || 'api.openai.com',
+          url: requestedBaseUrl,
+        });
+        if (!sanctuary.allowed) {
+          recordStep('KAI', 'OBSERVE', 'NOT_EXECUTED', sanctuary.detail);
+          return reply.status(200).send({
+            success: true,
+            status: 'NOT_EXECUTED',
+            intent,
+            response: null,
+            evidence_hash: null,
+            reason: sanctuary.detail,
+            matched_patterns: [],
+            steps,
+            contract: null,
+            memory: null,
+            engine: 'sanctuary-blocked',
+            provenance: null,
+            model_error: 'SANCTUARY_NO_EGRESS_BLOCK',
+            sanctuaryBlocked: true,
+            evaluated_at: new Date().toISOString(),
+            attestation: null,
+            attestation_status: 'NOT_ELIGIBLE',
+            upgrade: compressTowardUpgrade({ cycleStatus: 'NOT_EXECUTED', evidenceHash: null }),
+          });
+        }
+      }
+    }
 
     // The OmegaIR contract is written before execution so the output is
     // verified against a declared expectation, not against itself.

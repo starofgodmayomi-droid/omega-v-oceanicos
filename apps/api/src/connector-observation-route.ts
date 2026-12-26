@@ -8,6 +8,7 @@ import {
   type ConnectorObservationStore,
   type OmegaConnectorDeclaration,
 } from '@oceanicos/mini';
+import type { EteOutboundCheckResult } from './ete-consent-store.js';
 
 type JsonError = (reply: any, status: number, error: string, extra?: Record<string, unknown>) => unknown;
 
@@ -88,6 +89,11 @@ export interface ConnectorObservationRouteOptions {
   readonly githubFetch?: typeof fetch;
   /** Trusted server-side evidence source. Missing resolver means deny by default. */
   readonly resolveAdmissionEvidence?: ConnectorAdmissionEvidenceResolver;
+  readonly checkSanctuaryEgress?: (input: {
+    route: 'connector-github-live';
+    host: string;
+    url?: string;
+  }) => EteOutboundCheckResult;
 }
 
 export function registerConnectorObservationRoute(
@@ -157,13 +163,30 @@ export function registerConnectorObservationRoute(
     const admission = admitOmegaConnector({ connector, ...admissionEvidence });
 
     let execution: ConnectorExecutionObservation | undefined;
+    let sanctuaryBlocked = false;
+    let sanctuaryDetail: string | null = null;
     if (liveAdapter === GITHUB_PUBLIC_REPOSITORY_ADAPTER && admission.admitted) {
-      try {
-        execution = await createGithubPublicRepositoryHandler(connector, options.githubFetch)();
-      } catch (error) {
-        return jsonError(reply, 400, 'INVALID_LIVE_ADAPTER', {
-          message: String((error as Error)?.message ?? error),
-        });
+      const sanctuaryCheck = options.checkSanctuaryEgress?.({
+        route: 'connector-github-live',
+        host: 'api.github.com',
+        url: 'https://api.github.com',
+      });
+      if (sanctuaryCheck && !sanctuaryCheck.allowed) {
+        sanctuaryBlocked = true;
+        sanctuaryDetail = sanctuaryCheck.detail;
+        execution = {
+          attempted: false,
+          executed: false,
+          error: 'SANCTUARY_NO_EGRESS_BLOCK',
+        };
+      } else {
+        try {
+          execution = await createGithubPublicRepositoryHandler(connector, options.githubFetch)();
+        } catch (error) {
+          return jsonError(reply, 400, 'INVALID_LIVE_ADAPTER', {
+            message: String((error as Error)?.message ?? error),
+          });
+        }
       }
     }
 
@@ -181,6 +204,13 @@ export function registerConnectorObservationRoute(
       ...observation,
       remembered: true,
       liveAdapter: liveAdapter === GITHUB_PUBLIC_REPOSITORY_ADAPTER ? GITHUB_PUBLIC_REPOSITORY_ADAPTER : null,
+      ...(sanctuaryBlocked
+        ? {
+            sanctuaryBlocked: true,
+            sanctuaryEnforcement: 'NO_EGRESS_ENFORCED',
+            sanctuaryDetail,
+          }
+        : {}),
       journal: {
         sequence: journal.sequence,
         hash: journal.hash,

@@ -150,6 +150,7 @@ remain on the [roadmap](./ROADMAP.md).
 
 ### Specifications
 
+- **[ETE Generational House](./spec/ETE-GENERATIONAL-HOUSE.md)** — household-scale sanctuary specialization, Body/Spirit/Soul and 💧∆VRØ organs, 14D coordinate bridge, and consent/safety boundaries (architectural spec + Slice 1 read-only contract; household state remains `UNKNOWN`)
 - **[Operational Protocol Specification](./spec/OCEANICOS-OPERATIONAL-PROTOCOL.md)** — how a bounded Drop moves from intent through authority, execution, observation, reconciliation, and provenance
 - **[Error Handling and Conflict Resolution](./spec/OCEANICOS-CONFLICT-RESOLUTION.md)** — how failures, dissent, uncertainty, retries, and rollback remain evidence-bound
 - **[Commitment of Flow](./spec/OCEANICOS-COMMITMENT-OF-FLOW.md)** — participant rights, responsibilities, consent boundaries, and non-authority commitments

@@ -108,7 +108,7 @@ test('oceanicos house CLI runs Continuum and Presence Bridge against live API an
 
     const { stdout: bodyRaw } = await execFileAsync(
       process.execPath,
-      [CLI_PATH, 'house', '--body', '--json'],
+      [CLI_PATH, 'house', '--body', '--expand', '--json'],
       { env: { ...process.env, OMEGA_API_URL: apiUrl } },
     );
     const bodyOut = JSON.parse(bodyRaw);
@@ -117,7 +117,11 @@ test('oceanicos house CLI runs Continuum and Presence Bridge against live API an
     assert.equal(bodyOut.houseBody.ledgerMutation, false);
     assert.equal(bodyOut.houseBody.execution, 'NOT_EXECUTED');
     assert.equal(bodyOut.houseBody.projection360.records, 8);
+    assert.equal(bodyOut.houseBody.projection360.coordinates.length, 8);
     assert.equal(bodyOut.houseBody.projection360.roundTrip.lossless, true);
+    assert.equal(bodyOut.apiReverseExpand.status, 'EXPANDED');
+    assert.equal(bodyOut.apiReverseExpand.digestMatches, true);
+    assert.equal(bodyOut.apiReverseExpand.entries.length, 8);
 
     const { stdout: llmRaw } = await execFileAsync(
       process.execPath,
@@ -129,6 +133,57 @@ test('oceanicos house CLI runs Continuum and Presence Bridge against live API an
     assert.equal(llmOut.dav8Checksum, 57344);
     assert.ok(llmOut.llmHealth.status === 'VERIFIED' || llmOut.llmHealth.status === 'UNKNOWN');
     assert.ok(llmOut.llmHealth.httpStatus === 200 || llmOut.llmHealth.httpStatus === 503);
+
+    const { stdout: asyncRaw } = await execFileAsync(
+      process.execPath,
+      [CLI_PATH, 'house', '--async', '--json'],
+      { env: { ...process.env, OMEGA_API_URL: apiUrl } },
+    );
+    const asyncOut = JSON.parse(asyncRaw);
+    assert.equal(asyncOut.mode, 'async');
+    assert.equal(asyncOut.dav8Checksum, 57344);
+    assert.equal(asyncOut.asyncSweep.concurrentTasks, 5);
+    assert.equal(asyncOut.asyncSweep.okun.contract, 'okun.os.v14');
+    assert.match(asyncOut.asyncSweep.asyncDigest, /^[0-9a-f]{64}$/);
+
+    const { stdout: okunStateRaw } = await execFileAsync(
+      process.execPath,
+      [CLI_PATH, 'house', '--okun', '--json'],
+      { env: { ...process.env, OMEGA_API_URL: apiUrl } },
+    );
+    const okunStateOut = JSON.parse(okunStateRaw);
+    assert.equal(okunStateOut.mode, 'okun');
+    assert.equal(okunStateOut.action, 'state');
+    assert.equal(okunStateOut.okun.status, 'OBSERVED');
+    assert.equal(okunStateOut.okun.kernel.contract, 'okun.os.v14');
+    assert.equal(okunStateOut.okun.kernel.tensorChecksumN4, 1536);
+
+    const { stdout: okunExecRaw } = await execFileAsync(
+      process.execPath,
+      [CLI_PATH, 'house', '--okun', '--json', 'Execute verified water telemetry'],
+      { env: { ...process.env, OMEGA_API_URL: apiUrl } },
+    );
+    const okunExecOut = JSON.parse(okunExecRaw);
+    assert.equal(okunExecOut.mode, 'okun');
+    assert.equal(okunExecOut.action, 'execute');
+    assert.equal(okunExecOut.okun.contract, 'okun.os.v14');
+    assert.equal(okunExecOut.okun.status, 'VERIFIED');
+    assert.equal(okunExecOut.okun.basin, 'water');
+    assert.equal(okunExecOut.okun.domain, 'software');
+    assert.equal(okunExecOut.okun.tensorChecksumN4, 1536);
+
+    const { stdout: chatRaw } = await execFileAsync(
+      process.execPath,
+      [CLI_PATH, 'house', '--chat', '--json', 'Check the whole house across all 5 ports'],
+      { env: { ...process.env, OMEGA_API_URL: apiUrl } },
+    );
+    const chatOut = JSON.parse(chatRaw);
+    assert.equal(chatOut.mode, 'chat');
+    assert.equal(chatOut.dav8Checksum, 57344);
+    assert.equal(chatOut.chat.status, 'VERIFIED');
+    assert.equal(chatOut.chat.engine, 'local-deterministic');
+    assert.match(chatOut.chat.evidence_hash, /^[0-9a-f]{64}$/);
+    assert.ok(chatOut.chat.response.includes(':3000 VibeOS'));
 
     const closedPort = await getUnusedPort();
     let offlineExitCode = 0;
@@ -166,6 +221,15 @@ test('oceanicos house CLI runs Continuum and Presence Bridge against live API an
     assert.ok(offlineBody.houseBody.limbs.every((limb: { id: string; status: string }) => (
       limb.id === 'dav' || limb.status === 'UNKNOWN'
     )));
+
+    // dev-server --status probes the 5 House ports read-only without spawning processes
+    const { stdout: devStatusRaw } = await execFileAsync(
+      process.execPath,
+      [resolve(process.cwd(), 'bin/dev-server.mjs'), '--status'],
+    );
+    const devStatus = JSON.parse(devStatusRaw);
+    assert.equal(devStatus.totalPorts, 5);
+    assert.equal(typeof devStatus.activeCount, 'number');
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });

@@ -38,14 +38,22 @@ import { registerTensorDavRoutes } from './tensor-dav-route.js';
 import { registerLocalActionsStatusRoutes } from './local-actions-status-route.js';
 import { registerEvalsStatusRoutes } from './evals-status-route.js';
 import { registerEdgeFinopsRoutes } from './edge-finops-route.js';
+import { registerSoulHarmonicRoute } from './soul-harmonic-route.js';
+
+export { EteHouseStore } from './ete-house-store.js';
+export { evaluateHarmonicPreflight, soulHarmonicGate } from './harmonic-preflight.js';
 import { registerContinuumAuditRoutes } from './continuum-audit-route.js';
 import { registerContinuumActivationRoutes } from './continuum-activation-route.js';
 import { registerEcosystemReleaseRoutes } from './ecosystem-release-route.js';
-import { registerSaosFlowRoutes } from './saos-flow-route.js';
+import { OlokunMemoryStore, registerOkunRoutes, type OkunRouteOptions } from './okun-os-route.js';
+import { registerSaosFlowRoutes, type SaosRuntimeProbe } from './saos-flow-route.js';
 import { registerStudioRoutes } from './studio-route.js';
 import { registerRealityToolsRoutes } from './reality-tools-route.js';
 import { registerRealityBrowserRoutes } from './reality-browser-route.js';
 import { registerPresenceBridgeRoutes, type PresenceRouteOptions } from './presence-bridge-route.js';
+import { EteConsentStore, type EteActionExecutor } from './ete-consent-store.js';
+import { registerEteHouseRoutes } from './ete-house-route.js';
+import { expandCompressedSingleBodyPayload, foldEteHouseBody } from './single-house-body.js';
 import { registerNotionUnificationRoutes } from './notion-route.js';
 import { registerBelvilleRoutes } from './belville-route.js';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
@@ -89,6 +97,13 @@ export type CreateAppOptions = {
   composioFetch?: typeof fetch;
   browserFetch?: typeof fetch;
   presenceOptions?: PresenceRouteOptions;
+  okunOptions?: OkunRouteOptions;
+  saosOptions?: {
+    probeRuntime?: SaosRuntimeProbe;
+    ledgerPath?: string;
+  };
+  eteSanctuaryEnabled?: boolean;
+  eteActionExecutor?: EteActionExecutor;
 };
 
 type AuthMode = 'local' | 'required';
@@ -206,11 +221,20 @@ export function createApp(
   const connectorObservationStore = new FileConnectorObservationStore(connectorObservationPath);
   const kaiMemoryPath = dbPath === ':memory:' ? ':memory:' : `${dbPath}.kai.db`;
   const kaiMemory = new KaiMemoryStore(kaiMemoryPath);
+  const okunMemoryPath = dbPath === ':memory:' ? ':memory:' : `${dbPath}.okun.db`;
+  const okunMemory = new OlokunMemoryStore(okunMemoryPath);
+  const eteConsentPath = dbPath === ':memory:' ? ':memory:' : `${dbPath}.ete-consent.db`;
+  const eteConsentStore = new EteConsentStore(eteConsentPath, {
+    defaultSanctuaryEnabled:
+      options.eteSanctuaryEnabled ?? (process.env.OMEGA_ETE_SANCTUARY_MODE === 'on' ? true : undefined),
+  });
 
   fastify.addHook('onClose', async () => {
     ledgerMemory.close();
     omegaCommands.close();
     kaiMemory.close();
+    okunMemory.close();
+    eteConsentStore.close();
   });
 
   type RevocationRecord = { id: string; attestationId: string; reason: string; revokedBy: string; revokedAt: string };
@@ -314,19 +338,34 @@ export function createApp(
     };
   });
   registerLocalActionsStatusRoutes(fastify);
-  registerEvalsStatusRoutes(fastify);
+  registerEvalsStatusRoutes(fastify, { ledgerPath: options.saosOptions?.ledgerPath });
   registerEdgeFinopsRoutes(fastify);
+  registerSoulHarmonicRoute(fastify, eteConsentStore);
   const belvilleStore = registerBelvilleRoutes(fastify, dbPath);
-  registerContinuumAuditRoutes(fastify, belvilleStore);
-  registerContinuumActivationRoutes(fastify);
-  registerEcosystemReleaseRoutes(fastify);
-  registerSaosFlowRoutes(fastify);
-  registerStudioRoutes(fastify);
-  registerRealityToolsRoutes(fastify);
+  const continuumOptions = {
+    probeRuntime: options.saosOptions?.probeRuntime,
+    probeUrl: options.presenceOptions?.probeUrl,
+    ledgerPath: options.saosOptions?.ledgerPath,
+  };
+  registerContinuumAuditRoutes(fastify, belvilleStore, continuumOptions);
+  registerContinuumActivationRoutes(fastify, continuumOptions);
+  registerEcosystemReleaseRoutes(fastify, { ledgerPath: options.saosOptions?.ledgerPath });
+  registerOkunRoutes(fastify, okunMemory, jsonError, options.okunOptions);
+  registerSaosFlowRoutes(fastify, continuumOptions);
+  registerStudioRoutes(fastify, {
+    probeRuntime: options.saosOptions?.probeRuntime,
+    authMode,
+  });
+  registerRealityToolsRoutes(fastify, {
+    companionFetch: options.presenceOptions?.companionFetch,
+    probeRuntime: options.saosOptions?.probeRuntime,
+    ledgerPath: options.saosOptions?.ledgerPath,
+  });
   registerRealityBrowserRoutes(fastify, jsonError, {
     browserFetch: options.browserFetch,
     kaiMemory,
     onEvent: broadcastHouseEvent,
+    checkSanctuaryEgress: (req) => eteConsentStore.checkOutboundEgress(req),
   });
   registerNotionUnificationRoutes(fastify, connectorObservationStore);
   fastify.register(async (scope) => {
@@ -343,6 +382,7 @@ export function createApp(
   registerConnectorObservationRoute(fastify, jsonError, connectorObservationStore, {
     githubFetch: options.githubFetch,
     resolveAdmissionEvidence: options.connectorAdmissionEvidence,
+    checkSanctuaryEgress: (req) => eteConsentStore.checkOutboundEgress(req),
   });
   fastify.register(async (scope) => {
     await scope.register(rateLimit, { global: false });
@@ -353,15 +393,32 @@ export function createApp(
       fetch: options.composioFetch,
       resolveAdmissionEvidence: options.connectorAdmissionEvidence,
       requireReadAccess,
+      checkSanctuaryEgress: (req) => eteConsentStore.checkOutboundEgress(req),
     });
   });
   registerMeshValidationRoute(fastify, ledgerMemory, requireReadAccess, jsonError);
   registerExecuteRoute(fastify, kaiMemory, jsonError, attestationSigningKey, {
     onEvent: broadcastHouseEvent,
+    checkSanctuaryEgress: (req) => eteConsentStore.checkOutboundEgress(req),
   });
   registerPresenceBridgeRoutes(fastify, kaiMemory, jsonError, {
     ...options.presenceOptions,
     onEvent: options.presenceOptions?.onEvent ?? broadcastHouseEvent,
+    eteSummaryProvider:
+      options.presenceOptions?.eteSummaryProvider ??
+      ((body) =>
+        foldEteHouseBody(body, {
+          consentRegistry: eteConsentStore.summary(),
+          sanctuaryRuntime: eteConsentStore.getSanctuaryStatus(),
+          resourceVisibility: eteConsentStore.resourceSummary(),
+          actionGovernance: eteConsentStore.actionSummary(),
+          generationalMemory: eteConsentStore.memorySummary(),
+          civicBridge: eteConsentStore.bridgeSummary(),
+        })),
+  });
+  registerEteHouseRoutes(fastify, eteConsentStore, jsonError, {
+    presenceOptions: options.presenceOptions,
+    actionExecutor: options.eteActionExecutor,
   });
 
   fastify.get('/health', async (_request, reply) => {
@@ -552,18 +609,17 @@ export function createApp(
     };
   });
   fastify.post('/v1/ecosystem/body/expand', { preHandler: requireReadAccess }, async (request: any, reply) => {
-    const body = request.body && typeof request.body === 'object' && !Array.isArray(request.body) ? request.body as Record<string, unknown> : {};
-    const expanded = expandSingleBody(body.compression ?? body);
-    if (expanded.status !== 'EXPANDED') {
-      return reply.status(400).send({ success: false, status: 'INVALID', issues: expanded.issues });
+    const result = expandCompressedSingleBodyPayload(request.body);
+    if (!result.ok) {
+      return reply.status(400).send({ success: false, status: 'INVALID', issues: result.issues });
     }
     return {
       success: true,
-      status: 'EXPANDED',
-      entries: expanded.entries,
-      digest: expanded.bodyDigest,
-      digestMatches: expanded.digestMatches,
-      evidence: expanded.evidence,
+      status: result.status,
+      entries: result.entries,
+      digest: result.digest,
+      digestMatches: result.digestMatches,
+      evidence: result.evidence,
     };
   });
   fastify.get('/v1/ecosystem/equation', async () => {

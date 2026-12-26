@@ -22,7 +22,7 @@ export const NOTION_CANONICAL_ROLES: NotionCanonicalMapEntry[] = [
   { surface: 'ECHOFRAME', role: 'Expression / creation / distribution', status: 'OBSERVED', detail: 'Multimodal studio, video stream, SVG tensor canvas' },
   { surface: 'TruthOS', role: 'Service / business layer', status: 'OBSERVED', detail: 'Edge & FinOps metrics, value ledger' },
   { surface: 'ƆREADE', role: 'Cultural / interaction layer', status: 'OBSERVED', detail: 'Living codex, human warmth & Nigerian Pidgin empathy' },
-  { surface: 'Notion', role: 'Knowledge, command, memory, design', status: 'VERIFIED', detail: 'System intent & design provenance reference' },
+  { surface: 'Notion', role: 'Knowledge, command, memory, design', status: 'OBSERVED', detail: 'System intent & design provenance reference (external MCP verification pending)' },
   { surface: 'GitHub', role: 'Source, implementation, CI, provenance', status: 'VERIFIED', detail: 'Codebase, automated test coverage, git lineage' },
   { surface: 'Workers', role: 'Bounded execution', status: 'BOUNDED', detail: 'Sandboxed microVM & local task execution units' },
 ];
@@ -148,9 +148,9 @@ export const NOTION_CRAWL_LEDGER = {
   canonicalRegistryPageId: '3f249ca435a28165a2e8e06f3f62d9c2',
   graphConstitutionPageId: '3f249ca435a2819d801cc3ef5dd50609',
   controlPlanePageId: '3f549ca435a2816a8ebcea9b95899cbc',
-  sourceFieldPageId: '3f049ca435a2812d9edff2c56499605a',
+  sourceFieldPageId: '3f249ca435a2812d9edff2c56499605a',
   networkIntelligencePageId: '3f249ca435a281258861fe10f117e680',
-  externalConnectorAuth: 'CONNECTED_MCP_SESSION' as const,
+  externalConnectorAuth: 'UNKNOWN' as const,
   liveReadBackAt: '2026-12-01T17:20:00Z',
 } as const;
 
@@ -170,13 +170,40 @@ export const DEFAULT_NOTION_SCHEMA_PROPERTIES = [
   'Timestamp',
 ];
 
+function findNotionObservations(observationStore?: ConnectorObservationStore) {
+  return observationStore
+    ? observationStore
+        .all()
+        .filter((entry) => entry.system === 'notion' || entry.connectorId.toLowerCase().includes('notion'))
+    : [];
+}
+
 export function registerNotionUnificationRoutes(
   fastify: FastifyInstance,
   observationStore?: ConnectorObservationStore,
 ): void {
   fastify.get('/v1/notion/unification', async () => {
+    const storeIntegrity = observationStore ? observationStore.verifyIntegrity() : null;
+    const integrityDegraded = observationStore !== undefined && storeIntegrity === false;
+    const notionObservations = findNotionObservations(observationStore);
+    const verifiedNotionObservations = notionObservations.filter(
+      (entry) => entry.observation.status === 'VERIFIED',
+    );
+    const notionVerified = !integrityDegraded && verifiedNotionObservations.length > 0;
+    const latestVerifiedAt = verifiedNotionObservations.at(-1)?.observation.observedAt ?? null;
+    const crawlLedger = {
+      ...NOTION_CRAWL_LEDGER,
+      externalConnectorAuth: notionVerified ? ('CONNECTED_MCP_SESSION' as const) : ('UNKNOWN' as const),
+      connectorAuthVerified: notionVerified,
+      liveReadBackAt: latestVerifiedAt ?? NOTION_CRAWL_LEDGER.liveReadBackAt,
+    };
+    const roles = NOTION_CANONICAL_ROLES.map((entry) =>
+      entry.surface === 'Notion' && notionVerified
+        ? { ...entry, status: 'VERIFIED' as const, detail: 'Verified via ConnectorObservationStore live Notion observation' }
+        : entry,
+    );
     const raw = JSON.stringify({
-      roles: NOTION_CANONICAL_ROLES,
+      roles,
       rooms: NOTION_CANONICAL_ROOMS,
       oneBodySpine: NOTION_ONE_BODY_SPINE,
       waterCompression: NOTION_WATER_COMPRESSION,
@@ -184,14 +211,14 @@ export function registerNotionUnificationRoutes(
     const evidenceHash = createHash('sha256').update(raw).digest('hex');
 
     return {
-      success: true,
-      status: 'VERIFIED',
+      success: !integrityDegraded,
+      status: integrityDegraded ? 'DIVERGENT' : 'VERIFIED',
       unification: {
         id: NOTION_OMEGA_UNIFICATION_ID,
         doctrine: NOTION_OMEGA_DOCTRINE,
         axiom: 'ONE ROOT • ONE CURRENT • MANY BOUNDED FORMS • ONE TRUST BOUNDARY • REALITY FIRST',
-        rolesCount: NOTION_CANONICAL_ROLES.length,
-        roles: NOTION_CANONICAL_ROLES,
+        rolesCount: roles.length,
+        roles,
         roomsCount: NOTION_CANONICAL_ROOMS.length,
         rooms: NOTION_CANONICAL_ROOMS,
         oneBodySpine: NOTION_ONE_BODY_SPINE,
@@ -200,7 +227,8 @@ export function registerNotionUnificationRoutes(
         constitutionLaws: NOTION_CONSTITUTION_14_LAWS,
         evidenceMaturity: NOTION_EVIDENCE_MATURITY,
         singularityCluster: NOTION_SINGULARITY_CLUSTER,
-        crawlLedger: NOTION_CRAWL_LEDGER,
+        crawlLedger,
+        observationIntegrity: storeIntegrity,
         authority: 'SOVEREIGN_NOTION_UNIFICATION',
         evidenceHash,
       },
@@ -227,11 +255,7 @@ export function registerNotionUnificationRoutes(
       .update(JSON.stringify({ schemaName, properties, roles: NOTION_CANONICAL_ROLES }))
       .digest('hex');
 
-    const notionObservations = observationStore
-      ? observationStore
-          .all()
-          .filter((entry) => entry.system === 'notion' || entry.connectorId.toLowerCase().includes('notion'))
-      : [];
+    const notionObservations = findNotionObservations(observationStore);
     const latestObservation = notionObservations.at(-1) ?? null;
     const observationSummary = {
       count: notionObservations.length,
@@ -241,8 +265,9 @@ export function registerNotionUnificationRoutes(
       liveNotionObserved: notionObservations.length > 0,
     };
 
+    const integrityDegraded = observationStore !== undefined && observationSummary.integrity === false;
     const timestamp = new Date().toISOString();
-    if (expectedChecksum && expectedChecksum !== schemaHash) {
+    if (integrityDegraded || (expectedChecksum && expectedChecksum !== schemaHash)) {
       return {
         success: false,
         status: 'DIVERGENT',
@@ -252,9 +277,9 @@ export function registerNotionUnificationRoutes(
           properties,
           rolesCount: NOTION_CANONICAL_ROLES.length,
           schemaHash,
-          expectedChecksum,
-          observedChecksum: schemaHash,
+          ...(expectedChecksum ? { expectedChecksum, observedChecksum: schemaHash } : {}),
           eventLogVerified: false,
+          ...(integrityDegraded ? { integrityReason: 'Connector observation journal integrity verification failed.' } : {}),
           observationSummary,
           doctrine: NOTION_OMEGA_DOCTRINE,
           authority: 'BOUNDED_SCHEMA_SYNC',
@@ -273,7 +298,7 @@ export function registerNotionUnificationRoutes(
         properties,
         rolesCount: NOTION_CANONICAL_ROLES.length,
         schemaHash,
-        eventLogVerified: true,
+        eventLogVerified: observationStore ? observationSummary.integrity === true : false,
         observationSummary,
         doctrine: NOTION_OMEGA_DOCTRINE,
         authority: 'BOUNDED_SCHEMA_SYNC',

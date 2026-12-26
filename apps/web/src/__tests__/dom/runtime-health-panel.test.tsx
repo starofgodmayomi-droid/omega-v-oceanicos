@@ -44,7 +44,14 @@ describe('runtime health / persistence evidence panel', () => {
                   keySource: 'mixed',
                   rotationPending: true,
                   operatorAction: 'review-key-rotation',
-                  coverage: { complete: false, unverifiedSurfaces: ['event-log-backfill'] },
+                  coverage: {
+                    complete: false,
+                    surfaces: [
+                      { name: 'runtime-snapshot', encryption: 'aes-256-gcm', keySource: 'env' },
+                      { name: 'event-log', encryption: 'aes-256-gcm', keySource: 'env' },
+                    ],
+                    unverifiedSurfaces: ['event-log-backfill'],
+                  },
                 },
               },
               policy: {
@@ -52,6 +59,31 @@ describe('runtime health / persistence evidence panel', () => {
                 revocationEnabled: true,
                 persistenceEncryption: 'aes-256-gcm',
               },
+            },
+          });
+        }
+        if (url.endsWith('/v1/house/body')) {
+          return response({
+            success: true,
+            status: 'VERIFIED',
+            entityCount: 1,
+            ledgerMutation: false,
+            synchronization: {
+              verifiedLimbs: ['web', 'api', 'dav', 'ledger'],
+              unknownLimbs: [],
+              aligned: true,
+            },
+            limbs: [
+              { id: 'web', status: 'VERIFIED' },
+              { id: 'api', status: 'VERIFIED' },
+              { id: 'dav', status: 'VERIFIED' },
+              { id: 'ledger', status: 'VERIFIED' },
+            ],
+            projection360: {
+              notation: '4×4×4×4',
+              capacity: 256,
+              filled: 4,
+              roundTrip: { status: 'VERIFIED', lossless: true },
             },
           });
         }
@@ -70,9 +102,17 @@ describe('runtime health / persistence evidence panel', () => {
       screen.getByText(/operator action: review-key-rotation · review evidence, not recovery/)
     ).toBeInTheDocument();
     expect(screen.getByText('unverified: event-log-backfill')).toBeInTheDocument();
+    expect(
+      screen.getByText('surfaces: runtime-snapshot=aes-256-gcm (env), event-log=aes-256-gcm (env)')
+    ).toBeInTheDocument();
     expect(screen.getByText('Policy').parentElement).toHaveTextContent('auth: required');
     expect(screen.getByText('enabled')).toBeInTheDocument();
     expect(screen.getByText('aes-256-gcm')).toBeInTheDocument();
+    const houseCard = await screen.findByLabelText('House Body Telemetry');
+    expect(houseCard).toHaveTextContent(/House Body \(\/v1\/house\/body\).*VERIFIED/i);
+    expect(houseCard).toHaveTextContent(/entityCount: 1 · aligned: true · ledgerMutation: false/i);
+    expect(houseCard).toHaveTextContent(/4×4×4×4 projection: 4\/256 · reverse: VERIFIED/i);
+    expect(houseCard).toHaveTextContent(/limbs \(4\): web=VERIFIED · api=VERIFIED · dav=VERIFIED · ledger=VERIFIED/i);
   });
 
   it('keeps absent readiness and persistence evidence UNKNOWN', async () => {
@@ -96,5 +136,7 @@ describe('runtime health / persistence evidence panel', () => {
     expect(screen.getByText('key: UNKNOWN')).toBeInTheDocument();
     expect(screen.getByText('rotation pending: UNKNOWN')).toBeInTheDocument();
     expect(screen.getByText('Policy').parentElement).toHaveTextContent('auth: UNKNOWN');
+    const houseCard = await screen.findByLabelText('House Body Telemetry');
+    expect(houseCard).toHaveTextContent(/House body unavailable .* UNKNOWN/i);
   });
 });

@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { getBoardState, nextSimulatedTelemetryEvent, updateClue } from '../../project-belville/src/lib/belvilleDb.ts';
 
 test('Project Belville Next.js SQLite store seeds simulated graph, enforces idempotent decryption, and emits bounded telemetry', () => {
@@ -43,4 +45,16 @@ test('Project Belville Next.js SQLite store seeds simulated graph, enforces idem
   const telemetry = nextSimulatedTelemetryEvent();
   assert.equal(telemetry.simulated, true);
   assert.ok(['pathfinding_anomaly', 'boundary_reset', 'frequency_tick'].includes(telemetry.eventType));
+});
+
+test('House launchers prefer project-belville local Next entrypoint before pnpm exec fallback', () => {
+  const root = process.cwd();
+  const devServer = readFileSync(join(root, 'bin', 'dev-server.mjs'), 'utf8');
+  const batLauncher = readFileSync(join(root, 'launch-oceanicos-desktop.bat'), 'utf8');
+
+  assert.match(devServer, /'node_modules',\s*'next',\s*'dist',\s*'bin',\s*'next'/);
+  assert.match(devServer, /existsSync\(belvilleNextEntry\)/);
+  assert.match(devServer, /process\.execPath/);
+  assert.match(batLauncher, /project-belville\\node_modules\\next\\dist\\bin\\next/);
+  assert.match(batLauncher, /node node_modules\\next\\dist\\bin\\next start -H 127\.0\.0\.1 -p 3001/);
 });

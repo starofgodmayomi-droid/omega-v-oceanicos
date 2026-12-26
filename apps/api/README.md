@@ -156,6 +156,45 @@ GET  /v1/value-navigator/proposals
 GET  /v1/value-navigator/proposals/:proposalId
 POST /v1/value-navigator/proposals
 POST /v1/value-navigator/proposals/:proposalId/observe
+GET  /v1/house/body
+POST /v1/house/body/expand
+GET  /v1/house/sync
+GET  /v1/house/water-sync
+GET  /v1/house/async
+GET  /v1/house/ete
+GET  /v1/house/ete/consents/summary
+GET  /v1/house/ete/consents
+GET  /v1/house/ete/consents/:id/export
+POST /v1/house/ete/consents
+POST /v1/house/ete/consents/:id/revoke
+POST /v1/house/ete/consents/:id/delete
+POST /v1/house/ete/evaluate
+GET  /v1/house/ete/sanctuary
+POST /v1/house/ete/sanctuary
+GET  /v1/house/ete/resources/summary
+GET  /v1/house/ete/resources
+POST /v1/house/ete/resources/observe
+GET  /v1/house/ete/actions/summary
+GET  /v1/house/ete/actions
+GET  /v1/house/ete/actions/:id
+POST /v1/house/ete/actions
+POST /v1/house/ete/actions/:id/approve
+POST /v1/house/ete/actions/:id/override
+POST /v1/house/ete/actions/:id/run
+POST /v1/house/ete/actions/:id/recover
+GET  /v1/house/ete/memories/summary
+GET  /v1/house/ete/memories
+GET  /v1/house/ete/memories/:id/export
+POST /v1/house/ete/memories
+POST /v1/house/ete/memories/:id/correct
+POST /v1/house/ete/memories/:id/withdraw
+POST /v1/house/ete/memories/:id/delete
+GET  /v1/house/ete/bridge/summary
+GET  /v1/house/ete/bridge
+POST /v1/house/ete/bridge
+POST /v1/house/ete/bridge/:id/observe
+POST /v1/house/ete/bridge/:id/disconnect
+POST /v1/house/soul/preflight
 ```
 
 `POST /v1/therapeutic/transition` records a bounded local transition; it does

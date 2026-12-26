@@ -9,7 +9,7 @@ import {
   PIPELINE_STREAM_NOMINAL_FPS,
   buildPipelineEventStream,
   runRealityPipeline,
-} from '../../apps/api/src/reality-tools-route.ts';
+} from '../../apps/api/dist/reality-tools-route.js';
 
 test('the pipeline stream is a bounded 30fps sample of the sealed default execution', () => {
   const first = buildPipelineEventStream();

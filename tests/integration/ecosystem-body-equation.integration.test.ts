@@ -163,6 +163,9 @@ test('the declared outward ring stays inside this repository', () => {
   assert.match(source, /NOT_EXECUTED/);
   for (const path of [
     'skills/omega-mirror-water-universal-body/SKILL.md',
+    'skills/full-stack-verified-systems-operator/SKILL.md',
+    'apps/api/src/single-house-body.ts',
+    'apps/api/src/presence-bridge-route.ts',
     'packages/mini/src/water-flow.ts',
     'apps/web/src/WaterFlowPanel.tsx',
   ]) {

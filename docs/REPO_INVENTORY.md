@@ -56,7 +56,7 @@ PRESENT ON DISK
 
 The API manifest declares these workspace dependencies. The list alone does not prove each is imported, executed, or exposed as an API capability.
 
-## WORKSPACE-ONLY — workspace member, no direct API dependency (9 packages)
+## WORKSPACE-ONLY — workspace member, no direct API dependency (10 packages)
 
 | Package | Name | Declared role |
 |---|---|---|

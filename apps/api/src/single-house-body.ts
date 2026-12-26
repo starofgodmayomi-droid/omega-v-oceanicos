@@ -3,8 +3,19 @@ import {
   buildOmegaWaterFlow,
   compressSingleBody,
   expandSingleBody,
+  SINGLE_BODY_AXES,
+  summarizeEteHouseContract,
+  type CompressedSingleBody,
+  type EteActionGovernanceSummary,
+  type EteCivicBridgeSummary,
+  type EteConsentRegistrySummary,
+  type EteGenerationalMemorySummary,
+  type EteResourceVisibilitySummary,
+  type EteSanctuaryRuntimeSummary,
+  type SingleBodyAddress,
   type SingleBodyEntry,
   type SingleBodyForm,
+  type SingleBodyIssue,
   type SingleBodyLayer,
   type SingleBodyOrgan,
 } from '@oceanicos/mini';
@@ -73,6 +84,15 @@ const LIMB_COORDINATES: Record<string, { layer: SingleBodyLayer; organ: SingleBo
   'voice-organs': { layer: 'authority', organ: 'express', form: 'contract' },
 };
 
+export type SingleHouseCoordinate360 = {
+  id: string;
+  name: string;
+  source: string;
+  status: string;
+  key: string;
+  address: SingleBodyAddress;
+};
+
 export type SingleHouseProjection360 = {
   notation: '4×4×4×4';
   capacity: 256;
@@ -85,10 +105,55 @@ export type SingleHouseProjection360 = {
     lossless: boolean;
     digestMatches: boolean;
     reverseExpandedCount: number;
+    expandedEntries: readonly SingleBodyEntry[];
   };
+  coordinates: readonly SingleHouseCoordinate360[];
+  compression: CompressedSingleBody | null;
   evidence: 'LOCAL_REPRESENTATION';
   projectionBoundary: string;
 };
+
+export type ExpandedSingleBodyHttpResult =
+  | {
+      ok: true;
+      status: 'EXPANDED';
+      entries: readonly SingleBodyEntry[];
+      digest: string;
+      digestMatches: true;
+      evidence: 'LOCAL_ROUND_TRIP_ONLY';
+    }
+  | {
+      ok: false;
+      status: 'INVALID';
+      issues: readonly SingleBodyIssue[];
+    };
+
+/**
+ * Shared request-unwrapping reverse expansion helper for `/v1/ecosystem/body/expand`
+ * and `/v1/house/body/expand`. Refuses tampered digests or invalid cells fail-closed.
+ */
+export function expandCompressedSingleBodyPayload(rawBody: unknown): ExpandedSingleBodyHttpResult {
+  const body =
+    rawBody && typeof rawBody === 'object' && !Array.isArray(rawBody)
+      ? (rawBody as Record<string, unknown>)
+      : {};
+  const expanded = expandSingleBody(body.compression ?? body);
+  if (expanded.status !== 'EXPANDED') {
+    return {
+      ok: false,
+      status: 'INVALID',
+      issues: expanded.issues,
+    };
+  }
+  return {
+    ok: true,
+    status: 'EXPANDED',
+    entries: expanded.entries,
+    digest: expanded.bodyDigest,
+    digestMatches: expanded.digestMatches,
+    evidence: expanded.evidence,
+  };
+}
 
 /**
  * Forward-compress the 8 live House limbs into the 4×4×4×4 (256-cell) Single Body matrix
@@ -123,7 +188,10 @@ export function projectSingleHouse360(limbs: readonly HouseLimb[]): SingleHouseP
         lossless: false,
         digestMatches: false,
         reverseExpandedCount: 0,
+        expandedEntries: [],
       },
+      coordinates: [],
+      compression: null,
       evidence: 'LOCAL_REPRESENTATION',
       projectionBoundary: 'Coordinates declare one local projection of live House limbs; never inferred deployment truth.',
     };
@@ -131,6 +199,22 @@ export function projectSingleHouse360(limbs: readonly HouseLimb[]): SingleHouseP
 
   const expansion = expandSingleBody(compression.body);
   const expandedOk = expansion.status === 'EXPANDED' && expansion.digestMatches;
+  const coordinates: SingleHouseCoordinate360[] = expandedOk
+    ? expansion.entries.map((entry) => ({
+        id: entry.id,
+        name: entry.name,
+        source: entry.source,
+        status: entry.status,
+        key: `${entry.layer}/${entry.organ}/${entry.form}/${entry.evidence}`,
+        address: [
+          SINGLE_BODY_AXES.layer.indexOf(entry.layer),
+          SINGLE_BODY_AXES.organ.indexOf(entry.organ),
+          SINGLE_BODY_AXES.form.indexOf(entry.form),
+          SINGLE_BODY_AXES.evidence.indexOf(entry.evidence),
+        ] as SingleBodyAddress,
+      }))
+    : [];
+
   return {
     notation: '4×4×4×4',
     capacity: compression.body.space.capacity as 256,
@@ -143,7 +227,10 @@ export function projectSingleHouse360(limbs: readonly HouseLimb[]): SingleHouseP
       lossless: expandedOk,
       digestMatches: expandedOk,
       reverseExpandedCount: expandedOk ? expansion.entries.length : 0,
+      expandedEntries: expandedOk ? expansion.entries : [],
     },
+    coordinates,
+    compression: compression.body,
     evidence: 'LOCAL_REPRESENTATION',
     projectionBoundary: 'Coordinates declare one local projection of live House limbs; never inferred deployment truth.',
   };
@@ -185,9 +272,14 @@ export function foldSingleHouseBody(input: HouseBodyInput) {
     },
   ];
 
-  const status: HouseLimbStatus = !input.davInvariants.verified
-    ? 'DIVERGENT'
-    : asLimbStatus(input.status);
+  const status: HouseLimbStatus =
+    !input.davInvariants.verified ||
+    asLimbStatus(input.status) === 'DIVERGENT' ||
+    limbs.some((limb) => limb.status === 'DIVERGENT')
+      ? 'DIVERGENT'
+      : limbs.length > 0 && limbs.every((limb) => limb.status === 'VERIFIED')
+        ? 'VERIFIED'
+        : 'UNKNOWN';
 
   const verifiedLimbs = limbs.filter((limb) => limb.status === 'VERIFIED').map((limb) => limb.id);
   const unknownLimbs = limbs.filter((limb) => limb.status === 'UNKNOWN').map((limb) => limb.id);
@@ -203,7 +295,7 @@ export function foldSingleHouseBody(input: HouseBodyInput) {
         'The repository is one declared body. Offline limbs stay UNKNOWN. This read does not deploy, merge, or write the ledger.',
       verifiedLimbs,
       unknownLimbs,
-      aligned: limbs.every((limb) => limb.status !== 'DIVERGENT'),
+      aligned: status === 'VERIFIED' && limbs.length > 0 && limbs.every((limb) => limb.status === 'VERIFIED'),
     },
     limbs,
     projection360,
@@ -226,7 +318,7 @@ const OFFLINE_HOUSE_PORTS: readonly HouseBodyPort[] = Object.freeze([
   Object.freeze({ id: 'web', port: 3000, label: 'VibeOS & Reality Browser', role: 'Ω · Liquid Skin', online: false, status: 'UNKNOWN' }),
   Object.freeze({ id: 'belville', port: 3001, label: 'Project Belville', role: 'Ω · Continuity terminal', online: false, status: 'UNKNOWN' }),
   Object.freeze({ id: 'api', port: 5000, label: 'Fastify API Spine', role: 'Θ · Verification gate', online: false, status: 'UNKNOWN' }),
-  Object.freeze({ id: 'voice', port: 8088, label: 'Python Voice Bridge', role: 'Ψ · Companion', online: false, status: 'UNKNOWN' }),
+  Object.freeze({ id: 'voice', port: 8088, label: 'Python DAV Companion', role: 'Ψ · tensor /health', online: false, status: 'UNKNOWN' }),
   Object.freeze({ id: 'ollama', port: 11434, label: 'Ollama Local Brain', role: 'Ψ · Local inference', online: false, status: 'UNKNOWN' }),
 ]);
 
@@ -310,7 +402,7 @@ export function formatOceanicosSyncBlock(
     `INTENT: ${intent}`,
     `PHASE: ${phase}`,
     'STACK: Node.js 22+, Fastify :5000, Vite/React :3000, Next :3001, Python :8088, Ollama :11434, pnpm',
-    `ANCHORS: ΔVRØ HOUSE (${body.status}); DAV N=4/6/8=${body.davInvariants.n4}/${body.davInvariants.n6}/${body.davInvariants.n8}; ${ledgerLabel}; bodyDigest=${body.bodyDigest.slice(0, 12)}`,
+    `ANCHORS: ΔVRØ HOUSE (${body.status}); DAV N=4/6/8=${body.davInvariants.n4}/${body.davInvariants.n6}/${body.davInvariants.n8}; ${ledgerLabel}; 4x4x4x4=${body.projection360.filled}/${body.projection360.capacity}(${body.projection360.roundTrip.status}); bodyDigest=${body.bodyDigest.slice(0, 12)}`,
     'AVOID: Unverified claims; silent fallback masking UNKNOWN; un-gated consequential mutation',
     `TARGET: ${target}`,
     `1%_STRIKE: ${strike}`,
@@ -329,6 +421,7 @@ export function formatOceanicosSyncBlock(
     syncBlock,
     syncDigest,
     bodyDigest: body.bodyDigest,
+    projection360: body.projection360,
     verifiedLimbs: body.synchronization.verifiedLimbs,
     unknownLimbs,
     ledgerMutation: false as const,
@@ -427,7 +520,7 @@ export function foldBrainMindSoulWaterSync(
     mode: 'BRAIN_MIND_SOUL_WATER_FORMLESS_SYNC' as const,
     intent,
     status: overallStatus,
-    aligned: overallStatus !== 'DIVERGENT' && body.synchronization.aligned,
+    aligned: overallStatus === 'VERIFIED' && body.synchronization.aligned,
     organs,
     water: {
       law: 'ONE ROOT -> ONE CURRENT -> INFINITE FORMS -> RETURN',
@@ -457,5 +550,53 @@ export function foldBrainMindSoulWaterSync(
     waterSyncDigest: sha256Hex(JSON.stringify(core)),
     evidenceBoundary:
       'Brain-Mind-Soul-Water sync folds live House limbs with bounded local water-flow telemetry. Offline limbs stay UNKNOWN and symbolic flow keeps provenance.verified=false.',
+  };
+}
+
+export function foldEteHouseBody(
+  body: ReturnType<typeof foldSingleHouseBody>,
+  options: {
+    consentRegistry?: EteConsentRegistrySummary | null;
+    sanctuaryRuntime?: EteSanctuaryRuntimeSummary | null;
+    resourceVisibility?: EteResourceVisibilitySummary | null;
+    actionGovernance?: EteActionGovernanceSummary | null;
+    generationalMemory?: EteGenerationalMemorySummary | null;
+    civicBridge?: EteCivicBridgeSummary | null;
+  } = {},
+) {
+  const summary = summarizeEteHouseContract({
+    houseStatus: body.status,
+    aligned: body.synchronization.aligned,
+    verifiedLimbs: body.synchronization.verifiedLimbs,
+    unknownLimbs: body.synchronization.unknownLimbs,
+    bodyDigest: body.bodyDigest,
+    consentRegistry: options.consentRegistry ?? null,
+    sanctuaryRuntime: options.sanctuaryRuntime ?? null,
+    resourceVisibility: options.resourceVisibility ?? null,
+    actionGovernance: options.actionGovernance ?? null,
+    generationalMemory: options.generationalMemory ?? null,
+    civicBridge: options.civicBridge ?? null,
+  });
+
+  const mode =
+    options.civicBridge !== undefined && options.civicBridge !== null
+      ? ('ETE_GENERATIONAL_HOUSE_SLICE_7' as const)
+      : options.generationalMemory !== undefined && options.generationalMemory !== null
+        ? ('ETE_GENERATIONAL_HOUSE_SLICE_6' as const)
+        : options.actionGovernance !== undefined && options.actionGovernance !== null
+          ? ('ETE_GENERATIONAL_HOUSE_SLICE_5' as const)
+          : options.resourceVisibility !== undefined && options.resourceVisibility !== null
+            ? ('ETE_GENERATIONAL_HOUSE_SLICE_4' as const)
+            : options.sanctuaryRuntime !== undefined && options.sanctuaryRuntime !== null
+              ? ('ETE_GENERATIONAL_HOUSE_SLICE_3' as const)
+              : options.consentRegistry !== undefined && options.consentRegistry !== null
+                ? ('ETE_GENERATIONAL_HOUSE_SLICE_2' as const)
+                : ('ETE_GENERATIONAL_HOUSE_SLICE_1' as const);
+
+  return {
+    success: body.status !== 'DIVERGENT',
+    identity: SINGLE_HOUSE_IDENTITY,
+    mode,
+    ...summary,
   };
 }
