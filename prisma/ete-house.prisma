@@ -1,0 +1,155 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("ETE_HOUSE_DATABASE_URL")
+}
+
+model FlowState {
+  id        String   @id @default(cuid())
+  houseId   String
+  consentId String
+  ciphertext String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([houseId])
+  @@index([consentId])
+}
+
+model ThresholdDream {
+  id                String   @id @default(cuid())
+  houseId           String
+  consentId         String
+  ciphertext        String
+  symbolsCiphertext String
+  capturedAt        DateTime
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([houseId])
+  @@index([consentId])
+  @@index([capturedAt])
+}
+
+model VisionNode {
+  id         String   @id @default(cuid())
+  houseId    String
+  consentId  String
+  ciphertext String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([houseId])
+  @@index([consentId])
+}
+
+model LineageRoot {
+  id         String   @id @default(cuid())
+  houseId    String
+  consentId  String
+  ciphertext String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([houseId])
+  @@index([consentId])
+}
+
+model OriginVault {
+  id                     String             @id @default(cuid())
+  houseId                String
+  consentId              String
+  keyEnvelopeCiphertext  String
+  algorithm              String
+  status                 OriginVaultStatus  @default(ACTIVE)
+  createdAt              DateTime           @default(now())
+  sealedAt               DateTime?
+
+  @@index([houseId])
+  @@index([consentId])
+}
+
+model LineageRecord {
+  id         String             @id @default(cuid())
+  houseId    String
+  consentId  String
+  kind       String
+  ciphertext String
+  state      LineageRecordState @default(PROPOSED)
+  observedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+
+  @@index([houseId])
+  @@index([consentId])
+  @@index([state])
+  @@index([observedAt])
+}
+
+enum LineageRecordState {
+  PROPOSED
+  OBSERVED
+  REVOKED
+}
+
+model EteteLineageRecord {
+  id             String                  @id @default(cuid())
+  houseId        String
+  consentId      String
+  kind           String
+  ciphertext     String
+  state          EteteLineageRecordState @default(UNKNOWN)
+  evidenceDigest String?
+  observedAt     DateTime?
+  verifiedAt     DateTime?
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+
+  @@index([houseId])
+  @@index([consentId])
+  @@index([state])
+  @@index([observedAt])
+  @@index([verifiedAt])
+}
+
+model PresenceSession {
+  id             String                @id @default(cuid())
+  houseId        String
+  consentId      String
+  presenceState  PresenceSessionState  @default(UNKNOWN)
+  attentionFocus String
+  evidenceDigest String?
+  startedAt      DateTime
+  endedAt        DateTime?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+
+  @@index([houseId])
+  @@index([consentId])
+  @@index([presenceState])
+  @@index([startedAt])
+}
+
+enum PresenceSessionState {
+  OBSERVED
+  VERIFIED
+  UNKNOWN
+  DIVERGENT
+}
+
+enum EteteLineageRecordState {
+  PROPOSED
+  OBSERVED
+  VERIFIED
+  UNKNOWN
+  DIVERGENT
+}
+
+enum OriginVaultStatus {
+  ACTIVE
+  SEALED
+}
