@@ -4090,6 +4090,20 @@
       "tests_passed": true,
       "evidence_hash": "fda7b766c386aa4d50ccd5763c3d316f9a11b13d22bf4282f421559d6641abd7",
       "next_delta": "Verify overview-probe recovery in the preview; household telemetry remains UNKNOWN and physical control NOT_EXECUTED."
+    },
+    {
+      "timestamp": "2026-12-26T20:11:29.000Z",
+      "agent_id": "agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui",
+      "branch": "agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/src/__tests__/dom/EteHousePanel.test.tsx",
+        "apps/web/src/components/EteHouseWorkbench.tsx",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "0db1f8a068477f67c2771d327f27fd92ab51cfb8b5eca060d08a150a43e8d223",
+      "next_delta": "Verify request-progress feedback in the preview; physical control remains NOT_EXECUTED."
     }
   ]
 }
