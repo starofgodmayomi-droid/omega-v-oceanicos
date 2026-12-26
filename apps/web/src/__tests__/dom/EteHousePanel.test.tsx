@@ -10,8 +10,8 @@ describe('💧 ∆VRØ House panel', () => {
 
     const dock = screen.getByRole('navigation', { name: '💧 ∆VRØ five-node dock' });
     expect(within(dock).getAllByRole('button')).toHaveLength(5);
-    expect(screen.getByText('Stillness is active')).toBeInTheDocument();
-    expect(screen.getByText(/No external sync is authorized/)).toBeInTheDocument();
+    expect(screen.getByText('Sanctuary status unverified')).toBeInTheDocument();
+    expect(screen.getByText(/Probe live status to observe the current no-egress state/)).toBeInTheDocument();
   });
 
   it('switches nodes locally and renders the R ↔ V lineage constellation', async () => {
@@ -85,10 +85,30 @@ describe('💧 ∆VRØ House panel', () => {
     render(<EteHousePanel onClose={() => {}} />);
 
     await user.click(screen.getByRole('button', { name: /Probe Live ETE House/i }));
+    expect(screen.getByText('Stillness is active')).toBeInTheDocument();
+    expect(screen.getByText(/Sanctuary no-egress is enforced for configured external routes/)).toBeInTheDocument();
     const liveStatus = screen.getByLabelText('ETE live Slice 3-7 status');
     expect(liveStatus).toHaveTextContent(
       /ETE: VERIFIED · Sanctuary=NO_EGRESS_ENFORCED · Telemetry=OBSERVED_AUTHORIZED_SLICE_4 · Resources=LOCAL_STORE_ACTIVE \(fresh 1 · stale 1 · divergent 0\) · Actions=LOCAL_STORE_ACTIVE \(proposed 1 · approved 0 · recovered 1\) · Memories=LOCAL_STORE_ACTIVE \(active 2 · corrected 1\) · Bridge=LOCAL_STORE_ACTIVE \(queued 1 · observed 1\) · physicalControl=NOT_EXECUTED/i,
     );
+  });
+
+  it('reports observed standby instead of presenting Sanctuary as active', async () => {
+    installFetch({
+      '/api/v1/house/ete': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          sanctuaryRuntime: { enforcement: 'STANDBY_OPEN' },
+        }),
+    });
+    const user = userEvent.setup();
+    render(<EteHousePanel onClose={() => {}} />);
+
+    await user.click(screen.getByRole('button', { name: /Probe Live ETE House/i }));
+
+    expect(screen.getByText('Sanctuary is in standby')).toBeInTheDocument();
+    expect(screen.getByText(/Configured external egress routes are not currently blocked/)).toBeInTheDocument();
   });
 
   it('exercises Sanctuary (Slice 3), Consents (Slice 2), Resources + D13 SOUL gate (Slice 4) without fabricating control', async () => {

@@ -160,6 +160,26 @@ export function EteHousePanel({ onClose }: Props) {
   };
 
   const active = NODES.find((node) => node.id === activeNode) ?? NODES[0];
+  const stillnessContent =
+    activeNode !== 'origin'
+      ? {
+          heading: 'Return to stillness',
+          detail: 'Selecting a node remains local until human consent is explicit.',
+        }
+      : liveState.sanctuaryEnforcement === 'NO_EGRESS_ENFORCED'
+        ? {
+            heading: 'Stillness is active',
+            detail: 'Sanctuary no-egress is enforced for configured external routes.',
+          }
+        : liveState.sanctuaryEnforcement === 'STANDBY_OPEN'
+          ? {
+              heading: 'Sanctuary is in standby',
+              detail: 'Configured external egress routes are not currently blocked.',
+            }
+          : {
+              heading: 'Sanctuary status unverified',
+              detail: 'Probe live status to observe the current no-egress state.',
+            };
 
   return (
     <main className="ete-house-panel" aria-label="💧 ∆VRØ House sanctuary">
@@ -186,12 +206,8 @@ export function EteHousePanel({ onClose }: Props) {
       <section className="ete-stillness" aria-label="Ø Origin stillness ritual">
         <div className="ete-stillness-orb" aria-hidden="true">Ø</div>
         <div>
-          <strong>{activeNode === 'origin' ? 'Stillness is active' : 'Return to stillness'}</strong>
-          <p>
-            {activeNode === 'origin'
-              ? 'The sovereign local boundary is quiet. No external sync is authorized.'
-              : 'Selecting a node remains local until human consent is explicit.'}
-          </p>
+          <strong>{stillnessContent.heading}</strong>
+          <p>{stillnessContent.detail}</p>
           <p aria-label="ETE live Slice 3-7 status">
             ETE: {liveState.status} · Sanctuary={liveState.sanctuaryEnforcement} · Telemetry=
             {liveState.householdTelemetry} · Resources={liveState.resourceStatus} (fresh{' '}
