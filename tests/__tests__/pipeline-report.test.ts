@@ -4,15 +4,19 @@ import { join } from 'node:path';
 describe('the pipeline report says what happened', () => {
   const workflow = readFileSync(join(process.cwd(), '.github/workflows/verify.yml'), 'utf8');
   const reportStart = workflow.indexOf('  report:');
+  const statusStart = workflow.indexOf('  legacy-required-status-contexts:');
   const publishStart = workflow.indexOf('  publish:');
-  const report = workflow.slice(reportStart, publishStart);
+  const report = workflow.slice(reportStart, statusStart);
   const config = report
     .split('\n')
     .filter((line) => !/^\s*#/.test(line))
     .join('\n');
 
-  it('runs after every job it speaks for', () => {
-    expect(report).toMatch(/needs:\s*\[verify, windows, docker, compose\]/);
+  it('runs after every job it speaks for, including the status mirror', () => {
+    expect(report).toMatch(
+      /needs:\s*\[verify, windows, docker, compose, legacy-required-status-contexts\]/
+    );
+    expect(report).toContain('sees "queued" or "in_progress"');
   });
 
   it('runs even when the pipeline fails', () => {
