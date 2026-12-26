@@ -35,3 +35,16 @@
 ## 3. Verification Checksum Token
 
 `ATT: 2·N⁴·(N-1) | 1536 VERIFIED | Δ→flesh human-authorized | 💧 flow | AVRO HOUSE × OCEANICOS | GLOBER MAX SPACE | less wrong + critical feedback`
+
+## 14D SGI Continuity — PROPOSED
+
+The 14D House matrix is D0 through D13. D0–D6 are the synchronous household
+plane, D7–D10 are the SGI kernel, and D11–D13 are the asynchronous civic
+plane. Every dimension starts `PROPOSED`.
+
+The D13 SOUL gate is admission-only. It returns `VERIFIED` only for
+positively evidenced authority, consent, and SOUL inputs; missing evidence
+returns `UNKNOWN` or `NOT_EXECUTED`, and SOUL degradation returns `DIVERGENT`.
+It performs no action and mutates no ledger.
+
+See `docs/architecture/ETE-HOUSE-14D-SGI-PROPOSED.md`.

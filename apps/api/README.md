@@ -142,6 +142,7 @@ POST /v1/therapeutic/transition
 GET  /v1/ecosystem/status
 POST /v1/attest
 POST /v1/cycle
+POST /v1/house/soul/preflight
 GET  /v1/block/tip
 GET  /v1/stream
 POST /v1/miner/start
