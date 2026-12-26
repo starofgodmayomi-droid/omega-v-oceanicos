@@ -39,7 +39,10 @@ const ORGAN_SPECS: Record<
         ? {
           text: `5-Layer Continuum: ${payload.status} · Ledger ${payload.ledger?.count ?? 0} receipts · DAV ${payload.davInvariants?.n4 ?? '—'}/${payload.davInvariants?.n6 ?? '—'}/${payload.davInvariants?.n8 ?? '—'}`,
           verified: payload.status === 'VERIFIED',
-          status: payload.status === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN',
+          status:
+            payload.status === 'VERIFIED' || payload.status === 'DIVERGENT'
+              ? payload.status
+              : 'UNKNOWN',
           hash: payload.activationDigest ?? null,
         }
         : null,

@@ -57,6 +57,7 @@ type LiveState = 'OBSERVED' | 'UNKNOWN' | 'VERIFIED' | 'SUPPORTED';
 type HealthObservation = { status: LiveState; detail: string };
 type WaterSyncState = { status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN'; detail: string };
 type HouseBodySyncState = { status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN'; detail: string };
+type ContinuumSyncState = { status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN'; detail: string };
 type ProbeActivity = {
   phase: 'IDLE' | 'CHECKING' | 'RESPONDED' | 'FAILED';
   lastResponseAt: string | null;
@@ -955,7 +956,7 @@ export function VibeOS({
   const [waveActive, setWaveActive] = useState<boolean>(false);
   const [mirrorMode, setMirrorMode] = useState<boolean>(false);
   const [ledgerCount, setLedgerCount] = useState<number>(0);
-  const [continuumState, setContinuumState] = useState<HealthObservation>({
+  const [continuumState, setContinuumState] = useState<ContinuumSyncState>({
     status: 'UNKNOWN',
     detail: '5-Layer continuum unprobed.',
   });
@@ -1211,12 +1212,15 @@ export function VibeOS({
             setLedgerCount(continuumData.ledger.count);
           }
           if (continuumData?.status && Array.isArray(continuumData?.layers)) {
+            const raw = typeof continuumData.status === 'string' ? continuumData.status : 'UNKNOWN';
+            const status: ContinuumSyncState['status'] =
+              raw === 'VERIFIED' || raw === 'DIVERGENT' ? raw : 'UNKNOWN';
             const layerSummary = continuumData.layers
               .map((l: { symbol?: string; layer?: number; status?: string }) => `L${l.layer}(${l.symbol}):${l.status}`)
               .join(' · ');
             setContinuumState({
-              status: continuumData.status === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN',
-              detail: `${continuumData.status} · ${layerSummary}`,
+              status,
+              detail: `${raw} · ${layerSummary}`,
             });
           }
         }
