@@ -1,0 +1,1185 @@
+import { useState, type FormEvent } from 'react';
+import {
+  eteQuery,
+  requestEteJson,
+  type EteActionItem,
+  type EteCivicExchangeItem,
+  type EteConsentRecord,
+  type EteMemoryItem,
+  type EteOrganId,
+  type EteResourceObservationItem,
+  type EteSanctuaryAuditItem,
+  type EteSanctuaryState,
+  type SoulPreflightResponse,
+} from '../ete-house-client';
+
+export type EteWorkbenchTab = 'sanctuary' | 'consents' | 'resources' | 'actions' | 'memories' | 'bridge';
+
+const TAB_LABELS: Array<{ id: EteWorkbenchTab; label: string }> = [
+  { id: 'sanctuary', label: 'Sanctuary (Slice 3)' },
+  { id: 'consents', label: 'Consents (Slice 2)' },
+  { id: 'resources', label: 'Resources & SOUL (Slice 4)' },
+  { id: 'actions', label: 'Actions (Slice 5)' },
+  { id: 'memories', label: 'Memories (Slice 6)' },
+  { id: 'bridge', label: 'Civic Bridge (Slice 7)' },
+];
+
+type Props = {
+  activeTab: EteWorkbenchTab;
+  onTabChange: (tab: EteWorkbenchTab) => void;
+  onRefreshOverview?: () => Promise<void> | void;
+};
+
+type FeedbackState = {
+  tone: 'neutral' | 'ok' | 'error';
+  message: string;
+};
+
+export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }: Props) {
+  const [participantId, setParticipantId] = useState('human-root');
+  const [actorId, setActorId] = useState('human-root');
+  const [activeConsentId, setActiveConsentId] = useState('');
+  const [feedback, setFeedback] = useState<FeedbackState>({
+    tone: 'neutral',
+    message: 'Idle in local sanctuary. Trigger any explicit request below.',
+  });
+  const [busy, setBusy] = useState(false);
+
+  // Slice 3 Sanctuary
+  const [sanctuary, setSanctuary] = useState<EteSanctuaryState | null>(null);
+  const [sanctuaryAudit, setSanctuaryAudit] = useState<EteSanctuaryAuditItem[]>([]);
+  const [sanctuaryReason, setSanctuaryReason] = useState('Human-controlled Sanctuary boundary check');
+
+  // Slice 2 Consents
+  const [consents, setConsents] = useState<EteConsentRecord[]>([]);
+  const [consentRole, setConsentRole] = useState('adult');
+  const [guardianId, setGuardianId] = useState('');
+  const [consentScope, setConsentScope] = useState('house:flow house:vitality house:resonance house:delta');
+  const [consentPurpose, setConsentPurpose] = useState('Local ETE sanctuary household stewardship');
+  const [consentRetentionDays, setConsentRetentionDays] = useState('30');
+  const [contributorAttributed, setContributorAttributed] = useState(true);
+  const [ageSafeMinimal, setAgeSafeMinimal] = useState(true);
+
+  // Slice 4 Resources & D13 SOUL Preflight
+  const [resources, setResources] = useState<EteResourceObservationItem[]>([]);
+  const [resourceOrgan, setResourceOrgan] = useState<'flow' | 'vitality'>('flow');
+  const [resourceKey, setResourceKey] = useState('cistern.reserve.liters');
+  const [resourceSourceId, setResourceSourceId] = useState('local-ultrasonic-level-1');
+  const [resourceValue, setResourceValue] = useState('420');
+  const [resourceUnit, setResourceUnit] = useState('L');
+  const [resourceUncertainty, setResourceUncertainty] = useState('+/-5L');
+  const [resourceMaxAge, setResourceMaxAge] = useState('600');
+
+  const [soulActionId, setSoulActionId] = useState('cistern-valve-check');
+  const [soulAuthority, setSoulAuthority] = useState(true);
+  const [soulConsent, setSoulConsent] = useState(true);
+  const [soulBody, setSoulBody] = useState(true);
+  const [soulSpirit, setSoulSpirit] = useState(true);
+  const [soulEvidence, setSoulEvidence] = useState(true);
+  const [presenceImpact, setPresenceImpact] = useState('0.9');
+  const [mentalImpact, setMentalImpact] = useState('0.9');
+  const [culturalImpact, setCulturalImpact] = useState('0.9');
+  const [harmRisk, setHarmRisk] = useState('0.05');
+  const [soulResult, setSoulResult] = useState<SoulPreflightResponse | null>(null);
+
+  // Slice 5 Actions
+  const [actions, setActions] = useState<EteActionItem[]>([]);
+  const [actionProposerId, setActionProposerId] = useState('flow-planner-worker');
+  const [actionResourceId, setActionResourceId] = useState('');
+  const [actionDeviceId, setActionDeviceId] = useState('cistern-intake-valve');
+  const [actionCapability, setActionCapability] = useState('set-flow-rate');
+  const [actionScope, setActionScope] = useState('house:flow:valve');
+  const [actionHazard, setActionHazard] = useState('moderate');
+  const [actionMagnitude, setActionMagnitude] = useState('20');
+  const [actionMinMagnitude, setActionMinMagnitude] = useState('0');
+  const [actionMaxMagnitude, setActionMaxMagnitude] = useState('40');
+  const [actionMode, setActionMode] = useState<'dry-run' | 'physical'>('dry-run');
+  const [actionSafeFail, setActionSafeFail] = useState('close-intake-valve');
+  const [actionRecoveryPath, setActionRecoveryPath] = useState('verify-gauge-pressure');
+  const [actionHarmRisk, setActionHarmRisk] = useState('0.02');
+  const [actionTransitionNote, setActionTransitionNote] = useState('Confirmed gauge pressure and safe limits');
+
+  // Slice 6 Memories
+  const [memories, setMemories] = useState<EteMemoryItem[]>([]);
+  const [memoryOrgan, setMemoryOrgan] = useState<'resonance' | 'delta'>('resonance');
+  const [memoryKind, setMemoryKind] = useState('oral-history');
+  const [memoryTitle, setMemoryTitle] = useState('Jakpa Evening River Proverb');
+  const [memoryContent, setMemoryContent] = useState('Water remembers every bend without losing its source.');
+  const [memoryContext, setMemoryContext] = useState('Attributed by elder at evening table');
+  const [memoryReason, setMemoryReason] = useState('Clarified attributed nuance');
+  const [memoryCorrectionText, setMemoryCorrectionText] = useState('Water remembers every bend and returns clean.');
+
+  // Slice 7 Civic Bridge
+  const [exchanges, setExchanges] = useState<EteCivicExchangeItem[]>([]);
+  const [bridgeOrgan, setBridgeOrgan] = useState<Exclude<EteOrganId, 'origin'>>('flow');
+  const [bridgeCategory, setBridgeCategory] = useState('community');
+  const [bridgeNeed, setBridgeNeed] = useState('Share anonymized rainwater surplus status');
+  const [bridgeAffectedScope, setBridgeAffectedScope] = useState('Aggregate cistern liters only; no names');
+  const [bridgePurpose, setBridgePurpose] = useState('Neighborhood dry-season water coordination');
+  const [bridgeRecipient, setBridgeRecipient] = useState('jakpa-watershed-mesh');
+  const [bridgeRetentionDays, setBridgeRetentionDays] = useState('7');
+  const [bridgePayload, setBridgePayload] = useState('{"surplusBand":"MODERATE"}');
+  const [bridgeExpectedOutcome, setBridgeExpectedOutcome] = useState('ACK_RECEIVED_200');
+  const [bridgeExternalDispatch, setBridgeExternalDispatch] = useState(false);
+  const [bridgeObservedSource, setBridgeObservedSource] = useState('manual-community-receipt');
+  const [bridgeObservedOutcome, setBridgeObservedOutcome] = useState('ACK_RECEIVED_200');
+
+  const notifyRefreshOverview = async () => {
+    await onRefreshOverview?.();
+  };
+
+  const runActionWithFeedback = async (work: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await work();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const refreshSanctuary = () =>
+    runActionWithFeedback(async () => {
+      const res = await requestEteJson<{ sanctuary?: EteSanctuaryState; recentAudit?: EteSanctuaryAuditItem[] }>(
+        '/v1/house/ete/sanctuary',
+      );
+      if (!res.ok) {
+        setFeedback({ tone: 'error', message: `Sanctuary check failed (${res.error}): ${res.detail}` });
+        return;
+      }
+      setSanctuary(res.data.sanctuary ?? null);
+      setSanctuaryAudit(Array.isArray(res.data.recentAudit) ? res.data.recentAudit : []);
+      setFeedback({
+        tone: 'ok',
+        message: `Sanctuary=${res.data.sanctuary?.enforcement ?? 'UNKNOWN'} · blocked=${res.data.sanctuary?.blockedAttemptsCount ?? 0} · execution=NOT_EXECUTED`,
+      });
+    });
+
+  const toggleSanctuary = (nextEnabled: boolean) =>
+    runActionWithFeedback(async () => {
+      const res = await requestEteJson<{ sanctuary?: EteSanctuaryState; recentAudit?: EteSanctuaryAuditItem[] }>(
+        '/v1/house/ete/sanctuary',
+        {
+          method: 'POST',
+          body: { enabled: nextEnabled, actorId, reason: sanctuaryReason },
+        },
+      );
+      if (!res.ok) {
+        setFeedback({ tone: 'error', message: `Sanctuary update denied (${res.error}): ${res.detail}` });
+        return;
+      }
+      setSanctuary(res.data.sanctuary ?? null);
+      setSanctuaryAudit(Array.isArray(res.data.recentAudit) ? res.data.recentAudit : []);
+      await notifyRefreshOverview();
+      setFeedback({
+        tone: 'ok',
+        message: `Sanctuary updated: ${res.data.sanctuary?.enforcement ?? 'UNKNOWN'} by ${actorId} · ledgerMutation=false`,
+      });
+    });
+
+  const loadConsents = () =>
+    runActionWithFeedback(async () => {
+      const res = await requestEteJson<{ consents?: EteConsentRecord[] }>(
+        `/v1/house/ete/consents${eteQuery({ participantId, actorId })}`,
+      );
+      if (!res.ok) {
+        setFeedback({ tone: 'error', message: `Consent list blocked (${res.error}): ${res.detail}` });
+        return;
+      }
+      const list = Array.isArray(res.data.consents) ? res.data.consents : [];
+      setConsents(list);
+      if (!activeConsentId && list[0]?.id) setActiveConsentId(list[0].id);
+      setFeedback({ tone: 'ok', message: `Loaded ${list.length} consent grant(s) for ${participantId}.` });
+    });
+
+  const handleGrantConsent = (event: FormEvent) => {
+    event.preventDefault();
+    void runActionWithFeedback(async () => {
+      const organIds = consentRole === 'youth' ? ['delta'] : ['flow', 'delta', 'vitality', 'resonance'];
+      const payload: Record<string, unknown> = {
+        participantId,
+        actingParticipantId: actorId,
+        actingRole: consentRole === 'youth' ? 'guardian' : consentRole,
+        role: consentRole,
+        scope: consentScope,
+        organIds,
+        purposeNote: consentPurpose,
+        optIn: true,
+        contributorAttributed,
+        retentionDays: Number(consentRetentionDays) || 30,
+      };
+      if (consentRole === 'youth') {
+        payload.guardianId = guardianId.trim() || actorId;
+        payload.ageSafeMinimalCollection = ageSafeMinimal;
+      }
+      const res = await requestEteJson<{ consent?: EteConsentRecord }>('/v1/house/ete/consents', {
+        method: 'POST',
+        body: payload,
+      });
+      if (!res.ok || !res.data.consent) {
+        setFeedback({
+          tone: 'error',
+          message: `Consent denied (${res.ok ? 'INVALID_RESPONSE' : res.error}): ${res.ok ? 'Missing consent' : res.detail}`,
+        });
+        return;
+      }
+      const created = res.data.consent;
+      setConsents((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
+      setActiveConsentId(created.id);
+      await notifyRefreshOverview();
+      setFeedback({
+        tone: 'ok',
+        message: `Consent ${created.id} (${created.status}) granted for ${created.participantId} · execution=NOT_EXECUTED`,
+      });
+    });
+  };
+
+  const transitionConsent = (id: string, action: 'revoke' | 'delete') =>
+    runActionWithFeedback(async () => {
+      const res = await requestEteJson<{ consent?: EteConsentRecord }>(
+        `/v1/house/ete/consents/${encodeURIComponent(id)}/${action}`,
+        {
+          method: 'POST',
+          body: { actorId, reason: `User requested consent ${action}` },
+        },
+      );
+      if (!res.ok || !res.data.consent) {
+        setFeedback({
+          tone: 'error',
+          message: `Consent ${action} failed (${res.ok ? 'ERROR' : res.error}): ${res.ok ? 'Unknown error' : res.detail}`,
+        });
+        return;
+      }
+      const updated = res.data.consent;
+      setConsents((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+      await notifyRefreshOverview();
+      setFeedback({ tone: 'ok', message: `Consent ${updated.id} transitioned to ${updated.status}.` });
+    });
+
+  const loadResources = () =>
+    runActionWithFeedback(async () => {
+      const res = await requestEteJson<{ resources?: EteResourceObservationItem[] }>(
+        `/v1/house/ete/resources${eteQuery({ consentId: activeConsentId, actorId })}`,
+      );
+      if (!res.ok) {
+        setFeedback({ tone: 'error', message: `Resource read blocked (${res.error}): ${res.detail}` });
+        return;
+      }
+      const list = Array.isArray(res.data.resources) ? res.data.resources : [];
+      setResources(list);
+      if (!actionResourceId && list[0]?.id) setActionResourceId(list[0].id);
+      setFeedback({ tone: 'ok', message: `Loaded ${list.length} authorized resource observation(s) · readOnly=true` });
+    });
+
+  const handleObserveResource = (event: FormEvent) => {
+    event.preventDefault();
+    void runActionWithFeedback(async () => {
+      const nowIso = new Date().toISOString();
+      const res = await requestEteJson<{ resource?: EteResourceObservationItem }>('/v1/house/ete/resources/observe', {
+        method: 'POST',
+        body: {
+          consentId: activeConsentId,
+          actorId,
+          organId: resourceOrgan,
+          resourceKey,
+          sourceId: resourceSourceId,
+          value: resourceValue,
+          unit: resourceUnit || undefined,
+          uncertainty: resourceUncertainty,
+          maxAgeSeconds: Number(resourceMaxAge) || 600,
+          observedAt: nowIso,
+          nowIso,
+        },
+      });
+      if (!res.ok || !res.data.resource) {
+        setFeedback({
+          tone: 'error',
+          message: `Resource observation blocked (${res.ok ? 'ERROR' : res.error}): ${res.ok ? 'Missing record' : res.detail}`,
+        });
+        return;
+      }
+      const created = res.data.resource;
+      setResources((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
+      setActionResourceId(created.id);
+      await notifyRefreshOverview();
+      setFeedback({
+        tone: 'ok',
+        message: `Observed ${created.resourceKey}=${created.valueText}${created.unit ?? ''} (${created.freshnessStatus}/${created.status}) · physicalControl=${created.physicalControl}`,
+      });
+    });
+  };
+
+  const handleSoulPreflight = (event: FormEvent) =>
+    void (async () => {
+      event.preventDefault();
+      await runActionWithFeedback(async () => {
+        const res = await requestEteJson<SoulPreflightResponse>('/v1/house/soul/preflight', {
+          method: 'POST',
+          body: {
+            actionId: soulActionId,
+            consentId: activeConsentId || undefined,
+            humanAuthorityVerified: soulAuthority,
+            humanConsentVerified: soulConsent,
+            bodyEvidenceObserved: soulBody,
+            spiritEvidenceObserved: soulSpirit,
+            soulEvidenceObserved: soulEvidence,
+            presenceImpact: Number(presenceImpact),
+            mentalWellbeingImpact: Number(mentalImpact),
+            culturalVitalityImpact: Number(culturalImpact),
+            harmRisk: Number(harmRisk),
+          },
+        });
+        if (!res.ok) {
+          const fallback = (res.data as SoulPreflightResponse | null) ?? {
+            status: res.error,
+            execution: 'NOT_EXECUTED',
+            ledgerMutation: false,
+            reasons: [res.detail],
+          };
+          setSoulResult(fallback);
+          setFeedback({
+            tone: 'error',
+            message: `D13 SOUL gate ${fallback.status} (HTTP ${res.status}): ${res.detail}`,
+          });
+          return;
+        }
+        setSoulResult(res.data);
+        setFeedback({
+          tone: 'ok',
+          message: `D13 SOUL Preflight=${res.data.status} · execution=${res.data.execution} · ledgerMutation=${String(res.data.ledgerMutation)}`,
+        });
+      });
+    })();
+
+  const loadActions = () =>
+    runActionWithFeedback(async () => {
+      const res = await requestEteJson<{ actions?: EteActionItem[] }>(
+        `/v1/house/ete/actions${eteQuery({ consentId: activeConsentId, actorId })}`,
+      );
+      if (!res.ok) {
+        setFeedback({ tone: 'error', message: `Action list blocked (${res.error}): ${res.detail}` });
+        return;
+      }
+      const list = Array.isArray(res.data.actions) ? res.data.actions : [];
+      setActions(list);
+      setFeedback({ tone: 'ok', message: `Loaded ${list.length} governed action proposal(s).` });
+    });
+
+  const handleProposeAction = (event: FormEvent) => {
+    event.preventDefault();
+    void runActionWithFeedback(async () => {
+      const res = await requestEteJson<{ action?: EteActionItem }>('/v1/house/ete/actions', {
+        method: 'POST',
+        body: {
+          consentId: activeConsentId,
+          actorId,
+          proposerId: actionProposerId,
+          organId: 'flow',
+          resourceId: actionResourceId || undefined,
+          deviceId: actionDeviceId,
+          capability: actionCapability,
+          requestedScope: actionScope,
+          hazardClass: actionHazard,
+          proposedMagnitude: Number(actionMagnitude),
+          minMagnitude: Number(actionMinMagnitude),
+          maxMagnitude: Number(actionMaxMagnitude),
+          safeFailureBehavior: actionSafeFail,
+          recoveryPath: actionRecoveryPath,
+          executionMode: actionMode,
+          humanAuthorityVerified: soulAuthority,
+          spiritEvidenceObserved: soulSpirit,
+          soulEvidenceObserved: soulEvidence,
+          presenceImpact: Number(presenceImpact),
+          mentalWellbeingImpact: Number(mentalImpact),
+          culturalVitalityImpact: Number(culturalImpact),
+          harmRisk: Number(actionHarmRisk),
+        },
+      });
+      if (!res.ok || !res.data.action) {
+        setFeedback({
+          tone: 'error',
+          message: `Action proposal blocked (${res.ok ? 'ERROR' : res.error}): ${res.ok ? 'Missing action' : res.detail}`,
+        });
+        return;
+      }
+      const created = res.data.action;
+      setActions((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
+      await notifyRefreshOverview();
+      setFeedback({
+        tone: 'ok',
+        message: `Action ${created.id} ${created.lifecycleStatus} (SOUL=${created.soulPreflightStatus ?? 'UNKNOWN'}) · physicalControl=${created.physicalControl}`,
+      });
+    });
+  };
+
+  const transitionAction = (id: string, step: 'approve' | 'run' | 'override' | 'recover') =>
+    runActionWithFeedback(async () => {
+      const body: Record<string, unknown> = { actorId };
+      if (step === 'approve') body.note = actionTransitionNote;
+      if (step === 'override') body.reason = actionTransitionNote;
+      if (step === 'recover') {
+        body.recoveryNote = actionTransitionNote;
+        if (actionResourceId) body.resourceId = actionResourceId;
+      }
+      const res = await requestEteJson<{ action?: EteActionItem }>(
+        `/v1/house/ete/actions/${encodeURIComponent(id)}/${step}`,
+        { method: 'POST', body },
+      );
+      if (!res.ok || !res.data.action) {
+        setFeedback({
+          tone: 'error',
+          message: `Action ${step} halted (${res.ok ? 'ERROR' : res.error}): ${res.ok ? 'Missing action' : res.detail} · physicalControl=NOT_EXECUTED`,
+        });
+        return;
+      }
+      const updated = res.data.action;
+      setActions((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+      await notifyRefreshOverview();
+      setFeedback({
+        tone: 'ok',
+        message: `Action ${updated.id} -> ${updated.lifecycleStatus} · physicalControl=${updated.physicalControl}`,
+      });
+    });
+
+  const loadMemories = () =>
+    runActionWithFeedback(async () => {
+      const res = await requestEteJson<{ memories?: EteMemoryItem[] }>(
+        `/v1/house/ete/memories${eteQuery({ consentId: activeConsentId, actorId })}`,
+      );
+      if (!res.ok) {
+        setFeedback({ tone: 'error', message: `Memory list blocked (${res.error}): ${res.detail}` });
+        return;
+      }
+      const list = Array.isArray(res.data.memories) ? res.data.memories : [];
+      setMemories(list);
+      setFeedback({
+        tone: 'ok',
+        message: `Loaded ${list.length} attributed generational memory entry(s) · verifiedFact=false`,
+      });
+    });
+
+  const handleCreateMemory = (event: FormEvent) => {
+    event.preventDefault();
+    void runActionWithFeedback(async () => {
+      const res = await requestEteJson<{ memory?: EteMemoryItem }>('/v1/house/ete/memories', {
+        method: 'POST',
+        body: {
+          consentId: activeConsentId,
+          actorId,
+          contributorId: actorId,
+          organId: memoryOrgan,
+          kind: memoryKind,
+          claimType: memoryOrgan === 'delta' ? 'LEARNING_REFLECTION' : 'CONTRIBUTOR_STORY',
+          title: memoryTitle,
+          contentText: memoryContent,
+          contextNote: memoryContext,
+          requestedScope: memoryOrgan === 'delta' ? 'house:delta:lessons' : 'house:resonance:stories',
+          claimVerifiedFact: false,
+        },
+      });
+      if (!res.ok || !res.data.memory) {
+        setFeedback({
+          tone: 'error',
+          message: `Memory intake rejected (${res.ok ? 'ERROR' : res.error}): ${res.ok ? 'Missing memory' : res.detail}`,
+        });
+        return;
+      }
+      const created = res.data.memory;
+      setMemories((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
+      await notifyRefreshOverview();
+      setFeedback({
+        tone: 'ok',
+        message: `Memory ${created.id} stored (${created.epistemicStatus} · verifiedFact=${String(created.verifiedFact)})`,
+      });
+    });
+  };
+
+  const transitionMemory = (id: string, step: 'correct' | 'withdraw' | 'delete') =>
+    runActionWithFeedback(async () => {
+      const body: Record<string, unknown> = { actorId, reason: memoryReason };
+      if (step === 'correct') body.contentText = memoryCorrectionText;
+      const res = await requestEteJson<{ memory?: EteMemoryItem }>(
+        `/v1/house/ete/memories/${encodeURIComponent(id)}/${step}`,
+        { method: 'POST', body },
+      );
+      if (!res.ok || !res.data.memory) {
+        setFeedback({
+          tone: 'error',
+          message: `Memory ${step} rejected (${res.ok ? 'ERROR' : res.error}): ${res.ok ? 'Missing memory' : res.detail}`,
+        });
+        return;
+      }
+      const updated = res.data.memory;
+      setMemories((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
+      await notifyRefreshOverview();
+      setFeedback({
+        tone: 'ok',
+        message: `Memory ${updated.id} -> ${updated.lifecycleStatus} (v${updated.version} · ${updated.epistemicStatus} · verifiedFact=${String(updated.verifiedFact)})`,
+      });
+    });
+
+  const loadExchanges = () =>
+    runActionWithFeedback(async () => {
+      const res = await requestEteJson<{ exchanges?: EteCivicExchangeItem[] }>(
+        `/v1/house/ete/bridge${eteQuery({ consentId: activeConsentId, actorId })}`,
+      );
+      if (!res.ok) {
+        setFeedback({ tone: 'error', message: `Bridge read blocked (${res.error}): ${res.detail}` });
+        return;
+      }
+      const list = Array.isArray(res.data.exchanges) ? res.data.exchanges : [];
+      setExchanges(list);
+      setFeedback({
+        tone: 'ok',
+        message: `Loaded ${list.length} minimized civic exchange(s) · transport=NONE · externalNetworkSent=false`,
+      });
+    });
+
+  const handleStageBridge = (event: FormEvent) => {
+    event.preventDefault();
+    void runActionWithFeedback(async () => {
+      const res = await requestEteJson<{ exchange?: EteCivicExchangeItem }>('/v1/house/ete/bridge', {
+        method: 'POST',
+        body: {
+          consentId: activeConsentId,
+          actorId,
+          organId: bridgeOrgan,
+          resourceCategory: bridgeCategory,
+          need: bridgeNeed,
+          affectedScope: bridgeAffectedScope,
+          purpose: bridgePurpose,
+          recipient: bridgeRecipient,
+          retentionDays: Number(bridgeRetentionDays) || 7,
+          revocationPath: activeConsentId ? `POST /v1/house/ete/consents/${activeConsentId}/revoke` : '',
+          minimizedPayload: bridgePayload,
+          dataMinimized: true,
+          requestedScope: `house:${bridgeOrgan}:bridge`,
+          expectedOutcome: bridgeExpectedOutcome,
+          externalDispatchRequested: bridgeExternalDispatch,
+          humanAuthorityVerified: soulAuthority,
+          bodyEvidenceObserved: soulBody,
+          spiritEvidenceObserved: soulSpirit,
+          soulEvidenceObserved: soulEvidence,
+          presenceImpact: Number(presenceImpact),
+          mentalWellbeingImpact: Number(mentalImpact),
+          culturalVitalityImpact: Number(culturalImpact),
+          harmRisk: Number(harmRisk),
+        },
+      });
+      if (!res.ok || !res.data.exchange) {
+        setFeedback({
+          tone: 'error',
+          message: `Bridge halted (${res.ok ? 'ERROR' : res.error}): ${res.ok ? 'Missing exchange' : res.detail} · transport=NONE`,
+        });
+        return;
+      }
+      const created = res.data.exchange;
+      setExchanges((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
+      await notifyRefreshOverview();
+      setFeedback({
+        tone: 'ok',
+        message: `Bridge ${created.id} staged (${created.dispatchStatus}) · transport=${created.transport} · externalNetworkSent=${String(created.externalNetworkSent)}`,
+      });
+    });
+  };
+
+  const transitionBridge = (id: string, step: 'observe' | 'disconnect') =>
+    runActionWithFeedback(async () => {
+      const body: Record<string, unknown> =
+        step === 'observe'
+          ? { actorId, observationSource: bridgeObservedSource, observedOutcome: bridgeObservedOutcome }
+          : { actorId, reason: 'Manual participant civic disconnect' };
+      const res = await requestEteJson<{ exchange?: EteCivicExchangeItem }>(
+        `/v1/house/ete/bridge/${encodeURIComponent(id)}/${step}`,
+        { method: 'POST', body },
+      );
+      if (!res.ok || !res.data.exchange) {
+        setFeedback({
+          tone: 'error',
+          message: `Bridge ${step} failed (${res.ok ? 'ERROR' : res.error}): ${res.ok ? 'Missing exchange' : res.detail}`,
+        });
+        return;
+      }
+      const updated = res.data.exchange;
+      setExchanges((prev) => prev.map((ex) => (ex.id === updated.id ? updated : ex)));
+      await notifyRefreshOverview();
+      setFeedback({
+        tone: 'ok',
+        message: `Bridge ${updated.id} -> ${updated.dispatchStatus} · transport=${updated.transport}`,
+      });
+    });
+
+  return (
+    <section className="ete-workbench" aria-label="ETE Generational House Slices 2-7 Workbench">
+      <div className="ete-workbench-context">
+        <label>
+          <span>Participant ID</span>
+          <input value={participantId} onChange={(e) => setParticipantId(e.target.value)} />
+        </label>
+        <label>
+          <span>Actor ID</span>
+          <input value={actorId} onChange={(e) => setActorId(e.target.value)} />
+        </label>
+        <label>
+          <span>Active Consent ID</span>
+          <input
+            value={activeConsentId}
+            placeholder="Grant or select a consent"
+            onChange={(e) => setActiveConsentId(e.target.value)}
+          />
+        </label>
+      </div>
+
+      <div
+        className="ete-workbench-feedback"
+        data-tone={feedback.tone}
+        role={feedback.tone === 'error' ? 'alert' : 'status'}
+        aria-live="polite"
+      >
+        {feedback.message}
+      </div>
+
+      <div className="ete-workbench-tabs" role="tablist" aria-label="ETE Slice controls">
+        {TAB_LABELS.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
+            className="ete-workbench-tab"
+            data-active={activeTab === tab.id}
+            onClick={() => onTabChange(tab.id)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === 'sanctuary' && (
+        <div className="ete-workbench-pane" role="tabpanel" aria-label="Sanctuary slice panel">
+          <div className="ete-pane-actions">
+            <button type="button" className="ete-btn" disabled={busy} onClick={() => void refreshSanctuary()}>
+              Refresh Sanctuary
+            </button>
+            <label className="ete-inline-field">
+              <span>Sanctuary Reason</span>
+              <input value={sanctuaryReason} onChange={(e) => setSanctuaryReason(e.target.value)} />
+            </label>
+            <button type="button" className="ete-btn ete-btn-primary" disabled={busy} onClick={() => void toggleSanctuary(true)}>
+              Enforce Sanctuary No-Egress
+            </button>
+            <button type="button" className="ete-btn" disabled={busy} onClick={() => void toggleSanctuary(false)}>
+              Set Sanctuary Standby
+            </button>
+          </div>
+          {sanctuary && (
+            <p className="ete-meta-line">
+              Enforcement: <strong>{sanctuary.enforcement}</strong> · Blocked attempts:{' '}
+              <strong>{sanctuary.blockedAttemptsCount ?? 0}</strong> · Protected routes:{' '}
+              <strong>{sanctuary.enforcedRoutesCount ?? 4}</strong>
+            </p>
+          )}
+          {sanctuaryAudit.length > 0 && (
+            <ul className="ete-record-list">
+              {sanctuaryAudit.slice(0, 5).map((entry) => (
+                <li key={entry.id}>
+                  <strong>{entry.eventType ?? 'AUDIT'}</strong> · {entry.actorId ?? 'system'} ·{' '}
+                  {entry.reason ?? entry.route ?? 'policy check'}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'consents' && (
+        <div className="ete-workbench-pane" role="tabpanel" aria-label="Consents slice panel">
+          <form className="ete-form-grid" onSubmit={handleGrantConsent}>
+            <label>
+              <span>Participant Role</span>
+              <select value={consentRole} onChange={(e) => setConsentRole(e.target.value)}>
+                <option value="adult">adult</option>
+                <option value="elder">elder</option>
+                <option value="guardian">guardian</option>
+                <option value="youth">youth</option>
+              </select>
+            </label>
+            <label>
+              <span>Guardian ID (youth)</span>
+              <input value={guardianId} placeholder="guardian-1" onChange={(e) => setGuardianId(e.target.value)} />
+            </label>
+            <label>
+              <span>Purpose Scope</span>
+              <input value={consentScope} onChange={(e) => setConsentScope(e.target.value)} />
+            </label>
+            <label>
+              <span>Purpose Note</span>
+              <input value={consentPurpose} onChange={(e) => setConsentPurpose(e.target.value)} />
+            </label>
+            <label>
+              <span>Retention Days</span>
+              <input type="number" min="1" value={consentRetentionDays} onChange={(e) => setConsentRetentionDays(e.target.value)} />
+            </label>
+            <label className="ete-checkbox">
+              <input
+                type="checkbox"
+                checked={contributorAttributed}
+                onChange={(e) => setContributorAttributed(e.target.checked)}
+              />
+              <span>Contributor attributed</span>
+            </label>
+            <label className="ete-checkbox">
+              <input
+                type="checkbox"
+                checked={ageSafeMinimal}
+                onChange={(e) => setAgeSafeMinimal(e.target.checked)}
+              />
+              <span>Age-safe minimal collection</span>
+            </label>
+            <div className="ete-pane-actions">
+              <button type="submit" className="ete-btn ete-btn-primary" disabled={busy}>
+                Grant Consent
+              </button>
+              <button type="button" className="ete-btn" disabled={busy} onClick={() => void loadConsents()}>
+                Load Consents
+              </button>
+            </div>
+          </form>
+          {consents.length > 0 && (
+            <ul className="ete-record-list">
+              {consents.map((consent) => (
+                <li key={consent.id} className="ete-record-item">
+                  <div>
+                    <strong>{consent.id}</strong> · {consent.participantId} ({consent.role}) ·{' '}
+                    <span className="ete-badge">{consent.status}</span> · scope: {consent.scope}
+                  </div>
+                  <div className="ete-row-buttons">
+                    <button type="button" className="ete-btn" onClick={() => setActiveConsentId(consent.id)}>
+                      Use Consent
+                    </button>
+                    <button type="button" className="ete-btn" disabled={busy} onClick={() => void transitionConsent(consent.id, 'revoke')}>
+                      Revoke
+                    </button>
+                    <button type="button" className="ete-btn" disabled={busy} onClick={() => void transitionConsent(consent.id, 'delete')}>
+                      Erase
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'resources' && (
+        <div className="ete-workbench-pane" role="tabpanel" aria-label="Resources and SOUL slice panel">
+          <form className="ete-form-grid" onSubmit={handleObserveResource}>
+            <label>
+              <span>Resource Organ</span>
+              <select value={resourceOrgan} onChange={(e) => setResourceOrgan(e.target.value as 'flow' | 'vitality')}>
+                <option value="flow">flow</option>
+                <option value="vitality">vitality</option>
+              </select>
+            </label>
+            <label>
+              <span>Resource Key</span>
+              <input value={resourceKey} onChange={(e) => setResourceKey(e.target.value)} />
+            </label>
+            <label>
+              <span>Authorized Source ID</span>
+              <input value={resourceSourceId} onChange={(e) => setResourceSourceId(e.target.value)} />
+            </label>
+            <label>
+              <span>Observed Value</span>
+              <input value={resourceValue} onChange={(e) => setResourceValue(e.target.value)} />
+            </label>
+            <label>
+              <span>Unit</span>
+              <input value={resourceUnit} onChange={(e) => setResourceUnit(e.target.value)} />
+            </label>
+            <label>
+              <span>Uncertainty</span>
+              <input value={resourceUncertainty} onChange={(e) => setResourceUncertainty(e.target.value)} />
+            </label>
+            <label>
+              <span>Max Age (seconds)</span>
+              <input type="number" min="1" value={resourceMaxAge} onChange={(e) => setResourceMaxAge(e.target.value)} />
+            </label>
+            <div className="ete-pane-actions">
+              <button type="submit" className="ete-btn ete-btn-primary" disabled={busy}>
+                Record Observation
+              </button>
+              <button type="button" className="ete-btn" disabled={busy} onClick={() => void loadResources()}>
+                Load Resources
+              </button>
+            </div>
+          </form>
+
+          {resources.length > 0 && (
+            <ul className="ete-record-list">
+              {resources.map((item) => (
+                <li key={item.id} className="ete-record-item">
+                  <div>
+                    <strong>{item.resourceKey}</strong> = {item.valueText}
+                    {item.unit ? ` ${item.unit}` : ''} (±{item.uncertainty}) ·{' '}
+                    <span className="ete-badge">{item.freshnessStatus}</span> ·{' '}
+                    <span className="ete-badge">{item.status}</span> · physicalControl={item.physicalControl}
+                  </div>
+                  <button type="button" className="ete-btn" onClick={() => setActionResourceId(item.id)}>
+                    Bind to Action
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <form className="ete-subpanel ete-form-grid" onSubmit={handleSoulPreflight} aria-label="D13 SOUL preflight check">
+            <label>
+              <span>SOUL Action ID</span>
+              <input value={soulActionId} onChange={(e) => setSoulActionId(e.target.value)} />
+            </label>
+            <label>
+              <span>Presence Impact (0-1)</span>
+              <input type="number" step="0.05" min="0" max="1" value={presenceImpact} onChange={(e) => setPresenceImpact(e.target.value)} />
+            </label>
+            <label>
+              <span>Mental Wellbeing Impact (0-1)</span>
+              <input type="number" step="0.05" min="0" max="1" value={mentalImpact} onChange={(e) => setMentalImpact(e.target.value)} />
+            </label>
+            <label>
+              <span>Cultural Vitality Impact (0-1)</span>
+              <input type="number" step="0.05" min="0" max="1" value={culturalImpact} onChange={(e) => setCulturalImpact(e.target.value)} />
+            </label>
+            <label>
+              <span>Harm Risk (0-1)</span>
+              <input type="number" step="0.01" min="0" max="1" value={harmRisk} onChange={(e) => setHarmRisk(e.target.value)} />
+            </label>
+            <label className="ete-checkbox">
+              <input type="checkbox" checked={soulAuthority} onChange={(e) => setSoulAuthority(e.target.checked)} />
+              <span>Human Authority Verified</span>
+            </label>
+            <label className="ete-checkbox">
+              <input type="checkbox" checked={soulConsent} onChange={(e) => setSoulConsent(e.target.checked)} />
+              <span>Human Consent Verified</span>
+            </label>
+            <label className="ete-checkbox">
+              <input type="checkbox" checked={soulBody} onChange={(e) => setSoulBody(e.target.checked)} />
+              <span>Body Evidence Observed</span>
+            </label>
+            <label className="ete-checkbox">
+              <input type="checkbox" checked={soulSpirit} onChange={(e) => setSoulSpirit(e.target.checked)} />
+              <span>Spirit Evidence Observed</span>
+            </label>
+            <label className="ete-checkbox">
+              <input type="checkbox" checked={soulEvidence} onChange={(e) => setSoulEvidence(e.target.checked)} />
+              <span>Soul Evidence Observed</span>
+            </label>
+            <div className="ete-pane-actions">
+              <button type="submit" className="ete-btn" disabled={busy}>
+                Run D13 SOUL Pre-Flight
+              </button>
+              {soulResult && (
+                <span className="ete-meta-line">
+                  Verdict: <strong>{soulResult.status}</strong> · execution={soulResult.execution}
+                  {soulResult.reasons && soulResult.reasons.length > 0 ? ` · ${soulResult.reasons.join(', ')}` : ''}
+                </span>
+              )}
+            </div>
+          </form>
+        </div>
+      )}
+
+      {activeTab === 'actions' && (
+        <div className="ete-workbench-pane" role="tabpanel" aria-label="Actions slice panel">
+          <form className="ete-form-grid" onSubmit={handleProposeAction}>
+            <label>
+              <span>Proposer ID</span>
+              <input value={actionProposerId} onChange={(e) => setActionProposerId(e.target.value)} />
+            </label>
+            <label>
+              <span>Resource ID</span>
+              <input value={actionResourceId} placeholder="Fresh resource ID" onChange={(e) => setActionResourceId(e.target.value)} />
+            </label>
+            <label>
+              <span>Device ID</span>
+              <input value={actionDeviceId} onChange={(e) => setActionDeviceId(e.target.value)} />
+            </label>
+            <label>
+              <span>Capability</span>
+              <input value={actionCapability} onChange={(e) => setActionCapability(e.target.value)} />
+            </label>
+            <label>
+              <span>Requested Scope</span>
+              <input value={actionScope} onChange={(e) => setActionScope(e.target.value)} />
+            </label>
+            <label>
+              <span>Hazard Class</span>
+              <select value={actionHazard} onChange={(e) => setActionHazard(e.target.value)}>
+                <option value="low">low</option>
+                <option value="moderate">moderate</option>
+                <option value="high">high</option>
+              </select>
+            </label>
+            <label>
+              <span>Execution Mode</span>
+              <select value={actionMode} onChange={(e) => setActionMode(e.target.value as 'dry-run' | 'physical')}>
+                <option value="dry-run">dry-run</option>
+                <option value="physical">physical (fail-closed NOT_EXECUTED)</option>
+              </select>
+            </label>
+            <label>
+              <span>Proposed Magnitude</span>
+              <input type="number" value={actionMagnitude} onChange={(e) => setActionMagnitude(e.target.value)} />
+            </label>
+            <label>
+              <span>Min Magnitude</span>
+              <input type="number" value={actionMinMagnitude} onChange={(e) => setActionMinMagnitude(e.target.value)} />
+            </label>
+            <label>
+              <span>Max Magnitude</span>
+              <input type="number" value={actionMaxMagnitude} onChange={(e) => setActionMaxMagnitude(e.target.value)} />
+            </label>
+            <label>
+              <span>Safe Failure Behavior</span>
+              <input value={actionSafeFail} onChange={(e) => setActionSafeFail(e.target.value)} />
+            </label>
+            <label>
+              <span>Recovery Path</span>
+              <input value={actionRecoveryPath} onChange={(e) => setActionRecoveryPath(e.target.value)} />
+            </label>
+            <label>
+              <span>Action Harm Risk</span>
+              <input type="number" step="0.01" min="0" max="1" value={actionHarmRisk} onChange={(e) => setActionHarmRisk(e.target.value)} />
+            </label>
+            <label>
+              <span>Approval / Override / Recovery Note</span>
+              <input value={actionTransitionNote} onChange={(e) => setActionTransitionNote(e.target.value)} />
+            </label>
+            <div className="ete-pane-actions">
+              <button type="submit" className="ete-btn ete-btn-primary" disabled={busy}>
+                Propose Action
+              </button>
+              <button type="button" className="ete-btn" disabled={busy} onClick={() => void loadActions()}>
+                Load Actions
+              </button>
+            </div>
+          </form>
+
+          {actions.length > 0 && (
+            <ul className="ete-record-list">
+              {actions.map((action) => (
+                <li key={action.id} className="ete-record-item">
+                  <div>
+                    <strong>{action.deviceId}</strong> ({action.capability}, {action.executionMode}) ·{' '}
+                    <span className="ete-badge">{action.lifecycleStatus}</span> · SOUL={action.soulPreflightStatus ?? 'UNKNOWN'} ·
+                    physicalControl={action.physicalControl}
+                  </div>
+                  <div className="ete-row-buttons">
+                    <button type="button" className="ete-btn" disabled={busy} onClick={() => void transitionAction(action.id, 'approve')}>
+                      Approve
+                    </button>
+                    <button type="button" className="ete-btn" disabled={busy} onClick={() => void transitionAction(action.id, 'run')}>
+                      Run
+                    </button>
+                    <button type="button" className="ete-btn" disabled={busy} onClick={() => void transitionAction(action.id, 'override')}>
+                      Override
+                    </button>
+                    <button type="button" className="ete-btn" disabled={busy} onClick={() => void transitionAction(action.id, 'recover')}>
+                      Recover
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'memories' && (
+        <div className="ete-workbench-pane" role="tabpanel" aria-label="Memories slice panel">
+          <p className="ete-meta-line">
+            Epistemic guarantee: <strong>CONTRIBUTOR_ATTRIBUTED_UNVERIFIED</strong> ·{' '}
+            <strong>verifiedFact = false</strong> (attributed perspective, never asserted as objective truth).
+          </p>
+          <form className="ete-form-grid" onSubmit={handleCreateMemory}>
+            <label>
+              <span>Memory Organ</span>
+              <select value={memoryOrgan} onChange={(e) => setMemoryOrgan(e.target.value as 'resonance' | 'delta')}>
+                <option value="resonance">resonance</option>
+                <option value="delta">delta</option>
+              </select>
+            </label>
+            <label>
+              <span>Memory Kind</span>
+              <select value={memoryKind} onChange={(e) => setMemoryKind(e.target.value)}>
+                <option value="oral-history">oral-history</option>
+                <option value="proverb">proverb</option>
+                <option value="lesson">lesson</option>
+                <option value="family-story">family-story</option>
+              </select>
+            </label>
+            <label>
+              <span>Memory Title</span>
+              <input value={memoryTitle} onChange={(e) => setMemoryTitle(e.target.value)} />
+            </label>
+            <label>
+              <span>Memory Context Note</span>
+              <input value={memoryContext} onChange={(e) => setMemoryContext(e.target.value)} />
+            </label>
+            <label>
+              <span>Story / Reflection Text</span>
+              <textarea rows={2} value={memoryContent} onChange={(e) => setMemoryContent(e.target.value)} />
+            </label>
+            <label>
+              <span>Corrected Content</span>
+              <input value={memoryCorrectionText} onChange={(e) => setMemoryCorrectionText(e.target.value)} />
+            </label>
+            <label>
+              <span>Revision / Withdrawal Reason</span>
+              <input value={memoryReason} onChange={(e) => setMemoryReason(e.target.value)} />
+            </label>
+            <div className="ete-pane-actions">
+              <button type="submit" className="ete-btn ete-btn-primary" disabled={busy}>
+                Record Attributed Memory
+              </button>
+              <button type="button" className="ete-btn" disabled={busy} onClick={() => void loadMemories()}>
+                Load Memories
+              </button>
+            </div>
+          </form>
+
+          {memories.length > 0 && (
+            <ul className="ete-record-list">
+              {memories.map((memory) => (
+                <li key={memory.id} className="ete-record-item">
+                  <div>
+                    <strong>{memory.title}</strong> (v{memory.version}, {memory.contributorId}) ·{' '}
+                    <span className="ete-badge">{memory.epistemicStatus}</span> ·{' '}
+                    <span className="ete-badge">{memory.lifecycleStatus}</span> · verifiedFact={String(memory.verifiedFact)}
+                    <p className="ete-memory-text">{memory.contentText}</p>
+                  </div>
+                  <div className="ete-row-buttons">
+                    <button type="button" className="ete-btn" disabled={busy} onClick={() => void transitionMemory(memory.id, 'correct')}>
+                      Apply Correction
+                    </button>
+                    <button type="button" className="ete-btn" disabled={busy} onClick={() => void transitionMemory(memory.id, 'withdraw')}>
+                      Withdraw
+                    </button>
+                    <button type="button" className="ete-btn" disabled={busy} onClick={() => void transitionMemory(memory.id, 'delete')}>
+                      Erase Memory
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'bridge' && (
+        <div className="ete-workbench-pane" role="tabpanel" aria-label="Civic Bridge slice panel">
+          <p className="ete-meta-line">
+            Outbox rule: <strong>transport = NONE</strong> · <strong>externalNetworkSent = false</strong> · raw Origin/memory leakage always rejected.
+          </p>
+          <form className="ete-form-grid" onSubmit={handleStageBridge}>
+            <label>
+              <span>Bridge Organ</span>
+              <select
+                value={bridgeOrgan}
+                onChange={(e) => setBridgeOrgan(e.target.value as Exclude<EteOrganId, 'origin'>)}
+              >
+                <option value="flow">flow</option>
+                <option value="delta">delta</option>
+                <option value="vitality">vitality</option>
+                <option value="resonance">resonance</option>
+              </select>
+            </label>
+            <label>
+              <span>Resource Category</span>
+              <select value={bridgeCategory} onChange={(e) => setBridgeCategory(e.target.value)}>
+                <option value="community">community</option>
+                <option value="environmental">environmental</option>
+                <option value="educational">educational</option>
+                <option value="public-infrastructure">public-infrastructure</option>
+              </select>
+            </label>
+            <label>
+              <span>Declared Need</span>
+              <input value={bridgeNeed} onChange={(e) => setBridgeNeed(e.target.value)} />
+            </label>
+            <label>
+              <span>Affected Scope</span>
+              <input value={bridgeAffectedScope} onChange={(e) => setBridgeAffectedScope(e.target.value)} />
+            </label>
+            <label>
+              <span>Purpose</span>
+              <input value={bridgePurpose} onChange={(e) => setBridgePurpose(e.target.value)} />
+            </label>
+            <label>
+              <span>Recipient</span>
+              <input value={bridgeRecipient} onChange={(e) => setBridgeRecipient(e.target.value)} />
+            </label>
+            <label>
+              <span>Bridge Retention Days</span>
+              <input type="number" min="1" value={bridgeRetentionDays} onChange={(e) => setBridgeRetentionDays(e.target.value)} />
+            </label>
+            <label>
+              <span>Minimized Payload</span>
+              <input value={bridgePayload} onChange={(e) => setBridgePayload(e.target.value)} />
+            </label>
+            <label>
+              <span>Expected Outcome</span>
+              <input value={bridgeExpectedOutcome} onChange={(e) => setBridgeExpectedOutcome(e.target.value)} />
+            </label>
+            <label>
+              <span>Observed Source</span>
+              <input value={bridgeObservedSource} onChange={(e) => setBridgeObservedSource(e.target.value)} />
+            </label>
+            <label>
+              <span>Observed Outcome</span>
+              <input value={bridgeObservedOutcome} onChange={(e) => setBridgeObservedOutcome(e.target.value)} />
+            </label>
+            <label className="ete-checkbox">
+              <input
+                type="checkbox"
+                checked={bridgeExternalDispatch}
+                onChange={(e) => setBridgeExternalDispatch(e.target.checked)}
+              />
+              <span>External dispatch requested (blocked under Sanctuary)</span>
+            </label>
+            <div className="ete-pane-actions">
+              <button type="submit" className="ete-btn ete-btn-primary" disabled={busy}>
+                Stage Civic Exchange
+              </button>
+              <button type="button" className="ete-btn" disabled={busy} onClick={() => void loadExchanges()}>
+                Load Civic Exchanges
+              </button>
+            </div>
+          </form>
+
+          {exchanges.length > 0 && (
+            <ul className="ete-record-list">
+              {exchanges.map((exchange) => (
+                <li key={exchange.id} className="ete-record-item">
+                  <div>
+                    <strong>{exchange.recipient}</strong> ({exchange.resourceCategory}) ·{' '}
+                    <span className="ete-badge">{exchange.dispatchStatus}</span> · transport={exchange.transport} ·
+                    externalNetworkSent={String(exchange.externalNetworkSent)}
+                  </div>
+                  <div className="ete-row-buttons">
+                    <button type="button" className="ete-btn" disabled={busy} onClick={() => void transitionBridge(exchange.id, 'observe')}>
+                      Reconcile Observed
+                    </button>
+                    <button type="button" className="ete-btn" disabled={busy} onClick={() => void transitionBridge(exchange.id, 'disconnect')}>
+                      Disconnect
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

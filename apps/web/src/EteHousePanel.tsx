@@ -1,12 +1,8 @@
 import { useState } from 'react';
+import { EteHouseWorkbench, type EteWorkbenchTab } from './components/EteHouseWorkbench';
+import { requestEteJson, type EteHouseOverviewPayload, type EteOrganId } from './ete-house-client';
 
-const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
-
-function apiPath(path: string): string {
-  return `${API_BASE_URL}${path}`;
-}
-
-export type EteHouseNode = 'flow' | 'delta' | 'vitality' | 'resonance' | 'origin';
+export type EteHouseNode = EteOrganId;
 
 type LiveEteState = {
   status: string;
@@ -27,6 +23,14 @@ type LiveEteState = {
   bridgeQueued: number;
   bridgeObserved: number;
   physicalControl: string;
+};
+
+const NODE_TO_TAB: Record<EteHouseNode, EteWorkbenchTab> = {
+  origin: 'sanctuary',
+  flow: 'resources',
+  vitality: 'resources',
+  delta: 'actions',
+  resonance: 'memories',
 };
 
 const NODES: Array<{
@@ -79,6 +83,7 @@ type Props = {
 
 export function EteHousePanel({ onClose }: Props) {
   const [activeNode, setActiveNode] = useState<EteHouseNode>('origin');
+  const [workbenchTab, setWorkbenchTab] = useState<EteWorkbenchTab>('sanctuary');
   const [probing, setProbing] = useState(false);
   const [liveState, setLiveState] = useState<LiveEteState>({
     status: 'UNKNOWN',
@@ -102,41 +107,24 @@ export function EteHousePanel({ onClose }: Props) {
   });
 
   const probeLiveEteHouse = async () => {
-    if (probing || typeof fetch !== 'function') return;
+    if (probing) return;
     setProbing(true);
     try {
-      const response = await fetch(apiPath('/v1/house/ete'), {
-        headers: { accept: 'application/json' },
-      });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const payload = (await response.json()) as {
-        status?: string;
-        householdTelemetry?: string;
-        sanctuaryRuntime?: { enforcement?: string } | null;
-        resourceVisibility?: {
-          status?: string;
-          fresh?: number;
-          stale?: number;
-          divergent?: number;
-        } | null;
-        actionGovernance?: {
-          status?: string;
-          proposed?: number;
-          approved?: number;
-          recovered?: number;
-        } | null;
-        generationalMemory?: {
-          status?: string;
-          active?: number;
-          corrected?: number;
-        } | null;
-        civicBridge?: {
-          status?: string;
-          queuedLocal?: number;
-          observed?: number;
-        } | null;
-        physicalControl?: string;
-      };
+      const result = await requestEteJson<EteHouseOverviewPayload>('/v1/house/ete');
+      if (!result.ok) {
+        setLiveState((prev) => ({
+          ...prev,
+          status: 'UNKNOWN',
+          householdTelemetry: 'UNKNOWN',
+          sanctuaryEnforcement: 'UNKNOWN',
+          resourceStatus: 'UNKNOWN',
+          actionStatus: 'UNKNOWN',
+          memoryStatus: 'UNKNOWN',
+          bridgeStatus: 'UNKNOWN',
+        }));
+        return;
+      }
+      const payload = result.data;
       setLiveState({
         status: typeof payload.status === 'string' ? payload.status : 'UNKNOWN',
         householdTelemetry:
@@ -161,20 +149,14 @@ export function EteHousePanel({ onClose }: Props) {
         bridgeObserved: typeof payload.civicBridge?.observed === 'number' ? payload.civicBridge.observed : 0,
         physicalControl: typeof payload.physicalControl === 'string' ? payload.physicalControl : 'NOT_EXECUTED',
       });
-    } catch {
-      setLiveState((prev) => ({
-        ...prev,
-        status: 'UNKNOWN',
-        householdTelemetry: 'UNKNOWN',
-        sanctuaryEnforcement: 'UNKNOWN',
-        resourceStatus: 'UNKNOWN',
-        actionStatus: 'UNKNOWN',
-        memoryStatus: 'UNKNOWN',
-        bridgeStatus: 'UNKNOWN',
-      }));
     } finally {
       setProbing(false);
     }
+  };
+
+  const handleSelectNode = (nodeId: EteHouseNode) => {
+    setActiveNode(nodeId);
+    setWorkbenchTab(NODE_TO_TAB[nodeId]);
   };
 
   const active = NODES.find((node) => node.id === activeNode) ?? NODES[0];
@@ -232,7 +214,7 @@ export function EteHousePanel({ onClose }: Props) {
             className="ete-node"
             data-active={activeNode === node.id}
             aria-current={activeNode === node.id ? 'page' : undefined}
-            onClick={() => setActiveNode(node.id)}
+            onClick={() => handleSelectNode(node.id)}
           >
             <span className="ete-node-symbol" aria-hidden="true">{node.symbol}</span>
             <span className="ete-node-name">{node.label}</span>
@@ -276,6 +258,12 @@ export function EteHousePanel({ onClose }: Props) {
           <text x="540" y="25" fill="#a8dff4" fontSize="12">V · VISION</text>
         </svg>
       </section>
+
+      <EteHouseWorkbench
+        activeTab={workbenchTab}
+        onTabChange={setWorkbenchTab}
+        onRefreshOverview={probeLiveEteHouse}
+      />
     </main>
   );
 }

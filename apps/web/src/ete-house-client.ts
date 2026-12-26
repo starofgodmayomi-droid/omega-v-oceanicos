@@ -1,0 +1,266 @@
+/**
+ * Typed browser client for the ETE Generational House HTTP surface (Slices 1-7 & D13 SOUL gate).
+ * Preserves fail-closed error codes and status verdicts without claiming physical control or verified truth.
+ */
+
+export type EteOrganId = 'flow' | 'delta' | 'vitality' | 'resonance' | 'origin';
+
+export type EteConsentRecord = {
+  id: string;
+  participantId: string;
+  role: string;
+  guardianId?: string | null;
+  scope: string;
+  organIds: string[];
+  purposeNote?: string | null;
+  optIn: boolean;
+  contributorAttributed?: boolean;
+  ageSafeMinimalCollection?: boolean;
+  retentionDays?: number;
+  status: string;
+  createdAt?: string;
+};
+
+export type EteSanctuaryAuditItem = {
+  id: string;
+  eventType?: string;
+  route?: string | null;
+  host?: string | null;
+  actorId?: string | null;
+  reason?: string | null;
+  occurredAt?: string;
+};
+
+export type EteSanctuaryState = {
+  enabled: boolean;
+  enforcement: string;
+  blockedAttemptsCount?: number;
+  enforcedRoutesCount?: number;
+  updatedBy?: string | null;
+  updatedReason?: string | null;
+  emergencyException?: {
+    configured?: boolean;
+    visible?: boolean;
+    narrow?: boolean;
+    auditable?: boolean;
+    reason?: string;
+  } | null;
+};
+
+export type EteResourceObservationItem = {
+  id: string;
+  consentId: string;
+  participantId?: string;
+  organId: string;
+  resourceKey: string;
+  sourceId: string;
+  valueText: string;
+  unit?: string | null;
+  uncertainty: string;
+  freshnessStatus: string;
+  status: string;
+  readOnly: boolean;
+  physicalControl: string;
+  observedAt?: string;
+};
+
+export type SoulPreflightResponse = {
+  success?: boolean;
+  status: string;
+  execution: string;
+  ledgerMutation: boolean;
+  reasons?: string[];
+};
+
+export type EteActionItem = {
+  id: string;
+  consentId: string;
+  organId: string;
+  resourceId?: string | null;
+  deviceId: string;
+  capability: string;
+  requestedScope: string;
+  hazardClass: string;
+  proposedMagnitude: number;
+  minMagnitude: number;
+  maxMagnitude: number;
+  executionMode: string;
+  lifecycleStatus: string;
+  safetyStatus?: string;
+  safetyReason?: string;
+  soulPreflightStatus?: string;
+  proposedBy: string;
+  approvedBy?: string | null;
+  runOutcome?: string | null;
+  runDetail?: string | null;
+  recoveryNote?: string | null;
+  physicalControl: string;
+};
+
+export type EteMemoryItem = {
+  id: string;
+  consentId: string;
+  organId: string;
+  kind: string;
+  claimType?: string;
+  contributorId: string;
+  title: string;
+  contentText: string;
+  contextNote: string;
+  epistemicStatus: string;
+  version: number;
+  lifecycleStatus: string;
+  verifiedFact: boolean;
+  physicalControl: string;
+};
+
+export type EteCivicExchangeItem = {
+  id: string;
+  consentId: string;
+  organId: string;
+  resourceCategory: string;
+  need: string;
+  affectedScope: string;
+  purpose: string;
+  recipient: string;
+  retentionDays: number;
+  revocationPath: string;
+  minimizedPayload: string;
+  dataMinimized: boolean;
+  soulPreflightStatus: string;
+  sanctuaryStatus: string;
+  dispatchStatus: string;
+  transport: string;
+  externalNetworkSent: boolean;
+  expectedOutcome?: string | null;
+  observedOutcome?: string | null;
+  observationSource?: string | null;
+  disconnectedReason?: string | null;
+  physicalControl: string;
+};
+
+export type EteHouseOverviewPayload = {
+  status?: string;
+  householdTelemetry?: string;
+  sanctuaryRuntime?: EteSanctuaryState | null;
+  resourceVisibility?: {
+    status?: string;
+    total?: number;
+    fresh?: number;
+    stale?: number;
+    divergent?: number;
+  } | null;
+  actionGovernance?: {
+    status?: string;
+    total?: number;
+    proposed?: number;
+    approved?: number;
+    recovered?: number;
+  } | null;
+  generationalMemory?: {
+    status?: string;
+    total?: number;
+    active?: number;
+    corrected?: number;
+    verifiedFactsClaimed?: number;
+  } | null;
+  civicBridge?: {
+    status?: string;
+    total?: number;
+    queuedLocal?: number;
+    observed?: number;
+    blockedSanctuary?: number;
+    externalSendsExecuted?: number;
+  } | null;
+  physicalControl?: string;
+};
+
+export type EteApiResult<T> =
+  | { ok: true; status: number; data: T }
+  | { ok: false; status: number; error: string; detail: string; data: Record<string, unknown> | null };
+
+const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
+
+export function eteApiPath(path: string): string {
+  return `${API_BASE_URL}${path}`;
+}
+
+function asObject(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+/**
+ * Issues a JSON HTTP request to an ETE route and preserves non-2xx verdicts
+ * (403 Sanctuary/self-consent, 422 DIVERGENT, 501 unattached driver, 503 UNKNOWN).
+ */
+export async function requestEteJson<T>(
+  path: string,
+  options: { method?: 'GET' | 'POST'; body?: Record<string, unknown> } = {},
+): Promise<EteApiResult<T>> {
+  if (typeof fetch !== 'function') {
+    return {
+      ok: false,
+      status: 0,
+      error: 'FETCH_UNAVAILABLE',
+      detail: 'Browser fetch runtime is unavailable.',
+      data: null,
+    };
+  }
+
+  try {
+    const method = options.method ?? 'GET';
+    const response = await fetch(eteApiPath(path), {
+      method,
+      headers: {
+        accept: 'application/json',
+        ...(options.body ? { 'content-type': 'application/json' } : {}),
+      },
+      ...(options.body ? { body: JSON.stringify(options.body) } : {}),
+    });
+
+    let parsed: unknown = null;
+    try {
+      parsed = await response.json();
+    } catch {
+      parsed = null;
+    }
+
+    const record = asObject(parsed);
+    if (!response.ok) {
+      const reasons = Array.isArray(record?.reasons)
+        ? record.reasons.filter((r): r is string => typeof r === 'string').join(', ')
+        : '';
+      const error =
+        (typeof record?.error === 'string' && record.error) ||
+        (typeof record?.status === 'string' && record.status) ||
+        `HTTP_${response.status}`;
+      const detail =
+        (typeof record?.detail === 'string' && record.detail) ||
+        (typeof record?.reason === 'string' && record.reason) ||
+        reasons ||
+        `HTTP ${response.status}`;
+      return { ok: false, status: response.status, error, detail, data: record };
+    }
+
+    return { ok: true, status: response.status, data: parsed as T };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 0,
+      error: 'NETWORK_ERROR',
+      detail: err instanceof Error ? err.message : 'Request failed.',
+      data: null,
+    };
+  }
+}
+
+export function eteQuery(params: Record<string, string>): string {
+  const sp = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value.trim()) sp.set(key, value.trim());
+  }
+  const encoded = sp.toString();
+  return encoded ? `?${encoded}` : '';
+}

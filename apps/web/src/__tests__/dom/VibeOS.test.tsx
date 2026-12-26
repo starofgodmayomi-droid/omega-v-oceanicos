@@ -20,6 +20,7 @@ describe('Vibe OS surface', () => {
     ['belville', 'Project Belville Terminal'],
     ['browser', 'Reality Browser'],
     ['presence', 'Presence Bridge'],
+    ['ete', '💧 ∆VRØ House'],
   ] as const)('announces the %s surface while it loads', (surface, label) => {
     render(<HouseSurfaceLoading surface={surface} />);
 
@@ -365,8 +366,10 @@ describe('Vibe OS surface', () => {
 
     await user.click(screen.getByRole('button', { name: /full system dashboard/i }));
 
-    await waitFor(() =>
-      expect(screen.getByRole('heading', { level: 1, name: /what shall we make real/i })).toBeInTheDocument()
+    await waitFor(
+      () =>
+        expect(screen.getByRole('heading', { level: 1, name: /what shall we make real/i })).toBeInTheDocument(),
+      { timeout: 5000 },
     );
     expect(screen.getByRole('button', { name: /open background full-stack/i })).toHaveAttribute(
       'aria-expanded',

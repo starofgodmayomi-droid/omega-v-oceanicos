@@ -3212,3 +3212,193 @@ body {
     padding-left: 9px;
   }
 }
+
+.ete-workbench {
+  max-width: 1120px;
+  margin: 18px auto 0;
+  border: 1px solid rgba(245, 208, 118, 0.16);
+  border-radius: 18px;
+  padding: 18px 20px;
+  background: rgba(7, 11, 25, 0.86);
+}
+
+.ete-workbench-context,
+.ete-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px 14px;
+}
+
+.ete-workbench-context {
+  margin-bottom: 14px;
+}
+
+.ete-workbench label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: #9db3b0;
+  font-size: 11px;
+}
+
+.ete-workbench label > span {
+  font: 10px/1 'DM Mono', monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #78978f;
+}
+
+.ete-workbench input,
+.ete-workbench select,
+.ete-workbench textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 1px solid rgba(155, 197, 183, 0.2);
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.86);
+  color: #e9f4f2;
+  font: 12px 'Manrope', sans-serif;
+}
+
+.ete-workbench label.ete-checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding-top: 14px;
+}
+
+.ete-workbench label.ete-checkbox input {
+  width: 16px;
+  min-height: 16px;
+  height: 16px;
+}
+
+.ete-workbench label.ete-checkbox > span {
+  font: 12px/1.3 'Manrope', sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
+  color: #bfeaff;
+}
+
+.ete-workbench-feedback {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  background: rgba(15, 23, 42, 0.72);
+  color: #bfeaff;
+  font: 12px/1.4 'DM Mono', monospace;
+  overflow-wrap: anywhere;
+}
+
+.ete-workbench-feedback[data-tone='ok'] {
+  border-color: rgba(105, 231, 185, 0.36);
+  color: #a9f3d8;
+}
+
+.ete-workbench-feedback[data-tone='error'] {
+  border-color: rgba(248, 113, 113, 0.48);
+  background: rgba(127, 29, 29, 0.26);
+  color: #fecaca;
+}
+
+.ete-workbench-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.ete-workbench-tab,
+.ete-btn {
+  min-height: 36px;
+  border: 1px solid rgba(155, 197, 183, 0.2);
+  border-radius: 10px;
+  padding: 7px 12px;
+  background: rgba(15, 23, 42, 0.72);
+  color: #c9d9d5;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ete-workbench-tab[data-active='true'],
+.ete-btn-primary {
+  border-color: rgba(245, 208, 118, 0.46);
+  background: rgba(217, 138, 43, 0.14);
+  color: #f5d076;
+}
+
+.ete-pane-actions,
+.ete-row-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.ete-pane-actions {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+}
+
+.ete-inline-field {
+  flex: 1 1 240px;
+}
+
+.ete-subpanel {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(245, 208, 118, 0.14);
+}
+
+.ete-meta-line {
+  margin: 8px 0 12px;
+  color: #9db3b0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ete-record-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.ete-record-item {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid rgba(155, 197, 183, 0.16);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.54);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.ete-badge {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  color: #bfeaff;
+  font: 10px/1.2 'DM Mono', monospace;
+}
+
+.ete-memory-text {
+  margin: 6px 0 0;
+  color: #d9e9e6;
+}
+
+@media (max-width: 760px) {
+  .ete-workbench {
+    padding: 14px 12px;
+  }
+}

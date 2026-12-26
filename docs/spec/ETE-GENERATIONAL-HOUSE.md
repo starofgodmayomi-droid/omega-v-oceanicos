@@ -84,7 +84,7 @@ Admit a consequential change only when purpose, scope, authority, risks, data bo
 
 This is the canonical ETE household specification under the existing OceanicOS constitution. Existing House navigation, policy, memory, and runtime components should consume it through their established contracts; do not create a disconnected dashboard.
 
-The repository’s parent constitutional model is the governing design reference. This document records intent alongside Slice 1 read-only contract bindings (`packages/mini/src/ete-house.ts`, `GET /v1/house/ete`) and Slice 2 consent/governance persistence (`apps/api/src/ete-consent-store.ts`, `apps/api/src/ete-house-route.ts`); it does not prove household sensing, physical control, family story memory, or live Notion sync.
+The repository’s parent constitutional model is the governing design reference. This document records intent alongside Slice 1–7 contract, persistence, and workbench UI bindings (`packages/mini/src/ete-house.ts`, `apps/api/src/ete-consent-store.ts`, `apps/api/src/ete-house-route.ts`, `apps/web/src/EteHousePanel.tsx`, `apps/web/src/components/EteHouseWorkbench.tsx`); it does not prove physical household sensor calibration, physical hardware actuation, verified objective truth on family memories, or live external civic dispatch.
 
 Finite implementation sequence:
 1. Documentation traceability, `@oceanicos/mini` typed ETE/14D/Sanctuary/worker-map evaluators (`ete-house.ts`), and read-only `GET /v1/house/ete` House contract folding (`execution: 'NOT_EXECUTED'`, `ledgerMutation: false`, `householdTelemetry: 'UNKNOWN'`). **[Implemented — Slice 1]**
