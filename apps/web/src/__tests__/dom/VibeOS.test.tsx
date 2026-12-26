@@ -2363,6 +2363,41 @@ describe('Vibe OS surface', () => {
     expect(await screen.findByRole('button', { name: /Enter Divine Mirror Mode/i })).toBeInTheDocument();
   });
 
+  it('announces an in-flight organ read and preserves its API error details without claiming verification', async () => {
+    let resolveMemory: ((response: ReturnType<typeof json>) => void) | undefined;
+    installFetch({
+      '/api/kai/memory?limit=5': () =>
+        new Promise((resolve) => {
+          resolveMemory = resolve;
+        }),
+    });
+    const user = userEvent.setup();
+    render(<VibeOS active={false} />);
+
+    await enterDivineMirror(user);
+    await screen.findByPlaceholderText('What shall we reflect?');
+    await user.click(screen.getByRole('button', { name: /Toggle hidden organs/i }));
+    await user.click(screen.getByRole('menuitem', { name: /KAI Memory Digests/i }));
+
+    expect(await screen.findByText('Reading selected organ…')).toHaveAttribute('role', 'status');
+    expect(screen.getByRole('textbox', { name: 'Divine Mirror prompt' })).toBeDisabled();
+    resolveMemory?.(
+      json(
+        { error: 'MEMORY_UNAVAILABLE', detail: 'The local memory store is unavailable.' },
+        { status: 503 },
+      ),
+    );
+
+    expect(
+      await screen.findByText(
+        'kai-memory observation unavailable (MEMORY_UNAVAILABLE · HTTP 503): The local memory store is unavailable.',
+      ),
+    ).toBeInTheDocument();
+    const mirror = screen.getByLabelText('Divine Mirror Void');
+    expect(within(mirror).getByText('UNKNOWN')).toBeInTheDocument();
+    expect(within(mirror).queryByText('🔒 Verified')).not.toBeInTheDocument();
+  });
+
   it('probes live KAI Memory into status grid and toggles recent digest entries panel', async () => {
     installFetch({
       '/api/kai/memory?limit=5': () =>

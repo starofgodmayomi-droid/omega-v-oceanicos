@@ -37,6 +37,7 @@ export function SenderboxPanel() {
   };
 
   useEffect(() => {
+    mountedRef.current = true;
     void loadDrafts();
     return () => { mountedRef.current = false; };
   }, []);

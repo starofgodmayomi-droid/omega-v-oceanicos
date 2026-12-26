@@ -201,6 +201,7 @@ const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, ''
 export function DivineMirror({ onExitMirror }: Props) {
   const [intent, setIntent] = useState('');
   const [reflecting, setReflecting] = useState(false);
+  const [pendingMessage, setPendingMessage] = useState<string | null>(null);
   const [typingPulse, setTypingPulse] = useState(false);
   const [reflection, setReflection] = useState<ReflectionResult | null>(null);
   const [organsOpen, setOrgansOpen] = useState(false);
@@ -231,6 +232,7 @@ export function DivineMirror({ onExitMirror }: Props) {
     if (!trimmed || reflecting) return;
 
     setReflecting(true);
+    setPendingMessage('Reflecting submitted intent…');
     try {
       const receipt = await submitIntent(trimmed);
       if (receipt.verified) {
@@ -263,34 +265,69 @@ export function DivineMirror({ onExitMirror }: Props) {
       });
     } finally {
       setReflecting(false);
+      setPendingMessage(null);
     }
   };
 
   const queryOrgan = async (organ: MirrorOrganId) => {
     setOrgansOpen(false);
     setReflecting(true);
+    setPendingMessage('Reading selected organ…');
     const spec = ORGAN_SPECS[organ];
     try {
       const response = await fetch(`${API_BASE_URL}${spec.path}`, {
         headers: { accept: 'application/json' },
       });
-      const payload = await response.json();
-      const formatted = response.ok ? spec.format(payload) : null;
+      let payload: unknown;
+      try {
+        payload = await response.json();
+      } catch {
+        setReflection({
+          text: `${organ} observation returned unreadable JSON (HTTP ${response.status}).`,
+          verified: false,
+          status: 'UNKNOWN',
+        });
+        return;
+      }
+      const record =
+        payload && typeof payload === 'object' && !Array.isArray(payload)
+          ? (payload as Record<string, unknown>)
+          : null;
+      if (!response.ok) {
+        const error =
+          (typeof record?.error === 'string' && record.error) ||
+          (typeof record?.status === 'string' && record.status) ||
+          `HTTP_${response.status}`;
+        const detail =
+          (typeof record?.detail === 'string' && record.detail) ||
+          (typeof record?.reason === 'string' && record.reason) ||
+          '';
+        setReflection({
+          text: `${organ} observation unavailable (${error} · HTTP ${response.status})${detail ? `: ${detail}` : '.'}`,
+          verified: false,
+          status: 'UNKNOWN',
+        });
+        return;
+      }
+      const formatted = spec.format(payload);
       setReflection(
         formatted ?? {
-          text: `${organ} observation unavailable (HTTP ${response.status}).`,
+          text: `${organ} observation returned an unexpected response (HTTP ${response.status}).`,
           verified: false,
           status: 'UNKNOWN',
         }
       );
-    } catch {
+    } catch (error) {
       setReflection({
-        text: `${organ} observation unavailable.`,
+        text: `${organ} observation request failed: ${
+          error instanceof Error ? error.message : 'Network request failed.'
+        }`,
         verified: false,
         status: 'UNKNOWN',
       });
     } finally {
       setReflecting(false);
+      setPendingMessage(null);
     }
   };
 
@@ -324,6 +361,12 @@ export function DivineMirror({ onExitMirror }: Props) {
             {reflecting ? 'Flowing…' : 'Reflect'}
           </button>
         </form>
+
+        {pendingMessage && (
+          <p className="mirror-reflection-progress" role="status" aria-live="polite">
+            {pendingMessage}
+          </p>
+        )}
 
         {showTensorOrbs && (
           <div className="mirror-dav-biolum" aria-label="Bioluminescent DAV Tensor nodes">

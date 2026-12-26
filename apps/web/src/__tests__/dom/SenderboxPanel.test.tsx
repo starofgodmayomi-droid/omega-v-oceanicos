@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { describe, expect, it, jest } from '@jest/globals';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -12,7 +13,11 @@ describe('local senderbox panel', () => {
     }));
     (globalThis as unknown as { fetch: unknown }).fetch = fetchMock;
 
-    render(<SenderboxPanel />);
+    render(
+      <StrictMode>
+        <SenderboxPanel />
+      </StrictMode>,
+    );
 
     expect(await screen.findByText('0/64 in-memory drafts · no transport')).toBeInTheDocument();
     expect(screen.getByText(/No mailbox, credentials, network transport, or message delivery/)).toBeInTheDocument();
