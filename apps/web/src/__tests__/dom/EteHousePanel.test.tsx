@@ -111,6 +111,45 @@ describe('💧 ∆VRØ House panel', () => {
     expect(screen.getByText(/Configured external egress routes are not currently blocked/)).toBeInTheDocument();
   });
 
+  it('surfaces failed async overview probes and clears values from the previous observation', async () => {
+    let probeCount = 0;
+    installFetch({
+      '/api/v1/house/ete': () => {
+        probeCount += 1;
+        return probeCount === 1
+          ? json({
+              success: true,
+              status: 'OBSERVED',
+              resourceVisibility: { status: 'LOCAL_STORE_ACTIVE', fresh: 3, stale: 1, divergent: 0 },
+            })
+          : json(
+              { error: 'ETE_STORE_UNAVAILABLE', detail: 'The local overview store is unavailable.' },
+              { status: 503 },
+            );
+      },
+    });
+    const user = userEvent.setup();
+    render(<EteHousePanel onClose={() => {}} />);
+
+    await user.click(screen.getByRole('button', { name: /Probe Live ETE House/i }));
+    expect(
+      await screen.findByText('ETE overview response received; summary reflects this response only.'),
+    ).toHaveAttribute('role', 'status');
+    expect(screen.getByLabelText('ETE live Slice 3-7 status')).toHaveTextContent(/fresh 3 · stale 1/);
+
+    await user.click(screen.getByRole('button', { name: /Probe Live ETE House/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'ETE overview unavailable: ETE_STORE_UNAVAILABLE (HTTP 503). The local overview store is unavailable. Summary remains UNKNOWN.',
+    );
+    expect(screen.getByLabelText('ETE live Slice 3-7 status')).toHaveTextContent(
+      /ETE: UNKNOWN · Sanctuary=UNKNOWN · Telemetry=UNKNOWN · Resources=UNKNOWN \(fresh — · stale — · divergent —\)/,
+    );
+    expect(screen.getByLabelText('ETE live Slice 3-7 status')).toHaveTextContent(
+      /physicalControl=NOT_EXECUTED/,
+    );
+  });
+
   it('exercises Sanctuary (Slice 3), Consents (Slice 2), Resources + D13 SOUL gate (Slice 4) without fabricating control', async () => {
     let sanctuaryEnabled = false;
     const overview = () =>

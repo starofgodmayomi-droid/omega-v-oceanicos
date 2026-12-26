@@ -9,20 +9,41 @@ type LiveEteState = {
   householdTelemetry: string;
   sanctuaryEnforcement: string;
   resourceStatus: string;
-  resourceFresh: number;
-  resourceStale: number;
-  resourceDivergent: number;
+  resourceFresh: number | null;
+  resourceStale: number | null;
+  resourceDivergent: number | null;
   actionStatus: string;
-  actionProposed: number;
-  actionApproved: number;
-  actionRecovered: number;
+  actionProposed: number | null;
+  actionApproved: number | null;
+  actionRecovered: number | null;
   memoryStatus: string;
-  memoryActive: number;
-  memoryCorrected: number;
+  memoryActive: number | null;
+  memoryCorrected: number | null;
   bridgeStatus: string;
-  bridgeQueued: number;
-  bridgeObserved: number;
+  bridgeQueued: number | null;
+  bridgeObserved: number | null;
   physicalControl: string;
+};
+
+const UNKNOWN_LIVE_STATE: LiveEteState = {
+  status: 'UNKNOWN',
+  householdTelemetry: 'UNKNOWN',
+  sanctuaryEnforcement: 'UNKNOWN',
+  resourceStatus: 'UNKNOWN',
+  resourceFresh: null,
+  resourceStale: null,
+  resourceDivergent: null,
+  actionStatus: 'UNKNOWN',
+  actionProposed: null,
+  actionApproved: null,
+  actionRecovered: null,
+  memoryStatus: 'UNKNOWN',
+  memoryActive: null,
+  memoryCorrected: null,
+  bridgeStatus: 'UNKNOWN',
+  bridgeQueued: null,
+  bridgeObserved: null,
+  physicalControl: 'NOT_EXECUTED',
 };
 
 const NODE_TO_TAB: Record<EteHouseNode, EteWorkbenchTab> = {
@@ -85,69 +106,65 @@ export function EteHousePanel({ onClose }: Props) {
   const [activeNode, setActiveNode] = useState<EteHouseNode>('origin');
   const [workbenchTab, setWorkbenchTab] = useState<EteWorkbenchTab>('sanctuary');
   const [probing, setProbing] = useState(false);
-  const [liveState, setLiveState] = useState<LiveEteState>({
-    status: 'UNKNOWN',
-    householdTelemetry: 'UNKNOWN',
-    sanctuaryEnforcement: 'UNKNOWN',
-    resourceStatus: 'UNKNOWN',
-    resourceFresh: 0,
-    resourceStale: 0,
-    resourceDivergent: 0,
-    actionStatus: 'UNKNOWN',
-    actionProposed: 0,
-    actionApproved: 0,
-    actionRecovered: 0,
-    memoryStatus: 'UNKNOWN',
-    memoryActive: 0,
-    memoryCorrected: 0,
-    bridgeStatus: 'UNKNOWN',
-    bridgeQueued: 0,
-    bridgeObserved: 0,
-    physicalControl: 'NOT_EXECUTED',
-  });
+  const [probeFeedback, setProbeFeedback] = useState<{ role: 'status' | 'alert'; message: string } | null>(null);
+  const [liveState, setLiveState] = useState<LiveEteState>(UNKNOWN_LIVE_STATE);
 
   const probeLiveEteHouse = async () => {
     if (probing) return;
     setProbing(true);
+    setProbeFeedback({ role: 'status', message: 'Checking live ETE House overview…' });
     try {
       const result = await requestEteJson<EteHouseOverviewPayload>('/v1/house/ete');
       if (!result.ok) {
-        setLiveState((prev) => ({
-          ...prev,
-          status: 'UNKNOWN',
-          householdTelemetry: 'UNKNOWN',
-          sanctuaryEnforcement: 'UNKNOWN',
-          resourceStatus: 'UNKNOWN',
-          actionStatus: 'UNKNOWN',
-          memoryStatus: 'UNKNOWN',
-          bridgeStatus: 'UNKNOWN',
-        }));
+        setLiveState(UNKNOWN_LIVE_STATE);
+        const responseStatus = result.status > 0 ? ` (HTTP ${result.status})` : '';
+        setProbeFeedback({
+          role: 'alert',
+          message: `ETE overview unavailable: ${result.error}${responseStatus}. ${result.detail} Summary remains UNKNOWN.`,
+        });
         return;
       }
       const payload = result.data;
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload) || payload.success !== true) {
+        setLiveState(UNKNOWN_LIVE_STATE);
+        setProbeFeedback({
+          role: 'alert',
+          message: 'ETE overview returned an invalid response. Summary remains UNKNOWN.',
+        });
+        return;
+      }
       setLiveState({
         status: typeof payload.status === 'string' ? payload.status : 'UNKNOWN',
         householdTelemetry:
           typeof payload.householdTelemetry === 'string' ? payload.householdTelemetry : 'UNKNOWN',
         sanctuaryEnforcement: payload.sanctuaryRuntime?.enforcement ?? 'UNKNOWN',
         resourceStatus: payload.resourceVisibility?.status ?? 'UNKNOWN',
-        resourceFresh: typeof payload.resourceVisibility?.fresh === 'number' ? payload.resourceVisibility.fresh : 0,
-        resourceStale: typeof payload.resourceVisibility?.stale === 'number' ? payload.resourceVisibility.stale : 0,
+        resourceFresh: typeof payload.resourceVisibility?.fresh === 'number' ? payload.resourceVisibility.fresh : null,
+        resourceStale: typeof payload.resourceVisibility?.stale === 'number' ? payload.resourceVisibility.stale : null,
         resourceDivergent:
-          typeof payload.resourceVisibility?.divergent === 'number' ? payload.resourceVisibility.divergent : 0,
+          typeof payload.resourceVisibility?.divergent === 'number' ? payload.resourceVisibility.divergent : null,
         actionStatus: payload.actionGovernance?.status ?? 'UNKNOWN',
-        actionProposed: typeof payload.actionGovernance?.proposed === 'number' ? payload.actionGovernance.proposed : 0,
-        actionApproved: typeof payload.actionGovernance?.approved === 'number' ? payload.actionGovernance.approved : 0,
+        actionProposed:
+          typeof payload.actionGovernance?.proposed === 'number' ? payload.actionGovernance.proposed : null,
+        actionApproved:
+          typeof payload.actionGovernance?.approved === 'number' ? payload.actionGovernance.approved : null,
         actionRecovered:
-          typeof payload.actionGovernance?.recovered === 'number' ? payload.actionGovernance.recovered : 0,
+          typeof payload.actionGovernance?.recovered === 'number' ? payload.actionGovernance.recovered : null,
         memoryStatus: payload.generationalMemory?.status ?? 'UNKNOWN',
-        memoryActive: typeof payload.generationalMemory?.active === 'number' ? payload.generationalMemory.active : 0,
+        memoryActive:
+          typeof payload.generationalMemory?.active === 'number' ? payload.generationalMemory.active : null,
         memoryCorrected:
-          typeof payload.generationalMemory?.corrected === 'number' ? payload.generationalMemory.corrected : 0,
+          typeof payload.generationalMemory?.corrected === 'number' ? payload.generationalMemory.corrected : null,
         bridgeStatus: payload.civicBridge?.status ?? 'UNKNOWN',
-        bridgeQueued: typeof payload.civicBridge?.queuedLocal === 'number' ? payload.civicBridge.queuedLocal : 0,
-        bridgeObserved: typeof payload.civicBridge?.observed === 'number' ? payload.civicBridge.observed : 0,
+        bridgeQueued:
+          typeof payload.civicBridge?.queuedLocal === 'number' ? payload.civicBridge.queuedLocal : null,
+        bridgeObserved:
+          typeof payload.civicBridge?.observed === 'number' ? payload.civicBridge.observed : null,
         physicalControl: typeof payload.physicalControl === 'string' ? payload.physicalControl : 'NOT_EXECUTED',
+      });
+      setProbeFeedback({
+        role: 'status',
+        message: 'ETE overview response received; summary reflects this response only.',
       });
     } finally {
       setProbing(false);
@@ -211,14 +228,19 @@ export function EteHousePanel({ onClose }: Props) {
           <p aria-label="ETE live Slice 3-7 status">
             ETE: {liveState.status} · Sanctuary={liveState.sanctuaryEnforcement} · Telemetry=
             {liveState.householdTelemetry} · Resources={liveState.resourceStatus} (fresh{' '}
-            {liveState.resourceFresh} · stale {liveState.resourceStale} · divergent{' '}
-            {liveState.resourceDivergent}) · Actions={liveState.actionStatus} (proposed{' '}
-            {liveState.actionProposed} · approved {liveState.actionApproved} · recovered{' '}
-            {liveState.actionRecovered}) · Memories={liveState.memoryStatus} (active{' '}
-            {liveState.memoryActive} · corrected {liveState.memoryCorrected}) · Bridge=
-            {liveState.bridgeStatus} (queued {liveState.bridgeQueued} · observed{' '}
-            {liveState.bridgeObserved}) · physicalControl={liveState.physicalControl}
+            {liveState.resourceFresh ?? '—'} · stale {liveState.resourceStale ?? '—'} · divergent{' '}
+            {liveState.resourceDivergent ?? '—'}) · Actions={liveState.actionStatus} (proposed{' '}
+            {liveState.actionProposed ?? '—'} · approved {liveState.actionApproved ?? '—'} · recovered{' '}
+            {liveState.actionRecovered ?? '—'}) · Memories={liveState.memoryStatus} (active{' '}
+            {liveState.memoryActive ?? '—'} · corrected {liveState.memoryCorrected ?? '—'}) · Bridge=
+            {liveState.bridgeStatus} (queued {liveState.bridgeQueued ?? '—'} · observed{' '}
+            {liveState.bridgeObserved ?? '—'}) · physicalControl={liveState.physicalControl}
           </p>
+          {probeFeedback && (
+            <p role={probeFeedback.role} aria-live={probeFeedback.role === 'alert' ? 'assertive' : 'polite'}>
+              {probeFeedback.message}
+            </p>
+          )}
         </div>
       </section>
 

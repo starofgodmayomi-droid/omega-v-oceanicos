@@ -140,6 +140,7 @@ export type EteCivicExchangeItem = {
 };
 
 export type EteHouseOverviewPayload = {
+  success?: boolean;
   status?: string;
   householdTelemetry?: string;
   sanctuaryRuntime?: EteSanctuaryState | null;
