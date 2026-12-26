@@ -1109,8 +1109,9 @@ export function VibeOS({
 
     let mounted = true;
     let controller: AbortController | null = null;
+    let timeout: number | null = null;
     const probe = async () => {
-      controller?.abort();
+      if (!mounted) return;
       const current = new AbortController();
       controller = current;
       const observation = await observeSpineHealth(current.signal);
@@ -1421,13 +1422,15 @@ export function VibeOS({
           setContinuumAuditState({ status: 'UNKNOWN', detail: 'Continuum audit unavailable.' });
         }
       }
+      if (mounted && !current.signal.aborted) {
+        timeout = window.setTimeout(() => void probe(), 15_000);
+      }
     };
     void probe();
-    const interval = window.setInterval(() => void probe(), 15_000);
     return () => {
       mounted = false;
       controller?.abort();
-      window.clearInterval(interval);
+      if (timeout !== null) window.clearTimeout(timeout);
     };
   }, [active, davTensorN]);
 
@@ -4719,6 +4722,11 @@ export function VibeOS({
               activity={probeActivityLabel('House body', houseBodyProbe)}
               lastResponseAt={houseBodyProbe.lastResponseAt}
               busy={houseBodyProbe.phase === 'CHECKING'}
+            />
+            <StatusPill
+              label="SYNC ↔ ASYNC Bridge"
+              status="UNKNOWN"
+              detail="Ø consent unobserved · HOUSE → CITY outbox NOT_EXECUTED · no NATS/Kafka sender enabled."
             />
             <StatusPill
               label="Water Formless"

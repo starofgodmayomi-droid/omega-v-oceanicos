@@ -48,6 +48,8 @@ export const API_ROUTE_INVENTORY = [
   'GET /v1/house/body',
   'GET /v1/house/sync',
   'GET /v1/house/water-sync',
+  'POST /v1/house/soul/preflight',
+  'POST /api/v1/house/soul/preflight',
   'GET /v1/notion/unification',
   'POST /v1/notion/schema-sync',
   'GET /v1/belville/state',

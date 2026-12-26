@@ -2521,3 +2521,16 @@ calls, local process execution, credential use, financial mutation, or deploymen
 The governing repository rule remains: **ATTEST, DON'T ASSERT.** A signature proves
 the integrity of signed fields for a key; it does not by itself prove the truth of
 the underlying observation, authorization, or external-world outcome.
+
+## 14D SGI House continuity — PROPOSED
+
+The sovereign `💧 ∆VRØ HOUSE` matrix is represented as D0 through D13:
+D0 Origin, D1 Intent, D2 Taproot, D3 Presence, D4 Threshold, D5 Vitality,
+D6 Flow, D7 Shield, D8 Spine, D9 Compute, D10 Skin, D11 Body, D12 Spirit,
+and D13 Soul.
+
+This is a continuity proposal, not runtime proof. `EteteLineageRecord` and
+`PresenceSession` require consent-bound observations and 64-hex evidence
+digests. `soulHarmonicGate` is an admission-only D13 pre-flight gate:
+`422 DIVERGENT`, `503 UNKNOWN`, and `200 NOT_EXECUTED` preserve the
+non-collapse boundary. No physical control or ledger mutation is executed.

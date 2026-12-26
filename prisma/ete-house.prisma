@@ -1,0 +1,50 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("ETE_HOUSE_DATABASE_URL")
+}
+
+model EteteLineageRecord {
+  id             String                  @id @default(cuid())
+  houseId        String
+  consentId      String
+  kind           String
+  ciphertext     String
+  state          EteteLineageRecordState @default(PROPOSED)
+  evidenceDigest String?
+  observedAt     DateTime?
+  verifiedAt     DateTime?
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+}
+
+enum EteteLineageRecordState {
+  PROPOSED
+  OBSERVED
+  VERIFIED
+  UNKNOWN
+  DIVERGENT
+}
+
+model PresenceSession {
+  id             String               @id @default(cuid())
+  houseId        String
+  consentId      String
+  presenceState  PresenceSessionState @default(UNKNOWN)
+  attentionFocus String
+  evidenceDigest String?
+  startedAt      DateTime
+  endedAt        DateTime?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+}
+
+enum PresenceSessionState {
+  OBSERVED
+  VERIFIED
+  UNKNOWN
+  DIVERGENT
+}
