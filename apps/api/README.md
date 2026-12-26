@@ -162,6 +162,13 @@ GET  /v1/house/sync
 GET  /v1/house/water-sync
 GET  /v1/house/async
 GET  /v1/house/ete
+GET  /v1/house/ete/consents/summary
+GET  /v1/house/ete/consents
+GET  /v1/house/ete/consents/:id/export
+POST /v1/house/ete/consents
+POST /v1/house/ete/consents/:id/revoke
+POST /v1/house/ete/consents/:id/delete
+POST /v1/house/ete/evaluate
 ```
 
 `POST /v1/therapeutic/transition` records a bounded local transition; it does

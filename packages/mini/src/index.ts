@@ -304,6 +304,7 @@ export {
   ETE_HOUSE_VERSION,
   ETE_SPEC_PATH,
   ETE_PARENT_CONSTITUTION_PATH,
+  ETE_ALLOWED_ROLES,
   ETE_MACRO_DIMENSIONS,
   ETE_HOUSEHOLD_ORGANS,
   ETE_14D_COORDINATES,
@@ -314,6 +315,9 @@ export {
 export type {
   EteMacroDimensionId,
   EteOrganId,
+  EteParticipantRole,
+  EteConsentRegistryStatus,
+  EteConsentRegistrySummary,
   EteCoordinateSymbol,
   EteMacroDimension,
   EteHouseholdOrgan,

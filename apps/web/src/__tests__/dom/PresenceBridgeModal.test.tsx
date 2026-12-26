@@ -475,7 +475,8 @@ describe('PresenceBridgeModal', () => {
           status: 'VERIFIED',
           sanctuaryModeDefault: true,
           householdTelemetry: 'UNKNOWN',
-          consentRegistryStatus: 'UNKNOWN',
+          consentRegistryStatus: 'LOCAL_STORE_ACTIVE',
+          consentSummary: { status: 'LOCAL_STORE_ACTIVE', total: 2, active: 1, revoked: 1, expired: 0, deleted: 0 },
           semanticCoordinates: new Array(14).fill({}),
           workerEcology: new Array(9).fill({ runtimeInstances: 'UNKNOWN', activeLeases: 'UNKNOWN' }),
           eteDigest: '1'.repeat(64),
@@ -563,6 +564,7 @@ describe('PresenceBridgeModal', () => {
       const eteBox = await screen.findByLabelText(/ETE Generational House Contract Summary/i);
       expect(eteBox).toHaveTextContent(/ETE Generational House \(VERIFIED\)/i);
       expect(eteBox).toHaveTextContent(/14D · Sanctuary=ON · householdTelemetry=UNKNOWN/i);
+      expect(eteBox).toHaveTextContent(/consent=LOCAL_STORE_ACTIVE \(active 1 · revoked 1 · deleted 0\)/i);
       expect(eteBox).toHaveTextContent(/9 workers \(runtimeInstances=UNKNOWN, activeLeases=UNKNOWN\)/i);
     } finally {
       globalThis.EventSource = previous;

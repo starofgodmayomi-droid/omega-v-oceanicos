@@ -6,6 +6,7 @@ import {
   SINGLE_BODY_AXES,
   summarizeEteHouseContract,
   type CompressedSingleBody,
+  type EteConsentRegistrySummary,
   type SingleBodyAddress,
   type SingleBodyEntry,
   type SingleBodyForm,
@@ -547,19 +548,26 @@ export function foldBrainMindSoulWaterSync(
   };
 }
 
-export function foldEteHouseBody(body: ReturnType<typeof foldSingleHouseBody>) {
+export function foldEteHouseBody(
+  body: ReturnType<typeof foldSingleHouseBody>,
+  options: { consentRegistry?: EteConsentRegistrySummary | null } = {},
+) {
   const summary = summarizeEteHouseContract({
     houseStatus: body.status,
     aligned: body.synchronization.aligned,
     verifiedLimbs: body.synchronization.verifiedLimbs,
     unknownLimbs: body.synchronization.unknownLimbs,
     bodyDigest: body.bodyDigest,
+    consentRegistry: options.consentRegistry ?? null,
   });
 
   return {
     success: body.status !== 'DIVERGENT',
     identity: SINGLE_HOUSE_IDENTITY,
-    mode: 'ETE_GENERATIONAL_HOUSE_SLICE_1' as const,
+    mode:
+      options.consentRegistry !== undefined && options.consentRegistry !== null
+        ? ('ETE_GENERATIONAL_HOUSE_SLICE_2' as const)
+        : ('ETE_GENERATIONAL_HOUSE_SLICE_1' as const),
     ...summary,
   };
 }

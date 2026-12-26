@@ -47,6 +47,8 @@ import { registerStudioRoutes } from './studio-route.js';
 import { registerRealityToolsRoutes } from './reality-tools-route.js';
 import { registerRealityBrowserRoutes } from './reality-browser-route.js';
 import { registerPresenceBridgeRoutes, type PresenceRouteOptions } from './presence-bridge-route.js';
+import { EteConsentStore } from './ete-consent-store.js';
+import { registerEteHouseRoutes } from './ete-house-route.js';
 import { expandCompressedSingleBodyPayload } from './single-house-body.js';
 import { registerNotionUnificationRoutes } from './notion-route.js';
 import { registerBelvilleRoutes } from './belville-route.js';
@@ -215,12 +217,15 @@ export function createApp(
   const kaiMemory = new KaiMemoryStore(kaiMemoryPath);
   const okunMemoryPath = dbPath === ':memory:' ? ':memory:' : `${dbPath}.okun.db`;
   const okunMemory = new OlokunMemoryStore(okunMemoryPath);
+  const eteConsentPath = dbPath === ':memory:' ? ':memory:' : `${dbPath}.ete-consent.db`;
+  const eteConsentStore = new EteConsentStore(eteConsentPath);
 
   fastify.addHook('onClose', async () => {
     ledgerMemory.close();
     omegaCommands.close();
     kaiMemory.close();
     okunMemory.close();
+    eteConsentStore.close();
   });
 
   type RevocationRecord = { id: string; attestationId: string; reason: string; revokedBy: string; revokedAt: string };
@@ -385,6 +390,9 @@ export function createApp(
   registerPresenceBridgeRoutes(fastify, kaiMemory, jsonError, {
     ...options.presenceOptions,
     onEvent: options.presenceOptions?.onEvent ?? broadcastHouseEvent,
+  });
+  registerEteHouseRoutes(fastify, eteConsentStore, jsonError, {
+    presenceOptions: options.presenceOptions,
   });
 
   fastify.get('/health', async (_request, reply) => {

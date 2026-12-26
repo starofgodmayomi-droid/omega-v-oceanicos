@@ -182,4 +182,38 @@ describe('Composio read-only gateway', () => {
       expect(result.json().observation.issues).toContain('COMPOSIO_HTTP_502');
     } finally { await app.close(); }
   });
+
+  it('cancels an oversized provider response as soon as the byte cap is crossed', async () => {
+    let cancelled = false;
+    const oversized = new Response(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array(64 * 1024 + 1));
+        },
+        cancel() {
+          cancelled = true;
+        },
+      }),
+      { headers: { 'content-type': 'application/json' } },
+    );
+    const fetchMock = jest.fn<typeof fetch>().mockResolvedValue(oversized);
+    const app = createApp(':memory:', false, {
+      composioGatewayConfig: config,
+      composioFetch: fetchMock,
+      connectorAdmissionEvidence: admitted,
+    });
+    try {
+      const result = await app.inject({
+        method: 'POST',
+        url: '/v1/omega/composio/read',
+        payload: { toolSlug: 'GITHUB_GET_A_REPOSITORY', arguments: { owner: 'owner', repo: 'repo' } },
+      });
+      expect(result.statusCode).toBe(200);
+      expect(result.json().status).toBe('UNKNOWN');
+      expect(result.json().observation.issues).toContain('COMPOSIO_RESPONSE_TOO_LARGE');
+      expect(cancelled).toBe(true);
+    } finally {
+      await app.close();
+    }
+  });
 });

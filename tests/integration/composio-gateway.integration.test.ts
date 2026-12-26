@@ -119,3 +119,38 @@ test('Composio read gateway keeps valid provider responses UNKNOWN and redacts n
     await app.close();
   }
 });
+
+test('Composio read gateway cancels an oversized streaming response before exceeding 64 KiB', async () => {
+  let cancelled = false;
+  const fetchMock: typeof fetch = async () =>
+    new Response(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array(64 * 1024 + 1));
+        },
+        cancel() {
+          cancelled = true;
+        },
+      }),
+      { headers: { 'content-type': 'application/json' } },
+    );
+  const app = createApp(':memory:', false, {
+    composioGatewayConfig: config,
+    composioFetch: fetchMock,
+    connectorAdmissionEvidence: admitted,
+  });
+
+  try {
+    const result = await app.inject({
+      method: 'POST',
+      url: '/v1/omega/composio/read',
+      payload: { toolSlug: 'GITHUB_GET_A_REPOSITORY', arguments: { owner: 'owner', repo: 'repo' } },
+    });
+    assert.equal(result.statusCode, 200);
+    assert.equal(result.json().status, 'UNKNOWN');
+    assert.ok(result.json().observation.issues.includes('COMPOSIO_RESPONSE_TOO_LARGE'));
+    assert.equal(cancelled, true);
+  } finally {
+    await app.close();
+  }
+});

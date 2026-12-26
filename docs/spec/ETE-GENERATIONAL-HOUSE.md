@@ -1,6 +1,6 @@
 # ETE Generational House
 
-**Status:** Architectural specification + bounded Slice 1 read-only contract (`GET /v1/house/ete`, `@oceanicos/mini` ETE helpers). Household integrations, physical sensors, family memory records, and runtime workers remain `UNKNOWN` until independently observed and verified.  
+**Status:** Architectural specification + Slice 1 read-only contract (`GET /v1/house/ete`, `@oceanicos/mini` ETE helpers) + Slice 2 local SQLite consent lifecycle (`EteConsentStore`, `/v1/house/ete/consents*`, `POST /v1/house/ete/evaluate`). Household physical sensors, family memory stories, autonomous hardware actuation, and runtime worker instances remain `UNKNOWN` until independently observed and verified.
 **Parent:** ΔVRØ House / OceanicOS.
 
 ## Purpose
@@ -84,11 +84,11 @@ Admit a consequential change only when purpose, scope, authority, risks, data bo
 
 This is the canonical ETE household specification under the existing OceanicOS constitution. Existing House navigation, policy, memory, and runtime components should consume it through their established contracts; do not create a disconnected dashboard.
 
-The repository’s parent constitutional model is the governing design reference. This document records intent and Slice 1 read-only contract bindings (`packages/mini/src/ete-house.ts`, `GET /v1/house/ete`, `GET /api/v1/house/ete`); it does not prove household sensing, persistent family memory, physical control, or live Notion sync.
+The repository’s parent constitutional model is the governing design reference. This document records intent alongside Slice 1 read-only contract bindings (`packages/mini/src/ete-house.ts`, `GET /v1/house/ete`) and Slice 2 consent/governance persistence (`apps/api/src/ete-consent-store.ts`, `apps/api/src/ete-house-route.ts`); it does not prove household sensing, physical control, family story memory, or live Notion sync.
 
 Finite implementation sequence:
-1. Documentation traceability, `@oceanicos/mini` typed ETE/14D/Sanctuary/worker-map evaluators (`ete-house.ts`), and read-only `GET /v1/house/ete` House contract folding (`execution: 'NOT_EXECUTED'`, `ledgerMutation: false`, `householdTelemetry: 'UNKNOWN'`).
-2. Consent/data persistence model: roles, scopes, revocation, retention, export, deletion, and tests.
+1. Documentation traceability, `@oceanicos/mini` typed ETE/14D/Sanctuary/worker-map evaluators (`ete-house.ts`), and read-only `GET /v1/house/ete` House contract folding (`execution: 'NOT_EXECUTED'`, `ledgerMutation: false`, `householdTelemetry: 'UNKNOWN'`). **[Implemented — Slice 1]**
+2. Consent/data persistence model (`EteConsentStore`, `/v1/house/ete/consents*`, `POST /v1/house/ete/evaluate`): roles, scopes, self-consent & youth safeguards, revocation, retention, export, metadata-tombstone deletion, and tests. **[Implemented — Slice 2]**
 3. Sanctuary boundary enforcement across outbound network routes with end-to-end no-egress tests.
 4. Read-only resource visibility using named authorized sources, freshness, and uncertainty.
 5. Human-approved actions only after safety, manual override, audit, and recovery tests.

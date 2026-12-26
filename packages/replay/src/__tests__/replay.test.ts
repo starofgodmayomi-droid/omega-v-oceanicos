@@ -150,6 +150,28 @@ describe('@omega-v/replay — VerificationReplayEngine', () => {
     it('should throw when replaying a nonexistent snapshot', async () => {
       await expect(engine.replay('no-such-id', sdk)).rejects.toThrow('Replay snapshot not found');
     });
+
+    it('marks a replay failure without changing the captured provenance', async () => {
+      const result = await sdk.runLoop({
+        claim: 'Replay failure boundary test',
+        category: 'replay-test',
+        observedBy: 'test-harness',
+        sourceSystem: 'jest',
+      });
+      const original = engine.capture('Replay failure boundary test', result, 'Original');
+      const fingerprint = original.fingerprint;
+      const failingClient = {
+        runLoop: async () => {
+          throw new Error('replay observer unavailable');
+        },
+      } as unknown as OceanicosClient;
+
+      await expect(engine.replay(original.id, failingClient)).rejects.toThrow('replay observer unavailable');
+
+      expect(engine.getSnapshot(original.id)?.status).toBe('FAILED');
+      expect(engine.getSnapshot(original.id)?.fingerprint).toBe(fingerprint);
+      expect(engine.getSnapshots()).toHaveLength(1);
+    });
   });
 
   describe('Query', () => {

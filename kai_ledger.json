@@ -3819,6 +3819,39 @@
       "tests_passed": true,
       "evidence_hash": "6760ba5ff05a5c4e91142623aeaaa233e0befa661a19d0abd8be09a237676f72",
       "next_delta": "Order 149: Reconcile ETE Generational House spec, constitutional/handoff links, and ecosystem/companion /health truthfulness fixes, and ship Slice 1 bounded ETE 14D/Sanctuary/Consent/worker-ecology contracts + read-only GET /v1/house/ete + Presence ETE inspector. Maintainer review/merge of PR #811 only; worker must not merge to main."
+    },
+    {
+      "timestamp": "2026-12-26T08:59:10.770Z",
+      "agent_id": "agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui",
+      "branch": "agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/README.md",
+        "apps/api/src/__tests__/composio-gateway.test.ts",
+        "apps/api/src/composio-gateway.ts",
+        "apps/api/src/ete-consent-store.ts",
+        "apps/api/src/ete-house-route.ts",
+        "apps/api/src/index.ts",
+        "apps/api/src/presence-bridge-route.ts",
+        "apps/api/src/route-contract.ts",
+        "apps/api/src/single-house-body.ts",
+        "apps/web/src/__tests__/dom/PresenceBridgeModal.test.tsx",
+        "apps/web/src/components/PresenceBridgeModal.tsx",
+        "docs/COMPOSIO_READ_ONLY_GATEWAY.md",
+        "docs/REPO_INVENTORY.md",
+        "docs/spec/ETE-GENERATIONAL-HOUSE.md",
+        "packages/mini/src/ete-house.ts",
+        "packages/mini/src/index.ts",
+        "packages/replay/src/__tests__/replay.test.ts",
+        "packages/replay/src/index.ts",
+        "tests/integration/composio-gateway.integration.test.ts",
+        "tests/integration/ete-house.integration.test.ts",
+        "ΩVØØS/ASSIGNMENTS/150-alpha-ete-slice2-consent-governance-and-composio-replay-hardening.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "59723c5622eaf9cd00c1bc4688908bb7dcd92ac9a8454564b5908876873a2600",
+      "next_delta": "Order 150: Implement ETE Generational House Slice 2 local SQLite consent lifecycle (roles, scopes, self-consent & youth safeguards, revocation, export, metadata-tombstone deletion, Sanctuary evaluation) plus Composio streaming 64 KiB cancellation and VerificationReplayEngine FAILED status handling. Maintainer review/merge of PR #811 only; worker must not merge to main."
     }
   ]
 }

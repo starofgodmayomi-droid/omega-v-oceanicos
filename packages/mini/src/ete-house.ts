@@ -21,6 +21,23 @@ export const ETE_PARENT_CONSTITUTION_PATH = 'docs/architecture/OCEANICOS-CONSTIT
 
 export type EteMacroDimensionId = 'BODY' | 'SPIRIT' | 'SOUL';
 export type EteOrganId = 'flow' | 'delta' | 'vitality' | 'resonance' | 'origin';
+export const ETE_ALLOWED_ROLES = Object.freeze(['adult', 'guardian', 'elder', 'steward', 'youth'] as const);
+export type EteParticipantRole = (typeof ETE_ALLOWED_ROLES)[number];
+export type EteConsentRegistryStatus =
+  | 'UNKNOWN'
+  | 'LOCAL_STORE_EMPTY'
+  | 'LOCAL_STORE_ACTIVE'
+  | 'LOCAL_STORE_INACTIVE';
+
+export interface EteConsentRegistrySummary {
+  readonly status: EteConsentRegistryStatus;
+  readonly total: number;
+  readonly active: number;
+  readonly revoked: number;
+  readonly expired: number;
+  readonly deleted: number;
+  readonly deletionModel?: string;
+}
 export type EteCoordinateSymbol =
   | 'X'
   | 'Y'
@@ -92,6 +109,7 @@ export interface EteConsentClaim {
   readonly contributorAttributed?: boolean;
   readonly scope?: string;
   readonly revoked?: boolean;
+  readonly deleted?: boolean;
   readonly expiresAt?: string;
   readonly nowIso?: string;
 }
@@ -120,9 +138,12 @@ export type EteEvaluationStatus = 'VERIFIED' | 'SUPPORTED' | 'DIVERGENT' | 'UNKN
 export type EteEvaluationReason =
   | 'INTENT_MISSING'
   | 'SANCTUARY_NO_EGRESS_BLOCK'
+  | 'CONSENT_DELETED'
   | 'CONSENT_REVOKED'
   | 'CONSENT_EXPIRED'
   | 'CONSENT_REQUIRED'
+  | 'CONSENT_SCOPE_MISMATCH'
+  | 'CONSENT_ACTOR_MISMATCH'
   | 'OBSERVATION_DIVERGENT'
   | 'OBSERVATION_UNKNOWN'
   | 'ADMITTED_OBSERVATION_PRESENT'
@@ -356,6 +377,7 @@ export function evaluateEteTransition(input: EteTransitionInput): EteTransitionE
 
   const consent = input?.consent;
   const contributorAttributed = consent?.contributorAttributed === true;
+  const deleted = consent?.deleted === true;
   const revoked = consent?.revoked === true;
   const optIn = consent?.optIn === true;
   const participantPresent = typeof consent?.participantId === 'string' && consent.participantId.trim().length > 0;
@@ -369,7 +391,7 @@ export function evaluateEteTransition(input: EteTransitionInput): EteTransitionE
         : Date.now();
     expired = !Number.isFinite(expMs) || !Number.isFinite(nowMs) || expMs <= nowMs;
   }
-  const consentValid = !revoked && !expired && optIn && participantPresent && scopePresent;
+  const consentValid = !deleted && !revoked && !expired && optIn && participantPresent && scopePresent;
 
   const finalize = (
     admitted: boolean,
@@ -412,6 +434,14 @@ export function evaluateEteTransition(input: EteTransitionInput): EteTransitionE
       'NOT_EXECUTED',
       'SANCTUARY_NO_EGRESS_BLOCK',
       'Sanctuary mode blocks routine outbound network egress unless a configured, visible, narrow, and auditable emergency exception applies.',
+    );
+  }
+  if (deleted) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'CONSENT_DELETED',
+      'Participant consent record has been deleted/erased; transition halted without execution.',
     );
   }
   if (revoked) {
@@ -484,12 +514,15 @@ export interface EteHouseFoldInput {
   readonly verifiedLimbs?: readonly string[];
   readonly unknownLimbs?: readonly string[];
   readonly bodyDigest?: string | null;
+  readonly consentRegistry?: EteConsentRegistrySummary | null;
 }
 
 export function summarizeEteHouseContract(input: EteHouseFoldInput = {}) {
   const houseStatus = input.houseStatus ?? 'UNKNOWN';
   const verifiedLimbs = [...(input.verifiedLimbs ?? [])];
   const unknownLimbs = [...(input.unknownLimbs ?? [])];
+  const consentRegistryStatus: EteConsentRegistryStatus = input.consentRegistry?.status ?? 'UNKNOWN';
+  const consentSummary = input.consentRegistry ?? null;
   const workerEcology = mapWorkersToEteEcology();
 
   const core = {
@@ -499,7 +532,8 @@ export function summarizeEteHouseContract(input: EteHouseFoldInput = {}) {
     status: houseStatus,
     sanctuaryModeDefault: true,
     householdTelemetry: 'UNKNOWN' as const,
-    consentRegistryStatus: 'UNKNOWN' as const,
+    consentRegistryStatus,
+    consentSummary,
     physicalControl: 'NOT_EXECUTED' as const,
     execution: 'NOT_EXECUTED' as const,
     ledgerMutation: false as const,
@@ -527,6 +561,8 @@ export function summarizeEteHouseContract(input: EteHouseFoldInput = {}) {
     ...core,
     eteDigest: sha256Hex(JSON.stringify(core)),
     evidenceBoundary:
-      'ETE Generational House Slice 1 binds constitutional macro/micro/14D contracts and registered worker ecology to the current House fold. Household sensing, persistent consent records, runtime worker instances, and active leases remain UNKNOWN until implemented and independently observed.',
+      consentSummary !== null
+        ? 'ETE Generational House binds constitutional macro/micro/14D contracts, registered worker ecology, and local SQLite consent lifecycle governance to the current House fold. Household physical sensing, runtime worker instances, and active leases remain UNKNOWN until independently observed.'
+        : 'ETE Generational House Slice 1 binds constitutional macro/micro/14D contracts and registered worker ecology to the current House fold. Household sensing, persistent consent records, runtime worker instances, and active leases remain UNKNOWN until implemented and independently observed.',
   };
 }

@@ -226,6 +226,13 @@ export function PresenceBridgeModal({
     status: string;
     householdTelemetry: string;
     consentRegistryStatus: string;
+    consentSummary: {
+      total: number;
+      active: number;
+      revoked: number;
+      expired: number;
+      deleted: number;
+    } | null;
     sanctuaryModeDefault: boolean;
     coordinatesCount: number;
     workersCount: number;
@@ -1192,6 +1199,13 @@ export function PresenceBridgeModal({
                       status?: string;
                       householdTelemetry?: string;
                       consentRegistryStatus?: string;
+                      consentSummary?: {
+                        total?: number;
+                        active?: number;
+                        revoked?: number;
+                        expired?: number;
+                        deleted?: number;
+                      } | null;
                       sanctuaryModeDefault?: boolean;
                       semanticCoordinates?: unknown[];
                       workerEcology?: unknown[];
@@ -1199,12 +1213,23 @@ export function PresenceBridgeModal({
                     };
                     if (!r.ok) throw new Error(`HTTP ${r.status}`);
                     if (!mountedRef.current) return;
+                    const cs = data?.consentSummary;
                     setEteSummary({
                       status: typeof data?.status === 'string' ? data.status : 'UNKNOWN',
                       householdTelemetry:
                         typeof data?.householdTelemetry === 'string' ? data.householdTelemetry : 'UNKNOWN',
                       consentRegistryStatus:
                         typeof data?.consentRegistryStatus === 'string' ? data.consentRegistryStatus : 'UNKNOWN',
+                      consentSummary:
+                        cs && typeof cs.total === 'number'
+                          ? {
+                              total: cs.total,
+                              active: typeof cs.active === 'number' ? cs.active : 0,
+                              revoked: typeof cs.revoked === 'number' ? cs.revoked : 0,
+                              expired: typeof cs.expired === 'number' ? cs.expired : 0,
+                              deleted: typeof cs.deleted === 'number' ? cs.deleted : 0,
+                            }
+                          : null,
                       sanctuaryModeDefault: data?.sanctuaryModeDefault !== false,
                       coordinatesCount: Array.isArray(data?.semanticCoordinates) ? data.semanticCoordinates.length : 14,
                       workersCount: Array.isArray(data?.workerEcology) ? data.workerEcology.length : 0,
@@ -1217,6 +1242,7 @@ export function PresenceBridgeModal({
                       status: 'UNKNOWN',
                       householdTelemetry: 'UNKNOWN',
                       consentRegistryStatus: 'UNKNOWN',
+                      consentSummary: null,
                       sanctuaryModeDefault: true,
                       coordinatesCount: 14,
                       workersCount: 0,
@@ -1239,8 +1265,11 @@ export function PresenceBridgeModal({
                   <span>
                     ETE Generational House ({eteSummary.status}) · Body / Spirit / Soul · 💧∆VRØ ·{' '}
                     {eteSummary.coordinatesCount}D · Sanctuary={eteSummary.sanctuaryModeDefault ? 'ON' : 'OFF'} ·{' '}
-                    householdTelemetry={eteSummary.householdTelemetry} · consent={eteSummary.consentRegistryStatus} ·{' '}
-                    {eteSummary.workersCount} workers (runtimeInstances=UNKNOWN, activeLeases=UNKNOWN)
+                    householdTelemetry={eteSummary.householdTelemetry} · consent={eteSummary.consentRegistryStatus}
+                    {eteSummary.consentSummary
+                      ? ` (active ${eteSummary.consentSummary.active} · revoked ${eteSummary.consentSummary.revoked} · deleted ${eteSummary.consentSummary.deleted})`
+                      : ''}{' '}
+                    · {eteSummary.workersCount} workers (runtimeInstances=UNKNOWN, activeLeases=UNKNOWN)
                     {eteSummary.eteDigest ? ` · ${eteSummary.eteDigest.slice(0, 12)}…` : ''}
                   </span>
                 )
