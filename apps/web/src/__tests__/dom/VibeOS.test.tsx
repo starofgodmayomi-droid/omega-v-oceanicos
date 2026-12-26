@@ -4,6 +4,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App, { HouseSurfaceLoading } from '../../App';
 import { VibeOS } from '../../VibeOS';
+import { DivineMirror } from '../../DivineMirror';
 import { installFetch, json, type FakeResponse } from './harness';
 
 const VERIFIED_RESPONSE = 'Observed: the ledger is intact.';
@@ -1031,6 +1032,51 @@ describe('Vibe OS surface', () => {
 
     expect(await screen.findByText(/L1\(Ω\):VERIFIED/i)).toBeInTheDocument();
     expect(screen.getByLabelText('5-Layer Continuum status')).toHaveTextContent('VERIFIED');
+  });
+
+  it('keeps a divergent continuum fold divergent', async () => {
+    installFetch({
+      '/api/v1/continuum/activation': () =>
+        json({
+          success: false,
+          status: 'DIVERGENT',
+          layers: [
+            { layer: 1, symbol: 'Ω', status: 'VERIFIED' },
+            { layer: 2, symbol: 'Θ', status: 'DIVERGENT' },
+          ],
+          ledger: { count: 3 },
+        }),
+    });
+    render(<VibeOS />);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('5-Layer Continuum status').querySelector('strong')).toHaveTextContent(
+        'DIVERGENT'
+      );
+    });
+    const pill = screen.getByLabelText('5-Layer Continuum status');
+    expect(pill).toHaveTextContent('L2(Θ):DIVERGENT');
+    expect(pill.querySelector('strong')).not.toHaveTextContent('UNKNOWN');
+  });
+
+  it('keeps a divergent continuum reflection divergent in the Divine Mirror', async () => {
+    installFetch({
+      '/api/v1/continuum/activation': () =>
+        json({
+          status: 'DIVERGENT',
+          layers: [{ layer: 2, symbol: 'Θ', status: 'DIVERGENT' }],
+          ledger: { count: 3 },
+        }),
+    });
+    const user = userEvent.setup();
+    render(<DivineMirror onExitMirror={() => {}} />);
+
+    await user.click(screen.getByRole('button', { name: 'Toggle hidden organs' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Ledger & Continuum' }));
+
+    expect(await screen.findByText(/5-Layer Continuum: DIVERGENT/i)).toBeInTheDocument();
+    expect(screen.getByText('DIVERGENT · KAI Shield Halt')).toBeInTheDocument();
+    expect(screen.queryByText('UNKNOWN')).not.toBeInTheDocument();
   });
 
   it('probes Whole Ecosystem Release Attestation and verifies full-stack platform convergence', async () => {
