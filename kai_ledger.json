@@ -4075,6 +4075,21 @@
       "tests_passed": true,
       "evidence_hash": "84783448915b645413508c9a50dd7b23268a49e186be7ce0110cce28c315ba9d",
       "next_delta": "Verify in the preview that the ETE panel reports NO_EGRESS_ENFORCED; household telemetry remains UNKNOWN and physical control NOT_EXECUTED."
+    },
+    {
+      "timestamp": "2026-12-26T20:04:01.000Z",
+      "agent_id": "agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui",
+      "branch": "agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/src/EteHousePanel.tsx",
+        "apps/web/src/__tests__/dom/EteHousePanel.test.tsx",
+        "apps/web/src/ete-house-client.ts",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "fda7b766c386aa4d50ccd5763c3d316f9a11b13d22bf4282f421559d6641abd7",
+      "next_delta": "Verify overview-probe recovery in the preview; household telemetry remains UNKNOWN and physical control NOT_EXECUTED."
     }
   ]
 }
