@@ -3307,6 +3307,20 @@
       "tests_passed": true,
       "evidence_hash": "a10dd4300bbf7f21dbcf523ba6b14dbd2015d017fed369487254eacb3d8ffeea",
       "next_delta": "Review the Senderbox PR and merge only after required CI and maintainer approval; worker must not merge to main."
+    },
+    {
+      "timestamp": "2026-12-26T19:20:13Z",
+      "agent_id": "grok",
+      "branch": "agent/grok/pipeline-report-waits",
+      "status": "UNKNOWN",
+      "files_touched": [
+        ".github/workflows/verify.yml",
+        "tests/__tests__/pipeline-report.test.ts",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "5fec8be30699ceb1483a7ae85a5ed35a24865b176daf1cd9793f344bebe11627",
+      "next_delta": "Human-review the pipeline report order. A queued status mirror is no longer scored as a failed pipeline. The contract assertions passed. The full suite and a live Actions run were not observed. Do not merge from this node."
     }
   ]
 }
