@@ -38,6 +38,33 @@ describe('💧 ∆VRØ House panel', () => {
     expect(screen.getByText(/Selecting a node remains local until human consent is explicit/i)).toBeInTheDocument();
   });
 
+  it('announces shared workbench activity and disables duplicate requests until completion', async () => {
+    let resolveSanctuary: ((response: ReturnType<typeof json>) => void) | undefined;
+    installFetch({
+      '/api/v1/house/ete/sanctuary': () =>
+        new Promise((resolve) => {
+          resolveSanctuary = resolve;
+        }),
+    });
+    const user = userEvent.setup();
+    render(<EteHousePanel onClose={() => {}} />);
+    const refreshButton = screen.getByRole('button', { name: 'Refresh Sanctuary' });
+
+    await user.click(refreshButton);
+
+    expect(await screen.findByText('Request in progress…')).toHaveAttribute('role', 'status');
+    expect(refreshButton).toBeDisabled();
+    resolveSanctuary?.(
+      json({
+        sanctuary: { enforcement: 'NO_EGRESS_ENFORCED', blockedAttemptsCount: 0 },
+        recentAudit: [],
+      }),
+    );
+
+    expect(await screen.findByText(/Sanctuary=NO_EGRESS_ENFORCED/)).toBeInTheDocument();
+    expect(refreshButton).toBeEnabled();
+  });
+
   it('probes live ETE Sanctuary, Resource Visibility, Action Governance, Generational Memory, and Civic Bridge without claiming physical control', async () => {
     installFetch({
       '/api/v1/house/ete': () =>

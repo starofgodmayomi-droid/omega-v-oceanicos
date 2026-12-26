@@ -131,6 +131,7 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
   const runActionWithFeedback = async (work: () => Promise<void>) => {
     if (busy) return;
     setBusy(true);
+    setFeedback({ tone: 'neutral', message: 'Request in progress…' });
     try {
       await work();
     } finally {
