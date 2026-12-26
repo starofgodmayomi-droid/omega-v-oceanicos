@@ -22,12 +22,16 @@ import {
   ETE_RESOURCE_ORGANS,
   ETE_SANCTUARY_ENFORCED_ROUTES,
   evaluateEteActionSafety,
+  evaluateEteCivicBridge,
   evaluateEteGenerationalMemory,
   evaluateEteResourceVisibility,
   type EteActionExecutionMode,
   type EteActionGovernanceSummary,
   type EteActionHazardClass,
   type EteActionLifecycleStatus,
+  type EteBridgeResourceCategory,
+  type EteCivicBridgeDispatchStatus,
+  type EteCivicBridgeSummary,
   type EteConsentRegistryStatus,
   type EteConsentRegistrySummary,
   type EteGenerationalMemorySummary,
@@ -408,6 +412,75 @@ export interface EteMemoryTransitionInput {
   readonly nowIso?: unknown;
 }
 
+export interface EteCivicExchangeRecord {
+  readonly id: string;
+  readonly consentId: string;
+  readonly participantId: string;
+  readonly organId: string;
+  readonly resourceCategory: EteBridgeResourceCategory | string;
+  readonly need: string;
+  readonly affectedScope: string;
+  readonly purpose: string;
+  readonly recipient: string;
+  readonly retentionDays: number;
+  readonly revocationPath: string;
+  readonly minimizedPayload: string;
+  readonly dataMinimized: boolean;
+  readonly soulPreflightStatus: string;
+  readonly sanctuaryStatus: string;
+  readonly dispatchStatus: EteCivicBridgeDispatchStatus;
+  readonly transport: 'NONE';
+  readonly externalNetworkSent: false;
+  readonly expectedOutcome: string | null;
+  readonly observedOutcome: string | null;
+  readonly observationSource: string | null;
+  readonly observedAt: string | null;
+  readonly disconnectedReason: string | null;
+  readonly disconnectedAt: string | null;
+  readonly physicalControl: 'NOT_EXECUTED';
+  readonly ledgerMutation: false;
+  readonly recordDigest: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface EteCivicBridgeProposeInput {
+  readonly consentId?: unknown;
+  readonly actorId?: unknown;
+  readonly organId?: unknown;
+  readonly resourceCategory?: unknown;
+  readonly need?: unknown;
+  readonly affectedScope?: unknown;
+  readonly purpose?: unknown;
+  readonly recipient?: unknown;
+  readonly retentionDays?: unknown;
+  readonly revocationPath?: unknown;
+  readonly minimizedPayload?: unknown;
+  readonly dataMinimized?: unknown;
+  readonly rawOriginOrMemoryIncluded?: unknown;
+  readonly requestedScope?: unknown;
+  readonly expectedOutcome?: unknown;
+  readonly externalDispatchRequested?: unknown;
+  readonly targetHost?: unknown;
+  readonly humanAuthorityVerified?: unknown;
+  readonly bodyEvidenceObserved?: unknown;
+  readonly spiritEvidenceObserved?: unknown;
+  readonly soulEvidenceObserved?: unknown;
+  readonly presenceImpact?: unknown;
+  readonly mentalWellbeingImpact?: unknown;
+  readonly culturalVitalityImpact?: unknown;
+  readonly harmRisk?: unknown;
+  readonly nowIso?: unknown;
+}
+
+export interface EteCivicBridgeTransitionInput {
+  readonly actorId?: unknown;
+  readonly reason?: unknown;
+  readonly observationSource?: unknown;
+  readonly observedOutcome?: unknown;
+  readonly nowIso?: unknown;
+}
+
 export type EteConsentResult<T> =
   | { readonly ok: true; readonly data: T }
   | { readonly ok: false; readonly statusCode: number; readonly error: string; readonly detail: string };
@@ -689,6 +762,36 @@ export class EteConsentStore {
       );
       CREATE INDEX IF NOT EXISTS "EteMemoryRevisions_memory_idx"
         ON "EteMemoryRevisions" (memory_id, version ASC);
+      CREATE TABLE IF NOT EXISTS "EteCivicExchanges" (
+        id TEXT PRIMARY KEY,
+        consent_id TEXT NOT NULL,
+        participant_id TEXT NOT NULL,
+        organ_id TEXT NOT NULL,
+        resource_category TEXT NOT NULL,
+        need TEXT NOT NULL,
+        affected_scope TEXT NOT NULL,
+        purpose TEXT NOT NULL,
+        recipient TEXT NOT NULL,
+        retention_days INTEGER NOT NULL,
+        revocation_path TEXT NOT NULL,
+        minimized_payload TEXT NOT NULL,
+        data_minimized INTEGER NOT NULL,
+        soul_preflight_status TEXT NOT NULL,
+        sanctuary_status TEXT NOT NULL,
+        dispatch_status TEXT NOT NULL,
+        transport TEXT NOT NULL,
+        expected_outcome TEXT,
+        observed_outcome TEXT,
+        observation_source TEXT,
+        observed_at TEXT,
+        disconnected_reason TEXT,
+        disconnected_at TEXT,
+        record_digest TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS "EteCivicExchanges_consent_idx"
+        ON "EteCivicExchanges" (consent_id, updated_at DESC);
     `);
 
     const existingPolicy = this.db
@@ -1045,6 +1148,16 @@ export class EteConsentStore {
       this.db
         .prepare('UPDATE "EteHouseholdConsents" SET status = ?, revoked_at = ? WHERE id = ?')
         .run('REVOKED', revokedAt, raw.id);
+      this.db
+        .prepare(
+          `UPDATE "EteCivicExchanges"
+              SET dispatch_status = 'DISCONNECTED',
+                  disconnected_reason = ?,
+                  disconnected_at = ?,
+                  updated_at = ?
+            WHERE consent_id = ? AND dispatch_status != 'DISCONNECTED'`,
+        )
+        .run('CONSENT_REVOKED', revokedAt, revokedAt, raw.id);
       this.appendAudit({
         consentId: raw.id,
         participantId: raw.participant_id,
@@ -1173,6 +1286,25 @@ export class EteConsentStore {
             WHERE consent_id = ?`,
         )
         .run(raw.id);
+      this.db
+        .prepare(
+          `UPDATE "EteCivicExchanges"
+              SET need = '[ERASED]',
+                  affected_scope = '[ERASED]',
+                  purpose = '[ERASED]',
+                  recipient = '[ERASED]',
+                  revocation_path = '[ERASED]',
+                  minimized_payload = '[ERASED]',
+                  expected_outcome = NULL,
+                  observed_outcome = NULL,
+                  observation_source = NULL,
+                  dispatch_status = 'DISCONNECTED',
+                  disconnected_reason = 'erased',
+                  disconnected_at = ?,
+                  updated_at = ?
+            WHERE consent_id = ?`,
+        )
+        .run(deletedAt, deletedAt, raw.id);
       this.appendAudit({
         consentId: raw.id,
         participantId: raw.participant_id,
@@ -3772,6 +3904,500 @@ export class EteConsentStore {
       deleted,
       contributorAttributed,
       verifiedFactsClaimed: 0,
+    };
+  }
+
+  private mapBridgeRow(row: {
+    id: string;
+    consent_id: string;
+    participant_id: string;
+    organ_id: string;
+    resource_category: string;
+    need: string;
+    affected_scope: string;
+    purpose: string;
+    recipient: string;
+    retention_days: number;
+    revocation_path: string;
+    minimized_payload: string;
+    data_minimized: number;
+    soul_preflight_status: string;
+    sanctuary_status: string;
+    dispatch_status: string;
+    transport: string;
+    expected_outcome: string | null;
+    observed_outcome: string | null;
+    observation_source: string | null;
+    observed_at: string | null;
+    disconnected_reason: string | null;
+    disconnected_at: string | null;
+    record_digest: string;
+    created_at: string;
+    updated_at: string;
+  }): EteCivicExchangeRecord {
+    return {
+      id: row.id,
+      consentId: row.consent_id,
+      participantId: row.participant_id,
+      organId: row.organ_id,
+      resourceCategory: row.resource_category,
+      need: row.need,
+      affectedScope: row.affected_scope,
+      purpose: row.purpose,
+      recipient: row.recipient,
+      retentionDays: row.retention_days,
+      revocationPath: row.revocation_path,
+      minimizedPayload: row.minimized_payload,
+      dataMinimized: row.data_minimized === 1,
+      soulPreflightStatus: row.soul_preflight_status,
+      sanctuaryStatus: row.sanctuary_status,
+      dispatchStatus: row.dispatch_status as EteCivicBridgeDispatchStatus,
+      transport: 'NONE',
+      externalNetworkSent: false,
+      expectedOutcome: row.expected_outcome,
+      observedOutcome: row.observed_outcome,
+      observationSource: row.observation_source,
+      observedAt: row.observed_at,
+      disconnectedReason: row.disconnected_reason,
+      disconnectedAt: row.disconnected_at,
+      physicalControl: 'NOT_EXECUTED',
+      ledgerMutation: false,
+      recordDigest: row.record_digest,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    };
+  }
+
+  private getBridgeRow(exchangeId: string): Parameters<EteConsentStore['mapBridgeRow']>[0] | undefined {
+    return this.db
+      .prepare('SELECT * FROM "EteCivicExchanges" WHERE id = ?')
+      .get(exchangeId) as Parameters<EteConsentStore['mapBridgeRow']>[0] | undefined;
+  }
+
+  proposeBridgeExchange(input: EteCivicBridgeProposeInput): EteConsentResult<EteCivicExchangeRecord> {
+    const nowMs = normalizeNowMs(input?.nowIso);
+    const nowIso = new Date(nowMs).toISOString();
+    const auth = this.authorizeActiveConsent(input?.consentId, input?.actorId, nowMs, 'civic bridge exchange');
+    if (!auth.ok) return auth;
+    const { consent, actorId } = auth.data;
+
+    const organId = cleanString(input?.organId, 32).toLowerCase() || 'flow';
+    if (consent.organIds.length > 0 && !(consent.organIds as readonly string[]).includes(organId)) {
+      return {
+        ok: false,
+        statusCode: 403,
+        error: 'CONSENT_ORGAN_SCOPE_MISMATCH',
+        detail: `Consent scope restricts organs to [${consent.organIds.join(', ')}]; "${organId}" is outside scope.`,
+      };
+    }
+
+    const resourceCategory = cleanString(input?.resourceCategory, 48).toLowerCase();
+    const need = cleanString(input?.need, MAX_NOTE_LENGTH);
+    const affectedScope = cleanString(input?.affectedScope, MAX_NOTE_LENGTH);
+    const purpose = cleanString(input?.purpose, MAX_NOTE_LENGTH);
+    const recipient = cleanString(input?.recipient, MAX_SCOPE_LENGTH);
+    const revocationPath = cleanString(input?.revocationPath, MAX_NOTE_LENGTH);
+    const minimizedPayload = cleanString(input?.minimizedPayload, 1000);
+    const requestedScope = cleanString(input?.requestedScope, MAX_SCOPE_LENGTH);
+    const expectedOutcome = cleanString(input?.expectedOutcome, MAX_NOTE_LENGTH) || null;
+    const targetHost = cleanString(input?.targetHost, 120) || recipient;
+
+    const optionalUnit = (value: unknown): number | null =>
+      typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1 ? value : null;
+    const presenceImpact = optionalUnit(input?.presenceImpact);
+    const mentalWellbeingImpact = optionalUnit(input?.mentalWellbeingImpact);
+    const culturalVitalityImpact = optionalUnit(input?.culturalVitalityImpact);
+    const harmRisk = optionalUnit(input?.harmRisk);
+    const hasHarmonicInputs =
+      input?.presenceImpact !== undefined ||
+      input?.mentalWellbeingImpact !== undefined ||
+      input?.culturalVitalityImpact !== undefined ||
+      input?.harmRisk !== undefined ||
+      input?.humanAuthorityVerified !== undefined ||
+      input?.bodyEvidenceObserved !== undefined ||
+      input?.spiritEvidenceObserved !== undefined ||
+      input?.soulEvidenceObserved !== undefined;
+
+    if (
+      (input?.presenceImpact !== undefined && presenceImpact === null) ||
+      (input?.mentalWellbeingImpact !== undefined && mentalWellbeingImpact === null) ||
+      (input?.culturalVitalityImpact !== undefined && culturalVitalityImpact === null) ||
+      (input?.harmRisk !== undefined && harmRisk === null) ||
+      (presenceImpact !== null && presenceImpact < 0.6) ||
+      (mentalWellbeingImpact !== null && mentalWellbeingImpact < 0.6) ||
+      (culturalVitalityImpact !== null && culturalVitalityImpact < 0.6) ||
+      (harmRisk !== null && harmRisk > 0.1)
+    ) {
+      return {
+        ok: false,
+        statusCode: 422,
+        error: 'SOUL_HARMONIC_BLOCKED',
+        detail: 'D13 SOUL threshold violated by supplied bridge impact metrics.',
+      };
+    }
+
+    let soulPreflightStatus = 'UNKNOWN';
+    if (hasHarmonicInputs) {
+      const soulResult = soulHarmonicGate({
+        actionId: `civic-bridge:${recipient || 'unknown'}`,
+        humanAuthorityVerified:
+          typeof input?.humanAuthorityVerified === 'boolean' ? input.humanAuthorityVerified : null,
+        humanConsentVerified: true,
+        bodyEvidenceObserved:
+          typeof input?.bodyEvidenceObserved === 'boolean' ? input.bodyEvidenceObserved : null,
+        spiritEvidenceObserved:
+          typeof input?.spiritEvidenceObserved === 'boolean' ? input.spiritEvidenceObserved : null,
+        soulEvidenceObserved:
+          typeof input?.soulEvidenceObserved === 'boolean' ? input.soulEvidenceObserved : null,
+        presenceImpact,
+        mentalWellbeingImpact,
+        culturalVitalityImpact,
+        harmRisk,
+      });
+      if (soulResult.status === 'DIVERGENT') {
+        return {
+          ok: false,
+          statusCode: 422,
+          error: 'SOUL_HARMONIC_BLOCKED',
+          detail: `D13 SOUL pre-flight rejected civic bridge (${soulResult.reasons.join(', ')}).`,
+        };
+      }
+      if (soulResult.status === 'NOT_EXECUTED') {
+        return {
+          ok: false,
+          statusCode: 403,
+          error: 'SOUL_HARMONIC_NOT_EXECUTED',
+          detail: `D13 SOUL pre-flight denied civic bridge (${soulResult.reasons.join(', ')}).`,
+        };
+      }
+      soulPreflightStatus = soulResult.status;
+    }
+
+    const sanctuaryPolicy = this.getSanctuaryStatus();
+    const externalDispatchRequested = input?.externalDispatchRequested === true;
+    const egressCheck = externalDispatchRequested
+      ? this.checkOutboundEgress({
+          route: 'composio-gateway',
+          host: targetHost,
+          nowMs,
+        })
+      : null;
+
+    const evaluation = evaluateEteCivicBridge({
+      organId,
+      resourceCategory,
+      need,
+      affectedScope,
+      purpose,
+      recipient,
+      retentionDays: typeof input?.retentionDays === 'number' ? input.retentionDays : consent.retentionDays,
+      revocationPath,
+      dataMinimized: input?.dataMinimized === true,
+      rawOriginOrMemoryIncluded: input?.rawOriginOrMemoryIncluded === true,
+      minimizedPayload,
+      requestedScope: requestedScope || undefined,
+      grantedScope: consent.scope,
+      sanctuaryNoEgress: sanctuaryPolicy.enforcement === 'NO_EGRESS_ENFORCED',
+      sanctuaryExceptionApplied: egressCheck?.allowed === true && egressCheck.emergencyExceptionUsed,
+      externalDispatchRequested,
+      consent: {
+        optIn: consent.optIn,
+        participantId: consent.participantId,
+        contributorAttributed: consent.contributorAttributed,
+        scope: consent.scope,
+        revoked: false,
+        deleted: false,
+        expiresAt: consent.expiresAt,
+        nowIso,
+      },
+      nowIso,
+    });
+
+    if (evaluation.dispatchStatus === 'BLOCKED_SANCTUARY') {
+      const id = `ete-bridge-${randomUUID()}`;
+      const recordDigest = sha256Hex(
+        JSON.stringify({
+          id,
+          consentId: consent.id,
+          organId,
+          resourceCategory,
+          recipient,
+          dispatchStatus: 'BLOCKED_SANCTUARY',
+          createdAt: nowIso,
+        }),
+      );
+      this.db
+        .prepare(
+          `INSERT INTO "EteCivicExchanges" (
+             id, consent_id, participant_id, organ_id, resource_category, need, affected_scope,
+             purpose, recipient, retention_days, revocation_path, minimized_payload, data_minimized,
+             soul_preflight_status, sanctuary_status, dispatch_status, transport, expected_outcome,
+             observed_outcome, observation_source, observed_at, disconnected_reason, disconnected_at,
+             record_digest, created_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, 'BLOCKED_SANCTUARY', 'NONE', ?, NULL, NULL, NULL, NULL, NULL, ?, ?, ?)`,
+        )
+        .run(
+          id,
+          consent.id,
+          consent.participantId,
+          evaluation.organId,
+          evaluation.resourceCategory,
+          need,
+          affectedScope,
+          purpose,
+          recipient,
+          evaluation.retentionDays,
+          revocationPath,
+          minimizedPayload,
+          soulPreflightStatus,
+          sanctuaryPolicy.enforcement,
+          expectedOutcome,
+          recordDigest,
+          nowIso,
+          nowIso,
+        );
+      return {
+        ok: false,
+        statusCode: 403,
+        error: 'SANCTUARY_NO_EGRESS_BLOCK',
+        detail: evaluation.detail,
+      };
+    }
+
+    if (!evaluation.admitted) {
+      return {
+        ok: false,
+        statusCode:
+          evaluation.status === 'DIVERGENT'
+            ? 422
+            : evaluation.reason.startsWith('CONSENT_')
+              ? 403
+              : 400,
+        error: evaluation.reason,
+        detail: evaluation.detail,
+      };
+    }
+
+    const id = `ete-bridge-${randomUUID()}`;
+    const recordDigest = sha256Hex(
+      JSON.stringify({
+        id,
+        consentId: consent.id,
+        organId: evaluation.organId,
+        resourceCategory: evaluation.resourceCategory,
+        need,
+        affectedScope,
+        purpose,
+        recipient,
+        retentionDays: evaluation.retentionDays,
+        minimizedPayload,
+        createdAt: nowIso,
+      }),
+    );
+
+    this.db
+      .prepare(
+        `INSERT INTO "EteCivicExchanges" (
+           id, consent_id, participant_id, organ_id, resource_category, need, affected_scope,
+           purpose, recipient, retention_days, revocation_path, minimized_payload, data_minimized,
+           soul_preflight_status, sanctuary_status, dispatch_status, transport, expected_outcome,
+           observed_outcome, observation_source, observed_at, disconnected_reason, disconnected_at,
+           record_digest, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, 'QUEUED_LOCAL_OUTBOX', 'NONE', ?, NULL, NULL, NULL, NULL, NULL, ?, ?, ?)`,
+      )
+      .run(
+        id,
+        consent.id,
+        consent.participantId,
+        evaluation.organId,
+        evaluation.resourceCategory,
+        need,
+        affectedScope,
+        purpose,
+        recipient,
+        evaluation.retentionDays,
+        revocationPath,
+        minimizedPayload,
+        soulPreflightStatus,
+        sanctuaryPolicy.enforcement,
+        expectedOutcome,
+        recordDigest,
+        nowIso,
+        nowIso,
+      );
+
+    return { ok: true, data: this.mapBridgeRow(this.getBridgeRow(id)!) };
+  }
+
+  listBridgeExchanges(
+    consentIdInput: string,
+    actorIdInput: string,
+    nowMs = Date.now(),
+  ): EteConsentResult<EteCivicExchangeRecord[]> {
+    const auth = this.authorizeActiveConsent(consentIdInput, actorIdInput, nowMs, 'reading civic bridge exchanges');
+    if (!auth.ok) return auth;
+    const rows = this.db
+      .prepare('SELECT * FROM "EteCivicExchanges" WHERE consent_id = ? ORDER BY updated_at DESC LIMIT 100')
+      .all(auth.data.consent.id) as Array<Parameters<EteConsentStore['mapBridgeRow']>[0]>;
+    return { ok: true, data: rows.map((row) => this.mapBridgeRow(row)) };
+  }
+
+  observeBridgeResult(
+    exchangeIdInput: string,
+    input: EteCivicBridgeTransitionInput,
+  ): EteConsentResult<EteCivicExchangeRecord> {
+    const exchangeId = cleanString(exchangeIdInput, 80);
+    if (!exchangeId) {
+      return { ok: false, statusCode: 400, error: 'BRIDGE_EXCHANGE_ID_REQUIRED', detail: 'exchangeId is required.' };
+    }
+    const row = this.getBridgeRow(exchangeId);
+    if (!row) {
+      return { ok: false, statusCode: 404, error: 'BRIDGE_EXCHANGE_NOT_FOUND', detail: 'Civic bridge exchange not found.' };
+    }
+    const nowMs = normalizeNowMs(input?.nowIso);
+    const nowIso = new Date(nowMs).toISOString();
+    const auth = this.authorizeActiveConsent(row.consent_id, input?.actorId, nowMs, 'observing civic bridge result');
+    if (!auth.ok) return auth;
+
+    if (row.dispatch_status === 'DISCONNECTED') {
+      return { ok: false, statusCode: 409, error: 'BRIDGE_DISCONNECTED', detail: 'Disconnected exchange cannot be observed.' };
+    }
+    if (row.dispatch_status === 'BLOCKED_SANCTUARY') {
+      return {
+        ok: false,
+        statusCode: 403,
+        error: 'SANCTUARY_NO_EGRESS_BLOCK',
+        detail: 'Sanctuary-blocked exchange was never dispatched and has no external result to observe.',
+      };
+    }
+
+    const observationSource = cleanString(input?.observationSource, MAX_SCOPE_LENGTH);
+    const observedOutcome = cleanString(input?.observedOutcome, MAX_NOTE_LENGTH);
+    if (!observationSource || !observedOutcome) {
+      return {
+        ok: false,
+        statusCode: 400,
+        error: 'BRIDGE_OBSERVATION_REQUIRED',
+        detail: 'observationSource and observedOutcome are required to reconcile a civic bridge exchange.',
+      };
+    }
+
+    const nextStatus: EteCivicBridgeDispatchStatus =
+      row.expected_outcome && row.expected_outcome !== observedOutcome ? 'DIVERGENT' : 'OBSERVED_RECONCILED';
+
+    this.db
+      .prepare(
+        `UPDATE "EteCivicExchanges"
+            SET dispatch_status = ?,
+                observed_outcome = ?,
+                observation_source = ?,
+                observed_at = ?,
+                updated_at = ?
+          WHERE id = ?`,
+      )
+      .run(nextStatus, observedOutcome, observationSource, nowIso, nowIso, row.id);
+
+    return { ok: true, data: this.mapBridgeRow(this.getBridgeRow(row.id)!) };
+  }
+
+  disconnectBridgeExchange(
+    exchangeIdInput: string,
+    input: EteCivicBridgeTransitionInput,
+  ): EteConsentResult<EteCivicExchangeRecord> {
+    const exchangeId = cleanString(exchangeIdInput, 80);
+    if (!exchangeId) {
+      return { ok: false, statusCode: 400, error: 'BRIDGE_EXCHANGE_ID_REQUIRED', detail: 'exchangeId is required.' };
+    }
+    const row = this.getBridgeRow(exchangeId);
+    if (!row) {
+      return { ok: false, statusCode: 404, error: 'BRIDGE_EXCHANGE_NOT_FOUND', detail: 'Civic bridge exchange not found.' };
+    }
+    const rawConsent = this.getRaw(row.consent_id);
+    const actorId = cleanString(input?.actorId, MAX_PARTICIPANT_ID_LENGTH);
+    if (!rawConsent || !actorId || (actorId !== rawConsent.participant_id && actorId !== rawConsent.guardian_id)) {
+      return {
+        ok: false,
+        statusCode: 403,
+        error: 'CONSENT_ACTOR_UNAUTHORIZED',
+        detail: 'actorId does not match the consenting participant or recorded guardian.',
+      };
+    }
+    if (rawConsent.status === 'DELETED') {
+      return { ok: false, statusCode: 403, error: 'CONSENT_DELETED', detail: 'Deleted consent has no active bridge.' };
+    }
+    const nowMs = normalizeNowMs(input?.nowIso);
+    const nowIso = new Date(nowMs).toISOString();
+    const reason = cleanString(input?.reason, MAX_NOTE_LENGTH) || 'manual-disconnect';
+
+    if (row.dispatch_status !== 'DISCONNECTED') {
+      this.db
+        .prepare(
+          `UPDATE "EteCivicExchanges"
+              SET dispatch_status = 'DISCONNECTED',
+                  disconnected_reason = ?,
+                  disconnected_at = ?,
+                  updated_at = ?
+            WHERE id = ?`,
+        )
+        .run(reason, nowIso, nowIso, row.id);
+    }
+    return { ok: true, data: this.mapBridgeRow(this.getBridgeRow(row.id)!) };
+  }
+
+  bridgeSummary(nowMs = Date.now()): EteCivicBridgeSummary {
+    const rows = this.db
+      .prepare(
+        `SELECT b.dispatch_status, c.status AS consent_status, c.expires_at AS consent_expires_at
+           FROM "EteCivicExchanges" b
+           JOIN "EteHouseholdConsents" c ON c.id = b.consent_id`,
+      )
+      .all() as Array<{
+      dispatch_status: string;
+      consent_status: string;
+      consent_expires_at: string;
+    }>;
+
+    let total = 0;
+    let queuedLocal = 0;
+    let blockedSanctuary = 0;
+    let observed = 0;
+    let divergent = 0;
+    let disconnected = 0;
+
+    for (const row of rows) {
+      if (row.consent_status === 'DELETED') continue;
+      total += 1;
+      const expMs = Date.parse(row.consent_expires_at);
+      const consentExpired = row.consent_status === 'REVOKED' || !Number.isFinite(expMs) || expMs <= nowMs;
+      if (row.dispatch_status === 'DISCONNECTED' || consentExpired) {
+        disconnected += 1;
+      } else if (row.dispatch_status === 'BLOCKED_SANCTUARY') {
+        blockedSanctuary += 1;
+      } else if (row.dispatch_status === 'DIVERGENT') {
+        divergent += 1;
+      } else if (row.dispatch_status === 'OBSERVED_RECONCILED') {
+        observed += 1;
+      } else {
+        queuedLocal += 1;
+      }
+    }
+
+    const status: EteConsentRegistryStatus =
+      total === 0
+        ? 'LOCAL_STORE_EMPTY'
+        : queuedLocal > 0 || observed > 0
+          ? 'LOCAL_STORE_ACTIVE'
+          : 'LOCAL_STORE_INACTIVE';
+
+    return {
+      status,
+      total,
+      queuedLocal,
+      blockedSanctuary,
+      observed,
+      divergent,
+      disconnected,
+      externalSendsExecuted: 0,
     };
   }
 }

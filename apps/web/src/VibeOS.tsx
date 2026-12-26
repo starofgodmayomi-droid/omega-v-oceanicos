@@ -4105,8 +4105,12 @@ export function VibeOS({
         const memorySuffix = gm
           ? `, Memories=${gm.status ?? 'UNKNOWN'}(active:${gm.active ?? 0},corrected:${gm.corrected ?? 0})`
           : '';
+        const cb = payload.eteHouse?.civicBridge;
+        const bridgeSuffix = cb
+          ? `, Bridge=${cb.status ?? 'UNKNOWN'}(queued:${cb.queuedLocal ?? 0},observed:${cb.observed ?? 0})`
+          : '';
         const etePart = payload.eteHouse
-          ? ` · ETE: ${payload.eteHouse.status ?? 'UNKNOWN'} (Sanctuary=${payload.eteHouse.sanctuaryRuntime?.enforcement ?? 'UNKNOWN'}${resourceSuffix}${actionSuffix}${memorySuffix})`
+          ? ` · ETE: ${payload.eteHouse.status ?? 'UNKNOWN'} (Sanctuary=${payload.eteHouse.sanctuaryRuntime?.enforcement ?? 'UNKNOWN'}${resourceSuffix}${actionSuffix}${memorySuffix}${bridgeSuffix})`
           : '';
         result = {
           role: 'ai',

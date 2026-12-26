@@ -30,6 +30,11 @@
  * - POST /v1/house/ete/memories/:id/correct(attributed correction preserving revision history)
  * - POST /v1/house/ete/memories/:id/withdraw (withdraw memory from active view with attribution receipt)
  * - POST /v1/house/ete/memories/:id/delete (metadata erasure + tombstone revision)
+ * - GET  /v1/house/ete/bridge/summary      (non-PII Macro-Micro civic outbox bridge summary; externalSendsExecuted=0)
+ * - GET  /v1/house/ete/bridge              (consent-authorized minimized civic bridge exchanges)
+ * - POST /v1/house/ete/bridge              (stage minimized bridge exchange after D13 SOUL, consent & Sanctuary checks)
+ * - POST /v1/house/ete/bridge/:id/observe  (reconcile observed result without external send)
+ * - POST /v1/house/ete/bridge/:id/disconnect (explicit manual disconnect / auto-disconnect on revocation)
  */
 import type { FastifyInstance } from 'fastify';
 import {
@@ -68,6 +73,7 @@ export function registerEteHouseRoutes(
     const resourceVisibility = consentStore.resourceSummary();
     const actionGovernance = consentStore.actionSummary();
     const generationalMemory = consentStore.memorySummary();
+    const civicBridge = consentStore.bridgeSummary();
     return {
       ...foldEteHouseBody(body, {
         consentRegistry,
@@ -75,6 +81,7 @@ export function registerEteHouseRoutes(
         resourceVisibility,
         actionGovernance,
         generationalMemory,
+        civicBridge,
       }),
       observedAt: new Date().toISOString(),
     };
@@ -534,6 +541,119 @@ export function registerEteHouseRoutes(
   }
   for (const path of ['/v1/house/ete/memories/:id/delete', '/api/v1/house/ete/memories/:id/delete']) {
     fastify.post(path, memoryDeleteHandler);
+  }
+
+  const bridgeSummaryHandler = async () => ({
+    success: true,
+    version: ETE_HOUSE_VERSION,
+    civicBridge: consentStore.bridgeSummary(),
+    transport: 'NONE' as const,
+    externalNetworkSent: false as const,
+    physicalControl: 'NOT_EXECUTED' as const,
+    execution: 'NOT_EXECUTED' as const,
+    ledgerMutation: false as const,
+    observedAt: new Date().toISOString(),
+  });
+
+  const bridgeListHandler = async (request: any, reply: any) => {
+    const query = (request?.query ?? {}) as Record<string, unknown>;
+    const consentId = typeof query.consentId === 'string' ? query.consentId : '';
+    const actorId = typeof query.actorId === 'string' ? query.actorId : '';
+    const result = consentStore.listBridgeExchanges(consentId, actorId);
+    if (!result.ok) {
+      return failAction(reply, result.statusCode, result.error, result.detail);
+    }
+    return {
+      success: true,
+      version: ETE_HOUSE_VERSION,
+      count: result.data.length,
+      exchanges: result.data,
+      transport: 'NONE' as const,
+      externalNetworkSent: false as const,
+      physicalControl: 'NOT_EXECUTED' as const,
+      execution: 'NOT_EXECUTED' as const,
+      ledgerMutation: false as const,
+    };
+  };
+
+  const bridgeProposeHandler = async (request: any, reply: any) => {
+    const payload = parseObject(request.body);
+    if (!payload) {
+      return failAction(reply, 400, 'INVALID_BRIDGE_PAYLOAD', 'JSON object body required.');
+    }
+    const result = consentStore.proposeBridgeExchange(payload);
+    if (!result.ok) {
+      return failAction(reply, result.statusCode, result.error, result.detail);
+    }
+    return reply.status(201).send({
+      success: true,
+      version: ETE_HOUSE_VERSION,
+      status: 'SUPPORTED' as const,
+      dispatchStatus: result.data.dispatchStatus,
+      exchange: result.data,
+      transport: 'NONE' as const,
+      externalNetworkSent: false as const,
+      physicalControl: 'NOT_EXECUTED' as const,
+      execution: 'NOT_EXECUTED' as const,
+      ledgerMutation: false as const,
+    });
+  };
+
+  const bridgeObserveHandler = async (request: any, reply: any) => {
+    const params = (request?.params ?? {}) as Record<string, unknown>;
+    const payload = parseObject(request.body) ?? {};
+    const exchangeId = typeof params.id === 'string' ? params.id : '';
+    const result = consentStore.observeBridgeResult(exchangeId, payload);
+    if (!result.ok) {
+      return failAction(reply, result.statusCode, result.error, result.detail);
+    }
+    return {
+      success: true,
+      version: ETE_HOUSE_VERSION,
+      status: result.data.dispatchStatus === 'DIVERGENT' ? ('DIVERGENT' as const) : ('OBSERVED' as const),
+      dispatchStatus: result.data.dispatchStatus,
+      exchange: result.data,
+      transport: 'NONE' as const,
+      externalNetworkSent: false as const,
+      physicalControl: 'NOT_EXECUTED' as const,
+      execution: 'NOT_EXECUTED' as const,
+      ledgerMutation: false as const,
+    };
+  };
+
+  const bridgeDisconnectHandler = async (request: any, reply: any) => {
+    const params = (request?.params ?? {}) as Record<string, unknown>;
+    const payload = parseObject(request.body) ?? {};
+    const exchangeId = typeof params.id === 'string' ? params.id : '';
+    const result = consentStore.disconnectBridgeExchange(exchangeId, payload);
+    if (!result.ok) {
+      return failAction(reply, result.statusCode, result.error, result.detail);
+    }
+    return {
+      success: true,
+      version: ETE_HOUSE_VERSION,
+      dispatchStatus: result.data.dispatchStatus,
+      exchange: result.data,
+      transport: 'NONE' as const,
+      externalNetworkSent: false as const,
+      physicalControl: 'NOT_EXECUTED' as const,
+      execution: 'NOT_EXECUTED' as const,
+      ledgerMutation: false as const,
+    };
+  };
+
+  for (const path of ['/v1/house/ete/bridge/summary', '/api/v1/house/ete/bridge/summary']) {
+    fastify.get(path, bridgeSummaryHandler);
+  }
+  for (const path of ['/v1/house/ete/bridge', '/api/v1/house/ete/bridge']) {
+    fastify.get(path, bridgeListHandler);
+    fastify.post(path, bridgeProposeHandler);
+  }
+  for (const path of ['/v1/house/ete/bridge/:id/observe', '/api/v1/house/ete/bridge/:id/observe']) {
+    fastify.post(path, bridgeObserveHandler);
+  }
+  for (const path of ['/v1/house/ete/bridge/:id/disconnect', '/api/v1/house/ete/bridge/:id/disconnect']) {
+    fastify.post(path, bridgeDisconnectHandler);
   }
 
   fastify.get('/v1/house/ete/consents/summary', async () => ({

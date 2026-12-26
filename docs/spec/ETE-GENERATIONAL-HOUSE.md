@@ -1,6 +1,6 @@
 # ETE Generational House
 
-**Status:** Architectural specification + Slices 1–6 implemented across `@oceanicos/mini` and `EteConsentStore` (`GET /v1/house/ete`, consents, Sanctuary no-egress, read-only resource visibility, human-approved action governance with fail-closed `NOT_EXECUTED` physical boundary, and opt-in attributed correctable generational memory). Household physical sensors, autonomous hardware actuation, verified truth status on subjective memories, and runtime worker instances remain `UNKNOWN` / `NOT_EXECUTED` unless independently observed and verified.
+**Status:** Architectural specification + Slices 1–7 implemented across `@oceanicos/mini`, `prisma/ete-house.prisma`, and `EteConsentStore` (`GET /v1/house/ete`, consents, Sanctuary no-egress, read-only resource visibility, human-approved action governance with fail-closed `NOT_EXECUTED` physical boundary, opt-in attributed correctable generational memory, and consent-gated Macro–Micro Civic Outbox Bridge with `transport: 'NONE'`). Household physical sensors, autonomous hardware actuation, verified truth status on subjective memories, external network civic dispatch, and runtime worker instances remain `UNKNOWN` / `NOT_EXECUTED` unless independently observed and verified.
 **Parent:** ΔVRØ House / OceanicOS.
 
 ## Purpose
@@ -93,6 +93,7 @@ Finite implementation sequence:
 4. Read-only resource visibility (`evaluateEteResourceVisibility` for `flow` & `vitality`, `/v1/house/ete/resources*`, `POST /v1/house/soul/preflight`) using named authorized sources, freshness (`FRESH`/`STALE`/`UNKNOWN`), conflict detection (`DIVERGENT`), and uncertainty. **[Implemented — Slice 4]**
 5. Human-approved actions (`evaluateEteActionSafety`, `/v1/house/ete/actions*`, explicit approval separation, D13 SOUL gate, hazard bounds, dry-run/safe-fail fault isolation, manual override, verified recovery, and fail-closed `NOT_EXECUTED` physical hardware boundary) after safety, override, audit, and recovery tests. **[Implemented — Slice 5]**
 6. Opt-in, attributed, correctable generational memory (`evaluateEteGenerationalMemory`, `/v1/house/ete/memories*`, contributor attribution, cultural context, versioned correction revisions, withdrawal, export, youth safeguards, non-fact epistemic status `CONTRIBUTOR_ATTRIBUTED_UNVERIFIED`, and tombstone erasure) only after privacy lifecycle controls pass. **[Implemented — Slice 6]**
+7. Macro–Micro Civic Outbox Bridge & Prisma Schema Parity (`evaluateEteCivicBridge`, `/v1/house/ete/bridge*`, `prisma/ete-house.prisma`, disclosed need/affectedScope/purpose/recipient/retention/revocationPath, data minimization, refusal of raw `Origin`/memory leakage, D13 SOUL + Sanctuary gating with `transport: 'NONE'`, observed result reconciliation, and automatic disconnect on consent revocation/expiry). **[Implemented — Slice 7]**
 
 For every slice: inspect → distinguish → implement → test → observe → reconcile → report → choose the next finite step.
 

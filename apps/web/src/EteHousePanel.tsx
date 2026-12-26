@@ -23,6 +23,9 @@ type LiveEteState = {
   memoryStatus: string;
   memoryActive: number;
   memoryCorrected: number;
+  bridgeStatus: string;
+  bridgeQueued: number;
+  bridgeObserved: number;
   physicalControl: string;
 };
 
@@ -92,6 +95,9 @@ export function EteHousePanel({ onClose }: Props) {
     memoryStatus: 'UNKNOWN',
     memoryActive: 0,
     memoryCorrected: 0,
+    bridgeStatus: 'UNKNOWN',
+    bridgeQueued: 0,
+    bridgeObserved: 0,
     physicalControl: 'NOT_EXECUTED',
   });
 
@@ -124,6 +130,11 @@ export function EteHousePanel({ onClose }: Props) {
           active?: number;
           corrected?: number;
         } | null;
+        civicBridge?: {
+          status?: string;
+          queuedLocal?: number;
+          observed?: number;
+        } | null;
         physicalControl?: string;
       };
       setLiveState({
@@ -145,6 +156,9 @@ export function EteHousePanel({ onClose }: Props) {
         memoryActive: typeof payload.generationalMemory?.active === 'number' ? payload.generationalMemory.active : 0,
         memoryCorrected:
           typeof payload.generationalMemory?.corrected === 'number' ? payload.generationalMemory.corrected : 0,
+        bridgeStatus: payload.civicBridge?.status ?? 'UNKNOWN',
+        bridgeQueued: typeof payload.civicBridge?.queuedLocal === 'number' ? payload.civicBridge.queuedLocal : 0,
+        bridgeObserved: typeof payload.civicBridge?.observed === 'number' ? payload.civicBridge.observed : 0,
         physicalControl: typeof payload.physicalControl === 'string' ? payload.physicalControl : 'NOT_EXECUTED',
       });
     } catch {
@@ -156,6 +170,7 @@ export function EteHousePanel({ onClose }: Props) {
         resourceStatus: 'UNKNOWN',
         actionStatus: 'UNKNOWN',
         memoryStatus: 'UNKNOWN',
+        bridgeStatus: 'UNKNOWN',
       }));
     } finally {
       setProbing(false);
@@ -195,15 +210,16 @@ export function EteHousePanel({ onClose }: Props) {
               ? 'The sovereign local boundary is quiet. No external sync is authorized.'
               : 'Selecting a node remains local until human consent is explicit.'}
           </p>
-          <p aria-label="ETE live Slice 3-6 status">
+          <p aria-label="ETE live Slice 3-7 status">
             ETE: {liveState.status} · Sanctuary={liveState.sanctuaryEnforcement} · Telemetry=
             {liveState.householdTelemetry} · Resources={liveState.resourceStatus} (fresh{' '}
             {liveState.resourceFresh} · stale {liveState.resourceStale} · divergent{' '}
             {liveState.resourceDivergent}) · Actions={liveState.actionStatus} (proposed{' '}
             {liveState.actionProposed} · approved {liveState.actionApproved} · recovered{' '}
             {liveState.actionRecovered}) · Memories={liveState.memoryStatus} (active{' '}
-            {liveState.memoryActive} · corrected {liveState.memoryCorrected}) · physicalControl=
-            {liveState.physicalControl}
+            {liveState.memoryActive} · corrected {liveState.memoryCorrected}) · Bridge=
+            {liveState.bridgeStatus} (queued {liveState.bridgeQueued} · observed{' '}
+            {liveState.bridgeObserved}) · physicalControl={liveState.physicalControl}
           </p>
         </div>
       </section>

@@ -219,6 +219,74 @@ export interface EteMemoryValidationEvaluation {
   readonly memorySafetyDigest: string;
 }
 
+export const ETE_BRIDGE_RESOURCE_CATEGORIES = Object.freeze([
+  'community',
+  'city',
+  'educational',
+  'environmental',
+  'public-infrastructure',
+] as const);
+export type EteBridgeResourceCategory = (typeof ETE_BRIDGE_RESOURCE_CATEGORIES)[number];
+
+export type EteCivicBridgeDispatchStatus =
+  | 'QUEUED_LOCAL_OUTBOX'
+  | 'BLOCKED_SANCTUARY'
+  | 'OBSERVED_RECONCILED'
+  | 'DIVERGENT'
+  | 'DISCONNECTED'
+  | 'NOT_EXECUTED';
+
+export interface EteCivicBridgeSummary {
+  readonly status: EteConsentRegistryStatus;
+  readonly total: number;
+  readonly queuedLocal: number;
+  readonly blockedSanctuary: number;
+  readonly observed: number;
+  readonly divergent: number;
+  readonly disconnected: number;
+  readonly externalSendsExecuted: 0;
+}
+
+export interface EteCivicBridgeInput {
+  readonly organId: EteOrganId | string;
+  readonly resourceCategory?: EteBridgeResourceCategory | string;
+  readonly need?: string;
+  readonly affectedScope?: string;
+  readonly purpose?: string;
+  readonly recipient?: string;
+  readonly retentionDays?: number;
+  readonly revocationPath?: string;
+  readonly dataMinimized?: boolean;
+  readonly rawOriginOrMemoryIncluded?: boolean;
+  readonly minimizedPayload?: string;
+  readonly requestedScope?: string;
+  readonly grantedScope?: string;
+  readonly sanctuaryNoEgress?: boolean;
+  readonly sanctuaryExceptionApplied?: boolean;
+  readonly externalDispatchRequested?: boolean;
+  readonly consent?: EteConsentClaim;
+  readonly nowIso?: string;
+}
+
+export interface EteCivicBridgeEvaluation {
+  readonly version: typeof ETE_HOUSE_VERSION;
+  readonly admitted: boolean;
+  readonly status: 'SUPPORTED' | 'DIVERGENT' | 'NOT_EXECUTED';
+  readonly dispatchStatus: EteCivicBridgeDispatchStatus;
+  readonly reason: string;
+  readonly detail: string;
+  readonly organId: string;
+  readonly resourceCategory: string;
+  readonly recipient: string;
+  readonly retentionDays: number;
+  readonly transport: 'NONE';
+  readonly externalNetworkSent: false;
+  readonly physicalControl: 'NOT_EXECUTED';
+  readonly execution: 'NOT_EXECUTED';
+  readonly ledgerMutation: false;
+  readonly bridgeDigest: string;
+}
+
 export interface EteResourceVisibilityInput {
   readonly organId: EteResourceOrganId | string;
   readonly resourceKey: string;
@@ -762,6 +830,7 @@ export interface EteHouseFoldInput {
   readonly resourceVisibility?: EteResourceVisibilitySummary | null;
   readonly actionGovernance?: EteActionGovernanceSummary | null;
   readonly generationalMemory?: EteGenerationalMemorySummary | null;
+  readonly civicBridge?: EteCivicBridgeSummary | null;
 }
 
 function checkEteConsentClaimFailure(
@@ -1370,6 +1439,156 @@ export function evaluateEteGenerationalMemory(input: EteMemoryValidationInput): 
   );
 }
 
+export function evaluateEteCivicBridge(input: EteCivicBridgeInput): EteCivicBridgeEvaluation {
+  const organId = typeof input?.organId === 'string' ? input.organId.trim().toLowerCase() : '';
+  const resourceCategory =
+    typeof input?.resourceCategory === 'string' ? input.resourceCategory.trim().toLowerCase() : '';
+  const need = typeof input?.need === 'string' ? input.need.trim() : '';
+  const affectedScope = typeof input?.affectedScope === 'string' ? input.affectedScope.trim() : '';
+  const purpose = typeof input?.purpose === 'string' ? input.purpose.trim() : '';
+  const recipient = typeof input?.recipient === 'string' ? input.recipient.trim() : '';
+  const revocationPath = typeof input?.revocationPath === 'string' ? input.revocationPath.trim() : '';
+  const minimizedPayload = typeof input?.minimizedPayload === 'string' ? input.minimizedPayload.trim() : '';
+  const requestedScope = typeof input?.requestedScope === 'string' ? input.requestedScope.trim() : '';
+  const retentionDays =
+    typeof input?.retentionDays === 'number' && Number.isFinite(input.retentionDays)
+      ? Math.floor(input.retentionDays)
+      : 0;
+
+  const parsedNowMs =
+    typeof input?.nowIso === 'string' && input.nowIso.trim()
+      ? Date.parse(input.nowIso)
+      : Date.now();
+  const nowMs = Number.isFinite(parsedNowMs) ? parsedNowMs : Date.now();
+
+  const finalize = (
+    admitted: boolean,
+    status: 'SUPPORTED' | 'DIVERGENT' | 'NOT_EXECUTED',
+    dispatchStatus: EteCivicBridgeDispatchStatus,
+    reason: string,
+    detail: string,
+  ): EteCivicBridgeEvaluation => {
+    const core = {
+      version: ETE_HOUSE_VERSION,
+      admitted,
+      status,
+      dispatchStatus,
+      reason,
+      organId,
+      resourceCategory,
+      recipient,
+      retentionDays,
+      transport: 'NONE' as const,
+      externalNetworkSent: false as const,
+      physicalControl: 'NOT_EXECUTED' as const,
+      execution: 'NOT_EXECUTED' as const,
+      ledgerMutation: false as const,
+    };
+    return {
+      ...core,
+      detail,
+      bridgeDigest: sha256Hex(JSON.stringify(core)),
+    };
+  };
+
+  if (!(ETE_ACTION_ORGANS as readonly string[]).includes(organId)) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'NOT_EXECUTED',
+      'BRIDGE_ORGAN_INVALID',
+      'Origin vault and non-ETE organs cannot be exported across the Macro-Micro civic bridge.',
+    );
+  }
+  if (!(ETE_BRIDGE_RESOURCE_CATEGORIES as readonly string[]).includes(resourceCategory)) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'NOT_EXECUTED',
+      'BRIDGE_CATEGORY_INVALID',
+      `resourceCategory must be one of: ${ETE_BRIDGE_RESOURCE_CATEGORIES.join(', ')}.`,
+    );
+  }
+  if (input?.rawOriginOrMemoryIncluded === true) {
+    return finalize(
+      false,
+      'DIVERGENT',
+      'NOT_EXECUTED',
+      'ORIGIN_OR_MEMORY_PUBLISH_PROHIBITED',
+      'Raw Origin secrets, voice, dreams, genealogy, or household memories cannot be published to civic networks.',
+    );
+  }
+  if (input?.dataMinimized !== true || !minimizedPayload) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'NOT_EXECUTED',
+      'DATA_MINIMIZATION_REQUIRED',
+      'Civic bridge exchange requires explicit dataMinimized=true and a non-empty minimizedPayload.',
+    );
+  }
+  if (!need || !affectedScope || !purpose || !recipient || !revocationPath) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'NOT_EXECUTED',
+      'BRIDGE_DISCLOSURE_FIELDS_REQUIRED',
+      'Macro-micro exchange must declare need, affectedScope, purpose, recipient, and revocationPath.',
+    );
+  }
+  if (retentionDays < 1 || retentionDays > 3650) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'NOT_EXECUTED',
+      'BRIDGE_RETENTION_REQUIRED',
+      'Bounded finite retentionDays (1-3650) is required for any civic bridge exchange.',
+    );
+  }
+
+  const consentFailure = checkEteConsentClaimFailure(input?.consent, nowMs, 'civic bridge exchange');
+  if (consentFailure) {
+    return finalize(false, 'NOT_EXECUTED', 'DISCONNECTED', consentFailure.reason, consentFailure.detail);
+  }
+  if (requestedScope) {
+    const grantedScope =
+      typeof input?.grantedScope === 'string' && input.grantedScope.trim()
+        ? input.grantedScope.trim()
+        : input?.consent?.scope?.trim() ?? '';
+    if (!scopeCoversRequested(grantedScope, requestedScope)) {
+      return finalize(
+        false,
+        'NOT_EXECUTED',
+        'NOT_EXECUTED',
+        'CONSENT_SCOPE_MISMATCH',
+        `Granted consent scope (${grantedScope || 'none'}) does not cover requested bridge scope (${requestedScope}).`,
+      );
+    }
+  }
+
+  if (
+    input?.sanctuaryNoEgress === true &&
+    input?.externalDispatchRequested === true &&
+    input?.sanctuaryExceptionApplied !== true
+  ) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'BLOCKED_SANCTUARY',
+      'SANCTUARY_NO_EGRESS_BLOCK',
+      `Sanctuary no-egress blocks external bridge dispatch to ${recipient}; no external request was sent.`,
+    );
+  }
+
+  return finalize(
+    true,
+    'SUPPORTED',
+    'QUEUED_LOCAL_OUTBOX',
+    'BRIDGE_STAGED_LOCAL_OUTBOX',
+    `Minimized civic exchange for ${recipient} staged locally (transport=NONE, externalNetworkSent=false); observe outcome or disconnect at ${revocationPath}.`,
+  );
+}
+
 export function summarizeEteHouseContract(input: EteHouseFoldInput = {}) {
   const houseStatus = input.houseStatus ?? 'UNKNOWN';
   const verifiedLimbs = [...(input.verifiedLimbs ?? [])];
@@ -1417,6 +1636,16 @@ export function summarizeEteHouseContract(input: EteHouseFoldInput = {}) {
     contributorAttributed: 0,
     verifiedFactsClaimed: 0,
   };
+  const civicBridge: EteCivicBridgeSummary = input.civicBridge ?? {
+    status: 'UNKNOWN',
+    total: 0,
+    queuedLocal: 0,
+    blockedSanctuary: 0,
+    observed: 0,
+    divergent: 0,
+    disconnected: 0,
+    externalSendsExecuted: 0,
+  };
   const workerEcology = mapWorkersToEteEcology();
 
   const core = {
@@ -1435,6 +1664,7 @@ export function summarizeEteHouseContract(input: EteHouseFoldInput = {}) {
     resourceVisibility,
     actionGovernance,
     generationalMemory,
+    civicBridge,
     physicalControl: 'NOT_EXECUTED' as const,
     execution: 'NOT_EXECUTED' as const,
     ledgerMutation: false as const,
@@ -1463,7 +1693,7 @@ export function summarizeEteHouseContract(input: EteHouseFoldInput = {}) {
     eteDigest: sha256Hex(JSON.stringify(core)),
     evidenceBoundary:
       sanctuaryRuntime.enforcement !== 'UNKNOWN' && consentSummary !== null
-        ? 'ETE Generational House binds constitutional macro/micro/14D contracts, registered worker ecology, local SQLite consent lifecycle, runtime Sanctuary egress enforcement, read-only authorized Slice 4 resource visibility, Slice 5 human-approved action governance, and Slice 6 contributor-attributed correctable generational memory (never treated as verified objective fact) to the current House fold. Unobserved household physical sensing, runtime worker instances, and active leases remain UNKNOWN and physical execution stays NOT_EXECUTED.'
+        ? 'ETE Generational House binds constitutional macro/micro/14D contracts, registered worker ecology, local SQLite consent lifecycle, runtime Sanctuary egress enforcement, read-only authorized Slice 4 resource visibility, Slice 5 human-approved action governance, Slice 6 contributor-attributed correctable generational memory (never treated as verified objective fact), and the consent-gated Macro-Micro Civic Outbox Bridge (transport=NONE) to the current House fold. Unobserved household physical sensing, runtime worker instances, and active leases remain UNKNOWN and physical execution stays NOT_EXECUTED.'
         : 'ETE Generational House Slice 1 binds constitutional macro/micro/14D contracts and registered worker ecology to the current House fold. Household sensing, persistent consent records, runtime worker instances, and active leases remain UNKNOWN until implemented and independently observed.',
   };
 }

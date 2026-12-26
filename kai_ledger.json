@@ -3992,6 +3992,37 @@
       "tests_passed": true,
       "evidence_hash": "30a8091d5bd44961d47b7cc65a8cf3bb7e6db6de5d8993ea1c8bad27f23d36ff",
       "next_delta": "Order 154: Complete ETE Generational House Slice 6 (opt-in, attributed, correctable generational memory gated by privacy lifecycle controls, contributor attribution, cultural context, versioned revisions, withdrawal, portable export, non-truth epistemic invariant, and tombstone erasure). All finite ETE Slices 1-6 implemented; stopping at REVIEW on PR #811 for maintainer merge."
+    },
+    {
+      "timestamp": "2026-12-26T15:24:00.000Z",
+      "agent_id": "agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui",
+      "branch": "agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/README.md",
+        "apps/api/src/__tests__/ete-house-store.test.mjs",
+        "apps/api/src/ete-consent-store.ts",
+        "apps/api/src/ete-house-route.ts",
+        "apps/api/src/index.ts",
+        "apps/api/src/route-contract.ts",
+        "apps/api/src/single-house-body.ts",
+        "apps/web/src/EteHousePanel.tsx",
+        "apps/web/src/VibeOS.tsx",
+        "apps/web/src/__tests__/dom/EteHousePanel.test.tsx",
+        "apps/web/src/__tests__/dom/PresenceBridgeModal.test.tsx",
+        "apps/web/src/components/PresenceBridgeModal.tsx",
+        "bin/oceanicos.mjs",
+        "docs/spec/ETE-GENERATIONAL-HOUSE.md",
+        "packages/mini/src/ete-house.ts",
+        "packages/mini/src/index.ts",
+        "prisma/ete-house.prisma",
+        "tests/integration/ete-house.integration.test.ts",
+        "ΩVØØS/ASSIGNMENTS/155-alpha-ete-slice7-macro-micro-civic-bridge-and-prisma-parity.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "ef8c15494b85a52fdcebc1b31a508395a6a4457152522516189cbd928dc3ea1b",
+      "next_delta": "Order 155: Complete ETE Generational House Slice 7 (consent-gated Macro-Micro Civic Outbox Bridge with transport=NONE, minimized disclosure, raw Origin/memory leak blocking, D13 SOUL + Sanctuary gates, result reconciliation, auto-disconnect on revocation, and 20-model Prisma parity). Stopping at REVIEW on PR #811 for maintainer merge."
     }
   ]
 }

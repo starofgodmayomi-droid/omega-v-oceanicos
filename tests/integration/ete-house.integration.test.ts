@@ -16,6 +16,7 @@ const {
   ETE_HOUSEHOLD_ORGANS,
   ETE_MACRO_DIMENSIONS,
   evaluateEteActionSafety,
+  evaluateEteCivicBridge,
   evaluateEteGenerationalMemory,
   evaluateEteResourceVisibility,
   evaluateEteTransition,
@@ -638,7 +639,7 @@ test('ETE Slice 3 enforces Sanctuary no-egress across outbound routes, emergency
     assert.equal(initialAsync.statusCode, 200);
     assert.equal(initialAsync.json().concurrentTasks, 5);
     assert.equal(initialAsync.json().tasks.length, 5);
-    assert.equal(initialAsync.json().eteHouse.mode, 'ETE_GENERATIONAL_HOUSE_SLICE_6');
+    assert.equal(initialAsync.json().eteHouse.mode, 'ETE_GENERATIONAL_HOUSE_SLICE_7');
     assert.equal(initialAsync.json().eteHouse.sanctuaryRuntime.enforcement, 'STANDBY_OPEN');
 
     const enableRes = await app.inject({
@@ -997,14 +998,14 @@ test('ETE Slice 4 read-only resource visibility enforces named sources, freshnes
 
     const houseEte = await app.inject({ method: 'GET', url: '/v1/house/ete' });
     assert.equal(houseEte.statusCode, 200);
-    assert.equal(houseEte.json().mode, 'ETE_GENERATIONAL_HOUSE_SLICE_6');
+    assert.equal(houseEte.json().mode, 'ETE_GENERATIONAL_HOUSE_SLICE_7');
     assert.ok(houseEte.json().resourceVisibility.total >= 2);
 
     const houseAsync = await app.inject({ method: 'GET', url: '/v1/house/async' });
     assert.equal(houseAsync.statusCode, 200);
     assert.equal(houseAsync.json().concurrentTasks, 5);
     assert.equal(houseAsync.json().tasks.length, 5);
-    assert.equal(houseAsync.json().eteHouse.mode, 'ETE_GENERATIONAL_HOUSE_SLICE_6');
+    assert.equal(houseAsync.json().eteHouse.mode, 'ETE_GENERATIONAL_HOUSE_SLICE_7');
 
     // D13 SOUL preflight accepts consentId backed by active EteConsentStore and returns NOT_EXECUTED without executing.
     const soulOk = await app.inject({
@@ -1429,7 +1430,7 @@ test('ETE Slice 5 human-approved actions enforce safety bounds, override, safe-f
 
     const eteAfter = await app.inject({ method: 'GET', url: '/v1/house/ete' });
     assert.equal(eteAfter.statusCode, 200);
-    assert.equal(eteAfter.json().mode, 'ETE_GENERATIONAL_HOUSE_SLICE_6');
+    assert.equal(eteAfter.json().mode, 'ETE_GENERATIONAL_HOUSE_SLICE_7');
     assert.equal(eteAfter.json().actionGovernance.total, 3);
     assert.equal(eteAfter.json().physicalControl, 'NOT_EXECUTED');
 
@@ -1708,7 +1709,7 @@ test('ETE Slice 6 generational memory enforces privacy lifecycle controls, attri
 
     const eteSlice6 = await app.inject({ method: 'GET', url: '/v1/house/ete' });
     assert.equal(eteSlice6.statusCode, 200);
-    assert.equal(eteSlice6.json().mode, 'ETE_GENERATIONAL_HOUSE_SLICE_6');
+    assert.equal(eteSlice6.json().mode, 'ETE_GENERATIONAL_HOUSE_SLICE_7');
     assert.equal(eteSlice6.json().generationalMemory.verifiedFactsClaimed, 0);
     assert.equal(eteSlice6.json().physicalControl, 'NOT_EXECUTED');
 
@@ -1752,6 +1753,186 @@ test('ETE Slice 6 generational memory enforces privacy lifecycle controls, attri
     const summaryAfterErase = await app.inject({ method: 'GET', url: '/v1/house/ete/memories/summary' });
     assert.equal(summaryAfterErase.statusCode, 200);
     assert.equal(summaryAfterErase.json().generationalMemory.total, 0);
+  } finally {
+    await app.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('ETE Slice 7 Macro-Micro Civic Bridge enforces minimization, disclosure, Sanctuary gating, D13 SOUL, result reconciliation, and consent-revocation disconnect', async () => {
+  const originRejected = evaluateEteCivicBridge({
+    organId: 'origin',
+    resourceCategory: 'community',
+    need: 'Share local vault status',
+    affectedScope: 'Origin sanctuary',
+    purpose: 'Test boundary',
+    recipient: 'city-water-co-op',
+    retentionDays: 14,
+    revocationPath: 'POST /v1/house/ete/consents/:id/revoke',
+    dataMinimized: true,
+    minimizedPayload: 'redacted-hash',
+    consent: { optIn: true, participantId: 'adult-bridge-1', contributorAttributed: true, scope: 'house:bridge' },
+  });
+  assert.equal(originRejected.admitted, false);
+  assert.equal(originRejected.reason, 'BRIDGE_ORGAN_INVALID');
+
+  const rawLeakRejected = evaluateEteCivicBridge({
+    organId: 'flow',
+    resourceCategory: 'environmental',
+    need: 'Community watershed equilibrium',
+    affectedScope: 'Rainwater cistern overflow gauge only',
+    purpose: 'Alert neighborhood cistern pool of clean surplus liters',
+    recipient: 'jakpa-watershed-mesh',
+    retentionDays: 7,
+    revocationPath: 'POST /v1/house/ete/consents/:id/revoke',
+    dataMinimized: true,
+    rawOriginOrMemoryIncluded: true,
+    minimizedPayload: '{"surplusLiters":50}',
+    consent: { optIn: true, participantId: 'adult-bridge-1', contributorAttributed: true, scope: 'house:bridge' },
+  });
+  assert.equal(rawLeakRejected.admitted, false);
+  assert.equal(rawLeakRejected.status, 'DIVERGENT');
+  assert.equal(rawLeakRejected.reason, 'ORIGIN_OR_MEMORY_PUBLISH_PROHIBITED');
+
+  const dir = mkdtempSync(join(tmpdir(), 'omega-ete-slice7-'));
+  const dbPath = join(dir, 'ete-slice7.db');
+  const app = createApp(dbPath, false, { allowUnsignedCycle: true });
+  await app.ready();
+
+  try {
+    // 1. Grant scoped adult consent covering flow organ
+    const consentRes = await app.inject({
+      method: 'POST',
+      url: '/v1/house/ete/consents',
+      payload: {
+        participantId: 'adult-bridge-1',
+        actingParticipantId: 'adult-bridge-1',
+        role: 'adult',
+        scope: 'house:flow:surplus',
+        organIds: ['flow'],
+        optIn: true,
+        contributorAttributed: true,
+        nowIso: '2026-12-26T15:00:00.000Z',
+      },
+    });
+    assert.equal(consentRes.statusCode, 201);
+    const consentId = consentRes.json().consent.id as string;
+
+    // 2. Enforce Sanctuary No-Egress when externalDispatchRequested=true without approved exception
+    await app.inject({
+      method: 'POST',
+      url: '/v1/house/ete/sanctuary',
+      payload: { enabled: true, actorId: 'human-root', reason: 'Enforce strict Sanctuary before external bridge test' },
+    });
+
+    const blockedExternal = await app.inject({
+      method: 'POST',
+      url: '/v1/house/ete/bridge',
+      payload: {
+        consentId,
+        actorId: 'adult-bridge-1',
+        organId: 'flow',
+        resourceCategory: 'environmental',
+        need: 'Share clean solar-pumped surplus status',
+        affectedScope: 'Anonymized flow surplus metric only',
+        purpose: 'Support neighboring shared garden bed',
+        recipient: 'jakpa-watershed-mesh',
+        retentionDays: 14,
+        revocationPath: `POST /v1/house/ete/consents/${consentId}/revoke`,
+        minimizedPayload: '{"surplusBand":"MODERATE"}',
+        dataMinimized: true,
+        requestedScope: 'house:flow:surplus',
+        externalDispatchRequested: true,
+        humanAuthorityVerified: true,
+        bodyEvidenceObserved: true,
+        spiritEvidenceObserved: true,
+        soulEvidenceObserved: true,
+        presenceImpact: 0.9,
+        mentalWellbeingImpact: 0.9,
+        culturalVitalityImpact: 0.9,
+        harmRisk: 0.02,
+        nowIso: '2026-12-26T15:01:00.000Z',
+      },
+    });
+    assert.equal(blockedExternal.statusCode, 403);
+    assert.equal(blockedExternal.json().error, 'SANCTUARY_NO_EGRESS_BLOCK');
+
+    // 3. Stage minimized local outbox record (transport=NONE, externalNetworkSent=false)
+    const stagedLocal = await app.inject({
+      method: 'POST',
+      url: '/v1/house/ete/bridge',
+      payload: {
+        consentId,
+        actorId: 'adult-bridge-1',
+        organId: 'flow',
+        resourceCategory: 'community',
+        need: 'Share anonymized clean rainwater surplus notice',
+        affectedScope: 'Aggregate surplus liters band only; zero participant names',
+        purpose: 'Coordinate dry-season mutual water support',
+        recipient: 'jakpa-mutual-aid-node',
+        retentionDays: 7,
+        revocationPath: `POST /v1/house/ete/consents/${consentId}/revoke`,
+        minimizedPayload: '{"surplusBand":"40L_CLEAN"}',
+        dataMinimized: true,
+        requestedScope: 'house:flow:surplus',
+        expectedOutcome: 'ACK_RECEIVED_200',
+        externalDispatchRequested: false,
+        humanAuthorityVerified: true,
+        bodyEvidenceObserved: true,
+        spiritEvidenceObserved: true,
+        soulEvidenceObserved: true,
+        presenceImpact: 0.95,
+        mentalWellbeingImpact: 0.92,
+        culturalVitalityImpact: 0.96,
+        harmRisk: 0.01,
+        nowIso: '2026-12-26T15:01:30.000Z',
+      },
+    });
+    assert.equal(stagedLocal.statusCode, 201);
+    const exchangeId = stagedLocal.json().exchange.id as string;
+    assert.equal(stagedLocal.json().dispatchStatus, 'QUEUED_LOCAL_OUTBOX');
+    assert.equal(stagedLocal.json().transport, 'NONE');
+    assert.equal(stagedLocal.json().externalNetworkSent, false);
+    assert.equal(stagedLocal.json().physicalControl, 'NOT_EXECUTED');
+
+    // 4. Observe matching result -> OBSERVED_RECONCILED
+    const obsMatch = await app.inject({
+      method: 'POST',
+      url: `/v1/house/ete/bridge/${encodeURIComponent(exchangeId)}/observe`,
+      payload: {
+        actorId: 'adult-bridge-1',
+        observationSource: 'manual-community-receipt',
+        observedOutcome: 'ACK_RECEIVED_200',
+        nowIso: '2026-12-26T15:02:00.000Z',
+      },
+    });
+    assert.equal(obsMatch.statusCode, 200);
+    assert.equal(obsMatch.json().dispatchStatus, 'OBSERVED_RECONCILED');
+
+    const bridgeSummaryBeforeRevoke = await app.inject({ method: 'GET', url: '/v1/house/ete/bridge/summary' });
+    assert.equal(bridgeSummaryBeforeRevoke.statusCode, 200);
+    assert.equal(bridgeSummaryBeforeRevoke.json().civicBridge.total, 2);
+    assert.equal(bridgeSummaryBeforeRevoke.json().civicBridge.observed, 1);
+    assert.equal(bridgeSummaryBeforeRevoke.json().civicBridge.blockedSanctuary, 1);
+    assert.equal(bridgeSummaryBeforeRevoke.json().civicBridge.externalSendsExecuted, 0);
+
+    const eteSlice7 = await app.inject({ method: 'GET', url: '/v1/house/ete' });
+    assert.equal(eteSlice7.statusCode, 200);
+    assert.equal(eteSlice7.json().mode, 'ETE_GENERATIONAL_HOUSE_SLICE_7');
+    assert.equal(eteSlice7.json().civicBridge.externalSendsExecuted, 0);
+
+    // 5. Revoking consent automatically disconnects active civic bridge exchanges
+    const revokeRes = await app.inject({
+      method: 'POST',
+      url: `/v1/house/ete/consents/${encodeURIComponent(consentId)}/revoke`,
+      payload: { actorId: 'adult-bridge-1', reason: 'Stop community bridge sharing' },
+    });
+    assert.equal(revokeRes.statusCode, 200);
+
+    const bridgeSummaryAfterRevoke = await app.inject({ method: 'GET', url: '/v1/house/ete/bridge/summary' });
+    assert.equal(bridgeSummaryAfterRevoke.statusCode, 200);
+    assert.equal(bridgeSummaryAfterRevoke.json().civicBridge.disconnected, 2);
+    assert.equal(bridgeSummaryAfterRevoke.json().civicBridge.observed, 0);
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });

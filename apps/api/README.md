@@ -189,6 +189,11 @@ POST /v1/house/ete/memories
 POST /v1/house/ete/memories/:id/correct
 POST /v1/house/ete/memories/:id/withdraw
 POST /v1/house/ete/memories/:id/delete
+GET  /v1/house/ete/bridge/summary
+GET  /v1/house/ete/bridge
+POST /v1/house/ete/bridge
+POST /v1/house/ete/bridge/:id/observe
+POST /v1/house/ete/bridge/:id/disconnect
 POST /v1/house/soul/preflight
 ```
 

@@ -413,6 +413,7 @@ export function createApp(
           resourceVisibility: eteConsentStore.resourceSummary(),
           actionGovernance: eteConsentStore.actionSummary(),
           generationalMemory: eteConsentStore.memorySummary(),
+          civicBridge: eteConsentStore.bridgeSummary(),
         })),
   });
   registerEteHouseRoutes(fastify, eteConsentStore, jsonError, {

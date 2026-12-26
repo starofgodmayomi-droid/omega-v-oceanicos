@@ -312,6 +312,7 @@ export {
   ETE_MEMORY_ORGANS,
   ETE_MEMORY_KINDS,
   ETE_MEMORY_CLAIM_TYPES,
+  ETE_BRIDGE_RESOURCE_CATEGORIES,
   ETE_MACRO_DIMENSIONS,
   ETE_HOUSEHOLD_ORGANS,
   ETE_14D_COORDINATES,
@@ -320,6 +321,7 @@ export {
   evaluateEteResourceVisibility,
   evaluateEteActionSafety,
   evaluateEteGenerationalMemory,
+  evaluateEteCivicBridge,
   summarizeEteHouseContract,
 } from './ete-house.js';
 export type {
@@ -349,6 +351,11 @@ export type {
   EteGenerationalMemorySummary,
   EteMemoryValidationInput,
   EteMemoryValidationEvaluation,
+  EteBridgeResourceCategory,
+  EteCivicBridgeDispatchStatus,
+  EteCivicBridgeSummary,
+  EteCivicBridgeInput,
+  EteCivicBridgeEvaluation,
   EteConsentRegistryStatus,
   EteConsentRegistrySummary,
   EteCoordinateSymbol,

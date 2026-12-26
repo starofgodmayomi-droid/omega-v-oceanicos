@@ -125,7 +125,28 @@ test('ETE contracts preserve the five Prisma models and Neo4j lineage boundaries
   const cypher = await readFile(new URL('../../../../docs/architecture/ETE-HOUSE-NEO4J.cypher', import.meta.url), 'utf8');
   const types = await readFile(new URL('../../../../packages/types/src/ete-lineage.ts', import.meta.url), 'utf8');
 
-  for (const model of ['FlowState', 'ThresholdDream', 'VisionNode', 'LineageRoot', 'OriginVault', 'LineageRecord', 'EteteLineageRecord', 'PresenceSession']) {
+  for (const model of [
+    'FlowState',
+    'ThresholdDream',
+    'VisionNode',
+    'LineageRoot',
+    'OriginVault',
+    'LineageRecord',
+    'EteteLineageRecord',
+    'PresenceSession',
+    'Dimension14dRecord',
+    'EteHouseOutbox',
+    'EteHouseholdConsent',
+    'EteConsentAudit',
+    'EteSanctuaryPolicy',
+    'EteSanctuaryAudit',
+    'EteResourceObservation',
+    'EteActionProposal',
+    'EteActionAudit',
+    'EteGenerationalMemory',
+    'EteMemoryRevision',
+    'EteCivicBridgeExchange',
+  ]) {
     assert.match(prisma, new RegExp(`model ${model}\\b`));
   }
   assert.match(prisma, /ciphertext/);

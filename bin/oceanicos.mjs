@@ -567,14 +567,18 @@ async function handleHouse(argsAfterCommand) {
         const rv = a.eteHouse.resourceVisibility ?? {};
         const ag = a.eteHouse.actionGovernance ?? null;
         const gm = a.eteHouse.generationalMemory ?? null;
+        const cb = a.eteHouse.civicBridge ?? null;
         const actionSuffix = ag
           ? ` · Actions=${ag.status ?? 'UNKNOWN'} (proposed=${ag.proposed ?? 0} approved=${ag.approved ?? 0} overridden=${ag.overridden ?? 0} safeFailed=${ag.safeFailed ?? 0} recovered=${ag.recovered ?? 0}) · physicalControl=${a.eteHouse.physicalControl ?? 'NOT_EXECUTED'}`
           : '';
         const memorySuffix = gm
           ? ` · Memories=${gm.status ?? 'UNKNOWN'} (active=${gm.active ?? 0} corrected=${gm.corrected ?? 0} withdrawn=${gm.withdrawn ?? 0} deleted=${gm.deleted ?? 0})`
           : '';
+        const bridgeSuffix = cb
+          ? ` · Bridge=${cb.status ?? 'UNKNOWN'} (queued=${cb.queuedLocal ?? 0} observed=${cb.observed ?? 0} disconnected=${cb.disconnected ?? 0})`
+          : '';
         console.log(
-          `  ETE House: ${a.eteHouse.status} · Sanctuary=${sr.enforcement ?? 'UNKNOWN'} (blocked=${sr.blockedAttemptsCount ?? 0}) · Consent=${a.eteHouse.consentRegistryStatus ?? 'UNKNOWN'} · Resources=${rv.status ?? 'UNKNOWN'} (fresh=${rv.fresh ?? 0} stale=${rv.stale ?? 0} divergent=${rv.divergent ?? 0})${actionSuffix}${memorySuffix}`,
+          `  ETE House: ${a.eteHouse.status} · Sanctuary=${sr.enforcement ?? 'UNKNOWN'} (blocked=${sr.blockedAttemptsCount ?? 0}) · Consent=${a.eteHouse.consentRegistryStatus ?? 'UNKNOWN'} · Resources=${rv.status ?? 'UNKNOWN'} (fresh=${rv.fresh ?? 0} stale=${rv.stale ?? 0} divergent=${rv.divergent ?? 0})${actionSuffix}${memorySuffix}${bridgeSuffix}`,
         );
       }
       printProjection360(a.singleBody?.projection360);
