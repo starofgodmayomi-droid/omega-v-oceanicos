@@ -412,6 +412,7 @@ export function createApp(
           sanctuaryRuntime: eteConsentStore.getSanctuaryStatus(),
           resourceVisibility: eteConsentStore.resourceSummary(),
           actionGovernance: eteConsentStore.actionSummary(),
+          generationalMemory: eteConsentStore.memorySummary(),
         })),
   });
   registerEteHouseRoutes(fastify, eteConsentStore, jsonError, {

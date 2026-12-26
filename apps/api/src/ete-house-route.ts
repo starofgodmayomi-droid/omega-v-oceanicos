@@ -23,6 +23,13 @@
  * - POST /v1/house/ete/actions/:id/override(manual human stop/override from any active state)
  * - POST /v1/house/ete/actions/:id/run     (bounded dry-run or fail-closed NOT_EXECUTED physical boundary)
  * - POST /v1/house/ete/actions/:id/recover (explicit verified recovery after SAFE_FAILED or OVERRIDDEN)
+ * - GET  /v1/house/ete/memories/summary    (non-PII generational memory summary; verifiedFactsClaimed=0)
+ * - GET  /v1/house/ete/memories            (consent-authorized attributed memories)
+ * - GET  /v1/house/ete/memories/:id/export (portable memory export + attributed revision history)
+ * - POST /v1/house/ete/memories            (opt-in, attributed memory intake after privacy lifecycle checks)
+ * - POST /v1/house/ete/memories/:id/correct(attributed correction preserving revision history)
+ * - POST /v1/house/ete/memories/:id/withdraw (withdraw memory from active view with attribution receipt)
+ * - POST /v1/house/ete/memories/:id/delete (metadata erasure + tombstone revision)
  */
 import type { FastifyInstance } from 'fastify';
 import {
@@ -60,8 +67,15 @@ export function registerEteHouseRoutes(
     const sanctuaryRuntime = consentStore.getSanctuaryStatus();
     const resourceVisibility = consentStore.resourceSummary();
     const actionGovernance = consentStore.actionSummary();
+    const generationalMemory = consentStore.memorySummary();
     return {
-      ...foldEteHouseBody(body, { consentRegistry, sanctuaryRuntime, resourceVisibility, actionGovernance }),
+      ...foldEteHouseBody(body, {
+        consentRegistry,
+        sanctuaryRuntime,
+        resourceVisibility,
+        actionGovernance,
+        generationalMemory,
+      }),
       observedAt: new Date().toISOString(),
     };
   };
@@ -363,6 +377,163 @@ export function registerEteHouseRoutes(
   }
   for (const path of ['/v1/house/ete/actions/:id/recover', '/api/v1/house/ete/actions/:id/recover']) {
     fastify.post(path, actionRecoverHandler);
+  }
+
+  const memoriesSummaryHandler = async () => ({
+    success: true,
+    version: ETE_HOUSE_VERSION,
+    generationalMemory: consentStore.memorySummary(),
+    verifiedFact: false as const,
+    physicalControl: 'NOT_EXECUTED' as const,
+    execution: 'NOT_EXECUTED' as const,
+    ledgerMutation: false as const,
+    observedAt: new Date().toISOString(),
+  });
+
+  const memoriesListHandler = async (request: any, reply: any) => {
+    const query = (request?.query ?? {}) as Record<string, unknown>;
+    const consentId = typeof query.consentId === 'string' ? query.consentId : '';
+    const actorId = typeof query.actorId === 'string' ? query.actorId : '';
+    const result = consentStore.listMemories(consentId, actorId);
+    if (!result.ok) {
+      return failAction(reply, result.statusCode, result.error, result.detail);
+    }
+    return {
+      success: true,
+      version: ETE_HOUSE_VERSION,
+      count: result.data.length,
+      verifiedFact: false as const,
+      memories: result.data,
+      physicalControl: 'NOT_EXECUTED' as const,
+      execution: 'NOT_EXECUTED' as const,
+      ledgerMutation: false as const,
+    };
+  };
+
+  const memoryExportHandler = async (request: any, reply: any) => {
+    const params = (request?.params ?? {}) as Record<string, unknown>;
+    const query = (request?.query ?? {}) as Record<string, unknown>;
+    const memoryId = typeof params.id === 'string' ? params.id : '';
+    const actorId = typeof query.actorId === 'string' ? query.actorId : '';
+    const result = consentStore.exportMemory(memoryId, actorId);
+    if (!result.ok) {
+      return failAction(reply, result.statusCode, result.error, result.detail);
+    }
+    return {
+      success: true,
+      export: result.data,
+      physicalControl: 'NOT_EXECUTED' as const,
+      execution: 'NOT_EXECUTED' as const,
+      ledgerMutation: false as const,
+    };
+  };
+
+  const memoryCreateHandler = async (request: any, reply: any) => {
+    const payload = parseObject(request.body);
+    if (!payload) {
+      return failAction(reply, 400, 'INVALID_MEMORY_PAYLOAD', 'JSON object body required.');
+    }
+    const result = consentStore.recordMemory(payload);
+    if (!result.ok) {
+      return failAction(reply, result.statusCode, result.error, result.detail);
+    }
+    return reply.status(201).send({
+      success: true,
+      version: ETE_HOUSE_VERSION,
+      status: 'SUPPORTED' as const,
+      epistemicStatus: result.data.record.epistemicStatus,
+      verifiedFact: false as const,
+      memory: result.data.record,
+      revisions: result.data.revisions,
+      privacyLifecycle: result.data.privacyLifecycle,
+      physicalControl: 'NOT_EXECUTED' as const,
+      execution: 'NOT_EXECUTED' as const,
+      ledgerMutation: false as const,
+    });
+  };
+
+  const memoryCorrectHandler = async (request: any, reply: any) => {
+    const params = (request?.params ?? {}) as Record<string, unknown>;
+    const payload = parseObject(request.body) ?? {};
+    const memoryId = typeof params.id === 'string' ? params.id : '';
+    const result = consentStore.correctMemory(memoryId, payload);
+    if (!result.ok) {
+      return failAction(reply, result.statusCode, result.error, result.detail);
+    }
+    return {
+      success: true,
+      version: ETE_HOUSE_VERSION,
+      status: 'SUPPORTED' as const,
+      epistemicStatus: result.data.record.epistemicStatus,
+      verifiedFact: false as const,
+      memory: result.data.record,
+      revisions: result.data.revisions,
+      physicalControl: 'NOT_EXECUTED' as const,
+      execution: 'NOT_EXECUTED' as const,
+      ledgerMutation: false as const,
+    };
+  };
+
+  const memoryWithdrawHandler = async (request: any, reply: any) => {
+    const params = (request?.params ?? {}) as Record<string, unknown>;
+    const payload = parseObject(request.body) ?? {};
+    const memoryId = typeof params.id === 'string' ? params.id : '';
+    const result = consentStore.withdrawMemory(memoryId, payload);
+    if (!result.ok) {
+      return failAction(reply, result.statusCode, result.error, result.detail);
+    }
+    return {
+      success: true,
+      version: ETE_HOUSE_VERSION,
+      epistemicStatus: result.data.record.epistemicStatus,
+      verifiedFact: false as const,
+      memory: result.data.record,
+      revisions: result.data.revisions,
+      physicalControl: 'NOT_EXECUTED' as const,
+      execution: 'NOT_EXECUTED' as const,
+      ledgerMutation: false as const,
+    };
+  };
+
+  const memoryDeleteHandler = async (request: any, reply: any) => {
+    const params = (request?.params ?? {}) as Record<string, unknown>;
+    const payload = parseObject(request.body) ?? {};
+    const memoryId = typeof params.id === 'string' ? params.id : '';
+    const result = consentStore.deleteMemory(memoryId, payload);
+    if (!result.ok) {
+      return failAction(reply, result.statusCode, result.error, result.detail);
+    }
+    return {
+      success: true,
+      version: ETE_HOUSE_VERSION,
+      epistemicStatus: result.data.record.epistemicStatus,
+      verifiedFact: false as const,
+      memory: result.data.record,
+      revisions: result.data.revisions,
+      physicalControl: 'NOT_EXECUTED' as const,
+      execution: 'NOT_EXECUTED' as const,
+      ledgerMutation: false as const,
+    };
+  };
+
+  for (const path of ['/v1/house/ete/memories/summary', '/api/v1/house/ete/memories/summary']) {
+    fastify.get(path, memoriesSummaryHandler);
+  }
+  for (const path of ['/v1/house/ete/memories', '/api/v1/house/ete/memories']) {
+    fastify.get(path, memoriesListHandler);
+    fastify.post(path, memoryCreateHandler);
+  }
+  for (const path of ['/v1/house/ete/memories/:id/export', '/api/v1/house/ete/memories/:id/export']) {
+    fastify.get(path, memoryExportHandler);
+  }
+  for (const path of ['/v1/house/ete/memories/:id/correct', '/api/v1/house/ete/memories/:id/correct']) {
+    fastify.post(path, memoryCorrectHandler);
+  }
+  for (const path of ['/v1/house/ete/memories/:id/withdraw', '/api/v1/house/ete/memories/:id/withdraw']) {
+    fastify.post(path, memoryWithdrawHandler);
+  }
+  for (const path of ['/v1/house/ete/memories/:id/delete', '/api/v1/house/ete/memories/:id/delete']) {
+    fastify.post(path, memoryDeleteHandler);
   }
 
   fastify.get('/v1/house/ete/consents/summary', async () => ({

@@ -16,9 +16,13 @@ import { createHash, randomUUID } from 'node:crypto';
 import {
   ETE_ALLOWED_ROLES,
   ETE_HOUSEHOLD_ORGANS,
+  ETE_MEMORY_CLAIM_TYPES,
+  ETE_MEMORY_KINDS,
+  ETE_MEMORY_ORGANS,
   ETE_RESOURCE_ORGANS,
   ETE_SANCTUARY_ENFORCED_ROUTES,
   evaluateEteActionSafety,
+  evaluateEteGenerationalMemory,
   evaluateEteResourceVisibility,
   type EteActionExecutionMode,
   type EteActionGovernanceSummary,
@@ -26,6 +30,10 @@ import {
   type EteActionLifecycleStatus,
   type EteConsentRegistryStatus,
   type EteConsentRegistrySummary,
+  type EteGenerationalMemorySummary,
+  type EteMemoryClaimType,
+  type EteMemoryEpistemicStatus,
+  type EteMemoryKind,
   type EteOrganId,
   type EteParticipantRole,
   type EteResourceFreshnessStatus,
@@ -303,6 +311,103 @@ export type EteActionExecutor = (request: {
   readonly nowIso: string;
 }) => Promise<EteActionExecutorResult> | EteActionExecutorResult;
 
+export interface EteMemoryPrivacyLifecycleReport {
+  readonly passed: boolean;
+  readonly checks: {
+    readonly optInActive: boolean;
+    readonly attributionEnabled: boolean;
+    readonly youthSafeguards: boolean;
+    readonly organScoped: boolean;
+    readonly retentionBounded: boolean;
+    readonly zeroInferenceOrAds: boolean;
+    readonly exportAndDeletionReady: boolean;
+  };
+}
+
+export interface EteGenerationalMemoryRecord {
+  readonly id: string;
+  readonly consentId: string;
+  readonly participantId: string;
+  readonly organId: string;
+  readonly kind: EteMemoryKind | string;
+  readonly claimType: EteMemoryClaimType | string;
+  readonly contributorId: string;
+  readonly contributorRole: EteParticipantRole | string;
+  readonly contextNote: string;
+  readonly title: string;
+  readonly contentText: string;
+  readonly epistemicStatus: EteMemoryEpistemicStatus;
+  readonly version: number;
+  readonly supersedesVersion: number | null;
+  readonly correctionReason: string | null;
+  readonly lifecycleStatus: 'ACTIVE' | 'WITHDRAWN' | 'DELETED';
+  readonly retentionExpiresAt: string;
+  readonly privacyControlsPassed: boolean;
+  readonly verifiedFact: false;
+  readonly attributionRequired: true;
+  readonly correctable: true;
+  readonly physicalControl: 'NOT_EXECUTED';
+  readonly ledgerMutation: false;
+  readonly recordDigest: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly withdrawnAt: string | null;
+  readonly deletedAt: string | null;
+}
+
+export interface EteMemoryRevisionEntry {
+  readonly id: string;
+  readonly memoryId: string;
+  readonly consentId: string;
+  readonly participantId: string;
+  readonly version: number;
+  readonly action: 'CREATED' | 'CORRECTED' | 'WITHDRAWN' | 'DELETED';
+  readonly actorId: string;
+  readonly contributorId: string;
+  readonly title: string;
+  readonly contentText: string;
+  readonly contextNote: string;
+  readonly reason: string | null;
+  readonly occurredAt: string;
+  readonly revisionDigest: string;
+}
+
+export interface EteMemoryCreateInput {
+  readonly consentId?: unknown;
+  readonly actorId?: unknown;
+  readonly contributorId?: unknown;
+  readonly organId?: unknown;
+  readonly kind?: unknown;
+  readonly claimType?: unknown;
+  readonly title?: unknown;
+  readonly contentText?: unknown;
+  readonly contextNote?: unknown;
+  readonly requestedScope?: unknown;
+  readonly ageSafeMinimalCollection?: unknown;
+  readonly genealogyScraping?: unknown;
+  readonly relationshipInference?: unknown;
+  readonly emotionOrDiagnosisInference?: unknown;
+  readonly childRankingOrManipulation?: unknown;
+  readonly modelTrainingOptIn?: unknown;
+  readonly adExposure?: unknown;
+  readonly hiddenScoring?: unknown;
+  readonly claimVerifiedFact?: unknown;
+  readonly nowIso?: unknown;
+}
+
+export interface EteMemoryTransitionInput {
+  readonly actorId?: unknown;
+  readonly title?: unknown;
+  readonly contentText?: unknown;
+  readonly contextNote?: unknown;
+  readonly reason?: unknown;
+  readonly claimVerifiedFact?: unknown;
+  readonly genealogyScraping?: unknown;
+  readonly relationshipInference?: unknown;
+  readonly emotionOrDiagnosisInference?: unknown;
+  readonly nowIso?: unknown;
+}
+
 export type EteConsentResult<T> =
   | { readonly ok: true; readonly data: T }
   | { readonly ok: false; readonly statusCode: number; readonly error: string; readonly detail: string };
@@ -539,6 +644,51 @@ export class EteConsentStore {
       );
       CREATE INDEX IF NOT EXISTS "EteActionAudit_action_idx"
         ON "EteActionAudit" (action_id, occurred_at ASC);
+      CREATE TABLE IF NOT EXISTS "EteGenerationalMemories" (
+        id TEXT PRIMARY KEY,
+        consent_id TEXT NOT NULL,
+        participant_id TEXT NOT NULL,
+        organ_id TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        claim_type TEXT NOT NULL,
+        contributor_id TEXT NOT NULL,
+        contributor_role TEXT NOT NULL,
+        context_note TEXT NOT NULL,
+        title TEXT NOT NULL,
+        content_text TEXT NOT NULL,
+        epistemic_status TEXT NOT NULL,
+        version INTEGER NOT NULL,
+        supersedes_version INTEGER,
+        correction_reason TEXT,
+        lifecycle_status TEXT NOT NULL,
+        retention_expires_at TEXT NOT NULL,
+        privacy_controls_passed INTEGER NOT NULL,
+        record_digest TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        withdrawn_at TEXT,
+        deleted_at TEXT
+      );
+      CREATE INDEX IF NOT EXISTS "EteGenerationalMemories_consent_idx"
+        ON "EteGenerationalMemories" (consent_id, updated_at DESC);
+      CREATE TABLE IF NOT EXISTS "EteMemoryRevisions" (
+        id TEXT PRIMARY KEY,
+        memory_id TEXT NOT NULL,
+        consent_id TEXT NOT NULL,
+        participant_id TEXT NOT NULL,
+        version INTEGER NOT NULL,
+        action TEXT NOT NULL,
+        actor_id TEXT NOT NULL,
+        contributor_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        content_text TEXT NOT NULL,
+        context_note TEXT NOT NULL,
+        reason TEXT,
+        occurred_at TEXT NOT NULL,
+        revision_digest TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS "EteMemoryRevisions_memory_idx"
+        ON "EteMemoryRevisions" (memory_id, version ASC);
     `);
 
     const existingPolicy = this.db
@@ -995,6 +1145,33 @@ export class EteConsentStore {
         .run(raw.id);
       this.db
         .prepare('UPDATE "EteActionAudit" SET reason = NULL, detail = NULL WHERE consent_id = ?')
+        .run(raw.id);
+      this.db
+        .prepare(
+          `UPDATE "EteGenerationalMemories"
+              SET contributor_id = '[ERASED]',
+                  context_note = '[ERASED]',
+                  title = '[ERASED]',
+                  content_text = '[ERASED]',
+                  correction_reason = NULL,
+                  lifecycle_status = 'DELETED',
+                  epistemic_status = 'DELETED_TOMBSTONE',
+                  deleted_at = ?,
+                  updated_at = ?
+            WHERE consent_id = ?`,
+        )
+        .run(deletedAt, deletedAt, raw.id);
+      this.db
+        .prepare(
+          `UPDATE "EteMemoryRevisions"
+              SET actor_id = '[ERASED]',
+                  contributor_id = '[ERASED]',
+                  title = '[ERASED]',
+                  content_text = '[ERASED]',
+                  context_note = '[ERASED]',
+                  reason = NULL
+            WHERE consent_id = ?`,
+        )
         .run(raw.id);
       this.appendAudit({
         consentId: raw.id,
@@ -2799,6 +2976,802 @@ export class EteConsentStore {
       executedDryRun,
       recovered,
       notExecuted,
+    };
+  }
+
+  private mapMemoryRow(row: {
+    id: string;
+    consent_id: string;
+    participant_id: string;
+    organ_id: string;
+    kind: string;
+    claim_type: string;
+    contributor_id: string;
+    contributor_role: string;
+    context_note: string;
+    title: string;
+    content_text: string;
+    epistemic_status: string;
+    version: number;
+    supersedes_version: number | null;
+    correction_reason: string | null;
+    lifecycle_status: string;
+    retention_expires_at: string;
+    privacy_controls_passed: number;
+    record_digest: string;
+    created_at: string;
+    updated_at: string;
+    withdrawn_at: string | null;
+    deleted_at: string | null;
+  }): EteGenerationalMemoryRecord {
+    return {
+      id: row.id,
+      consentId: row.consent_id,
+      participantId: row.participant_id,
+      organId: row.organ_id,
+      kind: row.kind,
+      claimType: row.claim_type,
+      contributorId: row.contributor_id,
+      contributorRole: row.contributor_role,
+      contextNote: row.context_note,
+      title: row.title,
+      contentText: row.content_text,
+      epistemicStatus: row.epistemic_status as EteMemoryEpistemicStatus,
+      version: row.version,
+      supersedesVersion: row.supersedes_version,
+      correctionReason: row.correction_reason,
+      lifecycleStatus: row.lifecycle_status as 'ACTIVE' | 'WITHDRAWN' | 'DELETED',
+      retentionExpiresAt: row.retention_expires_at,
+      privacyControlsPassed: row.privacy_controls_passed === 1,
+      verifiedFact: false,
+      attributionRequired: true,
+      correctable: true,
+      physicalControl: 'NOT_EXECUTED',
+      ledgerMutation: false,
+      recordDigest: row.record_digest,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      withdrawnAt: row.withdrawn_at,
+      deletedAt: row.deleted_at,
+    };
+  }
+
+  private getMemoryRow(memoryId: string): Parameters<EteConsentStore['mapMemoryRow']>[0] | undefined {
+    return this.db
+      .prepare('SELECT * FROM "EteGenerationalMemories" WHERE id = ?')
+      .get(memoryId) as Parameters<EteConsentStore['mapMemoryRow']>[0] | undefined;
+  }
+
+  private loadMemoryRevisions(memoryId: string): EteMemoryRevisionEntry[] {
+    const rows = this.db
+      .prepare('SELECT * FROM "EteMemoryRevisions" WHERE memory_id = ? ORDER BY version ASC, occurred_at ASC')
+      .all(memoryId) as Array<{
+      id: string;
+      memory_id: string;
+      consent_id: string;
+      participant_id: string;
+      version: number;
+      action: 'CREATED' | 'CORRECTED' | 'WITHDRAWN' | 'DELETED';
+      actor_id: string;
+      contributor_id: string;
+      title: string;
+      content_text: string;
+      context_note: string;
+      reason: string | null;
+      occurred_at: string;
+      revision_digest: string;
+    }>;
+    return rows.map((entry) => ({
+      id: entry.id,
+      memoryId: entry.memory_id,
+      consentId: entry.consent_id,
+      participantId: entry.participant_id,
+      version: entry.version,
+      action: entry.action,
+      actorId: entry.actor_id,
+      contributorId: entry.contributor_id,
+      title: entry.title,
+      contentText: entry.content_text,
+      contextNote: entry.context_note,
+      reason: entry.reason,
+      occurredAt: entry.occurred_at,
+      revisionDigest: entry.revision_digest,
+    }));
+  }
+
+  private appendMemoryRevision(entry: Omit<EteMemoryRevisionEntry, 'id' | 'revisionDigest'>): EteMemoryRevisionEntry {
+    const id = `ete-mem-rev-${randomUUID()}`;
+    const revisionDigest = sha256Hex(
+      JSON.stringify({
+        id,
+        memoryId: entry.memoryId,
+        consentId: entry.consentId,
+        participantId: entry.participantId,
+        version: entry.version,
+        action: entry.action,
+        actorId: entry.actorId,
+        contributorId: entry.contributorId,
+        title: entry.title,
+        contentText: entry.contentText,
+        contextNote: entry.contextNote,
+        reason: entry.reason,
+        occurredAt: entry.occurredAt,
+      }),
+    );
+    this.db
+      .prepare(
+        `INSERT INTO "EteMemoryRevisions" (
+           id, memory_id, consent_id, participant_id, version, action, actor_id, contributor_id,
+           title, content_text, context_note, reason, occurred_at, revision_digest
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        id,
+        entry.memoryId,
+        entry.consentId,
+        entry.participantId,
+        entry.version,
+        entry.action,
+        entry.actorId,
+        entry.contributorId,
+        entry.title,
+        entry.contentText,
+        entry.contextNote,
+        entry.reason,
+        entry.occurredAt,
+        revisionDigest,
+      );
+    return { id, ...entry, revisionDigest };
+  }
+
+  checkMemoryPrivacyLifecycle(
+    consentIdInput: unknown,
+    actorIdInput: unknown,
+    organIdInput: string,
+    nowMs: number,
+  ): EteConsentResult<{
+    readonly consent: EteConsentRecord;
+    readonly actorId: string;
+    readonly lifecycle: EteMemoryPrivacyLifecycleReport;
+  }> {
+    const auth = this.authorizeActiveConsent(consentIdInput, actorIdInput, nowMs, 'generational memory');
+    if (!auth.ok) return auth;
+    const { consent, actorId } = auth.data;
+
+    const organScoped =
+      consent.organIds.length === 0 || (consent.organIds as readonly string[]).includes(organIdInput);
+    const youthSafeguards = consent.role !== 'youth' || consent.ageSafeMinimalCollection === true;
+    const attributionEnabled = consent.contributorAttributed === true;
+    const expMs = Date.parse(consent.expiresAt);
+    const retentionBounded = consent.retentionDays > 0 && Number.isFinite(expMs) && expMs > nowMs;
+
+    const lifecycle: EteMemoryPrivacyLifecycleReport = {
+      passed: organScoped && youthSafeguards && attributionEnabled && retentionBounded,
+      checks: {
+        optInActive: consent.status === 'ACTIVE' && consent.optIn === true,
+        attributionEnabled,
+        youthSafeguards,
+        organScoped,
+        retentionBounded,
+        zeroInferenceOrAds: true,
+        exportAndDeletionReady: true,
+      },
+    };
+
+    if (!attributionEnabled) {
+      return {
+        ok: false,
+        statusCode: 403,
+        error: 'CONTRIBUTOR_ATTRIBUTION_REQUIRED',
+        detail: 'Consent record disabled contributor attribution; generational memories require attribution.',
+      };
+    }
+    if (!youthSafeguards) {
+      return {
+        ok: false,
+        statusCode: 403,
+        error: 'YOUTH_SAFEGUARD_REQUIRED',
+        detail: 'Youth consent lacks required age-safe minimal collection safeguard.',
+      };
+    }
+    if (!organScoped) {
+      return {
+        ok: false,
+        statusCode: 403,
+        error: 'CONSENT_ORGAN_SCOPE_MISMATCH',
+        detail: `Consent scope restricts organs to [${consent.organIds.join(', ')}]; "${organIdInput || 'unknown'}" is outside scope.`,
+      };
+    }
+    if (!retentionBounded) {
+      return {
+        ok: false,
+        statusCode: 403,
+        error: 'CONSENT_EXPIRED',
+        detail: 'Consent retention period is expired or unbounded.',
+      };
+    }
+    return {
+      ok: true,
+      data: { consent, actorId, lifecycle },
+    };
+  }
+
+  recordMemory(
+    input: EteMemoryCreateInput,
+  ): EteConsentResult<{
+    readonly record: EteGenerationalMemoryRecord;
+    readonly revisions: readonly EteMemoryRevisionEntry[];
+    readonly privacyLifecycle: EteMemoryPrivacyLifecycleReport;
+  }> {
+    const nowMs = normalizeNowMs(input?.nowIso);
+    const nowIso = new Date(nowMs).toISOString();
+    const organId = cleanString(input?.organId, 32).toLowerCase() || 'resonance';
+    const privacyCheck = this.checkMemoryPrivacyLifecycle(input?.consentId, input?.actorId, organId, nowMs);
+    if (!privacyCheck.ok) return privacyCheck;
+    const { consent, actorId, lifecycle } = privacyCheck.data;
+
+    const contributorId = cleanString(input?.contributorId, MAX_PARTICIPANT_ID_LENGTH) || actorId;
+    if (contributorId !== consent.participantId && contributorId !== consent.guardianId) {
+      return {
+        ok: false,
+        statusCode: 403,
+        error: 'CONSENT_ACTOR_UNAUTHORIZED',
+        detail: 'Contributor must match the consenting participant or recorded guardian to preserve self-consent boundaries.',
+      };
+    }
+
+    const kind = cleanString(input?.kind, 48).toLowerCase();
+    const claimType = cleanString(input?.claimType, 48).toUpperCase() || 'CONTRIBUTOR_STORY';
+    const title = cleanString(input?.title, MAX_SCOPE_LENGTH);
+    const contentText = cleanString(input?.contentText, 2000);
+    const contextNote = cleanString(input?.contextNote, MAX_NOTE_LENGTH);
+    const requestedScope = cleanString(input?.requestedScope, MAX_SCOPE_LENGTH);
+
+    const evaluation = evaluateEteGenerationalMemory({
+      organId,
+      kind,
+      claimType,
+      contributorId,
+      contributorRole: consent.role,
+      title,
+      contentText,
+      contextNote,
+      requestedScope: requestedScope || undefined,
+      grantedScope: consent.scope,
+      privacyLifecyclePassed: lifecycle.passed,
+      ageSafeMinimalCollection:
+        typeof input?.ageSafeMinimalCollection === 'boolean'
+          ? input.ageSafeMinimalCollection
+          : consent.ageSafeMinimalCollection,
+      genealogyScraping: input?.genealogyScraping === true,
+      relationshipInference: input?.relationshipInference === true,
+      emotionOrDiagnosisInference: input?.emotionOrDiagnosisInference === true,
+      childRankingOrManipulation: input?.childRankingOrManipulation === true,
+      modelTrainingOptIn: input?.modelTrainingOptIn === true,
+      adExposure: input?.adExposure === true,
+      hiddenScoring: input?.hiddenScoring === true,
+      claimVerifiedFact: input?.claimVerifiedFact === true,
+      consent: {
+        optIn: consent.optIn,
+        participantId: consent.participantId,
+        contributorAttributed: consent.contributorAttributed,
+        scope: consent.scope,
+        revoked: false,
+        deleted: false,
+        expiresAt: consent.expiresAt,
+        nowIso,
+      },
+      nowIso,
+    });
+
+    if (!evaluation.admitted) {
+      const statusCode =
+        evaluation.status === 'DIVERGENT'
+          ? 422
+          : evaluation.reason.startsWith('CONSENT_') ||
+              evaluation.reason.endsWith('_PROHIBITED') ||
+              evaluation.reason === 'PRIVACY_SAFEGUARD_PROHIBITED_USE' ||
+              evaluation.reason === 'CHILD_SAFEGUARD_VIOLATION' ||
+              evaluation.reason === 'YOUTH_SAFEGUARD_REQUIRED' ||
+              evaluation.reason === 'CONTRIBUTOR_ATTRIBUTION_REQUIRED'
+            ? 403
+            : 400;
+      return {
+        ok: false,
+        statusCode,
+        error: evaluation.reason,
+        detail: evaluation.detail,
+      };
+    }
+
+    const id = `ete-mem-${randomUUID()}`;
+    const recordDigest = sha256Hex(
+      JSON.stringify({
+        id,
+        consentId: consent.id,
+        organId: evaluation.organId,
+        kind: evaluation.kind,
+        claimType: evaluation.claimType,
+        contributorId,
+        title,
+        contentText,
+        contextNote,
+        epistemicStatus: evaluation.epistemicStatus,
+        version: 1,
+        createdAt: nowIso,
+      }),
+    );
+
+    this.db
+      .prepare(
+        `INSERT INTO "EteGenerationalMemories" (
+           id, consent_id, participant_id, organ_id, kind, claim_type, contributor_id, contributor_role,
+           context_note, title, content_text, epistemic_status, version, supersedes_version,
+           correction_reason, lifecycle_status, retention_expires_at, privacy_controls_passed,
+           record_digest, created_at, updated_at, withdrawn_at, deleted_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 'ACTIVE', ?, 1, ?, ?, ?, NULL, NULL)`,
+      )
+      .run(
+        id,
+        consent.id,
+        consent.participantId,
+        evaluation.organId,
+        evaluation.kind,
+        evaluation.claimType,
+        contributorId,
+        consent.role,
+        contextNote,
+        title,
+        contentText,
+        evaluation.epistemicStatus,
+        1,
+        consent.expiresAt,
+        recordDigest,
+        nowIso,
+        nowIso,
+      );
+
+    this.appendMemoryRevision({
+      memoryId: id,
+      consentId: consent.id,
+      participantId: consent.participantId,
+      version: 1,
+      action: 'CREATED',
+      actorId,
+      contributorId,
+      title,
+      contentText,
+      contextNote,
+      reason: 'OPT_IN_ATTRIBUTED_CREATION',
+      occurredAt: nowIso,
+    });
+
+    const row = this.getMemoryRow(id);
+    if (!row) {
+      return { ok: false, statusCode: 500, error: 'MEMORY_READBACK_FAILED', detail: 'Memory record could not be loaded.' };
+    }
+    return {
+      ok: true,
+      data: {
+        record: this.mapMemoryRow(row),
+        revisions: this.loadMemoryRevisions(id),
+        privacyLifecycle: lifecycle,
+      },
+    };
+  }
+
+  listMemories(
+    consentIdInput: string,
+    actorIdInput: string,
+    nowMs = Date.now(),
+  ): EteConsentResult<EteGenerationalMemoryRecord[]> {
+    const auth = this.authorizeActiveConsent(consentIdInput, actorIdInput, nowMs, 'reading generational memories');
+    if (!auth.ok) return auth;
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM "EteGenerationalMemories"
+          WHERE consent_id = ? AND lifecycle_status = 'ACTIVE'
+          ORDER BY updated_at DESC
+          LIMIT 100`,
+      )
+      .all(auth.data.consent.id) as Array<Parameters<EteConsentStore['mapMemoryRow']>[0]>;
+    return {
+      ok: true,
+      data: rows.map((row) => this.mapMemoryRow(row)),
+    };
+  }
+
+  exportMemory(
+    memoryIdInput: string,
+    actorIdInput: string,
+    nowMs = Date.now(),
+  ): EteConsentResult<{
+    readonly exportedAt: string;
+    readonly version: 'ete-memory-export.v1';
+    readonly verifiedFact: false;
+    readonly record: EteGenerationalMemoryRecord;
+    readonly revisions: readonly EteMemoryRevisionEntry[];
+  }> {
+    const memoryId = cleanString(memoryIdInput, 80);
+    if (!memoryId) {
+      return { ok: false, statusCode: 400, error: 'MEMORY_ID_REQUIRED', detail: 'memoryId is required.' };
+    }
+    const row = this.getMemoryRow(memoryId);
+    if (!row) {
+      return { ok: false, statusCode: 404, error: 'MEMORY_NOT_FOUND', detail: 'Generational memory not found.' };
+    }
+    const auth = this.authorizeActiveConsent(row.consent_id, actorIdInput, nowMs, 'exporting generational memory');
+    if (!auth.ok) return auth;
+    if (row.lifecycle_status === 'DELETED') {
+      return {
+        ok: false,
+        statusCode: 403,
+        error: 'MEMORY_DELETED',
+        detail: 'Memory metadata was erased under participant tombstone deletion.',
+      };
+    }
+    return {
+      ok: true,
+      data: {
+        exportedAt: new Date(nowMs).toISOString(),
+        version: 'ete-memory-export.v1',
+        verifiedFact: false,
+        record: this.mapMemoryRow(row),
+        revisions: this.loadMemoryRevisions(row.id),
+      },
+    };
+  }
+
+  correctMemory(
+    memoryIdInput: string,
+    input: EteMemoryTransitionInput,
+  ): EteConsentResult<{
+    readonly record: EteGenerationalMemoryRecord;
+    readonly revisions: readonly EteMemoryRevisionEntry[];
+  }> {
+    const memoryId = cleanString(memoryIdInput, 80);
+    if (!memoryId) {
+      return { ok: false, statusCode: 400, error: 'MEMORY_ID_REQUIRED', detail: 'memoryId is required.' };
+    }
+    const row = this.getMemoryRow(memoryId);
+    if (!row) {
+      return { ok: false, statusCode: 404, error: 'MEMORY_NOT_FOUND', detail: 'Generational memory not found.' };
+    }
+    const nowMs = normalizeNowMs(input?.nowIso);
+    const nowIso = new Date(nowMs).toISOString();
+    const privacyCheck = this.checkMemoryPrivacyLifecycle(row.consent_id, input?.actorId, row.organ_id, nowMs);
+    if (!privacyCheck.ok) return privacyCheck;
+    const { consent, actorId } = privacyCheck.data;
+
+    if (row.lifecycle_status === 'DELETED') {
+      return { ok: false, statusCode: 403, error: 'MEMORY_DELETED', detail: 'Deleted memories cannot be corrected.' };
+    }
+    if (row.lifecycle_status === 'WITHDRAWN') {
+      return { ok: false, statusCode: 409, error: 'MEMORY_WITHDRAWN', detail: 'Withdrawn memories cannot be corrected in place.' };
+    }
+
+    const reason = cleanString(input?.reason, MAX_NOTE_LENGTH);
+    const nextTitle = cleanString(input?.title, MAX_SCOPE_LENGTH) || row.title;
+    const nextContent = cleanString(input?.contentText, 2000) || row.content_text;
+    const nextContext = cleanString(input?.contextNote, MAX_NOTE_LENGTH) || row.context_note;
+
+    const evaluation = evaluateEteGenerationalMemory({
+      organId: row.organ_id,
+      kind: row.kind,
+      claimType: row.claim_type,
+      contributorId: row.contributor_id,
+      contributorRole: row.contributor_role,
+      title: nextTitle,
+      contentText: nextContent,
+      contextNote: nextContext,
+      isCorrection: true,
+      correctionReason: reason,
+      privacyLifecyclePassed: true,
+      ageSafeMinimalCollection: consent.ageSafeMinimalCollection,
+      genealogyScraping: input?.genealogyScraping === true,
+      relationshipInference: input?.relationshipInference === true,
+      emotionOrDiagnosisInference: input?.emotionOrDiagnosisInference === true,
+      claimVerifiedFact: input?.claimVerifiedFact === true,
+      consent: {
+        optIn: consent.optIn,
+        participantId: consent.participantId,
+        contributorAttributed: consent.contributorAttributed,
+        scope: consent.scope,
+        revoked: false,
+        deleted: false,
+        expiresAt: consent.expiresAt,
+        nowIso,
+      },
+      nowIso,
+    });
+
+    if (!evaluation.admitted) {
+      return {
+        ok: false,
+        statusCode: evaluation.status === 'DIVERGENT' ? 422 : 400,
+        error: evaluation.reason,
+        detail: evaluation.detail,
+      };
+    }
+
+    const nextVersion = row.version + 1;
+    const nextDigest = sha256Hex(
+      JSON.stringify({
+        id: row.id,
+        consentId: row.consent_id,
+        organId: row.organ_id,
+        kind: row.kind,
+        claimType: row.claim_type,
+        contributorId: row.contributor_id,
+        title: nextTitle,
+        contentText: nextContent,
+        contextNote: nextContext,
+        epistemicStatus: 'CORRECTED_ATTRIBUTED',
+        version: nextVersion,
+        updatedAt: nowIso,
+      }),
+    );
+
+    this.db
+      .prepare(
+        `UPDATE "EteGenerationalMemories"
+            SET title = ?,
+                content_text = ?,
+                context_note = ?,
+                epistemic_status = 'CORRECTED_ATTRIBUTED',
+                version = ?,
+                supersedes_version = ?,
+                correction_reason = ?,
+                record_digest = ?,
+                updated_at = ?
+          WHERE id = ?`,
+      )
+      .run(nextTitle, nextContent, nextContext, nextVersion, row.version, reason, nextDigest, nowIso, row.id);
+
+    this.appendMemoryRevision({
+      memoryId: row.id,
+      consentId: row.consent_id,
+      participantId: row.participant_id,
+      version: nextVersion,
+      action: 'CORRECTED',
+      actorId,
+      contributorId: row.contributor_id,
+      title: nextTitle,
+      contentText: nextContent,
+      contextNote: nextContext,
+      reason,
+      occurredAt: nowIso,
+    });
+
+    return {
+      ok: true,
+      data: {
+        record: this.mapMemoryRow(this.getMemoryRow(row.id)!),
+        revisions: this.loadMemoryRevisions(row.id),
+      },
+    };
+  }
+
+  withdrawMemory(
+    memoryIdInput: string,
+    input: EteMemoryTransitionInput,
+  ): EteConsentResult<{
+    readonly record: EteGenerationalMemoryRecord;
+    readonly revisions: readonly EteMemoryRevisionEntry[];
+  }> {
+    const memoryId = cleanString(memoryIdInput, 80);
+    if (!memoryId) {
+      return { ok: false, statusCode: 400, error: 'MEMORY_ID_REQUIRED', detail: 'memoryId is required.' };
+    }
+    const row = this.getMemoryRow(memoryId);
+    if (!row) {
+      return { ok: false, statusCode: 404, error: 'MEMORY_NOT_FOUND', detail: 'Generational memory not found.' };
+    }
+    const nowMs = normalizeNowMs(input?.nowIso);
+    const nowIso = new Date(nowMs).toISOString();
+    const rawConsent = this.getRaw(row.consent_id);
+    const actorId = cleanString(input?.actorId, MAX_PARTICIPANT_ID_LENGTH);
+    if (!rawConsent || !actorId || (actorId !== rawConsent.participant_id && actorId !== rawConsent.guardian_id)) {
+      return {
+        ok: false,
+        statusCode: 403,
+        error: 'CONSENT_ACTOR_UNAUTHORIZED',
+        detail: 'actorId does not match the consenting participant or recorded guardian.',
+      };
+    }
+    if (row.lifecycle_status === 'DELETED' || rawConsent.status === 'DELETED') {
+      return { ok: false, statusCode: 403, error: 'MEMORY_DELETED', detail: 'Deleted memory cannot be withdrawn.' };
+    }
+
+    const reason = cleanString(input?.reason, MAX_NOTE_LENGTH) || 'contributor-withdrawn';
+    if (row.lifecycle_status !== 'WITHDRAWN') {
+      const nextVersion = row.version + 1;
+      this.db
+        .prepare(
+          `UPDATE "EteGenerationalMemories"
+              SET lifecycle_status = 'WITHDRAWN',
+                  epistemic_status = 'WITHDRAWN',
+                  version = ?,
+                  supersedes_version = ?,
+                  withdrawn_at = ?,
+                  updated_at = ?
+            WHERE id = ?`,
+        )
+        .run(nextVersion, row.version, nowIso, nowIso, row.id);
+
+      this.appendMemoryRevision({
+        memoryId: row.id,
+        consentId: row.consent_id,
+        participantId: row.participant_id,
+        version: nextVersion,
+        action: 'WITHDRAWN',
+        actorId,
+        contributorId: row.contributor_id,
+        title: row.title,
+        contentText: row.content_text,
+        contextNote: row.context_note,
+        reason,
+        occurredAt: nowIso,
+      });
+    }
+
+    return {
+      ok: true,
+      data: {
+        record: this.mapMemoryRow(this.getMemoryRow(row.id)!),
+        revisions: this.loadMemoryRevisions(row.id),
+      },
+    };
+  }
+
+  deleteMemory(
+    memoryIdInput: string,
+    input: EteMemoryTransitionInput,
+  ): EteConsentResult<{
+    readonly record: EteGenerationalMemoryRecord;
+    readonly revisions: readonly EteMemoryRevisionEntry[];
+  }> {
+    const memoryId = cleanString(memoryIdInput, 80);
+    if (!memoryId) {
+      return { ok: false, statusCode: 400, error: 'MEMORY_ID_REQUIRED', detail: 'memoryId is required.' };
+    }
+    const row = this.getMemoryRow(memoryId);
+    if (!row) {
+      return { ok: false, statusCode: 404, error: 'MEMORY_NOT_FOUND', detail: 'Generational memory not found.' };
+    }
+    const nowMs = normalizeNowMs(input?.nowIso);
+    const nowIso = new Date(nowMs).toISOString();
+    const rawConsent = this.getRaw(row.consent_id);
+    const actorId = cleanString(input?.actorId, MAX_PARTICIPANT_ID_LENGTH);
+    if (!rawConsent || !actorId || (actorId !== rawConsent.participant_id && actorId !== rawConsent.guardian_id)) {
+      return {
+        ok: false,
+        statusCode: 403,
+        error: 'CONSENT_ACTOR_UNAUTHORIZED',
+        detail: 'actorId does not match the consenting participant or recorded guardian.',
+      };
+    }
+
+    if (row.lifecycle_status !== 'DELETED') {
+      const nextVersion = row.version + 1;
+      const tombstoneDigest = sha256Hex(
+        JSON.stringify({
+          id: row.id,
+          priorDigest: row.record_digest,
+          deletedAt: nowIso,
+          deletionModel: ETE_DELETION_MODEL,
+        }),
+      );
+      this.db
+        .prepare(
+          `UPDATE "EteGenerationalMemories"
+              SET contributor_id = '[ERASED]',
+                  context_note = '[ERASED]',
+                  title = '[ERASED]',
+                  content_text = '[ERASED]',
+                  correction_reason = NULL,
+                  lifecycle_status = 'DELETED',
+                  epistemic_status = 'DELETED_TOMBSTONE',
+                  version = ?,
+                  supersedes_version = ?,
+                  record_digest = ?,
+                  deleted_at = ?,
+                  updated_at = ?
+            WHERE id = ?`,
+        )
+        .run(nextVersion, row.version, tombstoneDigest, nowIso, nowIso, row.id);
+      this.db
+        .prepare(
+          `UPDATE "EteMemoryRevisions"
+              SET contributor_id = '[ERASED]',
+                  title = '[ERASED]',
+                  content_text = '[ERASED]',
+                  context_note = '[ERASED]',
+                  reason = NULL
+            WHERE memory_id = ?`,
+        )
+        .run(row.id);
+
+      this.appendMemoryRevision({
+        memoryId: row.id,
+        consentId: row.consent_id,
+        participantId: row.participant_id,
+        version: nextVersion,
+        action: 'DELETED',
+        actorId,
+        contributorId: '[ERASED]',
+        title: '[ERASED]',
+        contentText: '[ERASED]',
+        contextNote: '[ERASED]',
+        reason: 'erased-by-request',
+        occurredAt: nowIso,
+      });
+    }
+
+    return {
+      ok: true,
+      data: {
+        record: this.mapMemoryRow(this.getMemoryRow(row.id)!),
+        revisions: this.loadMemoryRevisions(row.id),
+      },
+    };
+  }
+
+  memorySummary(nowMs = Date.now()): EteGenerationalMemorySummary {
+    const rows = this.db
+      .prepare(
+        `SELECT m.lifecycle_status, m.epistemic_status, c.status AS consent_status, c.expires_at AS consent_expires_at
+           FROM "EteGenerationalMemories" m
+           JOIN "EteHouseholdConsents" c ON c.id = m.consent_id`,
+      )
+      .all() as Array<{
+      lifecycle_status: string;
+      epistemic_status: string;
+      consent_status: string;
+      consent_expires_at: string;
+    }>;
+
+    let total = 0;
+    let active = 0;
+    let corrected = 0;
+    let withdrawn = 0;
+    let deleted = 0;
+    let contributorAttributed = 0;
+
+    for (const row of rows) {
+      if (row.consent_status === 'DELETED' || row.consent_status === 'REVOKED') continue;
+      const expMs = Date.parse(row.consent_expires_at);
+      if (!Number.isFinite(expMs) || expMs <= nowMs) continue;
+      total += 1;
+      if (row.lifecycle_status === 'DELETED') {
+        deleted += 1;
+      } else if (row.lifecycle_status === 'WITHDRAWN') {
+        withdrawn += 1;
+      } else {
+        active += 1;
+        contributorAttributed += 1;
+        if (row.epistemic_status === 'CORRECTED_ATTRIBUTED') {
+          corrected += 1;
+        }
+      }
+    }
+
+    const status: EteConsentRegistryStatus =
+      total === 0
+        ? 'LOCAL_STORE_EMPTY'
+        : active > 0
+          ? 'LOCAL_STORE_ACTIVE'
+          : 'LOCAL_STORE_INACTIVE';
+
+    return {
+      status,
+      total,
+      active,
+      corrected,
+      withdrawn,
+      deleted,
+      contributorAttributed,
+      verifiedFactsClaimed: 0,
     };
   }
 }

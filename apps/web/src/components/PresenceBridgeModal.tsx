@@ -164,6 +164,17 @@ type EteActionGovernanceUiState = {
   notExecuted: number;
 };
 
+type EteGenerationalMemoryUiState = {
+  status: string;
+  total: number;
+  active: number;
+  corrected: number;
+  withdrawn: number;
+  deleted: number;
+  contributorAttributed: number;
+  verifiedFactsClaimed: number;
+};
+
 type HouseAsyncSweepReceipt = {
   success: boolean;
   status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN';
@@ -183,6 +194,7 @@ type HouseAsyncSweepReceipt = {
     sanctuaryRuntime?: EteSanctuaryRuntimeUiState | null;
     resourceVisibility?: EteResourceVisibilityUiState | null;
     actionGovernance?: EteActionGovernanceUiState | null;
+    generationalMemory?: EteGenerationalMemoryUiState | null;
   } | null;
 };
 
@@ -274,6 +286,7 @@ export function PresenceBridgeModal({
     sanctuaryRuntime: EteSanctuaryRuntimeUiState | null;
     resourceVisibility: EteResourceVisibilityUiState | null;
     actionGovernance?: EteActionGovernanceUiState | null;
+    generationalMemory?: EteGenerationalMemoryUiState | null;
     coordinatesCount: number;
     workersCount: number;
     eteDigest: string | null;
@@ -1252,6 +1265,7 @@ export function PresenceBridgeModal({
                       sanctuaryRuntime?: EteSanctuaryRuntimeUiState | null;
                       resourceVisibility?: Partial<EteResourceVisibilityUiState> | null;
                       actionGovernance?: Partial<EteActionGovernanceUiState> | null;
+                      generationalMemory?: Partial<EteGenerationalMemoryUiState> | null;
                       semanticCoordinates?: unknown[];
                       workerEcology?: unknown[];
                       eteDigest?: string;
@@ -1262,6 +1276,7 @@ export function PresenceBridgeModal({
                     const sr = data?.sanctuaryRuntime;
                     const rv = data?.resourceVisibility;
                     const ag = data?.actionGovernance;
+                    const gm = data?.generationalMemory;
                     setEteSummary({
                       status: typeof data?.status === 'string' ? data.status : 'UNKNOWN',
                       householdTelemetry:
@@ -1317,6 +1332,20 @@ export function PresenceBridgeModal({
                               notExecuted: typeof ag.notExecuted === 'number' ? ag.notExecuted : 0,
                             }
                           : null,
+                      generationalMemory:
+                        gm && typeof gm.status === 'string'
+                          ? {
+                              status: gm.status,
+                              total: typeof gm.total === 'number' ? gm.total : 0,
+                              active: typeof gm.active === 'number' ? gm.active : 0,
+                              corrected: typeof gm.corrected === 'number' ? gm.corrected : 0,
+                              withdrawn: typeof gm.withdrawn === 'number' ? gm.withdrawn : 0,
+                              deleted: typeof gm.deleted === 'number' ? gm.deleted : 0,
+                              contributorAttributed:
+                                typeof gm.contributorAttributed === 'number' ? gm.contributorAttributed : 0,
+                              verifiedFactsClaimed: 0,
+                            }
+                          : null,
                       coordinatesCount: Array.isArray(data?.semanticCoordinates) ? data.semanticCoordinates.length : 14,
                       workersCount: Array.isArray(data?.workerEcology) ? data.workerEcology.length : 0,
                       eteDigest: typeof data?.eteDigest === 'string' ? data.eteDigest : null,
@@ -1367,6 +1396,9 @@ export function PresenceBridgeModal({
                         : ''}
                       {eteSummary.actionGovernance
                         ? ` · actions=${eteSummary.actionGovernance.status} (proposed ${eteSummary.actionGovernance.proposed} · approved ${eteSummary.actionGovernance.approved} · overridden ${eteSummary.actionGovernance.overridden} · recovered ${eteSummary.actionGovernance.recovered})`
+                        : ''}
+                      {eteSummary.generationalMemory
+                        ? ` · memories=${eteSummary.generationalMemory.status} (active ${eteSummary.generationalMemory.active} · corrected ${eteSummary.generationalMemory.corrected} · withdrawn ${eteSummary.generationalMemory.withdrawn})`
                         : ''}
                       {eteSummary.eteDigest ? ` · ${eteSummary.eteDigest.slice(0, 12)}…` : ''}
                     </span>
@@ -1568,6 +1600,9 @@ node bin/oceanicos.mjs house --browse https://example.com/ "Summarize safely"`}
                     : ''}
                   {asyncSweepReceipt.eteHouse.actionGovernance
                     ? ` · actions=${asyncSweepReceipt.eteHouse.actionGovernance.status} (proposed ${asyncSweepReceipt.eteHouse.actionGovernance.proposed} · approved ${asyncSweepReceipt.eteHouse.actionGovernance.approved} · recovered ${asyncSweepReceipt.eteHouse.actionGovernance.recovered})`
+                    : ''}
+                  {asyncSweepReceipt.eteHouse.generationalMemory
+                    ? ` · memories=${asyncSweepReceipt.eteHouse.generationalMemory.status} (active ${asyncSweepReceipt.eteHouse.generationalMemory.active} · corrected ${asyncSweepReceipt.eteHouse.generationalMemory.corrected})`
                     : ''}
                 </div>
               )}

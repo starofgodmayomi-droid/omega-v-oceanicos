@@ -16,6 +16,7 @@ const {
   ETE_HOUSEHOLD_ORGANS,
   ETE_MACRO_DIMENSIONS,
   evaluateEteActionSafety,
+  evaluateEteGenerationalMemory,
   evaluateEteResourceVisibility,
   evaluateEteTransition,
   mapWorkersToEteEcology,
@@ -637,7 +638,7 @@ test('ETE Slice 3 enforces Sanctuary no-egress across outbound routes, emergency
     assert.equal(initialAsync.statusCode, 200);
     assert.equal(initialAsync.json().concurrentTasks, 5);
     assert.equal(initialAsync.json().tasks.length, 5);
-    assert.equal(initialAsync.json().eteHouse.mode, 'ETE_GENERATIONAL_HOUSE_SLICE_5');
+    assert.equal(initialAsync.json().eteHouse.mode, 'ETE_GENERATIONAL_HOUSE_SLICE_6');
     assert.equal(initialAsync.json().eteHouse.sanctuaryRuntime.enforcement, 'STANDBY_OPEN');
 
     const enableRes = await app.inject({
@@ -996,14 +997,14 @@ test('ETE Slice 4 read-only resource visibility enforces named sources, freshnes
 
     const houseEte = await app.inject({ method: 'GET', url: '/v1/house/ete' });
     assert.equal(houseEte.statusCode, 200);
-    assert.equal(houseEte.json().mode, 'ETE_GENERATIONAL_HOUSE_SLICE_5');
+    assert.equal(houseEte.json().mode, 'ETE_GENERATIONAL_HOUSE_SLICE_6');
     assert.ok(houseEte.json().resourceVisibility.total >= 2);
 
     const houseAsync = await app.inject({ method: 'GET', url: '/v1/house/async' });
     assert.equal(houseAsync.statusCode, 200);
     assert.equal(houseAsync.json().concurrentTasks, 5);
     assert.equal(houseAsync.json().tasks.length, 5);
-    assert.equal(houseAsync.json().eteHouse.mode, 'ETE_GENERATIONAL_HOUSE_SLICE_5');
+    assert.equal(houseAsync.json().eteHouse.mode, 'ETE_GENERATIONAL_HOUSE_SLICE_6');
 
     // D13 SOUL preflight accepts consentId backed by active EteConsentStore and returns NOT_EXECUTED without executing.
     const soulOk = await app.inject({
@@ -1428,7 +1429,7 @@ test('ETE Slice 5 human-approved actions enforce safety bounds, override, safe-f
 
     const eteAfter = await app.inject({ method: 'GET', url: '/v1/house/ete' });
     assert.equal(eteAfter.statusCode, 200);
-    assert.equal(eteAfter.json().mode, 'ETE_GENERATIONAL_HOUSE_SLICE_5');
+    assert.equal(eteAfter.json().mode, 'ETE_GENERATIONAL_HOUSE_SLICE_6');
     assert.equal(eteAfter.json().actionGovernance.total, 3);
     assert.equal(eteAfter.json().physicalControl, 'NOT_EXECUTED');
 
@@ -1463,6 +1464,294 @@ test('ETE Slice 5 human-approved actions enforce safety bounds, override, safe-f
     const summaryAfterDelete = await app.inject({ method: 'GET', url: '/v1/house/ete/actions/summary' });
     assert.equal(summaryAfterDelete.statusCode, 200);
     assert.equal(summaryAfterDelete.json().actionGovernance.total, 0);
+  } finally {
+    await app.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('ETE Slice 6 generational memory enforces privacy lifecycle controls, attribution, correction, withdrawal, export, erasure, and non-truth epistemic bounds', async () => {
+  const claimFactRejected = evaluateEteGenerationalMemory({
+    organId: 'resonance',
+    kind: 'oral-history',
+    claimType: 'CONTRIBUTOR_STORY',
+    contributorId: 'elder-etete-1',
+    title: 'Founding river proverb',
+    contentText: 'Remembered proverb spoken at Jakpa.',
+    contextNote: 'Recorded by elder after supper',
+    privacyLifecyclePassed: true,
+    claimVerifiedFact: true,
+    consent: { optIn: true, participantId: 'elder-etete-1', contributorAttributed: true, scope: 'house:resonance' },
+  });
+  assert.equal(claimFactRejected.admitted, false);
+  assert.equal(claimFactRejected.status, 'DIVERGENT');
+  assert.equal(claimFactRejected.reason, 'MEMORY_NOT_VERIFIED_FACT');
+  assert.equal(claimFactRejected.verifiedFact, false);
+
+  const genealogyBlocked = evaluateEteGenerationalMemory({
+    organId: 'resonance',
+    kind: 'family-story',
+    contributorId: 'elder-etete-1',
+    title: 'Scraped lineage claim',
+    contentText: 'Inferred tree.',
+    contextNote: 'Automated pass',
+    privacyLifecyclePassed: true,
+    genealogyScraping: true,
+    consent: { optIn: true, participantId: 'elder-etete-1', contributorAttributed: true, scope: 'house:resonance' },
+  });
+  assert.equal(genealogyBlocked.admitted, false);
+  assert.equal(genealogyBlocked.reason, 'GENEALOGY_SCRAPING_PROHIBITED');
+
+  const dir = mkdtempSync(join(tmpdir(), 'omega-ete-slice6-'));
+  const dbPath = join(dir, 'ete-slice6.db');
+  let app = createApp(dbPath, false, { allowUnsignedCycle: true });
+  await app.ready();
+
+  try {
+    // 1. Consent without contributor attribution fails privacy lifecycle check
+    const unattributedConsent = await app.inject({
+      method: 'POST',
+      url: '/v1/house/ete/consents',
+      payload: {
+        participantId: 'adult-anon-1',
+        actingParticipantId: 'adult-anon-1',
+        role: 'adult',
+        scope: 'house:resonance',
+        organIds: ['resonance'],
+        optIn: true,
+        contributorAttributed: false,
+        nowIso: '2026-12-26T14:25:00.000Z',
+      },
+    });
+    assert.equal(unattributedConsent.statusCode, 201);
+    const blockedCreate = await app.inject({
+      method: 'POST',
+      url: '/v1/house/ete/memories',
+      payload: {
+        consentId: unattributedConsent.json().consent.id,
+        actorId: 'adult-anon-1',
+        organId: 'resonance',
+        kind: 'oral-history',
+        title: 'Anonymous story',
+        contentText: 'Should be rejected without attribution consent.',
+        contextNote: 'Test attribution gate',
+        nowIso: '2026-12-26T14:25:10.000Z',
+      },
+    });
+    assert.equal(blockedCreate.statusCode, 403);
+    assert.equal(blockedCreate.json().error, 'CONTRIBUTOR_ATTRIBUTION_REQUIRED');
+
+    // 2. Grant attributed opt-in elder consent for resonance + delta
+    const elderConsent = await app.inject({
+      method: 'POST',
+      url: '/v1/house/ete/consents',
+      payload: {
+        participantId: 'elder-etete-1',
+        actingParticipantId: 'elder-etete-1',
+        role: 'elder',
+        scope: 'house:resonance house:delta',
+        organIds: ['resonance', 'delta'],
+        optIn: true,
+        contributorAttributed: true,
+        nowIso: '2026-12-26T14:26:00.000Z',
+      },
+    });
+    assert.equal(elderConsent.statusCode, 201);
+    const consentId = elderConsent.json().consent.id as string;
+
+    // 3. Reject verified-truth promotion and inference flags
+    const factClaimRes = await app.inject({
+      method: 'POST',
+      url: '/v1/house/ete/memories',
+      payload: {
+        consentId,
+        actorId: 'elder-etete-1',
+        organId: 'resonance',
+        kind: 'proverb',
+        title: 'Benin River Proverb',
+        contentText: 'Water remembers its bend.',
+        contextNote: 'Spoken at dusk near Jakpa landing',
+        claimVerifiedFact: true,
+        nowIso: '2026-12-26T14:26:10.000Z',
+      },
+    });
+    assert.equal(factClaimRes.statusCode, 422);
+    assert.equal(factClaimRes.json().error, 'MEMORY_NOT_VERIFIED_FACT');
+
+    // 4. Create attributed oral-history memory (SUPPORTED, verifiedFact=false, privacyLifecycle passed)
+    const createRes = await app.inject({
+      method: 'POST',
+      url: '/v1/house/ete/memories',
+      payload: {
+        consentId,
+        actorId: 'elder-etete-1',
+        organId: 'resonance',
+        kind: 'oral-history',
+        claimType: 'CONTRIBUTOR_STORY',
+        title: 'Jakpa Canoe Landing Evening Song',
+        contentText: 'Told by elder-etete-1 about repairing cedar canoes before wet season.',
+        contextNote: 'Shared aloud with evening lamp at ETETE Sanctuary',
+        requestedScope: 'house:resonance:stories',
+        nowIso: '2026-12-26T14:26:20.000Z',
+      },
+    });
+    assert.equal(createRes.statusCode, 201);
+    const memoryId = createRes.json().memory.id as string;
+    assert.equal(createRes.json().status, 'SUPPORTED');
+    assert.equal(createRes.json().epistemicStatus, 'CONTRIBUTOR_ATTRIBUTED_UNVERIFIED');
+    assert.equal(createRes.json().verifiedFact, false);
+    assert.equal(createRes.json().privacyLifecycle.passed, true);
+    assert.equal(createRes.json().physicalControl, 'NOT_EXECUTED');
+    assert.equal(createRes.json().ledgerMutation, false);
+
+    // Unauthorized actor cannot list or export
+    const wrongActorList = await app.inject({
+      method: 'GET',
+      url: `/v1/house/ete/memories?consentId=${encodeURIComponent(consentId)}&actorId=other-adult`,
+    });
+    assert.equal(wrongActorList.statusCode, 403);
+    assert.equal(wrongActorList.json().error, 'CONSENT_ACTOR_UNAUTHORIZED');
+
+    // 5. Correct memory with explicit reason -> version 2 + immutable revision trail
+    const missingReason = await app.inject({
+      method: 'POST',
+      url: `/v1/house/ete/memories/${encodeURIComponent(memoryId)}/correct`,
+      payload: {
+        actorId: 'elder-etete-1',
+        contentText: 'Updated note',
+        nowIso: '2026-12-26T14:26:25.000Z',
+      },
+    });
+    assert.equal(missingReason.statusCode, 400);
+    assert.equal(missingReason.json().error, 'CORRECTION_REASON_REQUIRED');
+
+    const correctRes = await app.inject({
+      method: 'POST',
+      url: `/v1/house/ete/memories/${encodeURIComponent(memoryId)}/correct`,
+      payload: {
+        actorId: 'elder-etete-1',
+        contentText: 'Told by elder-etete-1 about caulking cedar canoes with palm pitch before rains.',
+        reason: 'Clarified traditional palm-pitch caulking detail',
+        nowIso: '2026-12-26T14:26:30.000Z',
+      },
+    });
+    assert.equal(correctRes.statusCode, 200);
+    assert.equal(correctRes.json().memory.version, 2);
+    assert.equal(correctRes.json().epistemicStatus, 'CORRECTED_ATTRIBUTED');
+    assert.equal(correctRes.json().verifiedFact, false);
+    assert.deepEqual(
+      correctRes.json().revisions.map((r: { action: string }) => r.action),
+      ['CREATED', 'CORRECTED'],
+    );
+
+    // 6. Export portable attributed memory with full revisions
+    const exportRes = await app.inject({
+      method: 'GET',
+      url: `/v1/house/ete/memories/${encodeURIComponent(memoryId)}/export?actorId=elder-etete-1`,
+    });
+    assert.equal(exportRes.statusCode, 200);
+    assert.equal(exportRes.json().export.version, 'ete-memory-export.v1');
+    assert.equal(exportRes.json().export.verifiedFact, false);
+    assert.equal(exportRes.json().export.revisions.length, 2);
+
+    // 7. Create a second Delta learning lesson + withdraw the first memory
+    const secondRes = await app.inject({
+      method: 'POST',
+      url: '/v1/house/ete/memories',
+      payload: {
+        consentId,
+        actorId: 'elder-etete-1',
+        organId: 'delta',
+        kind: 'lesson',
+        claimType: 'LEARNING_REFLECTION',
+        title: 'First tide chart reading lesson',
+        contentText: 'Children traced low and high water marks at dawn.',
+        contextNote: 'Voluntary morning learning reflection',
+        nowIso: '2026-12-26T14:26:40.000Z',
+      },
+    });
+    assert.equal(secondRes.statusCode, 201);
+    const secondId = secondRes.json().memory.id as string;
+
+    const withdrawRes = await app.inject({
+      method: 'POST',
+      url: `/v1/house/ete/memories/${encodeURIComponent(memoryId)}/withdraw`,
+      payload: { actorId: 'elder-etete-1', reason: 'Keep family version private offline', nowIso: '2026-12-26T14:26:50.000Z' },
+    });
+    assert.equal(withdrawRes.statusCode, 200);
+    assert.equal(withdrawRes.json().memory.lifecycleStatus, 'WITHDRAWN');
+
+    const correctAfterWithdraw = await app.inject({
+      method: 'POST',
+      url: `/v1/house/ete/memories/${encodeURIComponent(memoryId)}/correct`,
+      payload: { actorId: 'elder-etete-1', contentText: 'Should fail', reason: 'Post-withdraw', nowIso: '2026-12-26T14:26:55.000Z' },
+    });
+    assert.equal(correctAfterWithdraw.statusCode, 409);
+    assert.equal(correctAfterWithdraw.json().error, 'MEMORY_WITHDRAWN');
+
+    // Active listing excludes withdrawn memory and keeps only second memory
+    const activeList = await app.inject({
+      method: 'GET',
+      url: `/v1/house/ete/memories?consentId=${encodeURIComponent(consentId)}&actorId=elder-etete-1`,
+    });
+    assert.equal(activeList.statusCode, 200);
+    assert.equal(activeList.json().count, 1);
+    assert.equal(activeList.json().memories[0].id, secondId);
+
+    // 8. House fold & summary reflect Slice 6 cleanly with verifiedFactsClaimed = 0
+    const memSummary = await app.inject({ method: 'GET', url: '/v1/house/ete/memories/summary' });
+    assert.equal(memSummary.statusCode, 200);
+    assert.equal(memSummary.json().generationalMemory.total, 2);
+    assert.equal(memSummary.json().generationalMemory.active, 1);
+    assert.equal(memSummary.json().generationalMemory.withdrawn, 1);
+    assert.equal(memSummary.json().generationalMemory.verifiedFactsClaimed, 0);
+
+    const eteSlice6 = await app.inject({ method: 'GET', url: '/v1/house/ete' });
+    assert.equal(eteSlice6.statusCode, 200);
+    assert.equal(eteSlice6.json().mode, 'ETE_GENERATIONAL_HOUSE_SLICE_6');
+    assert.equal(eteSlice6.json().generationalMemory.verifiedFactsClaimed, 0);
+    assert.equal(eteSlice6.json().physicalControl, 'NOT_EXECUTED');
+
+    // 9. Restart persistence preserves memories & revisions, and individual delete tombstone erases content
+    await app.close();
+    app = createApp(dbPath, false, { allowUnsignedCycle: true });
+    await app.ready();
+
+    const exportAfterRestart = await app.inject({
+      method: 'GET',
+      url: `/v1/house/ete/memories/${encodeURIComponent(secondId)}/export?actorId=elder-etete-1`,
+    });
+    assert.equal(exportAfterRestart.statusCode, 200);
+    assert.equal(exportAfterRestart.json().export.record.title, 'First tide chart reading lesson');
+
+    const delMemory = await app.inject({
+      method: 'POST',
+      url: `/v1/house/ete/memories/${encodeURIComponent(secondId)}/delete`,
+      payload: { actorId: 'elder-etete-1', reason: 'Remove lesson record' },
+    });
+    assert.equal(delMemory.statusCode, 200);
+    assert.equal(delMemory.json().memory.lifecycleStatus, 'DELETED');
+    assert.equal(delMemory.json().memory.title, '[ERASED]');
+    assert.equal(delMemory.json().memory.contentText, '[ERASED]');
+
+    const exportDeleted = await app.inject({
+      method: 'GET',
+      url: `/v1/house/ete/memories/${encodeURIComponent(secondId)}/export?actorId=elder-etete-1`,
+    });
+    assert.equal(exportDeleted.statusCode, 403);
+    assert.equal(exportDeleted.json().error, 'MEMORY_DELETED');
+
+    // 10. Deleting consent cascades erasure across remaining linked memories and clears summary
+    const delConsent = await app.inject({
+      method: 'POST',
+      url: `/v1/house/ete/consents/${encodeURIComponent(consentId)}/delete`,
+      payload: { actorId: 'elder-etete-1', reason: 'Erase elder memories & consent' },
+    });
+    assert.equal(delConsent.statusCode, 200);
+
+    const summaryAfterErase = await app.inject({ method: 'GET', url: '/v1/house/ete/memories/summary' });
+    assert.equal(summaryAfterErase.statusCode, 200);
+    assert.equal(summaryAfterErase.json().generationalMemory.total, 0);
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });

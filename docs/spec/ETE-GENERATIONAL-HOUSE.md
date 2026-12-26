@@ -1,6 +1,6 @@
 # ETE Generational House
 
-**Status:** Architectural specification + Slice 1 read-only contract (`GET /v1/house/ete`, `@oceanicos/mini` ETE helpers) + Slice 2 local SQLite consent lifecycle (`EteConsentStore`, `/v1/house/ete/consents*`, `POST /v1/house/ete/evaluate`). Household physical sensors, family memory stories, autonomous hardware actuation, and runtime worker instances remain `UNKNOWN` until independently observed and verified.
+**Status:** Architectural specification + Slices 1–6 implemented across `@oceanicos/mini` and `EteConsentStore` (`GET /v1/house/ete`, consents, Sanctuary no-egress, read-only resource visibility, human-approved action governance with fail-closed `NOT_EXECUTED` physical boundary, and opt-in attributed correctable generational memory). Household physical sensors, autonomous hardware actuation, verified truth status on subjective memories, and runtime worker instances remain `UNKNOWN` / `NOT_EXECUTED` unless independently observed and verified.
 **Parent:** ΔVRØ House / OceanicOS.
 
 ## Purpose
@@ -92,7 +92,7 @@ Finite implementation sequence:
 3. Sanctuary boundary enforcement across outbound network routes (`composio-gateway`, `connector-github-live`, `reality-browser-public-web`, `external-llm-egress`), `GET|POST /v1/house/ete/sanctuary`, `GET /v1/house/async` integration, and end-to-end no-egress tests. **[Implemented — Slice 3]**
 4. Read-only resource visibility (`evaluateEteResourceVisibility` for `flow` & `vitality`, `/v1/house/ete/resources*`, `POST /v1/house/soul/preflight`) using named authorized sources, freshness (`FRESH`/`STALE`/`UNKNOWN`), conflict detection (`DIVERGENT`), and uncertainty. **[Implemented — Slice 4]**
 5. Human-approved actions (`evaluateEteActionSafety`, `/v1/house/ete/actions*`, explicit approval separation, D13 SOUL gate, hazard bounds, dry-run/safe-fail fault isolation, manual override, verified recovery, and fail-closed `NOT_EXECUTED` physical hardware boundary) after safety, override, audit, and recovery tests. **[Implemented — Slice 5]**
-6. Opt-in, attributed, correctable generational memory only after privacy lifecycle controls pass.
+6. Opt-in, attributed, correctable generational memory (`evaluateEteGenerationalMemory`, `/v1/house/ete/memories*`, contributor attribution, cultural context, versioned correction revisions, withdrawal, export, youth safeguards, non-fact epistemic status `CONTRIBUTOR_ATTRIBUTED_UNVERIFIED`, and tombstone erasure) only after privacy lifecycle controls pass. **[Implemented — Slice 6]**
 
 For every slice: inspect → distinguish → implement → test → observe → reconcile → report → choose the next finite step.
 

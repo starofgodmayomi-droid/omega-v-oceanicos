@@ -38,7 +38,7 @@ describe('💧 ∆VRØ House panel', () => {
     expect(screen.getByText(/Selecting a node remains local until human consent is explicit/i)).toBeInTheDocument();
   });
 
-  it('probes live ETE Sanctuary, Slice 4 Resource Visibility, and Slice 5 Action Governance without claiming physical control', async () => {
+  it('probes live ETE Sanctuary, Slice 4 Resource Visibility, Slice 5 Action Governance, and Slice 6 Generational Memory without claiming physical control', async () => {
     installFetch({
       '/api/v1/house/ete': () =>
         json({
@@ -58,6 +58,16 @@ describe('💧 ∆VRØ House panel', () => {
             recovered: 1,
             notExecuted: 0,
           },
+          generationalMemory: {
+            status: 'LOCAL_STORE_ACTIVE',
+            total: 2,
+            active: 2,
+            corrected: 1,
+            withdrawn: 0,
+            deleted: 0,
+            contributorAttributed: 2,
+            verifiedFactsClaimed: 0,
+          },
           physicalControl: 'NOT_EXECUTED',
         }),
     });
@@ -65,9 +75,9 @@ describe('💧 ∆VRØ House panel', () => {
     render(<EteHousePanel onClose={() => {}} />);
 
     await user.click(screen.getByRole('button', { name: /Probe Live ETE House/i }));
-    const liveStatus = screen.getByLabelText('ETE live Slice 3, Slice 4, and Slice 5 status');
+    const liveStatus = screen.getByLabelText('ETE live Slice 3-6 status');
     expect(liveStatus).toHaveTextContent(
-      /ETE: VERIFIED · Sanctuary=NO_EGRESS_ENFORCED · Telemetry=OBSERVED_AUTHORIZED_SLICE_4 · Resources=LOCAL_STORE_ACTIVE \(fresh 1 · stale 1 · divergent 0\) · Actions=LOCAL_STORE_ACTIVE \(proposed 1 · approved 0 · recovered 1\) · physicalControl=NOT_EXECUTED/i,
+      /ETE: VERIFIED · Sanctuary=NO_EGRESS_ENFORCED · Telemetry=OBSERVED_AUTHORIZED_SLICE_4 · Resources=LOCAL_STORE_ACTIVE \(fresh 1 · stale 1 · divergent 0\) · Actions=LOCAL_STORE_ACTIVE \(proposed 1 · approved 0 · recovered 1\) · Memories=LOCAL_STORE_ACTIVE \(active 2 · corrected 1\) · physicalControl=NOT_EXECUTED/i,
     );
   });
 });

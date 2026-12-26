@@ -133,6 +133,92 @@ export interface EteActionSafetyEvaluation {
   readonly actionSafetyDigest: string;
 }
 
+export const ETE_MEMORY_ORGANS = Object.freeze(['resonance', 'delta'] as const);
+export type EteMemoryOrganId = (typeof ETE_MEMORY_ORGANS)[number];
+
+export const ETE_MEMORY_KINDS = Object.freeze([
+  'oral-history',
+  'proverb',
+  'family-story',
+  'voice-note',
+  'cultural-practice',
+  'dream-thread',
+  'lesson',
+] as const);
+export type EteMemoryKind = (typeof ETE_MEMORY_KINDS)[number];
+
+export const ETE_MEMORY_CLAIM_TYPES = Object.freeze([
+  'CONTRIBUTOR_STORY',
+  'CONTEXT_NOTE',
+  'PROVERB_OR_TRADITION',
+  'LEARNING_REFLECTION',
+] as const);
+export type EteMemoryClaimType = (typeof ETE_MEMORY_CLAIM_TYPES)[number];
+
+export type EteMemoryEpistemicStatus =
+  | 'CONTRIBUTOR_ATTRIBUTED_UNVERIFIED'
+  | 'CORRECTED_ATTRIBUTED'
+  | 'WITHDRAWN'
+  | 'DELETED_TOMBSTONE';
+
+export interface EteGenerationalMemorySummary {
+  readonly status: EteConsentRegistryStatus;
+  readonly total: number;
+  readonly active: number;
+  readonly corrected: number;
+  readonly withdrawn: number;
+  readonly deleted: number;
+  readonly contributorAttributed: number;
+  readonly verifiedFactsClaimed: 0;
+}
+
+export interface EteMemoryValidationInput {
+  readonly organId: EteMemoryOrganId | string;
+  readonly kind?: EteMemoryKind | string;
+  readonly claimType?: EteMemoryClaimType | string;
+  readonly contributorId?: string;
+  readonly contributorRole?: EteParticipantRole | string;
+  readonly title?: string;
+  readonly contentText?: string;
+  readonly contextNote?: string;
+  readonly requestedScope?: string;
+  readonly grantedScope?: string;
+  readonly isCorrection?: boolean;
+  readonly correctionReason?: string;
+  readonly privacyLifecyclePassed?: boolean;
+  readonly ageSafeMinimalCollection?: boolean;
+  readonly genealogyScraping?: boolean;
+  readonly relationshipInference?: boolean;
+  readonly emotionOrDiagnosisInference?: boolean;
+  readonly childRankingOrManipulation?: boolean;
+  readonly modelTrainingOptIn?: boolean;
+  readonly adExposure?: boolean;
+  readonly hiddenScoring?: boolean;
+  readonly claimVerifiedFact?: boolean;
+  readonly consent?: EteConsentClaim;
+  readonly nowIso?: string;
+}
+
+export interface EteMemoryValidationEvaluation {
+  readonly version: typeof ETE_HOUSE_VERSION;
+  readonly admitted: boolean;
+  readonly status: 'SUPPORTED' | 'DIVERGENT' | 'NOT_EXECUTED';
+  readonly epistemicStatus: EteMemoryEpistemicStatus | 'NOT_EXECUTED';
+  readonly reason: string;
+  readonly detail: string;
+  readonly organId: string;
+  readonly kind: string;
+  readonly claimType: string;
+  readonly contributorId: string;
+  readonly verifiedFact: false;
+  readonly attributionRequired: true;
+  readonly correctable: true;
+  readonly physicalControl: 'NOT_EXECUTED';
+  readonly execution: 'NOT_EXECUTED';
+  readonly ledgerMutation: false;
+  readonly memorySafetyDigest: string;
+}
+
 export interface EteResourceVisibilityInput {
   readonly organId: EteResourceOrganId | string;
   readonly resourceKey: string;
@@ -675,6 +761,7 @@ export interface EteHouseFoldInput {
   readonly sanctuaryRuntime?: EteSanctuaryRuntimeSummary | null;
   readonly resourceVisibility?: EteResourceVisibilitySummary | null;
   readonly actionGovernance?: EteActionGovernanceSummary | null;
+  readonly generationalMemory?: EteGenerationalMemorySummary | null;
 }
 
 function checkEteConsentClaimFailure(
@@ -1078,6 +1165,211 @@ export function evaluateEteResourceVisibility(
   );
 }
 
+export function evaluateEteGenerationalMemory(input: EteMemoryValidationInput): EteMemoryValidationEvaluation {
+  const organId = typeof input?.organId === 'string' ? input.organId.trim().toLowerCase() : '';
+  const kind = typeof input?.kind === 'string' ? input.kind.trim().toLowerCase() : '';
+  const claimType = typeof input?.claimType === 'string' ? input.claimType.trim().toUpperCase() : 'CONTRIBUTOR_STORY';
+  const contributorId = typeof input?.contributorId === 'string' ? input.contributorId.trim() : '';
+  const contributorRole = typeof input?.contributorRole === 'string' ? input.contributorRole.trim().toLowerCase() : 'adult';
+  const title = typeof input?.title === 'string' ? input.title.trim() : '';
+  const contentText = typeof input?.contentText === 'string' ? input.contentText.trim() : '';
+  const contextNote = typeof input?.contextNote === 'string' ? input.contextNote.trim() : '';
+  const requestedScope = typeof input?.requestedScope === 'string' ? input.requestedScope.trim() : '';
+  const correctionReason = typeof input?.correctionReason === 'string' ? input.correctionReason.trim() : '';
+
+  const parsedNowMs =
+    typeof input?.nowIso === 'string' && input.nowIso.trim()
+      ? Date.parse(input.nowIso)
+      : Date.now();
+  const nowMs = Number.isFinite(parsedNowMs) ? parsedNowMs : Date.now();
+
+  const finalize = (
+    admitted: boolean,
+    status: 'SUPPORTED' | 'DIVERGENT' | 'NOT_EXECUTED',
+    epistemicStatus: EteMemoryEpistemicStatus | 'NOT_EXECUTED',
+    reason: string,
+    detail: string,
+  ): EteMemoryValidationEvaluation => {
+    const core = {
+      version: ETE_HOUSE_VERSION,
+      admitted,
+      status,
+      epistemicStatus,
+      reason,
+      organId,
+      kind,
+      claimType,
+      contributorId,
+      verifiedFact: false as const,
+      attributionRequired: true as const,
+      correctable: true as const,
+      physicalControl: 'NOT_EXECUTED' as const,
+      execution: 'NOT_EXECUTED' as const,
+      ledgerMutation: false as const,
+    };
+    return {
+      ...core,
+      detail,
+      memorySafetyDigest: sha256Hex(JSON.stringify(core)),
+    };
+  };
+
+  if (input?.claimVerifiedFact === true) {
+    return finalize(
+      false,
+      'DIVERGENT',
+      'NOT_EXECUTED',
+      'MEMORY_NOT_VERIFIED_FACT',
+      'Remembered stories or contributor statements cannot be asserted as verified objective truth.',
+    );
+  }
+  if (input?.genealogyScraping === true) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'NOT_EXECUTED',
+      'GENEALOGY_SCRAPING_PROHIBITED',
+      'Automated genealogy scraping is prohibited under ETE generational privacy rules.',
+    );
+  }
+  if (input?.relationshipInference === true) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'NOT_EXECUTED',
+      'RELATIONSHIP_INFERENCE_PROHIBITED',
+      'Inferring ancestry or family relationship quality as fact is prohibited.',
+    );
+  }
+  if (input?.emotionOrDiagnosisInference === true) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'NOT_EXECUTED',
+      'EMOTION_OR_DIAGNOSIS_PROHIBITED',
+      'Inferring emotion, belief, vulnerability, or diagnosis from generational memory is prohibited.',
+    );
+  }
+  if (input?.childRankingOrManipulation === true) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'NOT_EXECUTED',
+      'CHILD_SAFEGUARD_VIOLATION',
+      'Children’s records may never be used to rank or manipulate children.',
+    );
+  }
+  if (input?.adExposure === true || input?.modelTrainingOptIn === true || input?.hiddenScoring === true) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'NOT_EXECUTED',
+      'PRIVACY_SAFEGUARD_PROHIBITED_USE',
+      'Advertising, hidden scoring, and default model training on generational memories are prohibited.',
+    );
+  }
+  if (input?.privacyLifecyclePassed !== true) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'NOT_EXECUTED',
+      'PRIVACY_LIFECYCLE_CONTROLS_REQUIRED',
+      'Opt-in generational memory requires verified privacy lifecycle controls before admission.',
+    );
+  }
+  if (!(ETE_MEMORY_ORGANS as readonly string[]).includes(organId)) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'NOT_EXECUTED',
+      'MEMORY_ORGAN_INVALID',
+      'Generational memories belong strictly to Resonance (stories/roots) or Delta (learning/reflection).',
+    );
+  }
+  if (!(ETE_MEMORY_KINDS as readonly string[]).includes(kind)) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'NOT_EXECUTED',
+      'MEMORY_KIND_INVALID',
+      `Memory kind must be one of: ${ETE_MEMORY_KINDS.join(', ')}.`,
+    );
+  }
+  if (!(ETE_MEMORY_CLAIM_TYPES as readonly string[]).includes(claimType)) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'NOT_EXECUTED',
+      'MEMORY_CLAIM_TYPE_INVALID',
+      `Memory claimType must be one of: ${ETE_MEMORY_CLAIM_TYPES.join(', ')}.`,
+    );
+  }
+
+  const consentFailure = checkEteConsentClaimFailure(input?.consent, nowMs, 'generational memory');
+  if (consentFailure) {
+    return finalize(false, 'NOT_EXECUTED', 'NOT_EXECUTED', consentFailure.reason, consentFailure.detail);
+  }
+  if (input?.consent?.contributorAttributed !== true || !contributorId) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'NOT_EXECUTED',
+      'CONTRIBUTOR_ATTRIBUTION_REQUIRED',
+      'Generational memories must carry explicit contributor attribution and opt-in attribution consent.',
+    );
+  }
+  if (contributorRole === 'youth' && input?.ageSafeMinimalCollection !== true) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'NOT_EXECUTED',
+      'YOUTH_SAFEGUARD_REQUIRED',
+      'Youth/child generational memories require age-safe minimal collection guarantees.',
+    );
+  }
+  if (requestedScope) {
+    const grantedScope =
+      typeof input?.grantedScope === 'string' && input.grantedScope.trim()
+        ? input.grantedScope.trim()
+        : input?.consent?.scope?.trim() ?? '';
+    if (!scopeCoversRequested(grantedScope, requestedScope)) {
+      return finalize(
+        false,
+        'NOT_EXECUTED',
+        'NOT_EXECUTED',
+        'CONSENT_SCOPE_MISMATCH',
+        `Granted consent scope (${grantedScope || 'none'}) does not cover requested memory scope (${requestedScope}).`,
+      );
+    }
+  }
+  if (!title || !contentText || !contextNote) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'NOT_EXECUTED',
+      'MEMORY_FIELDS_AND_CONTEXT_REQUIRED',
+      'Attributed memories require non-empty title, contentText, and cultural/situational contextNote.',
+    );
+  }
+  if (input?.isCorrection && !correctionReason) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'NOT_EXECUTED',
+      'CORRECTION_REASON_REQUIRED',
+      'Correcting a generational memory requires an explicit correctionReason.',
+    );
+  }
+
+  return finalize(
+    true,
+    'SUPPORTED',
+    input?.isCorrection ? 'CORRECTED_ATTRIBUTED' : 'CONTRIBUTOR_ATTRIBUTED_UNVERIFIED',
+    input?.isCorrection ? 'MEMORY_CORRECTION_ATTRIBUTED' : 'MEMORY_RECORDED_AS_ATTRIBUTED_STORY',
+    `Contributor-attributed ${kind} recorded with explicit context and correction/deletion paths without claiming verified objective truth.`,
+  );
+}
+
 export function summarizeEteHouseContract(input: EteHouseFoldInput = {}) {
   const houseStatus = input.houseStatus ?? 'UNKNOWN';
   const verifiedLimbs = [...(input.verifiedLimbs ?? [])];
@@ -1115,6 +1407,16 @@ export function summarizeEteHouseContract(input: EteHouseFoldInput = {}) {
     recovered: 0,
     notExecuted: 0,
   };
+  const generationalMemory: EteGenerationalMemorySummary = input.generationalMemory ?? {
+    status: 'UNKNOWN',
+    total: 0,
+    active: 0,
+    corrected: 0,
+    withdrawn: 0,
+    deleted: 0,
+    contributorAttributed: 0,
+    verifiedFactsClaimed: 0,
+  };
   const workerEcology = mapWorkersToEteEcology();
 
   const core = {
@@ -1132,6 +1434,7 @@ export function summarizeEteHouseContract(input: EteHouseFoldInput = {}) {
     consentSummary,
     resourceVisibility,
     actionGovernance,
+    generationalMemory,
     physicalControl: 'NOT_EXECUTED' as const,
     execution: 'NOT_EXECUTED' as const,
     ledgerMutation: false as const,
@@ -1160,7 +1463,7 @@ export function summarizeEteHouseContract(input: EteHouseFoldInput = {}) {
     eteDigest: sha256Hex(JSON.stringify(core)),
     evidenceBoundary:
       sanctuaryRuntime.enforcement !== 'UNKNOWN' && consentSummary !== null
-        ? 'ETE Generational House binds constitutional macro/micro/14D contracts, registered worker ecology, local SQLite consent lifecycle, runtime Sanctuary egress enforcement, read-only authorized Slice 4 resource visibility, and Slice 5 human-approved action governance to the current House fold. Unobserved household physical sensing, runtime worker instances, and active leases remain UNKNOWN and physical execution stays NOT_EXECUTED.'
+        ? 'ETE Generational House binds constitutional macro/micro/14D contracts, registered worker ecology, local SQLite consent lifecycle, runtime Sanctuary egress enforcement, read-only authorized Slice 4 resource visibility, Slice 5 human-approved action governance, and Slice 6 contributor-attributed correctable generational memory (never treated as verified objective fact) to the current House fold. Unobserved household physical sensing, runtime worker instances, and active leases remain UNKNOWN and physical execution stays NOT_EXECUTED.'
         : 'ETE Generational House Slice 1 binds constitutional macro/micro/14D contracts and registered worker ecology to the current House fold. Household sensing, persistent consent records, runtime worker instances, and active leases remain UNKNOWN until implemented and independently observed.',
   };
 }

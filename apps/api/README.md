@@ -182,6 +182,13 @@ POST /v1/house/ete/actions/:id/approve
 POST /v1/house/ete/actions/:id/override
 POST /v1/house/ete/actions/:id/run
 POST /v1/house/ete/actions/:id/recover
+GET  /v1/house/ete/memories/summary
+GET  /v1/house/ete/memories
+GET  /v1/house/ete/memories/:id/export
+POST /v1/house/ete/memories
+POST /v1/house/ete/memories/:id/correct
+POST /v1/house/ete/memories/:id/withdraw
+POST /v1/house/ete/memories/:id/delete
 POST /v1/house/soul/preflight
 ```
 

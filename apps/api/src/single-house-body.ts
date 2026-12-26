@@ -8,6 +8,7 @@ import {
   type CompressedSingleBody,
   type EteActionGovernanceSummary,
   type EteConsentRegistrySummary,
+  type EteGenerationalMemorySummary,
   type EteResourceVisibilitySummary,
   type EteSanctuaryRuntimeSummary,
   type SingleBodyAddress,
@@ -558,6 +559,7 @@ export function foldEteHouseBody(
     sanctuaryRuntime?: EteSanctuaryRuntimeSummary | null;
     resourceVisibility?: EteResourceVisibilitySummary | null;
     actionGovernance?: EteActionGovernanceSummary | null;
+    generationalMemory?: EteGenerationalMemorySummary | null;
   } = {},
 ) {
   const summary = summarizeEteHouseContract({
@@ -570,18 +572,21 @@ export function foldEteHouseBody(
     sanctuaryRuntime: options.sanctuaryRuntime ?? null,
     resourceVisibility: options.resourceVisibility ?? null,
     actionGovernance: options.actionGovernance ?? null,
+    generationalMemory: options.generationalMemory ?? null,
   });
 
   const mode =
-    options.actionGovernance !== undefined && options.actionGovernance !== null
-      ? ('ETE_GENERATIONAL_HOUSE_SLICE_5' as const)
-      : options.resourceVisibility !== undefined && options.resourceVisibility !== null
-        ? ('ETE_GENERATIONAL_HOUSE_SLICE_4' as const)
-        : options.sanctuaryRuntime !== undefined && options.sanctuaryRuntime !== null
-          ? ('ETE_GENERATIONAL_HOUSE_SLICE_3' as const)
-          : options.consentRegistry !== undefined && options.consentRegistry !== null
-            ? ('ETE_GENERATIONAL_HOUSE_SLICE_2' as const)
-            : ('ETE_GENERATIONAL_HOUSE_SLICE_1' as const);
+    options.generationalMemory !== undefined && options.generationalMemory !== null
+      ? ('ETE_GENERATIONAL_HOUSE_SLICE_6' as const)
+      : options.actionGovernance !== undefined && options.actionGovernance !== null
+        ? ('ETE_GENERATIONAL_HOUSE_SLICE_5' as const)
+        : options.resourceVisibility !== undefined && options.resourceVisibility !== null
+          ? ('ETE_GENERATIONAL_HOUSE_SLICE_4' as const)
+          : options.sanctuaryRuntime !== undefined && options.sanctuaryRuntime !== null
+            ? ('ETE_GENERATIONAL_HOUSE_SLICE_3' as const)
+            : options.consentRegistry !== undefined && options.consentRegistry !== null
+              ? ('ETE_GENERATIONAL_HOUSE_SLICE_2' as const)
+              : ('ETE_GENERATIONAL_HOUSE_SLICE_1' as const);
 
   return {
     success: body.status !== 'DIVERGENT',
