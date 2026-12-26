@@ -171,6 +171,10 @@ POST /v1/house/ete/consents/:id/delete
 POST /v1/house/ete/evaluate
 GET  /v1/house/ete/sanctuary
 POST /v1/house/ete/sanctuary
+GET  /v1/house/ete/resources/summary
+GET  /v1/house/ete/resources
+POST /v1/house/ete/resources/observe
+POST /v1/house/soul/preflight
 ```
 
 `POST /v1/therapeutic/transition` records a bounded local transition; it does

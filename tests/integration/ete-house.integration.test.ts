@@ -4,15 +4,18 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import test from 'node:test';
-import { createApp } from '../../apps/api/dist/index.js';
+import { createApp, EteHouseStore, evaluateHarmonicPreflight, soulHarmonicGate } from '../../apps/api/dist/index.js';
 import { foldEteHouseBody, foldSingleHouseBody } from '../../apps/api/dist/single-house-body.js';
+import { ConsentGateOutbox } from '../../packages/worker/dist/consent-outbox.js';
 import { VerificationReplayEngine } from '../../packages/replay/src/index.ts';
 
 const require = createRequire(import.meta.url);
+const { DIMENSIONS_14D } = require('../../packages/types/dist/index.js');
 const {
   ETE_14D_COORDINATES,
   ETE_HOUSEHOLD_ORGANS,
   ETE_MACRO_DIMENSIONS,
+  evaluateEteResourceVisibility,
   evaluateEteTransition,
   mapWorkersToEteEcology,
 } = require('../../packages/mini/dist/index.js');
@@ -633,7 +636,7 @@ test('ETE Slice 3 enforces Sanctuary no-egress across outbound routes, emergency
     assert.equal(initialAsync.statusCode, 200);
     assert.equal(initialAsync.json().concurrentTasks, 5);
     assert.equal(initialAsync.json().tasks.length, 5);
-    assert.equal(initialAsync.json().eteHouse.mode, 'ETE_GENERATIONAL_HOUSE_SLICE_3');
+    assert.equal(initialAsync.json().eteHouse.mode, 'ETE_GENERATIONAL_HOUSE_SLICE_4');
     assert.equal(initialAsync.json().eteHouse.sanctuaryRuntime.enforcement, 'STANDBY_OPEN');
 
     const enableRes = await app.inject({
@@ -787,6 +790,276 @@ test('ETE Slice 3 enforces Sanctuary no-egress across outbound routes, emergency
     else process.env.OMEGA_LLM_BASE_URL = prevBaseUrl;
     if (prevProvider === undefined) delete process.env.OMEGA_LLM_PROVIDER;
     else process.env.OMEGA_LLM_PROVIDER = prevProvider;
+    await app.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('ETE Slice 4 read-only resource visibility enforces named sources, freshness, uncertainty, conflict divergence, erasure, and SOUL preflight integration', async () => {
+  const medicalRefused = evaluateEteResourceVisibility({
+    organId: 'vitality',
+    resourceKey: 'sleep-rest',
+    sourceId: 'sleep-journal',
+    value: '7.5h',
+    observedAt: '2026-12-26T08:00:00.000Z',
+    nowIso: '2026-12-26T08:05:00.000Z',
+    medicalDiagnosisClaim: true,
+    consent: { optIn: true, participantId: 'adult-1', scope: 'vitality-log' },
+  });
+  assert.equal(medicalRefused.status, 'NOT_EXECUTED');
+  assert.equal(medicalRefused.reason, 'MEDICAL_DIAGNOSIS_PROHIBITED');
+  assert.equal(medicalRefused.physicalControl, 'NOT_EXECUTED');
+
+  const staleEval = evaluateEteResourceVisibility({
+    organId: 'flow',
+    resourceKey: 'cistern-level',
+    sourceId: 'manual-gauge',
+    value: '420',
+    unit: 'L',
+    uncertainty: '±5L',
+    observedAt: '2026-12-26T06:00:00.000Z',
+    nowIso: '2026-12-26T08:30:00.000Z',
+    maxAgeSeconds: 1800,
+    consent: { optIn: true, participantId: 'adult-1', scope: 'water-log' },
+  });
+  assert.equal(staleEval.status, 'STALE');
+  assert.equal(staleEval.freshnessStatus, 'STALE');
+
+  const unknownEval = evaluateEteResourceVisibility({
+    organId: 'flow',
+    resourceKey: 'solar-battery',
+    consent: { optIn: true, participantId: 'adult-1', scope: 'energy-log' },
+  });
+  assert.equal(unknownEval.status, 'UNKNOWN');
+  assert.equal(unknownEval.freshnessStatus, 'UNKNOWN');
+
+  assert.equal(DIMENSIONS_14D.length, 14);
+  assert.equal(evaluateHarmonicPreflight({
+    actionId: 'check-1',
+    humanAuthorityVerified: true,
+    humanConsentVerified: true,
+    bodyEvidenceObserved: true,
+    spiritEvidenceObserved: true,
+    soulEvidenceObserved: true,
+    presenceImpact: 0.9,
+    mentalWellbeingImpact: 0.9,
+    culturalVitalityImpact: 0.9,
+    harmRisk: 0.05,
+  }).status, 'ALLOW');
+  assert.equal(soulHarmonicGate({
+    actionId: 'check-harm',
+    humanAuthorityVerified: true,
+    humanConsentVerified: true,
+    bodyEvidenceObserved: true,
+    spiritEvidenceObserved: true,
+    soulEvidenceObserved: true,
+    presenceImpact: 0.9,
+    mentalWellbeingImpact: 0.9,
+    culturalVitalityImpact: 0.9,
+    harmRisk: 0.9,
+  }).status, 'DIVERGENT');
+  const outbox = new ConsentGateOutbox();
+  const outboxQueued = outbox.enqueue({
+    id: 'flow-surplus-1',
+    payloadCiphertext: 'cipher-surplus-1',
+    consentVerified: true,
+    soulEvidenceVerified: true,
+  });
+  assert.equal(outboxQueued.status, 'QUEUED');
+  assert.equal(outboxQueued.transport, 'NONE');
+  assert.equal(outbox.send('flow-surplus-1')?.status, 'NOT_EXECUTED');
+  const localHouseStore = new EteHouseStore(':memory:');
+  assert.equal(localHouseStore.putFlowState({ houseId: 'ete-001', consentId: 'c1', ciphertext: 'enc' }).ciphertext, 'enc');
+
+  const dir = mkdtempSync(join(tmpdir(), 'omega-ete-slice4-'));
+  const dbPath = join(dir, 'slice4-house.db');
+  let app = createApp(dbPath, false, {
+    allowUnsignedCycle: true,
+    presenceOptions: {
+      probeUrl: async () => true,
+      companionFetch: async () =>
+        new Response(
+          JSON.stringify({ status: 'VERIFIED', size: 4, invariants: { checksum: 1536 }, sha256: 'e'.repeat(64) }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+    },
+  });
+
+  try {
+    await app.ready();
+
+    const consentRes = await app.inject({
+      method: 'POST',
+      url: '/v1/house/ete/consents',
+      payload: {
+        participantId: 'adult-flow-1',
+        role: 'adult',
+        scope: 'household-water-rest',
+        organIds: ['flow'],
+        optIn: true,
+        nowIso: '2026-12-26T08:00:00.000Z',
+        expiresAt: '2027-01-25T08:00:00.000Z',
+      },
+    });
+    assert.equal(consentRes.statusCode, 201);
+    const consentId = consentRes.json().consent.id;
+
+    // Organ outside consent scope (vitality) is rejected fail-closed.
+    const organMismatch = await app.inject({
+      method: 'POST',
+      url: '/v1/house/ete/resources/observe',
+      payload: {
+        consentId,
+        actorId: 'adult-flow-1',
+        organId: 'vitality',
+        resourceKey: 'sleep-rhythm',
+        sourceId: 'manual-journal',
+        value: '8h',
+        observedAt: '2026-12-26T08:00:00.000Z',
+        nowIso: '2026-12-26T08:05:00.000Z',
+      },
+    });
+    assert.equal(organMismatch.statusCode, 403);
+    assert.equal(organMismatch.json().error, 'CONSENT_ORGAN_SCOPE_MISMATCH');
+
+    // Fresh observation from named authorized source is persisted read-only.
+    const obsFresh = await app.inject({
+      method: 'POST',
+      url: '/v1/house/ete/resources/observe',
+      payload: {
+        consentId,
+        actorId: 'adult-flow-1',
+        organId: 'flow',
+        resourceKey: 'cistern-water',
+        sourceId: 'manual-dipstick-1',
+        sourceKind: 'manual-gauge',
+        value: '650',
+        unit: 'L',
+        uncertainty: '±10L',
+        maxAgeSeconds: 3600,
+        observedAt: '2026-12-26T08:00:00.000Z',
+        nowIso: '2026-12-26T08:05:00.000Z',
+      },
+    });
+    assert.equal(obsFresh.statusCode, 201);
+    assert.equal(obsFresh.json().readOnly, true);
+    assert.equal(obsFresh.json().physicalControl, 'NOT_EXECUTED');
+    assert.equal(obsFresh.json().execution, 'NOT_EXECUTED');
+    assert.equal(obsFresh.json().resource.status, 'OBSERVED');
+    assert.equal(obsFresh.json().resource.freshnessStatus, 'FRESH');
+
+    // Conflicting reading within window stays DIVERGENT rather than overwriting cleanly.
+    const obsDivergent = await app.inject({
+      method: 'POST',
+      url: '/v1/house/ete/resources/observe',
+      payload: {
+        consentId,
+        actorId: 'adult-flow-1',
+        organId: 'flow',
+        resourceKey: 'cistern-water',
+        sourceId: 'secondary-meter',
+        value: '120',
+        unit: 'L',
+        uncertainty: '±15L',
+        maxAgeSeconds: 3600,
+        observedAt: '2026-12-26T08:04:00.000Z',
+        nowIso: '2026-12-26T08:06:00.000Z',
+      },
+    });
+    assert.equal(obsDivergent.statusCode, 201);
+    assert.equal(obsDivergent.json().resource.status, 'DIVERGENT');
+
+    // Wrong actor cannot read participant-scoped resources.
+    const wrongActorList = await app.inject({
+      method: 'GET',
+      url: `/v1/house/ete/resources?consentId=${encodeURIComponent(consentId)}&actorId=other-adult`,
+    });
+    assert.equal(wrongActorList.statusCode, 403);
+    assert.equal(wrongActorList.json().error, 'CONSENT_ACTOR_UNAUTHORIZED');
+
+    // Authorized read preserves fresh + divergent records and transitions older observations to STALE when queried later.
+    const listLater = await app.inject({
+      method: 'GET',
+      url: `/v1/house/ete/resources?consentId=${encodeURIComponent(consentId)}&actorId=adult-flow-1&nowIso=2026-12-26T10:30:00.000Z`,
+    });
+    assert.equal(listLater.statusCode, 200);
+    assert.equal(listLater.json().count, 2);
+    assert.ok(listLater.json().resources.some((r: any) => r.status === 'DIVERGENT'));
+    assert.ok(listLater.json().resources.some((r: any) => r.status === 'STALE' && r.freshnessStatus === 'STALE'));
+
+    const summaryRes = await app.inject({ method: 'GET', url: '/v1/house/ete/resources/summary' });
+    assert.equal(summaryRes.statusCode, 200);
+    assert.equal(summaryRes.json().readOnly, true);
+    assert.equal(summaryRes.json().physicalControl, 'NOT_EXECUTED');
+    assert.equal(summaryRes.json().resourceVisibility.divergent, 1);
+
+    const houseEte = await app.inject({ method: 'GET', url: '/v1/house/ete' });
+    assert.equal(houseEte.statusCode, 200);
+    assert.equal(houseEte.json().mode, 'ETE_GENERATIONAL_HOUSE_SLICE_4');
+    assert.ok(houseEte.json().resourceVisibility.total >= 2);
+
+    const houseAsync = await app.inject({ method: 'GET', url: '/v1/house/async' });
+    assert.equal(houseAsync.statusCode, 200);
+    assert.equal(houseAsync.json().concurrentTasks, 5);
+    assert.equal(houseAsync.json().tasks.length, 5);
+    assert.equal(houseAsync.json().eteHouse.mode, 'ETE_GENERATIONAL_HOUSE_SLICE_4');
+
+    // D13 SOUL preflight accepts consentId backed by active EteConsentStore and returns NOT_EXECUTED without executing.
+    const soulOk = await app.inject({
+      method: 'POST',
+      url: '/v1/house/soul/preflight',
+      payload: {
+        actionId: 'neighborhood-water-share-check',
+        consentId,
+        humanAuthorityVerified: true,
+        bodyEvidenceObserved: true,
+        spiritEvidenceObserved: true,
+        soulEvidenceObserved: true,
+        presenceImpact: 0.9,
+        mentalWellbeingImpact: 0.9,
+        culturalVitalityImpact: 0.9,
+        harmRisk: 0.05,
+      },
+    });
+    assert.equal(soulOk.statusCode, 200);
+    assert.equal(soulOk.json().status, 'VERIFIED');
+    assert.equal(soulOk.json().execution, 'NOT_EXECUTED');
+
+    // Deleting consent erases linked resource observations and blocks both resources & SOUL preflight.
+    const deleteRes = await app.inject({
+      method: 'POST',
+      url: `/v1/house/ete/consents/${encodeURIComponent(consentId)}/delete`,
+      payload: { actorId: 'adult-flow-1', reason: 'Remove household telemetry' },
+    });
+    assert.equal(deleteRes.statusCode, 200);
+
+    const soulAfterDelete = await app.inject({
+      method: 'POST',
+      url: '/v1/house/soul/preflight',
+      payload: {
+        actionId: 'neighborhood-water-share-check',
+        consentId,
+        humanAuthorityVerified: true,
+        bodyEvidenceObserved: true,
+        spiritEvidenceObserved: true,
+        soulEvidenceObserved: true,
+        presenceImpact: 0.9,
+        mentalWellbeingImpact: 0.9,
+        culturalVitalityImpact: 0.9,
+        harmRisk: 0.05,
+      },
+    });
+    assert.equal(soulAfterDelete.statusCode, 200);
+    assert.equal(soulAfterDelete.json().status, 'NOT_EXECUTED');
+
+    await app.close();
+    app = createApp(dbPath, false, { allowUnsignedCycle: true });
+    await app.ready();
+
+    const afterRestartSummary = await app.inject({ method: 'GET', url: '/v1/house/ete/resources/summary' });
+    assert.equal(afterRestartSummary.statusCode, 200);
+    assert.equal(afterRestartSummary.json().resourceVisibility.total, 0);
+  } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });
   }

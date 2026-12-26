@@ -38,6 +38,67 @@ export const ETE_SANCTUARY_ENFORCED_ROUTES = Object.freeze([
 export type EteSanctuaryRoute = (typeof ETE_SANCTUARY_ENFORCED_ROUTES)[number];
 export type EteSanctuaryEnforcementStatus = 'UNKNOWN' | 'STANDBY_OPEN' | 'NO_EGRESS_ENFORCED';
 
+export const ETE_RESOURCE_ORGANS = Object.freeze(['flow', 'vitality'] as const);
+export type EteResourceOrganId = (typeof ETE_RESOURCE_ORGANS)[number];
+export type EteResourceFreshnessStatus = 'FRESH' | 'STALE' | 'UNKNOWN';
+export type EteResourceVisibilityStatus =
+  | 'OBSERVED'
+  | 'DIVERGENT'
+  | 'STALE'
+  | 'UNKNOWN'
+  | 'NOT_EXECUTED';
+
+export interface EteResourceVisibilitySummary {
+  readonly status: EteConsentRegistryStatus;
+  readonly total: number;
+  readonly observed: number;
+  readonly fresh: number;
+  readonly stale: number;
+  readonly divergent: number;
+  readonly unknown: number;
+}
+
+export interface EteResourceVisibilityInput {
+  readonly organId: EteResourceOrganId | string;
+  readonly resourceKey: string;
+  readonly sourceId?: string;
+  readonly sourceKind?: string;
+  readonly value?: string | number;
+  readonly unit?: string;
+  readonly uncertainty?: string;
+  readonly observedAt?: string;
+  readonly maxAgeSeconds?: number;
+  readonly nowIso?: string;
+  readonly priorValue?: string;
+  readonly expectedValue?: string;
+  readonly medicalDiagnosisClaim?: boolean;
+  readonly consent?: EteConsentClaim;
+}
+
+export interface EteResourceVisibilityEvaluation {
+  readonly version: typeof ETE_HOUSE_VERSION;
+  readonly admitted: boolean;
+  readonly status: EteResourceVisibilityStatus;
+  readonly freshnessStatus: EteResourceFreshnessStatus;
+  readonly ageSeconds: number | null;
+  readonly maxAgeSeconds: number;
+  readonly reason: string;
+  readonly detail: string;
+  readonly organId: string;
+  readonly resourceKey: string;
+  readonly sourceId: string;
+  readonly sourceKind: string;
+  readonly valueText: string | null;
+  readonly unit: string | null;
+  readonly uncertainty: string;
+  readonly observedAt: string | null;
+  readonly readOnly: true;
+  readonly physicalControl: 'NOT_EXECUTED';
+  readonly execution: 'NOT_EXECUTED';
+  readonly ledgerMutation: false;
+  readonly resourceDigest: string;
+}
+
 export interface EteSanctuaryRuntimeSummary {
   readonly enabled: boolean;
   readonly enforcement: EteSanctuaryEnforcementStatus;
@@ -537,6 +598,180 @@ export interface EteHouseFoldInput {
   readonly bodyDigest?: string | null;
   readonly consentRegistry?: EteConsentRegistrySummary | null;
   readonly sanctuaryRuntime?: EteSanctuaryRuntimeSummary | null;
+  readonly resourceVisibility?: EteResourceVisibilitySummary | null;
+}
+
+export function evaluateEteResourceVisibility(
+  input: EteResourceVisibilityInput,
+): EteResourceVisibilityEvaluation {
+  const organId = typeof input?.organId === 'string' ? input.organId.trim().toLowerCase() : '';
+  const resourceKey = typeof input?.resourceKey === 'string' ? input.resourceKey.trim() : '';
+  const sourceId = typeof input?.sourceId === 'string' ? input.sourceId.trim() : '';
+  const sourceKind = typeof input?.sourceKind === 'string' ? input.sourceKind.trim() : 'authorized-local-source';
+  const rawValue =
+    typeof input?.value === 'number'
+      ? Number.isFinite(input.value)
+        ? String(input.value)
+        : ''
+      : typeof input?.value === 'string'
+        ? input.value.trim()
+        : '';
+  const unit = typeof input?.unit === 'string' && input.unit.trim() ? input.unit.trim() : null;
+  const uncertainty =
+    typeof input?.uncertainty === 'string' && input.uncertainty.trim()
+      ? input.uncertainty.trim()
+      : 'UNSPECIFIED_UNCERTAINTY';
+  const observedAtRaw = typeof input?.observedAt === 'string' ? input.observedAt.trim() : '';
+  const parsedObservedMs = observedAtRaw ? Date.parse(observedAtRaw) : NaN;
+  const observedAt = Number.isFinite(parsedObservedMs) ? new Date(parsedObservedMs).toISOString() : null;
+
+  const parsedNowMs =
+    typeof input?.nowIso === 'string' && input.nowIso.trim()
+      ? Date.parse(input.nowIso)
+      : Date.now();
+  const nowMs = Number.isFinite(parsedNowMs) ? parsedNowMs : Date.now();
+
+  const rawMaxAge = input?.maxAgeSeconds;
+  const maxAgeSeconds =
+    typeof rawMaxAge === 'number' && Number.isFinite(rawMaxAge) && rawMaxAge >= 1
+      ? Math.min(31_536_000, Math.floor(rawMaxAge))
+      : 3600;
+
+  const ageSeconds =
+    observedAt !== null ? Math.max(0, Math.floor((nowMs - parsedObservedMs) / 1000)) : null;
+  const isFutureSkewed = observedAt !== null && parsedObservedMs - nowMs > 300_000;
+  const freshnessStatus: EteResourceFreshnessStatus =
+    observedAt === null || isFutureSkewed
+      ? 'UNKNOWN'
+      : ageSeconds !== null && ageSeconds <= maxAgeSeconds
+        ? 'FRESH'
+        : 'STALE';
+
+  const finalize = (
+    admitted: boolean,
+    status: EteResourceVisibilityStatus,
+    reason: string,
+    detail: string,
+    overrideFreshness: EteResourceFreshnessStatus = freshnessStatus,
+  ): EteResourceVisibilityEvaluation => {
+    const core = {
+      version: ETE_HOUSE_VERSION,
+      admitted,
+      status,
+      freshnessStatus: overrideFreshness,
+      ageSeconds,
+      maxAgeSeconds,
+      reason,
+      organId,
+      resourceKey,
+      sourceId,
+      sourceKind,
+      valueText: rawValue || null,
+      unit,
+      uncertainty,
+      observedAt,
+      readOnly: true as const,
+      physicalControl: 'NOT_EXECUTED' as const,
+      execution: 'NOT_EXECUTED' as const,
+      ledgerMutation: false as const,
+    };
+    return {
+      ...core,
+      detail,
+      resourceDigest: sha256Hex(JSON.stringify(core)),
+    };
+  };
+
+  if (input?.medicalDiagnosisClaim === true) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'MEDICAL_DIAGNOSIS_PROHIBITED',
+      'ETE resource visibility refuses medical diagnosis or inferred health judgments.',
+      freshnessStatus,
+    );
+  }
+  if (!(ETE_RESOURCE_ORGANS as readonly string[]).includes(organId)) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'RESOURCE_ORGAN_INVALID',
+      'Resource visibility is restricted to bounded flow or vitality organs.',
+      freshnessStatus,
+    );
+  }
+  if (!resourceKey) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'RESOURCE_KEY_REQUIRED',
+      'Non-empty resourceKey is required for read-only resource visibility.',
+      freshnessStatus,
+    );
+  }
+
+  const consent = input?.consent;
+  if (consent?.deleted) {
+    return finalize(false, 'NOT_EXECUTED', 'CONSENT_DELETED', 'Deleted consent blocks resource visibility.', freshnessStatus);
+  }
+  if (consent?.revoked) {
+    return finalize(false, 'NOT_EXECUTED', 'CONSENT_REVOKED', 'Revoked consent blocks resource visibility.', freshnessStatus);
+  }
+  if (consent?.expiresAt) {
+    const expMs = Date.parse(consent.expiresAt);
+    if (!Number.isFinite(expMs) || expMs <= nowMs) {
+      return finalize(false, 'NOT_EXECUTED', 'CONSENT_EXPIRED', 'Expired consent blocks resource visibility.', freshnessStatus);
+    }
+  }
+  if (consent?.optIn !== true || !consent.participantId?.trim() || !consent.scope?.trim()) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'CONSENT_REQUIRED',
+      'Explicit opt-in participant consent with purpose-bound scope is required.',
+      freshnessStatus,
+    );
+  }
+
+  if (!sourceId || !rawValue || observedAt === null || isFutureSkewed) {
+    return finalize(
+      false,
+      'UNKNOWN',
+      'RESOURCE_OBSERVATION_UNKNOWN',
+      'Missing named source, value, or valid timestamp; UNKNOWN preserved rather than inventing telemetry.',
+      'UNKNOWN',
+    );
+  }
+
+  const priorValue = typeof input?.priorValue === 'string' ? input.priorValue.trim() : '';
+  const expectedValue = typeof input?.expectedValue === 'string' ? input.expectedValue.trim() : '';
+  if ((priorValue && priorValue !== rawValue) || (expectedValue && expectedValue !== rawValue)) {
+    return finalize(
+      false,
+      'DIVERGENT',
+      'RESOURCE_OBSERVATION_DIVERGENT',
+      `Conflicting value detected for ${resourceKey} from ${sourceId}; DIVERGENT preserved without smoothing.`,
+      freshnessStatus,
+    );
+  }
+
+  if (freshnessStatus === 'STALE') {
+    return finalize(
+      false,
+      'STALE',
+      'RESOURCE_OBSERVATION_STALE',
+      `Observation from ${sourceId} aged ${ageSeconds}s exceeds maxAgeSeconds (${maxAgeSeconds}s); STALE preserved.`,
+      'STALE',
+    );
+  }
+
+  return finalize(
+    true,
+    'OBSERVED',
+    'AUTHORIZED_SOURCE_FRESH',
+    `Read-only observation for ${resourceKey} from named authorized source ${sourceId} is FRESH (${uncertainty}); physical control remains NOT_EXECUTED.`,
+    'FRESH',
+  );
 }
 
 export function summarizeEteHouseContract(input: EteHouseFoldInput = {}) {
@@ -556,6 +791,15 @@ export function summarizeEteHouseContract(input: EteHouseFoldInput = {}) {
     updatedBy: null,
     reason: null,
   };
+  const resourceVisibility: EteResourceVisibilitySummary = input.resourceVisibility ?? {
+    status: 'UNKNOWN',
+    total: 0,
+    observed: 0,
+    fresh: 0,
+    stale: 0,
+    divergent: 0,
+    unknown: 0,
+  };
   const workerEcology = mapWorkersToEteEcology();
 
   const core = {
@@ -565,9 +809,13 @@ export function summarizeEteHouseContract(input: EteHouseFoldInput = {}) {
     status: houseStatus,
     sanctuaryModeDefault: true,
     sanctuaryRuntime,
-    householdTelemetry: 'UNKNOWN' as const,
+    householdTelemetry:
+      resourceVisibility.fresh > 0
+        ? ('OBSERVED_AUTHORIZED_SLICE_4' as const)
+        : ('UNKNOWN' as const),
     consentRegistryStatus,
     consentSummary,
+    resourceVisibility,
     physicalControl: 'NOT_EXECUTED' as const,
     execution: 'NOT_EXECUTED' as const,
     ledgerMutation: false as const,
@@ -596,7 +844,7 @@ export function summarizeEteHouseContract(input: EteHouseFoldInput = {}) {
     eteDigest: sha256Hex(JSON.stringify(core)),
     evidenceBoundary:
       sanctuaryRuntime.enforcement !== 'UNKNOWN' && consentSummary !== null
-        ? 'ETE Generational House binds constitutional macro/micro/14D contracts, registered worker ecology, local SQLite consent lifecycle, and runtime Sanctuary egress enforcement to the current House fold. Household physical sensing, runtime worker instances, and active leases remain UNKNOWN until independently observed.'
+        ? 'ETE Generational House binds constitutional macro/micro/14D contracts, registered worker ecology, local SQLite consent lifecycle, runtime Sanctuary egress enforcement, and read-only authorized Slice 4 resource visibility to the current House fold. Unobserved household physical sensing, runtime worker instances, and active leases remain UNKNOWN and physical execution stays NOT_EXECUTED.'
         : 'ETE Generational House Slice 1 binds constitutional macro/micro/14D contracts and registered worker ecology to the current House fold. Household sensing, persistent consent records, runtime worker instances, and active leases remain UNKNOWN until implemented and independently observed.',
   };
 }

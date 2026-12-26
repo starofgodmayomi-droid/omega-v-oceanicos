@@ -142,6 +142,16 @@ type EteSanctuaryRuntimeUiState = {
   emergencyExceptionActive: boolean;
 };
 
+type EteResourceVisibilityUiState = {
+  status: string;
+  total: number;
+  observed: number;
+  fresh: number;
+  stale: number;
+  divergent: number;
+  unknown: number;
+};
+
 type HouseAsyncSweepReceipt = {
   success: boolean;
   status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN';
@@ -159,6 +169,7 @@ type HouseAsyncSweepReceipt = {
     status: string;
     consentRegistryStatus?: string;
     sanctuaryRuntime?: EteSanctuaryRuntimeUiState | null;
+    resourceVisibility?: EteResourceVisibilityUiState | null;
   } | null;
 };
 
@@ -248,6 +259,7 @@ export function PresenceBridgeModal({
     } | null;
     sanctuaryModeDefault: boolean;
     sanctuaryRuntime: EteSanctuaryRuntimeUiState | null;
+    resourceVisibility: EteResourceVisibilityUiState | null;
     coordinatesCount: number;
     workersCount: number;
     eteDigest: string | null;
@@ -1224,6 +1236,7 @@ export function PresenceBridgeModal({
                       } | null;
                       sanctuaryModeDefault?: boolean;
                       sanctuaryRuntime?: EteSanctuaryRuntimeUiState | null;
+                      resourceVisibility?: Partial<EteResourceVisibilityUiState> | null;
                       semanticCoordinates?: unknown[];
                       workerEcology?: unknown[];
                       eteDigest?: string;
@@ -1232,6 +1245,7 @@ export function PresenceBridgeModal({
                     if (!mountedRef.current) return;
                     const cs = data?.consentSummary;
                     const sr = data?.sanctuaryRuntime;
+                    const rv = data?.resourceVisibility;
                     setEteSummary({
                       status: typeof data?.status === 'string' ? data.status : 'UNKNOWN',
                       householdTelemetry:
@@ -1261,6 +1275,18 @@ export function PresenceBridgeModal({
                               emergencyExceptionActive: Boolean(sr.emergencyExceptionActive),
                             }
                           : null,
+                      resourceVisibility:
+                        rv && typeof rv.status === 'string'
+                          ? {
+                              status: rv.status,
+                              total: typeof rv.total === 'number' ? rv.total : 0,
+                              observed: typeof rv.observed === 'number' ? rv.observed : 0,
+                              fresh: typeof rv.fresh === 'number' ? rv.fresh : 0,
+                              stale: typeof rv.stale === 'number' ? rv.stale : 0,
+                              divergent: typeof rv.divergent === 'number' ? rv.divergent : 0,
+                              unknown: typeof rv.unknown === 'number' ? rv.unknown : 0,
+                            }
+                          : null,
                       coordinatesCount: Array.isArray(data?.semanticCoordinates) ? data.semanticCoordinates.length : 14,
                       workersCount: Array.isArray(data?.workerEcology) ? data.workerEcology.length : 0,
                       eteDigest: typeof data?.eteDigest === 'string' ? data.eteDigest : null,
@@ -1275,6 +1301,7 @@ export function PresenceBridgeModal({
                       consentSummary: null,
                       sanctuaryModeDefault: true,
                       sanctuaryRuntime: null,
+                      resourceVisibility: null,
                       coordinatesCount: 14,
                       workersCount: 0,
                       eteDigest: null,
@@ -1304,6 +1331,9 @@ export function PresenceBridgeModal({
                       · {eteSummary.workersCount} workers (runtimeInstances=UNKNOWN, activeLeases=UNKNOWN)
                       {eteSummary.sanctuaryRuntime
                         ? ` · runtimeSanctuary=${eteSummary.sanctuaryRuntime.enforcement} (routes ${eteSummary.sanctuaryRuntime.enforcedRoutesCount} · blocked ${eteSummary.sanctuaryRuntime.blockedAttemptsCount})`
+                        : ''}
+                      {eteSummary.resourceVisibility
+                        ? ` · resources=${eteSummary.resourceVisibility.status} (fresh ${eteSummary.resourceVisibility.fresh} · stale ${eteSummary.resourceVisibility.stale} · divergent ${eteSummary.resourceVisibility.divergent})`
                         : ''}
                       {eteSummary.eteDigest ? ` · ${eteSummary.eteDigest.slice(0, 12)}…` : ''}
                     </span>
@@ -1500,6 +1530,9 @@ node bin/oceanicos.mjs house --browse https://example.com/ "Summarize safely"`}
                   {asyncSweepReceipt.eteHouse.sanctuaryRuntime?.enforcement ?? 'UNKNOWN'} · blocked=
                   {asyncSweepReceipt.eteHouse.sanctuaryRuntime?.blockedAttemptsCount ?? 0} · consent=
                   {asyncSweepReceipt.eteHouse.consentRegistryStatus ?? 'UNKNOWN'}
+                  {asyncSweepReceipt.eteHouse.resourceVisibility
+                    ? ` · resources=${asyncSweepReceipt.eteHouse.resourceVisibility.status} (fresh ${asyncSweepReceipt.eteHouse.resourceVisibility.fresh} · stale ${asyncSweepReceipt.eteHouse.resourceVisibility.stale} · divergent ${asyncSweepReceipt.eteHouse.resourceVisibility.divergent})`
+                    : ''}
                 </div>
               )}
             </div>

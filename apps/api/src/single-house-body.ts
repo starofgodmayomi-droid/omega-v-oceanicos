@@ -7,6 +7,7 @@ import {
   summarizeEteHouseContract,
   type CompressedSingleBody,
   type EteConsentRegistrySummary,
+  type EteResourceVisibilitySummary,
   type EteSanctuaryRuntimeSummary,
   type SingleBodyAddress,
   type SingleBodyEntry,
@@ -554,6 +555,7 @@ export function foldEteHouseBody(
   options: {
     consentRegistry?: EteConsentRegistrySummary | null;
     sanctuaryRuntime?: EteSanctuaryRuntimeSummary | null;
+    resourceVisibility?: EteResourceVisibilitySummary | null;
   } = {},
 ) {
   const summary = summarizeEteHouseContract({
@@ -564,14 +566,17 @@ export function foldEteHouseBody(
     bodyDigest: body.bodyDigest,
     consentRegistry: options.consentRegistry ?? null,
     sanctuaryRuntime: options.sanctuaryRuntime ?? null,
+    resourceVisibility: options.resourceVisibility ?? null,
   });
 
   const mode =
-    options.sanctuaryRuntime !== undefined && options.sanctuaryRuntime !== null
-      ? ('ETE_GENERATIONAL_HOUSE_SLICE_3' as const)
-      : options.consentRegistry !== undefined && options.consentRegistry !== null
-        ? ('ETE_GENERATIONAL_HOUSE_SLICE_2' as const)
-        : ('ETE_GENERATIONAL_HOUSE_SLICE_1' as const);
+    options.resourceVisibility !== undefined && options.resourceVisibility !== null
+      ? ('ETE_GENERATIONAL_HOUSE_SLICE_4' as const)
+      : options.sanctuaryRuntime !== undefined && options.sanctuaryRuntime !== null
+        ? ('ETE_GENERATIONAL_HOUSE_SLICE_3' as const)
+        : options.consentRegistry !== undefined && options.consentRegistry !== null
+          ? ('ETE_GENERATIONAL_HOUSE_SLICE_2' as const)
+          : ('ETE_GENERATIONAL_HOUSE_SLICE_1' as const);
 
   return {
     success: body.status !== 'DIVERGENT',

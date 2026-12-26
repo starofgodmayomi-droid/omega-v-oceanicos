@@ -38,6 +38,10 @@ import { registerTensorDavRoutes } from './tensor-dav-route.js';
 import { registerLocalActionsStatusRoutes } from './local-actions-status-route.js';
 import { registerEvalsStatusRoutes } from './evals-status-route.js';
 import { registerEdgeFinopsRoutes } from './edge-finops-route.js';
+import { registerSoulHarmonicRoute } from './soul-harmonic-route.js';
+
+export { EteHouseStore } from './ete-house-store.js';
+export { evaluateHarmonicPreflight, soulHarmonicGate } from './harmonic-preflight.js';
 import { registerContinuumAuditRoutes } from './continuum-audit-route.js';
 import { registerContinuumActivationRoutes } from './continuum-activation-route.js';
 import { registerEcosystemReleaseRoutes } from './ecosystem-release-route.js';
@@ -335,6 +339,7 @@ export function createApp(
   registerLocalActionsStatusRoutes(fastify);
   registerEvalsStatusRoutes(fastify, { ledgerPath: options.saosOptions?.ledgerPath });
   registerEdgeFinopsRoutes(fastify);
+  registerSoulHarmonicRoute(fastify, eteConsentStore);
   const belvilleStore = registerBelvilleRoutes(fastify, dbPath);
   const continuumOptions = {
     probeRuntime: options.saosOptions?.probeRuntime,
@@ -404,6 +409,7 @@ export function createApp(
         foldEteHouseBody(body, {
           consentRegistry: eteConsentStore.summary(),
           sanctuaryRuntime: eteConsentStore.getSanctuaryStatus(),
+          resourceVisibility: eteConsentStore.resourceSummary(),
         })),
   });
   registerEteHouseRoutes(fastify, eteConsentStore, jsonError, {

@@ -12,6 +12,9 @@
  * - POST /v1/house/ete/evaluate            (bounded Sanctuary/Consent/14D gate; NOT_EXECUTED, no ledger mutation)
  * - GET  /v1/house/ete/sanctuary           (runtime Sanctuary no-egress policy + bounded audit log)
  * - POST /v1/house/ete/sanctuary           (update Sanctuary enforcement + narrow auditable exception)
+ * - GET  /v1/house/ete/resources/summary   (non-PII authorized resource visibility & freshness summary)
+ * - GET  /v1/house/ete/resources           (consent-authorized read-only resource observations)
+ * - POST /v1/house/ete/resources/observe   (intake from named authorized source with freshness & uncertainty)
  */
 import type { FastifyInstance } from 'fastify';
 import {
@@ -47,8 +50,9 @@ export function registerEteHouseRoutes(
     const body = foldSingleHouseBody(snapshot);
     const consentRegistry = consentStore.summary();
     const sanctuaryRuntime = consentStore.getSanctuaryStatus();
+    const resourceVisibility = consentStore.resourceSummary();
     return {
-      ...foldEteHouseBody(body, { consentRegistry, sanctuaryRuntime }),
+      ...foldEteHouseBody(body, { consentRegistry, sanctuaryRuntime, resourceVisibility }),
       observedAt: new Date().toISOString(),
     };
   };
@@ -98,6 +102,76 @@ export function registerEteHouseRoutes(
   for (const path of ['/v1/house/ete/sanctuary', '/api/v1/house/ete/sanctuary']) {
     fastify.get(path, sanctuaryGetHandler);
     fastify.post(path, sanctuaryPostHandler);
+  }
+
+  const resourcesSummaryHandler = async () => ({
+    success: true,
+    version: ETE_HOUSE_VERSION,
+    resourceVisibility: consentStore.resourceSummary(),
+    readOnly: true as const,
+    physicalControl: 'NOT_EXECUTED' as const,
+    ledgerMutation: false as const,
+    execution: 'NOT_EXECUTED' as const,
+    observedAt: new Date().toISOString(),
+  });
+
+  const resourcesListHandler = async (request: any, reply: any) => {
+    const query = (request?.query ?? {}) as Record<string, unknown>;
+    const consentId = typeof query.consentId === 'string' ? query.consentId : '';
+    const actorId = typeof query.actorId === 'string' ? query.actorId : '';
+    const nowIso = typeof query.nowIso === 'string' ? query.nowIso : '';
+    const parsedNow = nowIso ? Date.parse(nowIso) : NaN;
+    const result = consentStore.listResourceObservations(
+      consentId,
+      actorId,
+      Number.isFinite(parsedNow) ? parsedNow : Date.now(),
+    );
+    if (!result.ok) {
+      return jsonError(reply, result.statusCode, result.error, { detail: result.detail });
+    }
+    return {
+      success: true,
+      version: ETE_HOUSE_VERSION,
+      count: result.data.length,
+      resources: result.data,
+      readOnly: true as const,
+      physicalControl: 'NOT_EXECUTED' as const,
+      ledgerMutation: false as const,
+      execution: 'NOT_EXECUTED' as const,
+    };
+  };
+
+  const resourcesObserveHandler = async (request: any, reply: any) => {
+    const payload = parseObject(request.body);
+    if (!payload) {
+      return jsonError(reply, 400, 'INVALID_RESOURCE_OBSERVE_PAYLOAD', {
+        detail: 'JSON object body required.',
+      });
+    }
+    const result = consentStore.recordResourceObservation(payload);
+    if (!result.ok) {
+      return jsonError(reply, result.statusCode, result.error, { detail: result.detail });
+    }
+    return reply.status(201).send({
+      success: true,
+      version: ETE_HOUSE_VERSION,
+      resource: result.data,
+      resourceVisibility: consentStore.resourceSummary(),
+      readOnly: true as const,
+      physicalControl: 'NOT_EXECUTED' as const,
+      ledgerMutation: false as const,
+      execution: 'NOT_EXECUTED' as const,
+    });
+  };
+
+  for (const path of ['/v1/house/ete/resources/summary', '/api/v1/house/ete/resources/summary']) {
+    fastify.get(path, resourcesSummaryHandler);
+  }
+  for (const path of ['/v1/house/ete/resources', '/api/v1/house/ete/resources']) {
+    fastify.get(path, resourcesListHandler);
+  }
+  for (const path of ['/v1/house/ete/resources/observe', '/api/v1/house/ete/resources/observe']) {
+    fastify.post(path, resourcesObserveHandler);
   }
 
   fastify.get('/v1/house/ete/consents/summary', async () => ({

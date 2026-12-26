@@ -1161,8 +1161,9 @@ export function VibeOS({
 
     let mounted = true;
     let controller: AbortController | null = null;
+    let timeout: number | null = null;
     const probe = async () => {
-      controller?.abort();
+      if (!mounted) return;
       const current = new AbortController();
       controller = current;
       const canCommit = () => mounted && !current.signal.aborted;
@@ -1508,13 +1509,15 @@ export function VibeOS({
           }
         })(),
       ]);
+      if (mounted && !current.signal.aborted) {
+        timeout = window.setTimeout(() => void probe(), 15_000);
+      }
     };
     void probe();
-    const interval = window.setInterval(() => void probe(), 15_000);
     return () => {
       mounted = false;
       controller?.abort();
-      window.clearInterval(interval);
+      if (timeout !== null) window.clearTimeout(timeout);
     };
   }, [active, davTensorN]);
 
@@ -4090,8 +4093,12 @@ export function VibeOS({
           .join(' · ');
         const depsTotal = payload.dependencies?.total ?? 0;
         const okunContract = payload.okun?.contract ?? 'okun.os.v14';
+        const rv = payload.eteHouse?.resourceVisibility;
+        const resourceSuffix = rv
+          ? `, Resources=${rv.status ?? 'UNKNOWN'}(fresh:${rv.fresh ?? 0},stale:${rv.stale ?? 0})`
+          : '';
         const etePart = payload.eteHouse
-          ? ` · ETE: ${payload.eteHouse.status ?? 'UNKNOWN'} (Sanctuary=${payload.eteHouse.sanctuaryRuntime?.enforcement ?? 'UNKNOWN'})`
+          ? ` · ETE: ${payload.eteHouse.status ?? 'UNKNOWN'} (Sanctuary=${payload.eteHouse.sanctuaryRuntime?.enforcement ?? 'UNKNOWN'}${resourceSuffix})`
           : '';
         result = {
           role: 'ai',
@@ -5064,6 +5071,11 @@ export function VibeOS({
               activity={probeActivityLabel('House body', houseBodyProbe)}
               lastResponseAt={houseBodyProbe.lastResponseAt}
               busy={houseBodyProbe.phase === 'CHECKING'}
+            />
+            <StatusPill
+              label="SYNC ↔ ASYNC Bridge"
+              status="UNKNOWN"
+              detail="Ø consent unobserved · HOUSE → CITY outbox NOT_EXECUTED · no NATS/Kafka sender enabled."
             />
             <StatusPill
               label="Water Formless"

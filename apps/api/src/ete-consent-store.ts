@@ -16,11 +16,17 @@ import { createHash, randomUUID } from 'node:crypto';
 import {
   ETE_ALLOWED_ROLES,
   ETE_HOUSEHOLD_ORGANS,
+  ETE_RESOURCE_ORGANS,
   ETE_SANCTUARY_ENFORCED_ROUTES,
+  evaluateEteResourceVisibility,
   type EteConsentRegistryStatus,
   type EteConsentRegistrySummary,
   type EteOrganId,
   type EteParticipantRole,
+  type EteResourceFreshnessStatus,
+  type EteResourceOrganId,
+  type EteResourceVisibilityStatus,
+  type EteResourceVisibilitySummary,
   type EteSanctuaryRoute,
   type EteSanctuaryRuntimeSummary,
 } from '@oceanicos/mini';
@@ -114,6 +120,47 @@ export interface EteConsentAuditEntry {
   readonly reason: string | null;
   readonly occurredAt: string;
   readonly eventDigest: string;
+}
+
+export interface EteResourceObserveInput {
+  readonly consentId?: unknown;
+  readonly actorId?: unknown;
+  readonly organId?: unknown;
+  readonly resourceKey?: unknown;
+  readonly sourceId?: unknown;
+  readonly sourceKind?: unknown;
+  readonly value?: unknown;
+  readonly unit?: unknown;
+  readonly uncertainty?: unknown;
+  readonly observedAt?: unknown;
+  readonly maxAgeSeconds?: unknown;
+  readonly expectedValue?: unknown;
+  readonly medicalDiagnosisClaim?: unknown;
+  readonly nowIso?: unknown;
+}
+
+export interface EteResourceObservationRecord {
+  readonly id: string;
+  readonly consentId: string;
+  readonly participantId: string;
+  readonly organId: EteResourceOrganId | string;
+  readonly resourceKey: string;
+  readonly sourceId: string;
+  readonly sourceKind: string;
+  readonly valueText: string;
+  readonly unit: string | null;
+  readonly uncertainty: string;
+  readonly observedAt: string;
+  readonly maxAgeSeconds: number;
+  readonly ageSeconds: number;
+  readonly freshnessStatus: EteResourceFreshnessStatus;
+  readonly status: EteResourceVisibilityStatus;
+  readonly readOnly: true;
+  readonly physicalControl: 'NOT_EXECUTED';
+  readonly execution: 'NOT_EXECUTED';
+  readonly ledgerMutation: false;
+  readonly recordDigest: string;
+  readonly recordedAt: string;
 }
 
 export interface EteConsentGrantInput {
@@ -297,6 +344,27 @@ export class EteConsentStore {
       );
       CREATE INDEX IF NOT EXISTS "EteSanctuaryAudit_occurred_idx"
         ON "EteSanctuaryAudit" (occurred_at DESC);
+      CREATE TABLE IF NOT EXISTS "EteResourceObservations" (
+        id TEXT PRIMARY KEY,
+        consent_id TEXT NOT NULL,
+        participant_id TEXT NOT NULL,
+        organ_id TEXT NOT NULL,
+        resource_key TEXT NOT NULL,
+        source_id TEXT NOT NULL,
+        source_kind TEXT NOT NULL,
+        value_text TEXT NOT NULL,
+        unit TEXT,
+        uncertainty TEXT NOT NULL,
+        max_age_seconds INTEGER NOT NULL,
+        observed_at TEXT NOT NULL,
+        expected_value TEXT,
+        status TEXT NOT NULL,
+        freshness_status TEXT NOT NULL,
+        record_digest TEXT NOT NULL,
+        recorded_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS "EteResourceObservations_consent_idx"
+        ON "EteResourceObservations" (consent_id, observed_at DESC);
     `);
 
     const existingPolicy = this.db
@@ -719,6 +787,20 @@ export class EteConsentStore {
       this.db
         .prepare('UPDATE "EteConsentAudit" SET reason = NULL WHERE consent_id = ?')
         .run(raw.id);
+      this.db
+        .prepare(
+          `UPDATE "EteResourceObservations"
+              SET value_text = '[ERASED]',
+                  expected_value = NULL,
+                  source_id = '[ERASED]',
+                  source_kind = '[ERASED]',
+                  unit = NULL,
+                  uncertainty = '[ERASED]',
+                  status = 'NOT_EXECUTED',
+                  freshness_status = 'UNKNOWN'
+            WHERE consent_id = ?`,
+        )
+        .run(raw.id);
       this.appendAudit({
         consentId: raw.id,
         participantId: raw.participant_id,
@@ -1132,5 +1214,356 @@ export class EteConsentStore {
 
   close(): void {
     this.db.close?.();
+  }
+
+  private mapResourceRow(
+    row: {
+      id: string;
+      consent_id: string;
+      participant_id: string;
+      organ_id: string;
+      resource_key: string;
+      source_id: string;
+      source_kind: string;
+      value_text: string;
+      unit: string | null;
+      uncertainty: string;
+      max_age_seconds: number;
+      observed_at: string;
+      expected_value: string | null;
+      status: string;
+      freshness_status: string;
+      record_digest: string;
+      recorded_at: string;
+    },
+    nowMs: number,
+  ): EteResourceObservationRecord {
+    const obsMs = Date.parse(row.observed_at);
+    const ageSeconds = Number.isFinite(obsMs) ? Math.max(0, Math.floor((nowMs - obsMs) / 1000)) : 0;
+    let freshnessStatus: EteResourceFreshnessStatus = 'UNKNOWN';
+    if (row.status === 'NOT_EXECUTED' || !Number.isFinite(obsMs) || obsMs - nowMs > 300_000) {
+      freshnessStatus = 'UNKNOWN';
+    } else if (ageSeconds <= row.max_age_seconds) {
+      freshnessStatus = 'FRESH';
+    } else {
+      freshnessStatus = 'STALE';
+    }
+
+    let status: EteResourceVisibilityStatus;
+    if (row.status === 'NOT_EXECUTED') {
+      status = 'NOT_EXECUTED';
+    } else if (row.status === 'DIVERGENT') {
+      status = 'DIVERGENT';
+    } else if (freshnessStatus === 'STALE') {
+      status = 'STALE';
+    } else if (freshnessStatus === 'FRESH') {
+      status = 'OBSERVED';
+    } else {
+      status = 'UNKNOWN';
+    }
+
+    return {
+      id: row.id,
+      consentId: row.consent_id,
+      participantId: row.participant_id,
+      organId: row.organ_id,
+      resourceKey: row.resource_key,
+      sourceId: row.source_id,
+      sourceKind: row.source_kind,
+      valueText: row.value_text,
+      unit: row.unit,
+      uncertainty: row.uncertainty,
+      observedAt: row.observed_at,
+      maxAgeSeconds: row.max_age_seconds,
+      ageSeconds,
+      freshnessStatus,
+      status,
+      readOnly: true,
+      physicalControl: 'NOT_EXECUTED',
+      execution: 'NOT_EXECUTED',
+      ledgerMutation: false,
+      recordDigest: row.record_digest,
+      recordedAt: row.recorded_at,
+    };
+  }
+
+  recordResourceObservation(
+    input: EteResourceObserveInput,
+  ): EteConsentResult<EteResourceObservationRecord> {
+    const consentId = cleanString(input?.consentId, 80);
+    if (!consentId) {
+      return {
+        ok: false,
+        statusCode: 400,
+        error: 'CONSENT_ID_REQUIRED',
+        detail: 'consentId is required before recording household resource visibility.',
+      };
+    }
+    const nowMs = normalizeNowMs(input?.nowIso);
+    const consent = this.getById(consentId, nowMs);
+    if (!consent) {
+      return { ok: false, statusCode: 404, error: 'CONSENT_NOT_FOUND', detail: 'Consent record not found.' };
+    }
+    const actorId = cleanString(input?.actorId, MAX_PARTICIPANT_ID_LENGTH);
+    if (!actorId || (actorId !== consent.participantId && actorId !== consent.guardianId)) {
+      return {
+        ok: false,
+        statusCode: 403,
+        error: 'CONSENT_ACTOR_UNAUTHORIZED',
+        detail: 'actorId does not match the consenting participant or recorded guardian.',
+      };
+    }
+    if (consent.status !== 'ACTIVE' || !consent.optIn) {
+      return {
+        ok: false,
+        statusCode: 403,
+        error: `CONSENT_${consent.status}`,
+        detail: `Consent status ${consent.status} denies resource observation intake.`,
+      };
+    }
+
+    const organId = cleanString(input?.organId, 32).toLowerCase();
+    if (consent.organIds.length > 0 && !(consent.organIds as readonly string[]).includes(organId)) {
+      return {
+        ok: false,
+        statusCode: 403,
+        error: 'CONSENT_ORGAN_SCOPE_MISMATCH',
+        detail: `Consent scope restricts organs to [${consent.organIds.join(', ')}]; "${organId || 'unknown'}" is outside scope.`,
+      };
+    }
+
+    const resourceKey = cleanString(input?.resourceKey, 80);
+    const latestPrior = resourceKey
+      ? (this.db
+          .prepare(
+            `SELECT value_text, observed_at, max_age_seconds, status
+               FROM "EteResourceObservations"
+              WHERE consent_id = ? AND resource_key = ? AND status != 'NOT_EXECUTED'
+              ORDER BY recorded_at DESC
+              LIMIT 1`,
+          )
+          .get(consent.id, resourceKey) as
+          | { value_text: string; observed_at: string; max_age_seconds: number; status: string }
+          | undefined)
+      : undefined;
+
+    let priorValue: string | undefined;
+    if (latestPrior) {
+      const priorObsMs = Date.parse(latestPrior.observed_at);
+      if (Number.isFinite(priorObsMs) && Math.floor((nowMs - priorObsMs) / 1000) <= latestPrior.max_age_seconds) {
+        priorValue = latestPrior.value_text;
+      }
+    }
+
+    const evaluation = evaluateEteResourceVisibility({
+      organId,
+      resourceKey,
+      sourceId: cleanString(input?.sourceId, 80),
+      sourceKind: cleanString(input?.sourceKind, 80) || 'authorized-local-source',
+      value:
+        typeof input?.value === 'number' || typeof input?.value === 'string'
+          ? input.value
+          : undefined,
+      unit: cleanString(input?.unit, 40) || undefined,
+      uncertainty: cleanString(input?.uncertainty, 80) || undefined,
+      observedAt: typeof input?.observedAt === 'string' ? input.observedAt : undefined,
+      maxAgeSeconds: typeof input?.maxAgeSeconds === 'number' ? input.maxAgeSeconds : undefined,
+      nowIso: new Date(nowMs).toISOString(),
+      priorValue,
+      expectedValue: cleanString(input?.expectedValue, 120) || undefined,
+      medicalDiagnosisClaim: input?.medicalDiagnosisClaim === true,
+      consent: {
+        optIn: consent.optIn,
+        participantId: consent.participantId,
+        contributorAttributed: consent.contributorAttributed,
+        scope: consent.scope,
+        revoked: false,
+        deleted: false,
+        expiresAt: consent.expiresAt,
+        nowIso: new Date(nowMs).toISOString(),
+      },
+    });
+
+    if (evaluation.status === 'NOT_EXECUTED' || evaluation.status === 'UNKNOWN') {
+      const statusCode =
+        evaluation.reason === 'MEDICAL_DIAGNOSIS_PROHIBITED' ||
+        evaluation.reason === 'RESOURCE_ORGAN_INVALID' ||
+        evaluation.reason === 'RESOURCE_KEY_REQUIRED' ||
+        evaluation.reason === 'RESOURCE_OBSERVATION_UNKNOWN'
+          ? 400
+          : 403;
+      return {
+        ok: false,
+        statusCode,
+        error: evaluation.reason,
+        detail: evaluation.detail,
+      };
+    }
+
+    if (!(ETE_RESOURCE_ORGANS as readonly string[]).includes(evaluation.organId)) {
+      return {
+        ok: false,
+        statusCode: 400,
+        error: 'RESOURCE_ORGAN_INVALID',
+        detail: 'Invalid resource organ.',
+      };
+    }
+
+    const id = `ete-res-${randomUUID()}`;
+    const recordedAt = new Date(nowMs).toISOString();
+    const recordDigest = sha256Hex(
+      JSON.stringify({
+        id,
+        consentId: consent.id,
+        organId: evaluation.organId,
+        resourceKey: evaluation.resourceKey,
+        sourceId: evaluation.sourceId,
+        valueText: evaluation.valueText,
+        observedAt: evaluation.observedAt,
+        status: evaluation.status,
+      }),
+    );
+
+    this.db
+      .prepare(
+        `INSERT INTO "EteResourceObservations" (
+           id, consent_id, participant_id, organ_id, resource_key, source_id, source_kind,
+           value_text, unit, uncertainty, max_age_seconds, observed_at, expected_value,
+           status, freshness_status, record_digest, recorded_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        id,
+        consent.id,
+        consent.participantId,
+        evaluation.organId,
+        evaluation.resourceKey,
+        evaluation.sourceId,
+        evaluation.sourceKind,
+        evaluation.valueText ?? '',
+        evaluation.unit,
+        evaluation.uncertainty,
+        evaluation.maxAgeSeconds,
+        evaluation.observedAt ?? recordedAt,
+        cleanString(input?.expectedValue, 120) || null,
+        evaluation.status,
+        evaluation.freshnessStatus,
+        recordDigest,
+        recordedAt,
+      );
+
+    const row = this.db
+      .prepare('SELECT * FROM "EteResourceObservations" WHERE id = ?')
+      .get(id) as Parameters<EteConsentStore['mapResourceRow']>[0];
+    return { ok: true, data: this.mapResourceRow(row, nowMs) };
+  }
+
+  listResourceObservations(
+    consentIdInput: string,
+    actorIdInput: string,
+    nowMs = Date.now(),
+  ): EteConsentResult<EteResourceObservationRecord[]> {
+    const consentId = cleanString(consentIdInput, 80);
+    if (!consentId) {
+      return {
+        ok: false,
+        statusCode: 400,
+        error: 'CONSENT_ID_REQUIRED',
+        detail: 'consentId query parameter is required.',
+      };
+    }
+    const raw = this.getRaw(consentId);
+    if (!raw) {
+      return { ok: false, statusCode: 404, error: 'CONSENT_NOT_FOUND', detail: 'Consent record not found.' };
+    }
+    const actorId = cleanString(actorIdInput, MAX_PARTICIPANT_ID_LENGTH);
+    if (!actorId || (actorId !== raw.participant_id && actorId !== raw.guardian_id)) {
+      return {
+        ok: false,
+        statusCode: 403,
+        error: 'CONSENT_ACTOR_UNAUTHORIZED',
+        detail: 'actorId does not match the consenting participant or recorded guardian.',
+      };
+    }
+    const consent = mapRowToRecord(raw, nowMs);
+    if (consent.status !== 'ACTIVE') {
+      return {
+        ok: false,
+        statusCode: 403,
+        error: `CONSENT_${consent.status}`,
+        detail: `Consent status ${consent.status} denies reading resource observations.`,
+      };
+    }
+    const rows = this.db
+      .prepare('SELECT * FROM "EteResourceObservations" WHERE consent_id = ? ORDER BY recorded_at DESC LIMIT 100')
+      .all(consent.id) as Array<Parameters<EteConsentStore['mapResourceRow']>[0]>;
+    return {
+      ok: true,
+      data: rows.map((row) => this.mapResourceRow(row, nowMs)),
+    };
+  }
+
+  resourceSummary(nowMs = Date.now()): EteResourceVisibilitySummary {
+    const rows = this.db
+      .prepare(
+        `SELECT r.status, r.observed_at, r.max_age_seconds, c.status AS consent_status, c.expires_at AS consent_expires_at
+           FROM "EteResourceObservations" r
+           JOIN "EteHouseholdConsents" c ON c.id = r.consent_id`,
+      )
+      .all() as Array<{
+      status: string;
+      observed_at: string;
+      max_age_seconds: number;
+      consent_status: string;
+      consent_expires_at: string;
+    }>;
+
+    let observed = 0;
+    let fresh = 0;
+    let stale = 0;
+    let divergent = 0;
+    let unknown = 0;
+    let visibleTotal = 0;
+
+    for (const row of rows) {
+      if (row.consent_status === 'DELETED' || row.status === 'NOT_EXECUTED') continue;
+      const expMs = Date.parse(row.consent_expires_at);
+      if (row.consent_status === 'REVOKED' || !Number.isFinite(expMs) || expMs <= nowMs) continue;
+      visibleTotal += 1;
+
+      const obsMs = Date.parse(row.observed_at);
+      const isFresh =
+        Number.isFinite(obsMs) &&
+        obsMs - nowMs <= 300_000 &&
+        Math.max(0, Math.floor((nowMs - obsMs) / 1000)) <= row.max_age_seconds;
+
+      if (row.status === 'DIVERGENT') {
+        divergent += 1;
+      } else if (!Number.isFinite(obsMs) || obsMs - nowMs > 300_000) {
+        unknown += 1;
+      } else if (isFresh) {
+        observed += 1;
+        fresh += 1;
+      } else {
+        stale += 1;
+      }
+    }
+
+    const status: EteConsentRegistryStatus =
+      visibleTotal === 0
+        ? 'LOCAL_STORE_EMPTY'
+        : fresh > 0 || divergent > 0 || stale > 0
+          ? 'LOCAL_STORE_ACTIVE'
+          : 'LOCAL_STORE_INACTIVE';
+
+    return {
+      status,
+      total: visibleTotal,
+      observed,
+      fresh,
+      stale,
+      divergent,
+      unknown,
+    };
   }
 }

@@ -35,3 +35,46 @@
 ## 3. Verification Checksum Token
 
 `ATT: 2·N⁴·(N-1) | 1536 VERIFIED | Δ→flesh human-authorized | 💧 flow | AVRO HOUSE × OCEANICOS | GLOBER MAX SPACE | less wrong + critical feedback`
+
+## ETE / ETETE Continuity Contract — PROPOSED
+
+The Jakpa / Benin River / Iwere generational-house specification is retained as
+symbolic and architectural continuity only. The canonical equation is
+`💧 (∆ + V + R + Ø) -> 💧 ∆VRØ HOUSE`.
+
+No external cloud sync, voice capture, dream interpretation, civic deployment,
+or lineage verification is authorized by this document. `Ø` remains a local
+fail-closed boundary.
+
+Shared TypeScript and Prisma contracts may define
+`EteteLineageRecord` with `state ∈ {OBSERVED, VERIFIED, UNKNOWN}`. A positive
+`VERIFIED` state requires separately observed evidence and a 64-hex
+`evidenceDigest`; otherwise preserve `UNKNOWN`.
+
+## AGI Mirror Continuity — PROPOSED
+
+The Oceanicos AGI kernel mirrors human presence, ancestral memory, and `Ø`
+stillness. It is mirror, not master: no token generation, sensor capture,
+model call, civic action, or deployment is authorized by symbolism.
+
+Implement and verify only explicit contracts:
+
+```text
+EteteLineageRecord
+PresenceSession
+soulHarmonicGate
+```
+
+Status values remain independent and fail-closed:
+`OBSERVED`, `VERIFIED`, `UNKNOWN`, `DIVERGENT`, `NOT_EXECUTED`.
+
+## 14D SGI Continuity Matrix — PROPOSED
+
+The finite SGI state matrix is D0 through D13. D0–D6 are the sync House,
+D7–D10 are the SGI kernel, and D11–D13 are the async civic Body/Spirit/Soul
+layers. The matrix is not a runtime claim and every dimension begins
+`PROPOSED`.
+
+The D13 SOUL pre-flight lock rejects D11/D12 mutations unless explicit human
+authority and positive, observed SOUL evidence exist. Missing evidence remains
+`UNKNOWN`, SOUL degradation remains `DIVERGENT`, and no mutation is executed.

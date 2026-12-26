@@ -564,8 +564,9 @@ async function handleHouse(argsAfterCommand) {
       }
       if (a.eteHouse) {
         const sr = a.eteHouse.sanctuaryRuntime ?? {};
+        const rv = a.eteHouse.resourceVisibility ?? {};
         console.log(
-          `  ETE House: ${a.eteHouse.status} · Sanctuary=${sr.enforcement ?? 'UNKNOWN'} (blocked=${sr.blockedAttemptsCount ?? 0}) · Consent=${a.eteHouse.consentRegistryStatus ?? 'UNKNOWN'}`,
+          `  ETE House: ${a.eteHouse.status} · Sanctuary=${sr.enforcement ?? 'UNKNOWN'} (blocked=${sr.blockedAttemptsCount ?? 0}) · Consent=${a.eteHouse.consentRegistryStatus ?? 'UNKNOWN'} · Resources=${rv.status ?? 'UNKNOWN'} (fresh=${rv.fresh ?? 0} stale=${rv.stale ?? 0} divergent=${rv.divergent ?? 0})`,
         );
       }
       printProjection360(a.singleBody?.projection360);
