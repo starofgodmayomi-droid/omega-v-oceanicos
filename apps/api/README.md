@@ -174,6 +174,14 @@ POST /v1/house/ete/sanctuary
 GET  /v1/house/ete/resources/summary
 GET  /v1/house/ete/resources
 POST /v1/house/ete/resources/observe
+GET  /v1/house/ete/actions/summary
+GET  /v1/house/ete/actions
+GET  /v1/house/ete/actions/:id
+POST /v1/house/ete/actions
+POST /v1/house/ete/actions/:id/approve
+POST /v1/house/ete/actions/:id/override
+POST /v1/house/ete/actions/:id/run
+POST /v1/house/ete/actions/:id/recover
 POST /v1/house/soul/preflight
 ```
 

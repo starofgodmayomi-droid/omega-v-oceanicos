@@ -15,6 +15,14 @@
  * - GET  /v1/house/ete/resources/summary   (non-PII authorized resource visibility & freshness summary)
  * - GET  /v1/house/ete/resources           (consent-authorized read-only resource observations)
  * - POST /v1/house/ete/resources/observe   (intake from named authorized source with freshness & uncertainty)
+ * - GET  /v1/house/ete/actions/summary     (non-PII human-approved action governance summary)
+ * - GET  /v1/house/ete/actions             (consent-authorized governed action proposals)
+ * - GET  /v1/house/ete/actions/:id         (single action proposal + immutable audit trail)
+ * - POST /v1/house/ete/actions             (bounded proposal gate; cannot self-approve; D13 SOUL checked)
+ * - POST /v1/house/ete/actions/:id/approve (explicit human approval from separate approver)
+ * - POST /v1/house/ete/actions/:id/override(manual human stop/override from any active state)
+ * - POST /v1/house/ete/actions/:id/run     (bounded dry-run or fail-closed NOT_EXECUTED physical boundary)
+ * - POST /v1/house/ete/actions/:id/recover (explicit verified recovery after SAFE_FAILED or OVERRIDDEN)
  */
 import type { FastifyInstance } from 'fastify';
 import {
@@ -26,7 +34,7 @@ import {
   type EteObservationClaim,
   type EteOrganId,
 } from '@oceanicos/mini';
-import type { EteConsentStore } from './ete-consent-store.js';
+import type { EteActionExecutor, EteConsentStore } from './ete-consent-store.js';
 import { collectHousePresenceSnapshot, type PresenceRouteOptions } from './presence-bridge-route.js';
 import { foldEteHouseBody, foldSingleHouseBody } from './single-house-body.js';
 
@@ -41,7 +49,7 @@ export function registerEteHouseRoutes(
   fastify: FastifyInstance,
   consentStore: EteConsentStore,
   jsonError: JsonError,
-  options: { presenceOptions?: PresenceRouteOptions } = {},
+  options: { presenceOptions?: PresenceRouteOptions; actionExecutor?: EteActionExecutor } = {},
 ): void {
   const probeFn = options.presenceOptions?.probeUrl;
 
@@ -51,8 +59,9 @@ export function registerEteHouseRoutes(
     const consentRegistry = consentStore.summary();
     const sanctuaryRuntime = consentStore.getSanctuaryStatus();
     const resourceVisibility = consentStore.resourceSummary();
+    const actionGovernance = consentStore.actionSummary();
     return {
-      ...foldEteHouseBody(body, { consentRegistry, sanctuaryRuntime, resourceVisibility }),
+      ...foldEteHouseBody(body, { consentRegistry, sanctuaryRuntime, resourceVisibility, actionGovernance }),
       observedAt: new Date().toISOString(),
     };
   };
@@ -172,6 +181,188 @@ export function registerEteHouseRoutes(
   }
   for (const path of ['/v1/house/ete/resources/observe', '/api/v1/house/ete/resources/observe']) {
     fastify.post(path, resourcesObserveHandler);
+  }
+
+  const failAction = (reply: any, statusCode: number, error: string, detail: string) =>
+    jsonError(reply, statusCode, error, {
+      detail,
+      status: statusCode === 422 ? 'DIVERGENT' : statusCode === 503 ? 'UNKNOWN' : 'NOT_EXECUTED',
+      physicalControl: 'NOT_EXECUTED' as const,
+      execution: 'NOT_EXECUTED' as const,
+      ledgerMutation: false as const,
+    });
+
+  const actionsSummaryHandler = async () => ({
+    success: true,
+    version: ETE_HOUSE_VERSION,
+    actionGovernance: consentStore.actionSummary(),
+    physicalControl: 'NOT_EXECUTED' as const,
+    execution: 'NOT_EXECUTED' as const,
+    ledgerMutation: false as const,
+    observedAt: new Date().toISOString(),
+  });
+
+  const actionsListHandler = async (request: any, reply: any) => {
+    const query = (request?.query ?? {}) as Record<string, unknown>;
+    const consentId = typeof query.consentId === 'string' ? query.consentId : '';
+    const actorId = typeof query.actorId === 'string' ? query.actorId : '';
+    const result = consentStore.listActions(consentId, actorId);
+    if (!result.ok) {
+      return failAction(reply, result.statusCode, result.error, result.detail);
+    }
+    return {
+      success: true,
+      version: ETE_HOUSE_VERSION,
+      count: result.data.length,
+      actions: result.data,
+      physicalControl: 'NOT_EXECUTED' as const,
+      execution: 'NOT_EXECUTED' as const,
+      ledgerMutation: false as const,
+    };
+  };
+
+  const actionGetHandler = async (request: any, reply: any) => {
+    const params = (request?.params ?? {}) as Record<string, unknown>;
+    const query = (request?.query ?? {}) as Record<string, unknown>;
+    const actionId = typeof params.id === 'string' ? params.id : '';
+    const actorId = typeof query.actorId === 'string' ? query.actorId : '';
+    const result = consentStore.getAction(actionId, actorId);
+    if (!result.ok) {
+      return failAction(reply, result.statusCode, result.error, result.detail);
+    }
+    return {
+      success: true,
+      version: ETE_HOUSE_VERSION,
+      action: result.data.record,
+      audit: result.data.audit,
+      physicalControl: 'NOT_EXECUTED' as const,
+      execution: 'NOT_EXECUTED' as const,
+      ledgerMutation: false as const,
+    };
+  };
+
+  const actionProposeHandler = async (request: any, reply: any) => {
+    const payload = parseObject(request.body);
+    if (!payload) {
+      return failAction(reply, 400, 'INVALID_ACTION_PAYLOAD', 'JSON object body required.');
+    }
+    const result = consentStore.proposeAction(payload);
+    if (!result.ok) {
+      return failAction(reply, result.statusCode, result.error, result.detail);
+    }
+    return reply.status(201).send({
+      success: true,
+      version: ETE_HOUSE_VERSION,
+      status: result.data.record.lifecycleStatus,
+      action: result.data.record,
+      audit: result.data.audit,
+      physicalControl: 'NOT_EXECUTED' as const,
+      execution: 'NOT_EXECUTED' as const,
+      ledgerMutation: false as const,
+    });
+  };
+
+  const actionApproveHandler = async (request: any, reply: any) => {
+    const params = (request?.params ?? {}) as Record<string, unknown>;
+    const payload = parseObject(request.body) ?? {};
+    const actionId = typeof params.id === 'string' ? params.id : '';
+    const result = consentStore.approveAction(actionId, payload);
+    if (!result.ok) {
+      return failAction(reply, result.statusCode, result.error, result.detail);
+    }
+    return {
+      success: true,
+      version: ETE_HOUSE_VERSION,
+      status: result.data.record.lifecycleStatus,
+      action: result.data.record,
+      audit: result.data.audit,
+      physicalControl: 'NOT_EXECUTED' as const,
+      execution: 'NOT_EXECUTED' as const,
+      ledgerMutation: false as const,
+    };
+  };
+
+  const actionOverrideHandler = async (request: any, reply: any) => {
+    const params = (request?.params ?? {}) as Record<string, unknown>;
+    const payload = parseObject(request.body) ?? {};
+    const actionId = typeof params.id === 'string' ? params.id : '';
+    const result = consentStore.overrideAction(actionId, payload);
+    if (!result.ok) {
+      return failAction(reply, result.statusCode, result.error, result.detail);
+    }
+    return {
+      success: true,
+      version: ETE_HOUSE_VERSION,
+      status: result.data.record.lifecycleStatus,
+      action: result.data.record,
+      audit: result.data.audit,
+      physicalControl: 'NOT_EXECUTED' as const,
+      execution: 'NOT_EXECUTED' as const,
+      ledgerMutation: false as const,
+    };
+  };
+
+  const actionRunHandler = async (request: any, reply: any) => {
+    const params = (request?.params ?? {}) as Record<string, unknown>;
+    const payload = parseObject(request.body) ?? {};
+    const actionId = typeof params.id === 'string' ? params.id : '';
+    const result = await consentStore.runAction(actionId, payload, options.actionExecutor);
+    if (!result.ok) {
+      return failAction(reply, result.statusCode, result.error, result.detail);
+    }
+    return {
+      success: true,
+      version: ETE_HOUSE_VERSION,
+      status: result.data.record.lifecycleStatus,
+      safeFailureApplied: result.data.safeFailureApplied,
+      action: result.data.record,
+      audit: result.data.audit,
+      physicalControl: 'NOT_EXECUTED' as const,
+      ledgerMutation: false as const,
+    };
+  };
+
+  const actionRecoverHandler = async (request: any, reply: any) => {
+    const params = (request?.params ?? {}) as Record<string, unknown>;
+    const payload = parseObject(request.body) ?? {};
+    const actionId = typeof params.id === 'string' ? params.id : '';
+    const result = consentStore.recoverAction(actionId, payload);
+    if (!result.ok) {
+      return failAction(reply, result.statusCode, result.error, result.detail);
+    }
+    return {
+      success: true,
+      version: ETE_HOUSE_VERSION,
+      status: result.data.record.lifecycleStatus,
+      action: result.data.record,
+      audit: result.data.audit,
+      physicalControl: 'NOT_EXECUTED' as const,
+      execution: 'NOT_EXECUTED' as const,
+      ledgerMutation: false as const,
+    };
+  };
+
+  for (const path of ['/v1/house/ete/actions/summary', '/api/v1/house/ete/actions/summary']) {
+    fastify.get(path, actionsSummaryHandler);
+  }
+  for (const path of ['/v1/house/ete/actions', '/api/v1/house/ete/actions']) {
+    fastify.get(path, actionsListHandler);
+    fastify.post(path, actionProposeHandler);
+  }
+  for (const path of ['/v1/house/ete/actions/:id', '/api/v1/house/ete/actions/:id']) {
+    fastify.get(path, actionGetHandler);
+  }
+  for (const path of ['/v1/house/ete/actions/:id/approve', '/api/v1/house/ete/actions/:id/approve']) {
+    fastify.post(path, actionApproveHandler);
+  }
+  for (const path of ['/v1/house/ete/actions/:id/override', '/api/v1/house/ete/actions/:id/override']) {
+    fastify.post(path, actionOverrideHandler);
+  }
+  for (const path of ['/v1/house/ete/actions/:id/run', '/api/v1/house/ete/actions/:id/run']) {
+    fastify.post(path, actionRunHandler);
+  }
+  for (const path of ['/v1/house/ete/actions/:id/recover', '/api/v1/house/ete/actions/:id/recover']) {
+    fastify.post(path, actionRecoverHandler);
   }
 
   fastify.get('/v1/house/ete/consents/summary', async () => ({

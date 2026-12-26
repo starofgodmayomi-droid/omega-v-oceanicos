@@ -152,6 +152,18 @@ type EteResourceVisibilityUiState = {
   unknown: number;
 };
 
+type EteActionGovernanceUiState = {
+  status: string;
+  total: number;
+  proposed: number;
+  approved: number;
+  overridden: number;
+  safeFailed: number;
+  executedDryRun: number;
+  recovered: number;
+  notExecuted: number;
+};
+
 type HouseAsyncSweepReceipt = {
   success: boolean;
   status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN';
@@ -170,6 +182,7 @@ type HouseAsyncSweepReceipt = {
     consentRegistryStatus?: string;
     sanctuaryRuntime?: EteSanctuaryRuntimeUiState | null;
     resourceVisibility?: EteResourceVisibilityUiState | null;
+    actionGovernance?: EteActionGovernanceUiState | null;
   } | null;
 };
 
@@ -260,6 +273,7 @@ export function PresenceBridgeModal({
     sanctuaryModeDefault: boolean;
     sanctuaryRuntime: EteSanctuaryRuntimeUiState | null;
     resourceVisibility: EteResourceVisibilityUiState | null;
+    actionGovernance?: EteActionGovernanceUiState | null;
     coordinatesCount: number;
     workersCount: number;
     eteDigest: string | null;
@@ -1237,6 +1251,7 @@ export function PresenceBridgeModal({
                       sanctuaryModeDefault?: boolean;
                       sanctuaryRuntime?: EteSanctuaryRuntimeUiState | null;
                       resourceVisibility?: Partial<EteResourceVisibilityUiState> | null;
+                      actionGovernance?: Partial<EteActionGovernanceUiState> | null;
                       semanticCoordinates?: unknown[];
                       workerEcology?: unknown[];
                       eteDigest?: string;
@@ -1246,6 +1261,7 @@ export function PresenceBridgeModal({
                     const cs = data?.consentSummary;
                     const sr = data?.sanctuaryRuntime;
                     const rv = data?.resourceVisibility;
+                    const ag = data?.actionGovernance;
                     setEteSummary({
                       status: typeof data?.status === 'string' ? data.status : 'UNKNOWN',
                       householdTelemetry:
@@ -1285,6 +1301,20 @@ export function PresenceBridgeModal({
                               stale: typeof rv.stale === 'number' ? rv.stale : 0,
                               divergent: typeof rv.divergent === 'number' ? rv.divergent : 0,
                               unknown: typeof rv.unknown === 'number' ? rv.unknown : 0,
+                            }
+                          : null,
+                      actionGovernance:
+                        ag && typeof ag.status === 'string'
+                          ? {
+                              status: ag.status,
+                              total: typeof ag.total === 'number' ? ag.total : 0,
+                              proposed: typeof ag.proposed === 'number' ? ag.proposed : 0,
+                              approved: typeof ag.approved === 'number' ? ag.approved : 0,
+                              overridden: typeof ag.overridden === 'number' ? ag.overridden : 0,
+                              safeFailed: typeof ag.safeFailed === 'number' ? ag.safeFailed : 0,
+                              executedDryRun: typeof ag.executedDryRun === 'number' ? ag.executedDryRun : 0,
+                              recovered: typeof ag.recovered === 'number' ? ag.recovered : 0,
+                              notExecuted: typeof ag.notExecuted === 'number' ? ag.notExecuted : 0,
                             }
                           : null,
                       coordinatesCount: Array.isArray(data?.semanticCoordinates) ? data.semanticCoordinates.length : 14,
@@ -1334,6 +1364,9 @@ export function PresenceBridgeModal({
                         : ''}
                       {eteSummary.resourceVisibility
                         ? ` · resources=${eteSummary.resourceVisibility.status} (fresh ${eteSummary.resourceVisibility.fresh} · stale ${eteSummary.resourceVisibility.stale} · divergent ${eteSummary.resourceVisibility.divergent})`
+                        : ''}
+                      {eteSummary.actionGovernance
+                        ? ` · actions=${eteSummary.actionGovernance.status} (proposed ${eteSummary.actionGovernance.proposed} · approved ${eteSummary.actionGovernance.approved} · overridden ${eteSummary.actionGovernance.overridden} · recovered ${eteSummary.actionGovernance.recovered})`
                         : ''}
                       {eteSummary.eteDigest ? ` · ${eteSummary.eteDigest.slice(0, 12)}…` : ''}
                     </span>
@@ -1532,6 +1565,9 @@ node bin/oceanicos.mjs house --browse https://example.com/ "Summarize safely"`}
                   {asyncSweepReceipt.eteHouse.consentRegistryStatus ?? 'UNKNOWN'}
                   {asyncSweepReceipt.eteHouse.resourceVisibility
                     ? ` · resources=${asyncSweepReceipt.eteHouse.resourceVisibility.status} (fresh ${asyncSweepReceipt.eteHouse.resourceVisibility.fresh} · stale ${asyncSweepReceipt.eteHouse.resourceVisibility.stale} · divergent ${asyncSweepReceipt.eteHouse.resourceVisibility.divergent})`
+                    : ''}
+                  {asyncSweepReceipt.eteHouse.actionGovernance
+                    ? ` · actions=${asyncSweepReceipt.eteHouse.actionGovernance.status} (proposed ${asyncSweepReceipt.eteHouse.actionGovernance.proposed} · approved ${asyncSweepReceipt.eteHouse.actionGovernance.approved} · recovered ${asyncSweepReceipt.eteHouse.actionGovernance.recovered})`
                     : ''}
                 </div>
               )}

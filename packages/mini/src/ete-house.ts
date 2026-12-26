@@ -58,6 +58,81 @@ export interface EteResourceVisibilitySummary {
   readonly unknown: number;
 }
 
+export const ETE_ACTION_ORGANS = Object.freeze(['flow', 'delta', 'vitality', 'resonance'] as const);
+export type EteActionOrganId = (typeof ETE_ACTION_ORGANS)[number];
+
+export const ETE_ACTION_HAZARD_CLASSES = Object.freeze(['low', 'moderate', 'high', 'critical'] as const);
+export type EteActionHazardClass = (typeof ETE_ACTION_HAZARD_CLASSES)[number];
+
+export type EteActionLifecycleStatus =
+  | 'PROPOSED'
+  | 'APPROVED'
+  | 'OVERRIDDEN'
+  | 'SAFE_FAILED'
+  | 'EXECUTED_DRY_RUN'
+  | 'RECOVERED'
+  | 'NOT_EXECUTED';
+
+export type EteActionExecutionMode = 'dry-run' | 'physical';
+
+export interface EteActionGovernanceSummary {
+  readonly status: EteConsentRegistryStatus;
+  readonly total: number;
+  readonly proposed: number;
+  readonly approved: number;
+  readonly overridden: number;
+  readonly safeFailed: number;
+  readonly executedDryRun: number;
+  readonly recovered: number;
+  readonly notExecuted: number;
+}
+
+export interface EteActionSafetyValidationInput {
+  readonly organId: EteOrganId | string;
+  readonly deviceId?: string;
+  readonly capability?: string;
+  readonly requestedScope?: string;
+  readonly grantedScope?: string;
+  readonly hazardClass?: EteActionHazardClass | string;
+  readonly proposedMagnitude?: number;
+  readonly minMagnitude?: number;
+  readonly maxMagnitude?: number;
+  readonly safeFailureBehavior?: string;
+  readonly recoveryPath?: string;
+  readonly requiresCurrentTelemetry?: boolean;
+  readonly telemetryFreshnessStatus?: EteResourceFreshnessStatus | string;
+  readonly telemetryStatus?: EteResourceVisibilityStatus | string;
+  readonly executionMode?: EteActionExecutionMode | string;
+  readonly preApprovedClaim?: boolean;
+  readonly consent?: EteConsentClaim;
+  readonly nowIso?: string;
+}
+
+export interface EteActionSafetyEvaluation {
+  readonly version: typeof ETE_HOUSE_VERSION;
+  readonly admitted: boolean;
+  readonly status: EteResourceVisibilityStatus;
+  readonly lifecycleStatus: 'PROPOSED' | 'NOT_EXECUTED';
+  readonly reason: string;
+  readonly detail: string;
+  readonly organId: string;
+  readonly deviceId: string;
+  readonly capability: string;
+  readonly requestedScope: string;
+  readonly hazardClass: EteActionHazardClass;
+  readonly proposedMagnitude: number | null;
+  readonly minMagnitude: number | null;
+  readonly maxMagnitude: number | null;
+  readonly safeFailureBehavior: string;
+  readonly recoveryPath: string;
+  readonly executionMode: EteActionExecutionMode;
+  readonly humanApprovalRequired: true;
+  readonly physicalControl: 'NOT_EXECUTED';
+  readonly execution: 'NOT_EXECUTED';
+  readonly ledgerMutation: false;
+  readonly actionSafetyDigest: string;
+}
+
 export interface EteResourceVisibilityInput {
   readonly organId: EteResourceOrganId | string;
   readonly resourceKey: string;
@@ -599,6 +674,253 @@ export interface EteHouseFoldInput {
   readonly consentRegistry?: EteConsentRegistrySummary | null;
   readonly sanctuaryRuntime?: EteSanctuaryRuntimeSummary | null;
   readonly resourceVisibility?: EteResourceVisibilitySummary | null;
+  readonly actionGovernance?: EteActionGovernanceSummary | null;
+}
+
+function checkEteConsentClaimFailure(
+  consent: EteConsentClaim | undefined,
+  nowMs: number,
+  subjectLabel: string,
+): { reason: string; detail: string } | null {
+  if (consent?.deleted) {
+    return { reason: 'CONSENT_DELETED', detail: `Deleted consent blocks ${subjectLabel}.` };
+  }
+  if (consent?.revoked) {
+    return { reason: 'CONSENT_REVOKED', detail: `Revoked consent blocks ${subjectLabel}.` };
+  }
+  if (consent?.expiresAt) {
+    const expMs = Date.parse(consent.expiresAt);
+    if (!Number.isFinite(expMs) || expMs <= nowMs) {
+      return { reason: 'CONSENT_EXPIRED', detail: `Expired consent blocks ${subjectLabel}.` };
+    }
+  }
+  if (consent?.optIn !== true || !consent.participantId?.trim() || !consent.scope?.trim()) {
+    return {
+      reason: 'CONSENT_REQUIRED',
+      detail: 'Explicit opt-in participant consent with purpose-bound scope is required.',
+    };
+  }
+  return null;
+}
+
+function scopeCoversRequested(grantedScope: string, requestedScope: string): boolean {
+  if (!grantedScope || !requestedScope || grantedScope.includes('*') || requestedScope.includes('*')) {
+    return false;
+  }
+  const tokens = grantedScope
+    .split(/[\s,;]+/)
+    .map((token) => token.trim())
+    .filter(Boolean);
+  return tokens.some((token) => token === requestedScope || requestedScope.startsWith(`${token}:`));
+}
+
+export function evaluateEteActionSafety(input: EteActionSafetyValidationInput): EteActionSafetyEvaluation {
+  const organId = typeof input?.organId === 'string' ? input.organId.trim().toLowerCase() : '';
+  const deviceId = typeof input?.deviceId === 'string' ? input.deviceId.trim() : '';
+  const capability = typeof input?.capability === 'string' ? input.capability.trim() : '';
+  const requestedScope = typeof input?.requestedScope === 'string' ? input.requestedScope.trim() : '';
+  const safeFailureBehavior =
+    typeof input?.safeFailureBehavior === 'string' ? input.safeFailureBehavior.trim() : '';
+  const recoveryPath = typeof input?.recoveryPath === 'string' ? input.recoveryPath.trim() : '';
+  const rawHazard = typeof input?.hazardClass === 'string' ? input.hazardClass.trim().toLowerCase() : '';
+  const validHazard = (ETE_ACTION_HAZARD_CLASSES as readonly string[]).includes(rawHazard);
+  const hazardClass: EteActionHazardClass = validHazard ? (rawHazard as EteActionHazardClass) : 'high';
+  const rawMode = typeof input?.executionMode === 'string' ? input.executionMode.trim().toLowerCase() : 'dry-run';
+  const validMode = rawMode === 'dry-run' || rawMode === 'physical';
+  const executionMode: EteActionExecutionMode = validMode ? rawMode : 'dry-run';
+
+  const proposedMagnitude =
+    typeof input?.proposedMagnitude === 'number' && Number.isFinite(input.proposedMagnitude)
+      ? input.proposedMagnitude
+      : null;
+  const minMagnitude =
+    typeof input?.minMagnitude === 'number' && Number.isFinite(input.minMagnitude)
+      ? input.minMagnitude
+      : null;
+  const maxMagnitude =
+    typeof input?.maxMagnitude === 'number' && Number.isFinite(input.maxMagnitude)
+      ? input.maxMagnitude
+      : null;
+
+  const parsedNowMs =
+    typeof input?.nowIso === 'string' && input.nowIso.trim()
+      ? Date.parse(input.nowIso)
+      : Date.now();
+  const nowMs = Number.isFinite(parsedNowMs) ? parsedNowMs : Date.now();
+
+  const finalize = (
+    admitted: boolean,
+    status: EteResourceVisibilityStatus,
+    lifecycleStatus: 'PROPOSED' | 'NOT_EXECUTED',
+    reason: string,
+    detail: string,
+  ): EteActionSafetyEvaluation => {
+    const core = {
+      version: ETE_HOUSE_VERSION,
+      admitted,
+      status,
+      lifecycleStatus,
+      reason,
+      organId,
+      deviceId,
+      capability,
+      requestedScope,
+      hazardClass,
+      proposedMagnitude,
+      minMagnitude,
+      maxMagnitude,
+      safeFailureBehavior,
+      recoveryPath,
+      executionMode,
+      humanApprovalRequired: true as const,
+      physicalControl: 'NOT_EXECUTED' as const,
+      execution: 'NOT_EXECUTED' as const,
+      ledgerMutation: false as const,
+    };
+    return {
+      ...core,
+      detail,
+      actionSafetyDigest: sha256Hex(JSON.stringify(core)),
+    };
+  };
+
+  if (input?.preApprovedClaim === true) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'NOT_EXECUTED',
+      'SELF_APPROVAL_PROHIBITED',
+      'Proposals cannot pre-claim or self-assert human approval.',
+    );
+  }
+  if (!(ETE_ACTION_ORGANS as readonly string[]).includes(organId)) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'NOT_EXECUTED',
+      'ACTION_ORGAN_INVALID',
+      'Action governance applies only to non-Origin household organs (flow, delta, vitality, resonance).',
+    );
+  }
+  if (!deviceId || !capability) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'NOT_EXECUTED',
+      'DEVICE_AND_CAPABILITY_REQUIRED',
+      'Named deviceId and documented capability are required.',
+    );
+  }
+  if (!requestedScope || requestedScope.includes('*')) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'NOT_EXECUTED',
+      'LEAST_PRIVILEGE_SCOPE_REQUIRED',
+      'Non-empty least-privilege requestedScope without wildcards is required.',
+    );
+  }
+  if (!safeFailureBehavior || !recoveryPath) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'NOT_EXECUTED',
+      'SAFE_FAILURE_AND_RECOVERY_REQUIRED',
+      'Explicit safeFailureBehavior and recoveryPath must be declared before proposing an action.',
+    );
+  }
+  if (!validHazard) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'NOT_EXECUTED',
+      'INVALID_HAZARD_CLASS',
+      'hazardClass must be low, moderate, high, or critical.',
+    );
+  }
+  if (!validMode) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'NOT_EXECUTED',
+      'INVALID_EXECUTION_MODE',
+      'executionMode must be dry-run or physical.',
+    );
+  }
+  if (proposedMagnitude === null || minMagnitude === null || maxMagnitude === null || minMagnitude > maxMagnitude) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'NOT_EXECUTED',
+      'HAZARD_BOUNDS_REQUIRED',
+      'Finite proposedMagnitude, minMagnitude, and maxMagnitude with minMagnitude <= maxMagnitude are required.',
+    );
+  }
+  if (proposedMagnitude < minMagnitude || proposedMagnitude > maxMagnitude) {
+    return finalize(
+      false,
+      'DIVERGENT',
+      'NOT_EXECUTED',
+      'HAZARD_LIMIT_EXCEEDED',
+      `proposedMagnitude (${proposedMagnitude}) falls outside declared safe bounds [${minMagnitude}, ${maxMagnitude}].`,
+    );
+  }
+  if (hazardClass === 'critical' && executionMode === 'physical') {
+    return finalize(
+      false,
+      'DIVERGENT',
+      'NOT_EXECUTED',
+      'CRITICAL_HAZARD_PHYSICAL_PROHIBITED',
+      'Critical hazard actions are prohibited from physical execution; fail closed without execution.',
+    );
+  }
+
+  const consentFailure = checkEteConsentClaimFailure(input?.consent, nowMs, 'action governance');
+  if (consentFailure) {
+    return finalize(false, 'NOT_EXECUTED', 'NOT_EXECUTED', consentFailure.reason, consentFailure.detail);
+  }
+  const effectiveGrantedScope =
+    typeof input?.grantedScope === 'string' && input.grantedScope.trim()
+      ? input.grantedScope.trim()
+      : input?.consent?.scope?.trim() ?? '';
+  if (!scopeCoversRequested(effectiveGrantedScope, requestedScope)) {
+    return finalize(
+      false,
+      'NOT_EXECUTED',
+      'NOT_EXECUTED',
+      'CONSENT_SCOPE_MISMATCH',
+      `Granted consent scope (${effectiveGrantedScope || 'none'}) does not cover requested least-privilege scope (${requestedScope}).`,
+    );
+  }
+
+  if (input?.requiresCurrentTelemetry !== false) {
+    if (input?.telemetryStatus === 'DIVERGENT') {
+      return finalize(
+        false,
+        'DIVERGENT',
+        'NOT_EXECUTED',
+        'TELEMETRY_DIVERGENT',
+        'Referenced telemetry is DIVERGENT; action proposal halted.',
+      );
+    }
+    if (input?.telemetryStatus !== 'OBSERVED' || input?.telemetryFreshnessStatus !== 'FRESH') {
+      return finalize(
+        false,
+        'UNKNOWN',
+        'NOT_EXECUTED',
+        'CURRENT_TELEMETRY_REQUIRED',
+        'Current FRESH/OBSERVED telemetry is required before proposing a bounded action.',
+      );
+    }
+  }
+
+  return finalize(
+    true,
+    'OBSERVED',
+    'PROPOSED',
+    'PROPOSAL_VALIDATED_AWAITING_HUMAN_APPROVAL',
+    `Action proposal for ${deviceId}.${capability} validated within hazard limits [${minMagnitude}, ${maxMagnitude}]; explicit human approval required before bounded run.`,
+  );
 }
 
 export function evaluateEteResourceVisibility(
@@ -710,27 +1032,9 @@ export function evaluateEteResourceVisibility(
     );
   }
 
-  const consent = input?.consent;
-  if (consent?.deleted) {
-    return finalize(false, 'NOT_EXECUTED', 'CONSENT_DELETED', 'Deleted consent blocks resource visibility.', freshnessStatus);
-  }
-  if (consent?.revoked) {
-    return finalize(false, 'NOT_EXECUTED', 'CONSENT_REVOKED', 'Revoked consent blocks resource visibility.', freshnessStatus);
-  }
-  if (consent?.expiresAt) {
-    const expMs = Date.parse(consent.expiresAt);
-    if (!Number.isFinite(expMs) || expMs <= nowMs) {
-      return finalize(false, 'NOT_EXECUTED', 'CONSENT_EXPIRED', 'Expired consent blocks resource visibility.', freshnessStatus);
-    }
-  }
-  if (consent?.optIn !== true || !consent.participantId?.trim() || !consent.scope?.trim()) {
-    return finalize(
-      false,
-      'NOT_EXECUTED',
-      'CONSENT_REQUIRED',
-      'Explicit opt-in participant consent with purpose-bound scope is required.',
-      freshnessStatus,
-    );
+  const consentFailure = checkEteConsentClaimFailure(input?.consent, nowMs, 'resource visibility');
+  if (consentFailure) {
+    return finalize(false, 'NOT_EXECUTED', consentFailure.reason, consentFailure.detail, freshnessStatus);
   }
 
   if (!sourceId || !rawValue || observedAt === null || isFutureSkewed) {
@@ -800,6 +1104,17 @@ export function summarizeEteHouseContract(input: EteHouseFoldInput = {}) {
     divergent: 0,
     unknown: 0,
   };
+  const actionGovernance: EteActionGovernanceSummary = input.actionGovernance ?? {
+    status: 'UNKNOWN',
+    total: 0,
+    proposed: 0,
+    approved: 0,
+    overridden: 0,
+    safeFailed: 0,
+    executedDryRun: 0,
+    recovered: 0,
+    notExecuted: 0,
+  };
   const workerEcology = mapWorkersToEteEcology();
 
   const core = {
@@ -816,6 +1131,7 @@ export function summarizeEteHouseContract(input: EteHouseFoldInput = {}) {
     consentRegistryStatus,
     consentSummary,
     resourceVisibility,
+    actionGovernance,
     physicalControl: 'NOT_EXECUTED' as const,
     execution: 'NOT_EXECUTED' as const,
     ledgerMutation: false as const,
@@ -844,7 +1160,7 @@ export function summarizeEteHouseContract(input: EteHouseFoldInput = {}) {
     eteDigest: sha256Hex(JSON.stringify(core)),
     evidenceBoundary:
       sanctuaryRuntime.enforcement !== 'UNKNOWN' && consentSummary !== null
-        ? 'ETE Generational House binds constitutional macro/micro/14D contracts, registered worker ecology, local SQLite consent lifecycle, runtime Sanctuary egress enforcement, and read-only authorized Slice 4 resource visibility to the current House fold. Unobserved household physical sensing, runtime worker instances, and active leases remain UNKNOWN and physical execution stays NOT_EXECUTED.'
+        ? 'ETE Generational House binds constitutional macro/micro/14D contracts, registered worker ecology, local SQLite consent lifecycle, runtime Sanctuary egress enforcement, read-only authorized Slice 4 resource visibility, and Slice 5 human-approved action governance to the current House fold. Unobserved household physical sensing, runtime worker instances, and active leases remain UNKNOWN and physical execution stays NOT_EXECUTED.'
         : 'ETE Generational House Slice 1 binds constitutional macro/micro/14D contracts and registered worker ecology to the current House fold. Household sensing, persistent consent records, runtime worker instances, and active leases remain UNKNOWN until implemented and independently observed.',
   };
 }

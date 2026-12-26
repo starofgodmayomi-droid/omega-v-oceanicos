@@ -6,6 +6,7 @@ import {
   SINGLE_BODY_AXES,
   summarizeEteHouseContract,
   type CompressedSingleBody,
+  type EteActionGovernanceSummary,
   type EteConsentRegistrySummary,
   type EteResourceVisibilitySummary,
   type EteSanctuaryRuntimeSummary,
@@ -556,6 +557,7 @@ export function foldEteHouseBody(
     consentRegistry?: EteConsentRegistrySummary | null;
     sanctuaryRuntime?: EteSanctuaryRuntimeSummary | null;
     resourceVisibility?: EteResourceVisibilitySummary | null;
+    actionGovernance?: EteActionGovernanceSummary | null;
   } = {},
 ) {
   const summary = summarizeEteHouseContract({
@@ -567,16 +569,19 @@ export function foldEteHouseBody(
     consentRegistry: options.consentRegistry ?? null,
     sanctuaryRuntime: options.sanctuaryRuntime ?? null,
     resourceVisibility: options.resourceVisibility ?? null,
+    actionGovernance: options.actionGovernance ?? null,
   });
 
   const mode =
-    options.resourceVisibility !== undefined && options.resourceVisibility !== null
-      ? ('ETE_GENERATIONAL_HOUSE_SLICE_4' as const)
-      : options.sanctuaryRuntime !== undefined && options.sanctuaryRuntime !== null
-        ? ('ETE_GENERATIONAL_HOUSE_SLICE_3' as const)
-        : options.consentRegistry !== undefined && options.consentRegistry !== null
-          ? ('ETE_GENERATIONAL_HOUSE_SLICE_2' as const)
-          : ('ETE_GENERATIONAL_HOUSE_SLICE_1' as const);
+    options.actionGovernance !== undefined && options.actionGovernance !== null
+      ? ('ETE_GENERATIONAL_HOUSE_SLICE_5' as const)
+      : options.resourceVisibility !== undefined && options.resourceVisibility !== null
+        ? ('ETE_GENERATIONAL_HOUSE_SLICE_4' as const)
+        : options.sanctuaryRuntime !== undefined && options.sanctuaryRuntime !== null
+          ? ('ETE_GENERATIONAL_HOUSE_SLICE_3' as const)
+          : options.consentRegistry !== undefined && options.consentRegistry !== null
+            ? ('ETE_GENERATIONAL_HOUSE_SLICE_2' as const)
+            : ('ETE_GENERATIONAL_HOUSE_SLICE_1' as const);
 
   return {
     success: body.status !== 'DIVERGENT',

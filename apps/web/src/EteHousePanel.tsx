@@ -16,6 +16,10 @@ type LiveEteState = {
   resourceFresh: number;
   resourceStale: number;
   resourceDivergent: number;
+  actionStatus: string;
+  actionProposed: number;
+  actionApproved: number;
+  actionRecovered: number;
   physicalControl: string;
 };
 
@@ -78,6 +82,10 @@ export function EteHousePanel({ onClose }: Props) {
     resourceFresh: 0,
     resourceStale: 0,
     resourceDivergent: 0,
+    actionStatus: 'UNKNOWN',
+    actionProposed: 0,
+    actionApproved: 0,
+    actionRecovered: 0,
     physicalControl: 'NOT_EXECUTED',
   });
 
@@ -99,6 +107,12 @@ export function EteHousePanel({ onClose }: Props) {
           stale?: number;
           divergent?: number;
         } | null;
+        actionGovernance?: {
+          status?: string;
+          proposed?: number;
+          approved?: number;
+          recovered?: number;
+        } | null;
         physicalControl?: string;
       };
       setLiveState({
@@ -111,6 +125,11 @@ export function EteHousePanel({ onClose }: Props) {
         resourceStale: typeof payload.resourceVisibility?.stale === 'number' ? payload.resourceVisibility.stale : 0,
         resourceDivergent:
           typeof payload.resourceVisibility?.divergent === 'number' ? payload.resourceVisibility.divergent : 0,
+        actionStatus: payload.actionGovernance?.status ?? 'UNKNOWN',
+        actionProposed: typeof payload.actionGovernance?.proposed === 'number' ? payload.actionGovernance.proposed : 0,
+        actionApproved: typeof payload.actionGovernance?.approved === 'number' ? payload.actionGovernance.approved : 0,
+        actionRecovered:
+          typeof payload.actionGovernance?.recovered === 'number' ? payload.actionGovernance.recovered : 0,
         physicalControl: typeof payload.physicalControl === 'string' ? payload.physicalControl : 'NOT_EXECUTED',
       });
     } catch {
@@ -120,6 +139,7 @@ export function EteHousePanel({ onClose }: Props) {
         householdTelemetry: 'UNKNOWN',
         sanctuaryEnforcement: 'UNKNOWN',
         resourceStatus: 'UNKNOWN',
+        actionStatus: 'UNKNOWN',
       }));
     } finally {
       setProbing(false);
@@ -159,11 +179,13 @@ export function EteHousePanel({ onClose }: Props) {
               ? 'The sovereign local boundary is quiet. No external sync is authorized.'
               : 'Selecting a node remains local until human consent is explicit.'}
           </p>
-          <p aria-label="ETE live Slice 3 and Slice 4 status">
+          <p aria-label="ETE live Slice 3, Slice 4, and Slice 5 status">
             ETE: {liveState.status} · Sanctuary={liveState.sanctuaryEnforcement} · Telemetry=
             {liveState.householdTelemetry} · Resources={liveState.resourceStatus} (fresh{' '}
             {liveState.resourceFresh} · stale {liveState.resourceStale} · divergent{' '}
-            {liveState.resourceDivergent}) · physicalControl={liveState.physicalControl}
+            {liveState.resourceDivergent}) · Actions={liveState.actionStatus} (proposed{' '}
+            {liveState.actionProposed} · approved {liveState.actionApproved} · recovered{' '}
+            {liveState.actionRecovered}) · physicalControl={liveState.physicalControl}
           </p>
         </div>
       </section>

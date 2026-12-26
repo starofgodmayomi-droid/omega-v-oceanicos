@@ -18,7 +18,12 @@ import {
   ETE_HOUSEHOLD_ORGANS,
   ETE_RESOURCE_ORGANS,
   ETE_SANCTUARY_ENFORCED_ROUTES,
+  evaluateEteActionSafety,
   evaluateEteResourceVisibility,
+  type EteActionExecutionMode,
+  type EteActionGovernanceSummary,
+  type EteActionHazardClass,
+  type EteActionLifecycleStatus,
   type EteConsentRegistryStatus,
   type EteConsentRegistrySummary,
   type EteOrganId,
@@ -30,6 +35,7 @@ import {
   type EteSanctuaryRoute,
   type EteSanctuaryRuntimeSummary,
 } from '@oceanicos/mini';
+import { soulHarmonicGate } from './harmonic-preflight.js';
 import { openDatabase, type SqliteDb } from './sqlite.js';
 
 export type EteConsentStatus = 'ACTIVE' | 'REVOKED' | 'EXPIRED' | 'DELETED';
@@ -185,6 +191,117 @@ export interface EteConsentGrantInput {
   readonly emotionInference?: unknown;
   readonly medicalDiagnosis?: unknown;
 }
+
+export interface EteActionRecord {
+  readonly id: string;
+  readonly consentId: string;
+  readonly participantId: string;
+  readonly organId: string;
+  readonly resourceId: string | null;
+  readonly deviceId: string;
+  readonly capability: string;
+  readonly requestedScope: string;
+  readonly grantedScope: string;
+  readonly hazardClass: EteActionHazardClass;
+  readonly proposedMagnitude: number;
+  readonly minMagnitude: number;
+  readonly maxMagnitude: number;
+  readonly safeFailureBehavior: string;
+  readonly recoveryPath: string;
+  readonly executionMode: EteActionExecutionMode;
+  readonly lifecycleStatus: EteActionLifecycleStatus;
+  readonly safetyStatus: EteResourceVisibilityStatus;
+  readonly safetyReason: string;
+  readonly soulPreflightStatus: string;
+  readonly proposedBy: string;
+  readonly proposedAt: string;
+  readonly approvedBy: string | null;
+  readonly approvedAt: string | null;
+  readonly approvalNote: string | null;
+  readonly overriddenBy: string | null;
+  readonly overriddenAt: string | null;
+  readonly overrideReason: string | null;
+  readonly runBy: string | null;
+  readonly runAt: string | null;
+  readonly runOutcome: string | null;
+  readonly runDetail: string | null;
+  readonly recoveredBy: string | null;
+  readonly recoveredAt: string | null;
+  readonly recoveryNote: string | null;
+  readonly humanApprovalRequired: true;
+  readonly physicalControl: 'NOT_EXECUTED';
+  readonly ledgerMutation: false;
+  readonly recordDigest: string;
+  readonly updatedAt: string;
+}
+
+export interface EteActionAuditEntry {
+  readonly id: string;
+  readonly actionId: string;
+  readonly consentId: string;
+  readonly participantId: string;
+  readonly eventType: string;
+  readonly fromStatus: string | null;
+  readonly toStatus: string;
+  readonly actorId: string;
+  readonly reason: string | null;
+  readonly detail: string | null;
+  readonly occurredAt: string;
+  readonly eventDigest: string;
+}
+
+export interface EteActionProposeInput {
+  readonly consentId?: unknown;
+  readonly actorId?: unknown;
+  readonly proposerId?: unknown;
+  readonly organId?: unknown;
+  readonly resourceId?: unknown;
+  readonly deviceId?: unknown;
+  readonly capability?: unknown;
+  readonly requestedScope?: unknown;
+  readonly hazardClass?: unknown;
+  readonly proposedMagnitude?: unknown;
+  readonly minMagnitude?: unknown;
+  readonly maxMagnitude?: unknown;
+  readonly safeFailureBehavior?: unknown;
+  readonly recoveryPath?: unknown;
+  readonly requiresCurrentTelemetry?: unknown;
+  readonly executionMode?: unknown;
+  readonly preApprovedClaim?: unknown;
+  readonly humanAuthorityVerified?: unknown;
+  readonly bodyEvidenceObserved?: unknown;
+  readonly spiritEvidenceObserved?: unknown;
+  readonly soulEvidenceObserved?: unknown;
+  readonly presenceImpact?: unknown;
+  readonly mentalWellbeingImpact?: unknown;
+  readonly culturalVitalityImpact?: unknown;
+  readonly harmRisk?: unknown;
+  readonly nowIso?: unknown;
+}
+
+export interface EteActionTransitionInput {
+  readonly actorId?: unknown;
+  readonly reason?: unknown;
+  readonly note?: unknown;
+  readonly recoveryNote?: unknown;
+  readonly resourceId?: unknown;
+  readonly simulateFailure?: unknown;
+  readonly humanApproval?: unknown;
+  readonly nowIso?: unknown;
+}
+
+export interface EteActionExecutorResult {
+  readonly ok: boolean;
+  readonly outcome?: string;
+  readonly detail?: string;
+  readonly simulateFault?: boolean;
+}
+
+export type EteActionExecutor = (request: {
+  readonly action: EteActionRecord;
+  readonly actorId: string;
+  readonly nowIso: string;
+}) => Promise<EteActionExecutorResult> | EteActionExecutorResult;
 
 export type EteConsentResult<T> =
   | { readonly ok: true; readonly data: T }
@@ -365,6 +482,63 @@ export class EteConsentStore {
       );
       CREATE INDEX IF NOT EXISTS "EteResourceObservations_consent_idx"
         ON "EteResourceObservations" (consent_id, observed_at DESC);
+      CREATE TABLE IF NOT EXISTS "EteActionProposals" (
+        id TEXT PRIMARY KEY,
+        consent_id TEXT NOT NULL,
+        participant_id TEXT NOT NULL,
+        organ_id TEXT NOT NULL,
+        resource_id TEXT,
+        device_id TEXT NOT NULL,
+        capability TEXT NOT NULL,
+        requested_scope TEXT NOT NULL,
+        granted_scope TEXT NOT NULL,
+        hazard_class TEXT NOT NULL,
+        proposed_magnitude REAL NOT NULL,
+        min_magnitude REAL NOT NULL,
+        max_magnitude REAL NOT NULL,
+        safe_failure_behavior TEXT NOT NULL,
+        recovery_path TEXT NOT NULL,
+        execution_mode TEXT NOT NULL,
+        lifecycle_status TEXT NOT NULL,
+        safety_status TEXT NOT NULL,
+        safety_reason TEXT NOT NULL,
+        soul_preflight_status TEXT NOT NULL,
+        proposed_by TEXT NOT NULL,
+        proposed_at TEXT NOT NULL,
+        approved_by TEXT,
+        approved_at TEXT,
+        approval_note TEXT,
+        overridden_by TEXT,
+        overridden_at TEXT,
+        override_reason TEXT,
+        run_by TEXT,
+        run_at TEXT,
+        run_outcome TEXT,
+        run_detail TEXT,
+        recovered_by TEXT,
+        recovered_at TEXT,
+        recovery_note TEXT,
+        record_digest TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS "EteActionProposals_consent_idx"
+        ON "EteActionProposals" (consent_id, updated_at DESC);
+      CREATE TABLE IF NOT EXISTS "EteActionAudit" (
+        id TEXT PRIMARY KEY,
+        action_id TEXT NOT NULL,
+        consent_id TEXT NOT NULL,
+        participant_id TEXT NOT NULL,
+        event_type TEXT NOT NULL,
+        from_status TEXT,
+        to_status TEXT NOT NULL,
+        actor_id TEXT NOT NULL,
+        reason TEXT,
+        detail TEXT,
+        occurred_at TEXT NOT NULL,
+        event_digest TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS "EteActionAudit_action_idx"
+        ON "EteActionAudit" (action_id, occurred_at ASC);
     `);
 
     const existingPolicy = this.db
@@ -800,6 +974,27 @@ export class EteConsentStore {
                   freshness_status = 'UNKNOWN'
             WHERE consent_id = ?`,
         )
+        .run(raw.id);
+      this.db
+        .prepare(
+          `UPDATE "EteActionProposals"
+              SET device_id = '[ERASED]',
+                  capability = '[ERASED]',
+                  requested_scope = '[ERASED]',
+                  granted_scope = '[ERASED]',
+                  safe_failure_behavior = '[ERASED]',
+                  recovery_path = '[ERASED]',
+                  approval_note = NULL,
+                  override_reason = NULL,
+                  run_detail = NULL,
+                  recovery_note = NULL,
+                  lifecycle_status = 'NOT_EXECUTED',
+                  safety_status = 'NOT_EXECUTED'
+            WHERE consent_id = ?`,
+        )
+        .run(raw.id);
+      this.db
+        .prepare('UPDATE "EteActionAudit" SET reason = NULL, detail = NULL WHERE consent_id = ?')
         .run(raw.id);
       this.appendAudit({
         consentId: raw.id,
@@ -1564,6 +1759,1046 @@ export class EteConsentStore {
       stale,
       divergent,
       unknown,
+    };
+  }
+
+  private authorizeActiveConsent(
+    consentIdInput: unknown,
+    actorIdInput: unknown,
+    nowMs: number,
+    purposeLabel: string,
+  ): EteConsentResult<{ readonly consent: EteConsentRecord; readonly actorId: string }> {
+    const consentId = cleanString(consentIdInput, 80);
+    if (!consentId) {
+      return {
+        ok: false,
+        statusCode: 400,
+        error: 'CONSENT_ID_REQUIRED',
+        detail: `consentId is required for ${purposeLabel}.`,
+      };
+    }
+    const consent = this.getById(consentId, nowMs);
+    if (!consent) {
+      return { ok: false, statusCode: 404, error: 'CONSENT_NOT_FOUND', detail: 'Consent record not found.' };
+    }
+    const actorId = cleanString(actorIdInput, MAX_PARTICIPANT_ID_LENGTH);
+    if (!actorId || (actorId !== consent.participantId && actorId !== consent.guardianId)) {
+      return {
+        ok: false,
+        statusCode: 403,
+        error: 'CONSENT_ACTOR_UNAUTHORIZED',
+        detail: 'actorId does not match the consenting participant or recorded guardian.',
+      };
+    }
+    if (consent.status !== 'ACTIVE' || !consent.optIn) {
+      return {
+        ok: false,
+        statusCode: 403,
+        error: `CONSENT_${consent.status}`,
+        detail: `Consent status ${consent.status} denies ${purposeLabel}.`,
+      };
+    }
+    return { ok: true, data: { consent, actorId } };
+  }
+
+  private resolveTelemetryForAction(
+    consentId: string,
+    organId: string,
+    resourceIdInput: unknown,
+    nowMs: number,
+  ): {
+    readonly ok: true;
+    readonly resourceId: string | null;
+    readonly freshnessStatus: EteResourceFreshnessStatus;
+    readonly status: EteResourceVisibilityStatus;
+  } | {
+    readonly ok: false;
+    readonly statusCode: number;
+    readonly error: string;
+    readonly detail: string;
+  } {
+    const resourceId = cleanString(resourceIdInput, 80);
+    type ResourceRow = Parameters<EteConsentStore['mapResourceRow']>[0];
+    let row: ResourceRow | undefined;
+    if (resourceId) {
+      row = this.db
+        .prepare('SELECT * FROM "EteResourceObservations" WHERE id = ? AND consent_id = ?')
+        .get(resourceId, consentId) as ResourceRow | undefined;
+      if (!row) {
+        return {
+          ok: false,
+          statusCode: 404,
+          error: 'RESOURCE_OBSERVATION_NOT_FOUND',
+          detail: 'Referenced resource observation was not found for this consent.',
+        };
+      }
+    } else if (organId) {
+      row = this.db
+        .prepare(
+          `SELECT * FROM "EteResourceObservations"
+            WHERE consent_id = ? AND organ_id = ? AND status != 'NOT_EXECUTED'
+            ORDER BY recorded_at DESC
+            LIMIT 1`,
+        )
+        .get(consentId, organId) as ResourceRow | undefined;
+    }
+    if (!row) {
+      return {
+        ok: true,
+        resourceId: null,
+        freshnessStatus: 'UNKNOWN',
+        status: 'UNKNOWN',
+      };
+    }
+    const mapped = this.mapResourceRow(row, nowMs);
+    return {
+      ok: true,
+      resourceId: mapped.id,
+      freshnessStatus: mapped.freshnessStatus,
+      status: mapped.status,
+    };
+  }
+
+  private appendActionAudit(entry: Omit<EteActionAuditEntry, 'id' | 'eventDigest'>): EteActionAuditEntry {
+    const id = `ete-act-audit-${randomUUID()}`;
+    const eventDigest = sha256Hex(
+      JSON.stringify({
+        id,
+        actionId: entry.actionId,
+        consentId: entry.consentId,
+        participantId: entry.participantId,
+        eventType: entry.eventType,
+        fromStatus: entry.fromStatus,
+        toStatus: entry.toStatus,
+        actorId: entry.actorId,
+        reason: entry.reason,
+        detail: entry.detail,
+        occurredAt: entry.occurredAt,
+      }),
+    );
+    this.db
+      .prepare(
+        `INSERT INTO "EteActionAudit" (
+           id, action_id, consent_id, participant_id, event_type,
+           from_status, to_status, actor_id, reason, detail, occurred_at, event_digest
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        id,
+        entry.actionId,
+        entry.consentId,
+        entry.participantId,
+        entry.eventType,
+        entry.fromStatus,
+        entry.toStatus,
+        entry.actorId,
+        entry.reason,
+        entry.detail,
+        entry.occurredAt,
+        eventDigest,
+      );
+    return { id, ...entry, eventDigest };
+  }
+
+  private mapActionRow(row: {
+    id: string;
+    consent_id: string;
+    participant_id: string;
+    organ_id: string;
+    resource_id: string | null;
+    device_id: string;
+    capability: string;
+    requested_scope: string;
+    granted_scope: string;
+    hazard_class: string;
+    proposed_magnitude: number;
+    min_magnitude: number;
+    max_magnitude: number;
+    safe_failure_behavior: string;
+    recovery_path: string;
+    execution_mode: string;
+    lifecycle_status: string;
+    safety_status: string;
+    safety_reason: string;
+    soul_preflight_status: string;
+    proposed_by: string;
+    proposed_at: string;
+    approved_by: string | null;
+    approved_at: string | null;
+    approval_note: string | null;
+    overridden_by: string | null;
+    overridden_at: string | null;
+    override_reason: string | null;
+    run_by: string | null;
+    run_at: string | null;
+    run_outcome: string | null;
+    run_detail: string | null;
+    recovered_by: string | null;
+    recovered_at: string | null;
+    recovery_note: string | null;
+    record_digest: string;
+    updated_at: string;
+  }): EteActionRecord {
+    return {
+      id: row.id,
+      consentId: row.consent_id,
+      participantId: row.participant_id,
+      organId: row.organ_id,
+      resourceId: row.resource_id,
+      deviceId: row.device_id,
+      capability: row.capability,
+      requestedScope: row.requested_scope,
+      grantedScope: row.granted_scope,
+      hazardClass: row.hazard_class as EteActionHazardClass,
+      proposedMagnitude: row.proposed_magnitude,
+      minMagnitude: row.min_magnitude,
+      maxMagnitude: row.max_magnitude,
+      safeFailureBehavior: row.safe_failure_behavior,
+      recoveryPath: row.recovery_path,
+      executionMode: row.execution_mode === 'physical' ? 'physical' : 'dry-run',
+      lifecycleStatus: row.lifecycle_status as EteActionLifecycleStatus,
+      safetyStatus: row.safety_status as EteResourceVisibilityStatus,
+      safetyReason: row.safety_reason,
+      soulPreflightStatus: row.soul_preflight_status,
+      proposedBy: row.proposed_by,
+      proposedAt: row.proposed_at,
+      approvedBy: row.approved_by,
+      approvedAt: row.approved_at,
+      approvalNote: row.approval_note,
+      overriddenBy: row.overridden_by,
+      overriddenAt: row.overridden_at,
+      overrideReason: row.override_reason,
+      runBy: row.run_by,
+      runAt: row.run_at,
+      runOutcome: row.run_outcome,
+      runDetail: row.run_detail,
+      recoveredBy: row.recovered_by,
+      recoveredAt: row.recovered_at,
+      recoveryNote: row.recovery_note,
+      humanApprovalRequired: true,
+      physicalControl: 'NOT_EXECUTED',
+      ledgerMutation: false,
+      recordDigest: row.record_digest,
+      updatedAt: row.updated_at,
+    };
+  }
+
+  private getActionRow(actionId: string): Parameters<EteConsentStore['mapActionRow']>[0] | undefined {
+    return this.db
+      .prepare('SELECT * FROM "EteActionProposals" WHERE id = ?')
+      .get(actionId) as Parameters<EteConsentStore['mapActionRow']>[0] | undefined;
+  }
+
+  private loadActionAudit(actionId: string): EteActionAuditEntry[] {
+    const rows = this.db
+      .prepare('SELECT * FROM "EteActionAudit" WHERE action_id = ? ORDER BY occurred_at ASC')
+      .all(actionId) as Array<{
+      id: string;
+      action_id: string;
+      consent_id: string;
+      participant_id: string;
+      event_type: string;
+      from_status: string | null;
+      to_status: string;
+      actor_id: string;
+      reason: string | null;
+      detail: string | null;
+      occurred_at: string;
+      event_digest: string;
+    }>;
+    return rows.map((entry) => ({
+      id: entry.id,
+      actionId: entry.action_id,
+      consentId: entry.consent_id,
+      participantId: entry.participant_id,
+      eventType: entry.event_type,
+      fromStatus: entry.from_status,
+      toStatus: entry.to_status,
+      actorId: entry.actor_id,
+      reason: entry.reason,
+      detail: entry.detail,
+      occurredAt: entry.occurred_at,
+      eventDigest: entry.event_digest,
+    }));
+  }
+
+  proposeAction(
+    input: EteActionProposeInput,
+  ): EteConsentResult<{ readonly record: EteActionRecord; readonly audit: readonly EteActionAuditEntry[] }> {
+    const nowMs = normalizeNowMs(input?.nowIso);
+    const nowIso = new Date(nowMs).toISOString();
+    const auth = this.authorizeActiveConsent(input?.consentId, input?.actorId, nowMs, 'action proposal');
+    if (!auth.ok) return auth;
+    const { consent, actorId } = auth.data;
+
+    const organId = cleanString(input?.organId, 32).toLowerCase();
+    if (consent.organIds.length > 0 && !(consent.organIds as readonly string[]).includes(organId)) {
+      return {
+        ok: false,
+        statusCode: 403,
+        error: 'CONSENT_ORGAN_SCOPE_MISMATCH',
+        detail: `Consent scope restricts organs to [${consent.organIds.join(', ')}]; "${organId || 'unknown'}" is outside scope.`,
+      };
+    }
+
+    const deviceId = cleanString(input?.deviceId, 80);
+    const capability = cleanString(input?.capability, 80);
+    const requestedScope = cleanString(input?.requestedScope, MAX_SCOPE_LENGTH);
+    const safeFailureBehavior = cleanString(input?.safeFailureBehavior, MAX_NOTE_LENGTH);
+    const recoveryPath = cleanString(input?.recoveryPath, MAX_NOTE_LENGTH);
+    const hazardRaw = cleanString(input?.hazardClass, 24).toLowerCase();
+    const modeRaw = cleanString(input?.executionMode, 24).toLowerCase() || 'dry-run';
+
+    const requiresCurrentTelemetry =
+      hazardRaw === 'high' || hazardRaw === 'critical' || modeRaw === 'physical'
+        ? true
+        : input?.requiresCurrentTelemetry !== false;
+
+    if (
+      (hazardRaw === 'high' || hazardRaw === 'critical' || modeRaw === 'physical') &&
+      input?.requiresCurrentTelemetry === false
+    ) {
+      return {
+        ok: false,
+        statusCode: 422,
+        error: 'HIGH_IMPACT_REQUIRES_CURRENT_TELEMETRY',
+        detail: 'High/critical hazard or physical execution proposals cannot bypass current telemetry verification.',
+      };
+    }
+
+    const telemetry = this.resolveTelemetryForAction(consent.id, organId, input?.resourceId, nowMs);
+    if (!telemetry.ok) return telemetry;
+
+    const optionalUnit = (value: unknown): number | null =>
+      typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1 ? value : null;
+    const hasHarmonicInputs =
+      input?.presenceImpact !== undefined ||
+      input?.mentalWellbeingImpact !== undefined ||
+      input?.culturalVitalityImpact !== undefined ||
+      input?.harmRisk !== undefined ||
+      input?.humanAuthorityVerified !== undefined ||
+      input?.bodyEvidenceObserved !== undefined ||
+      input?.spiritEvidenceObserved !== undefined ||
+      input?.soulEvidenceObserved !== undefined;
+
+    const presenceImpact = optionalUnit(input?.presenceImpact);
+    const mentalWellbeingImpact = optionalUnit(input?.mentalWellbeingImpact);
+    const culturalVitalityImpact = optionalUnit(input?.culturalVitalityImpact);
+    const harmRisk = optionalUnit(input?.harmRisk);
+    const providedImpactInvalid =
+      (input?.presenceImpact !== undefined && presenceImpact === null) ||
+      (input?.mentalWellbeingImpact !== undefined && mentalWellbeingImpact === null) ||
+      (input?.culturalVitalityImpact !== undefined && culturalVitalityImpact === null) ||
+      (input?.harmRisk !== undefined && harmRisk === null);
+    if (
+      providedImpactInvalid ||
+      (presenceImpact !== null && presenceImpact < 0.6) ||
+      (mentalWellbeingImpact !== null && mentalWellbeingImpact < 0.6) ||
+      (culturalVitalityImpact !== null && culturalVitalityImpact < 0.6) ||
+      (harmRisk !== null && harmRisk > 0.1)
+    ) {
+      return {
+        ok: false,
+        statusCode: 422,
+        error: 'SOUL_HARMONIC_BLOCKED',
+        detail: 'D13 SOUL threshold violated by supplied presence/wellbeing/cultural/harm metrics.',
+      };
+    }
+
+    let soulPreflightStatus = 'UNKNOWN';
+    if (hasHarmonicInputs) {
+      const soulResult = soulHarmonicGate({
+        actionId: `${deviceId || 'unknown'}:${capability || 'unknown'}`,
+        humanAuthorityVerified:
+          typeof input?.humanAuthorityVerified === 'boolean' ? input.humanAuthorityVerified : null,
+        humanConsentVerified: true,
+        bodyEvidenceObserved:
+          typeof input?.bodyEvidenceObserved === 'boolean'
+            ? input.bodyEvidenceObserved
+            : telemetry.resourceId !== null && telemetry.status === 'OBSERVED' && telemetry.freshnessStatus === 'FRESH',
+        spiritEvidenceObserved:
+          typeof input?.spiritEvidenceObserved === 'boolean' ? input.spiritEvidenceObserved : null,
+        soulEvidenceObserved:
+          typeof input?.soulEvidenceObserved === 'boolean' ? input.soulEvidenceObserved : null,
+        presenceImpact,
+        mentalWellbeingImpact,
+        culturalVitalityImpact,
+        harmRisk,
+      });
+      if (soulResult.status === 'DIVERGENT') {
+        return {
+          ok: false,
+          statusCode: 422,
+          error: 'SOUL_HARMONIC_BLOCKED',
+          detail: `D13 SOUL pre-flight rejected proposal (${soulResult.reasons.join(', ')}).`,
+        };
+      }
+      if (soulResult.status === 'NOT_EXECUTED') {
+        return {
+          ok: false,
+          statusCode: 403,
+          error: 'SOUL_HARMONIC_NOT_EXECUTED',
+          detail: `D13 SOUL pre-flight denied proposal (${soulResult.reasons.join(', ')}).`,
+        };
+      }
+      soulPreflightStatus = soulResult.status;
+    }
+
+    const evaluation = evaluateEteActionSafety({
+      organId,
+      deviceId,
+      capability,
+      requestedScope,
+      grantedScope: consent.scope,
+      hazardClass: hazardRaw,
+      proposedMagnitude: typeof input?.proposedMagnitude === 'number' ? input.proposedMagnitude : undefined,
+      minMagnitude: typeof input?.minMagnitude === 'number' ? input.minMagnitude : undefined,
+      maxMagnitude: typeof input?.maxMagnitude === 'number' ? input.maxMagnitude : undefined,
+      safeFailureBehavior,
+      recoveryPath,
+      requiresCurrentTelemetry,
+      telemetryFreshnessStatus: telemetry.freshnessStatus,
+      telemetryStatus: telemetry.status,
+      executionMode: modeRaw,
+      preApprovedClaim: input?.preApprovedClaim === true,
+      consent: {
+        optIn: consent.optIn,
+        participantId: consent.participantId,
+        scope: consent.scope,
+        revoked: false,
+        deleted: false,
+        expiresAt: consent.expiresAt,
+        nowIso,
+      },
+      nowIso,
+    });
+
+    if (!evaluation.admitted) {
+      const statusCode =
+        evaluation.reason.startsWith('CONSENT_') || evaluation.reason === 'SELF_APPROVAL_PROHIBITED'
+          ? 403
+          : evaluation.status === 'DIVERGENT'
+            ? 422
+            : evaluation.status === 'UNKNOWN'
+              ? 503
+              : 400;
+      return {
+        ok: false,
+        statusCode,
+        error: evaluation.reason,
+        detail: evaluation.detail,
+      };
+    }
+
+    const id = `ete-act-${randomUUID()}`;
+    const proposedBy = cleanString(input?.proposerId, MAX_PARTICIPANT_ID_LENGTH) || actorId;
+    const recordDigest = sha256Hex(
+      JSON.stringify({
+        id,
+        consentId: consent.id,
+        organId: evaluation.organId,
+        resourceId: telemetry.resourceId,
+        deviceId: evaluation.deviceId,
+        capability: evaluation.capability,
+        requestedScope: evaluation.requestedScope,
+        hazardClass: evaluation.hazardClass,
+        proposedMagnitude: evaluation.proposedMagnitude,
+        minMagnitude: evaluation.minMagnitude,
+        maxMagnitude: evaluation.maxMagnitude,
+        safeFailureBehavior: evaluation.safeFailureBehavior,
+        recoveryPath: evaluation.recoveryPath,
+        executionMode: evaluation.executionMode,
+        proposedBy,
+        proposedAt: nowIso,
+      }),
+    );
+
+    this.db
+      .prepare(
+        `INSERT INTO "EteActionProposals" (
+           id, consent_id, participant_id, organ_id, resource_id, device_id, capability,
+           requested_scope, granted_scope, hazard_class, proposed_magnitude, min_magnitude, max_magnitude,
+           safe_failure_behavior, recovery_path, execution_mode, lifecycle_status, safety_status,
+           safety_reason, soul_preflight_status, proposed_by, proposed_at, record_digest, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        id,
+        consent.id,
+        consent.participantId,
+        evaluation.organId,
+        telemetry.resourceId,
+        evaluation.deviceId,
+        evaluation.capability,
+        evaluation.requestedScope,
+        consent.scope,
+        evaluation.hazardClass,
+        evaluation.proposedMagnitude ?? 0,
+        evaluation.minMagnitude ?? 0,
+        evaluation.maxMagnitude ?? 0,
+        evaluation.safeFailureBehavior,
+        evaluation.recoveryPath,
+        evaluation.executionMode,
+        'PROPOSED',
+        evaluation.status,
+        evaluation.reason,
+        soulPreflightStatus,
+        proposedBy,
+        nowIso,
+        recordDigest,
+        nowIso,
+      );
+
+    this.appendActionAudit({
+      actionId: id,
+      consentId: consent.id,
+      participantId: consent.participantId,
+      eventType: 'PROPOSED',
+      fromStatus: null,
+      toStatus: 'PROPOSED',
+      actorId: proposedBy,
+      reason: evaluation.reason,
+      detail: evaluation.detail,
+      occurredAt: nowIso,
+    });
+
+    const row = this.getActionRow(id);
+    if (!row) {
+      return { ok: false, statusCode: 500, error: 'ACTION_READBACK_FAILED', detail: 'Action proposal could not be loaded.' };
+    }
+    return {
+      ok: true,
+      data: {
+        record: this.mapActionRow(row),
+        audit: this.loadActionAudit(id),
+      },
+    };
+  }
+
+  getAction(
+    actionIdInput: string,
+    actorIdInput: string,
+    nowMs = Date.now(),
+  ): EteConsentResult<{ readonly record: EteActionRecord; readonly audit: readonly EteActionAuditEntry[] }> {
+    const actionId = cleanString(actionIdInput, 80);
+    if (!actionId) {
+      return { ok: false, statusCode: 400, error: 'ACTION_ID_REQUIRED', detail: 'actionId is required.' };
+    }
+    const row = this.getActionRow(actionId);
+    if (!row) {
+      return { ok: false, statusCode: 404, error: 'ACTION_NOT_FOUND', detail: 'Action proposal not found.' };
+    }
+    const rawConsent = this.getRaw(row.consent_id);
+    const actorId = cleanString(actorIdInput, MAX_PARTICIPANT_ID_LENGTH);
+    if (!rawConsent || !actorId || (actorId !== rawConsent.participant_id && actorId !== rawConsent.guardian_id)) {
+      return {
+        ok: false,
+        statusCode: 403,
+        error: 'CONSENT_ACTOR_UNAUTHORIZED',
+        detail: 'actorId does not match the consenting participant or recorded guardian.',
+      };
+    }
+    const consent = mapRowToRecord(rawConsent, nowMs);
+    if (consent.status === 'DELETED') {
+      return {
+        ok: false,
+        statusCode: 403,
+        error: 'CONSENT_DELETED',
+        detail: 'Action details were erased because participant consent was deleted.',
+      };
+    }
+    return {
+      ok: true,
+      data: {
+        record: this.mapActionRow(row),
+        audit: this.loadActionAudit(actionId),
+      },
+    };
+  }
+
+  listActions(
+    consentIdInput: string,
+    actorIdInput: string,
+    nowMs = Date.now(),
+  ): EteConsentResult<EteActionRecord[]> {
+    const auth = this.authorizeActiveConsent(consentIdInput, actorIdInput, nowMs, 'reading governed actions');
+    if (!auth.ok) return auth;
+    const rows = this.db
+      .prepare('SELECT * FROM "EteActionProposals" WHERE consent_id = ? ORDER BY updated_at DESC LIMIT 100')
+      .all(auth.data.consent.id) as Array<Parameters<EteConsentStore['mapActionRow']>[0]>;
+    return {
+      ok: true,
+      data: rows.map((row) => this.mapActionRow(row)),
+    };
+  }
+
+  approveAction(
+    actionIdInput: string,
+    input: EteActionTransitionInput,
+  ): EteConsentResult<{ readonly record: EteActionRecord; readonly audit: readonly EteActionAuditEntry[] }> {
+    const actionId = cleanString(actionIdInput, 80);
+    if (!actionId) {
+      return { ok: false, statusCode: 400, error: 'ACTION_ID_REQUIRED', detail: 'actionId is required.' };
+    }
+    const row = this.getActionRow(actionId);
+    if (!row) {
+      return { ok: false, statusCode: 404, error: 'ACTION_NOT_FOUND', detail: 'Action proposal not found.' };
+    }
+    const nowMs = normalizeNowMs(input?.nowIso);
+    const nowIso = new Date(nowMs).toISOString();
+    const auth = this.authorizeActiveConsent(row.consent_id, input?.actorId, nowMs, 'approving household action');
+    if (!auth.ok) return auth;
+    const { actorId } = auth.data;
+
+    if (input?.humanApproval === false) {
+      return {
+        ok: false,
+        statusCode: 403,
+        error: 'HUMAN_APPROVAL_REQUIRED',
+        detail: 'Explicit human approval confirmation is required.',
+      };
+    }
+    if (actorId === row.proposed_by) {
+      return {
+        ok: false,
+        statusCode: 403,
+        error: 'SELF_APPROVAL_PROHIBITED',
+        detail: 'Action proposer cannot self-approve their own proposal; a separate human approver or distinct agent proposer is required.',
+      };
+    }
+    if (row.lifecycle_status !== 'PROPOSED') {
+      return {
+        ok: false,
+        statusCode: 409,
+        error: `ACTION_STATE_${row.lifecycle_status}`,
+        detail: `Only PROPOSED actions can be approved (current state: ${row.lifecycle_status}).`,
+      };
+    }
+    if (row.resource_id) {
+      const telemetry = this.resolveTelemetryForAction(row.consent_id, row.organ_id, row.resource_id, nowMs);
+      if (!telemetry.ok) return telemetry;
+      if (telemetry.status === 'DIVERGENT') {
+        return { ok: false, statusCode: 422, error: 'TELEMETRY_DIVERGENT', detail: 'Referenced telemetry diverged before approval.' };
+      }
+      if (telemetry.status !== 'OBSERVED' || telemetry.freshnessStatus !== 'FRESH') {
+        return { ok: false, statusCode: 503, error: 'CURRENT_TELEMETRY_REQUIRED', detail: 'Referenced telemetry is no longer FRESH.' };
+      }
+    }
+
+    const note = cleanString(input?.note ?? input?.reason, MAX_NOTE_LENGTH) || null;
+    this.db
+      .prepare(
+        `UPDATE "EteActionProposals"
+            SET lifecycle_status = 'APPROVED',
+                approved_by = ?,
+                approved_at = ?,
+                approval_note = ?,
+                updated_at = ?
+          WHERE id = ?`,
+      )
+      .run(actorId, nowIso, note, nowIso, row.id);
+
+    this.appendActionAudit({
+      actionId: row.id,
+      consentId: row.consent_id,
+      participantId: row.participant_id,
+      eventType: 'APPROVED',
+      fromStatus: row.lifecycle_status,
+      toStatus: 'APPROVED',
+      actorId,
+      reason: 'EXPLICIT_HUMAN_APPROVAL_RECORDED',
+      detail: note,
+      occurredAt: nowIso,
+    });
+
+    const updated = this.getActionRow(row.id)!;
+    return {
+      ok: true,
+      data: {
+        record: this.mapActionRow(updated),
+        audit: this.loadActionAudit(row.id),
+      },
+    };
+  }
+
+  overrideAction(
+    actionIdInput: string,
+    input: EteActionTransitionInput,
+  ): EteConsentResult<{ readonly record: EteActionRecord; readonly audit: readonly EteActionAuditEntry[] }> {
+    const actionId = cleanString(actionIdInput, 80);
+    if (!actionId) {
+      return { ok: false, statusCode: 400, error: 'ACTION_ID_REQUIRED', detail: 'actionId is required.' };
+    }
+    const row = this.getActionRow(actionId);
+    if (!row) {
+      return { ok: false, statusCode: 404, error: 'ACTION_NOT_FOUND', detail: 'Action proposal not found.' };
+    }
+    const nowMs = normalizeNowMs(input?.nowIso);
+    const nowIso = new Date(nowMs).toISOString();
+    const rawConsent = this.getRaw(row.consent_id);
+    const actorId = cleanString(input?.actorId, MAX_PARTICIPANT_ID_LENGTH);
+    if (!rawConsent || !actorId || (actorId !== rawConsent.participant_id && actorId !== rawConsent.guardian_id)) {
+      return {
+        ok: false,
+        statusCode: 403,
+        error: 'CONSENT_ACTOR_UNAUTHORIZED',
+        detail: 'actorId does not match the consenting participant or recorded guardian.',
+      };
+    }
+    if (rawConsent.status === 'DELETED') {
+      return { ok: false, statusCode: 403, error: 'CONSENT_DELETED', detail: 'Deleted consent has no active action to override.' };
+    }
+    const reason = cleanString(input?.reason ?? input?.note, MAX_NOTE_LENGTH);
+    if (!reason) {
+      return {
+        ok: false,
+        statusCode: 400,
+        error: 'OVERRIDE_REASON_REQUIRED',
+        detail: 'Manual override requires an explicit audit reason.',
+      };
+    }
+
+    const fromStatus = row.lifecycle_status;
+    this.db
+      .prepare(
+        `UPDATE "EteActionProposals"
+            SET lifecycle_status = 'OVERRIDDEN',
+                overridden_by = ?,
+                overridden_at = ?,
+                override_reason = ?,
+                updated_at = ?
+          WHERE id = ?`,
+      )
+      .run(actorId, nowIso, reason, nowIso, row.id);
+
+    this.appendActionAudit({
+      actionId: row.id,
+      consentId: row.consent_id,
+      participantId: row.participant_id,
+      eventType: 'OVERRIDDEN',
+      fromStatus,
+      toStatus: 'OVERRIDDEN',
+      actorId,
+      reason: 'MANUAL_HUMAN_OVERRIDE',
+      detail: reason,
+      occurredAt: nowIso,
+    });
+
+    const updated = this.getActionRow(row.id)!;
+    return {
+      ok: true,
+      data: {
+        record: this.mapActionRow(updated),
+        audit: this.loadActionAudit(row.id),
+      },
+    };
+  }
+
+  async runAction(
+    actionIdInput: string,
+    input: EteActionTransitionInput,
+    executor?: EteActionExecutor,
+  ): Promise<EteConsentResult<{ readonly record: EteActionRecord; readonly audit: readonly EteActionAuditEntry[]; readonly safeFailureApplied: boolean }>> {
+    const actionId = cleanString(actionIdInput, 80);
+    if (!actionId) {
+      return { ok: false, statusCode: 400, error: 'ACTION_ID_REQUIRED', detail: 'actionId is required.' };
+    }
+    const row = this.getActionRow(actionId);
+    if (!row) {
+      return { ok: false, statusCode: 404, error: 'ACTION_NOT_FOUND', detail: 'Action proposal not found.' };
+    }
+    const nowMs = normalizeNowMs(input?.nowIso);
+    const nowIso = new Date(nowMs).toISOString();
+    const auth = this.authorizeActiveConsent(row.consent_id, input?.actorId, nowMs, 'running governed action');
+    if (!auth.ok) return auth;
+    const { actorId } = auth.data;
+
+    if (row.lifecycle_status === 'PROPOSED') {
+      return {
+        ok: false,
+        statusCode: 403,
+        error: 'HUMAN_APPROVAL_REQUIRED',
+        detail: 'Unapproved actions cannot run; explicit human approval must be recorded first.',
+      };
+    }
+    if (row.lifecycle_status === 'OVERRIDDEN') {
+      return {
+        ok: false,
+        statusCode: 409,
+        error: 'ACTION_OVERRIDDEN',
+        detail: 'Manually overridden actions stay halted until explicitly recovered or re-proposed.',
+      };
+    }
+    if (row.lifecycle_status !== 'APPROVED') {
+      return {
+        ok: false,
+        statusCode: 409,
+        error: `ACTION_STATE_${row.lifecycle_status}`,
+        detail: `Action in state ${row.lifecycle_status} cannot run without an APPROVED state.`,
+      };
+    }
+
+    if (row.resource_id) {
+      const telemetry = this.resolveTelemetryForAction(row.consent_id, row.organ_id, row.resource_id, nowMs);
+      if (!telemetry.ok) return telemetry;
+      if (telemetry.status === 'DIVERGENT') {
+        return { ok: false, statusCode: 422, error: 'TELEMETRY_DIVERGENT', detail: 'Current telemetry is DIVERGENT; execution blocked.' };
+      }
+      if (telemetry.status !== 'OBSERVED' || telemetry.freshnessStatus !== 'FRESH') {
+        return { ok: false, statusCode: 503, error: 'CURRENT_TELEMETRY_REQUIRED', detail: 'Telemetry went stale before bounded run.' };
+      }
+    }
+
+    if (row.execution_mode === 'physical') {
+      this.db
+        .prepare(
+          `UPDATE "EteActionProposals"
+              SET lifecycle_status = 'NOT_EXECUTED',
+                  run_by = ?,
+                  run_at = ?,
+                  run_outcome = 'PHYSICAL_DRIVER_NOT_ATTACHED',
+                  run_detail = 'No verified physical actuator hardware driver is attached; physical control stays NOT_EXECUTED.',
+                  updated_at = ?
+            WHERE id = ?`,
+        )
+        .run(actorId, nowIso, nowIso, row.id);
+
+      this.appendActionAudit({
+        actionId: row.id,
+        consentId: row.consent_id,
+        participantId: row.participant_id,
+        eventType: 'PHYSICAL_BLOCKED',
+        fromStatus: 'APPROVED',
+        toStatus: 'NOT_EXECUTED',
+        actorId,
+        reason: 'PHYSICAL_DRIVER_NOT_ATTACHED',
+        detail: 'Fail-closed hardware boundary enforced: physical control remains NOT_EXECUTED.',
+        occurredAt: nowIso,
+      });
+
+      return {
+        ok: false,
+        statusCode: 501,
+        error: 'PHYSICAL_DRIVER_NOT_ATTACHED',
+        detail: 'No verified physical actuator hardware driver is attached; physical control stays NOT_EXECUTED.',
+      };
+    }
+
+    const actionSnapshot = this.mapActionRow(row);
+    let safeFailed = input?.simulateFailure === true;
+    let runOutcome = 'DRY_RUN_BOUNDED_OK';
+    let runDetail = 'Bounded dry-run completed within hazard bounds; physical control remains NOT_EXECUTED.';
+
+    if (safeFailed) {
+      runOutcome = 'SAFE_FAILURE_TRIGGERED';
+      runDetail = `Dry-run fault triggered safeFailureBehavior: ${row.safe_failure_behavior}`;
+    } else if (executor) {
+      try {
+        const res = await executor({ action: actionSnapshot, actorId, nowIso });
+        if (!res.ok || res.simulateFault === true) {
+          safeFailed = true;
+          runOutcome = res.outcome ?? 'SAFE_FAILURE_TRIGGERED';
+          runDetail = `Safe failure enforced (${row.safe_failure_behavior}): ${res.detail ?? 'executor fault'}`;
+        } else {
+          runOutcome = res.outcome ?? 'DRY_RUN_BOUNDED_OK';
+          runDetail = res.detail ?? runDetail;
+        }
+      } catch (err) {
+        safeFailed = true;
+        runOutcome = 'SAFE_FAILURE_TRIGGERED';
+        runDetail = `Executor fault trapped into safeFailureBehavior (${row.safe_failure_behavior}): ${err instanceof Error ? err.message : String(err)}`;
+      }
+    }
+
+    const nextStatus: EteActionLifecycleStatus = safeFailed ? 'SAFE_FAILED' : 'EXECUTED_DRY_RUN';
+    this.db
+      .prepare(
+        `UPDATE "EteActionProposals"
+            SET lifecycle_status = ?,
+                run_by = ?,
+                run_at = ?,
+                run_outcome = ?,
+                run_detail = ?,
+                updated_at = ?
+          WHERE id = ?`,
+      )
+      .run(nextStatus, actorId, nowIso, runOutcome, runDetail, nowIso, row.id);
+
+    this.appendActionAudit({
+      actionId: row.id,
+      consentId: row.consent_id,
+      participantId: row.participant_id,
+      eventType: safeFailed ? 'SAFE_FAILED' : 'EXECUTED_DRY_RUN',
+      fromStatus: 'APPROVED',
+      toStatus: nextStatus,
+      actorId,
+      reason: runOutcome,
+      detail: runDetail,
+      occurredAt: nowIso,
+    });
+
+    const updated = this.getActionRow(row.id)!;
+    return {
+      ok: true,
+      data: {
+        record: this.mapActionRow(updated),
+        audit: this.loadActionAudit(row.id),
+        safeFailureApplied: safeFailed,
+      },
+    };
+  }
+
+  recoverAction(
+    actionIdInput: string,
+    input: EteActionTransitionInput,
+  ): EteConsentResult<{ readonly record: EteActionRecord; readonly audit: readonly EteActionAuditEntry[] }> {
+    const actionId = cleanString(actionIdInput, 80);
+    if (!actionId) {
+      return { ok: false, statusCode: 400, error: 'ACTION_ID_REQUIRED', detail: 'actionId is required.' };
+    }
+    const row = this.getActionRow(actionId);
+    if (!row) {
+      return { ok: false, statusCode: 404, error: 'ACTION_NOT_FOUND', detail: 'Action proposal not found.' };
+    }
+    const nowMs = normalizeNowMs(input?.nowIso);
+    const nowIso = new Date(nowMs).toISOString();
+    const auth = this.authorizeActiveConsent(row.consent_id, input?.actorId, nowMs, 'recovering governed action');
+    if (!auth.ok) return auth;
+    const { actorId } = auth.data;
+
+    if (row.lifecycle_status !== 'SAFE_FAILED' && row.lifecycle_status !== 'OVERRIDDEN') {
+      return {
+        ok: false,
+        statusCode: 409,
+        error: `ACTION_NOT_RECOVERABLE_FROM_${row.lifecycle_status}`,
+        detail: `Recovery only applies from SAFE_FAILED or OVERRIDDEN states (current state: ${row.lifecycle_status}).`,
+      };
+    }
+
+    const recoveryNote = cleanString(input?.recoveryNote ?? input?.reason ?? input?.note, MAX_NOTE_LENGTH);
+    if (!recoveryNote) {
+      return {
+        ok: false,
+        statusCode: 400,
+        error: 'RECOVERY_VERIFICATION_REQUIRED',
+        detail: `Explicit recoveryNote confirming execution of recoveryPath (${row.recovery_path}) is required.`,
+      };
+    }
+
+    if (input?.resourceId !== undefined) {
+      const telemetry = this.resolveTelemetryForAction(row.consent_id, row.organ_id, input.resourceId, nowMs);
+      if (!telemetry.ok) return telemetry;
+      if (telemetry.status === 'DIVERGENT') {
+        return { ok: false, statusCode: 422, error: 'TELEMETRY_DIVERGENT', detail: 'Recovery blocked because verification telemetry is DIVERGENT.' };
+      }
+      if (telemetry.status !== 'OBSERVED' || telemetry.freshnessStatus !== 'FRESH') {
+        return { ok: false, statusCode: 503, error: 'CURRENT_TELEMETRY_REQUIRED', detail: 'Recovery verification telemetry must be FRESH and OBSERVED.' };
+      }
+    }
+
+    const fromStatus = row.lifecycle_status;
+    this.db
+      .prepare(
+        `UPDATE "EteActionProposals"
+            SET lifecycle_status = 'RECOVERED',
+                recovered_by = ?,
+                recovered_at = ?,
+                recovery_note = ?,
+                updated_at = ?
+          WHERE id = ?`,
+      )
+      .run(actorId, nowIso, recoveryNote, nowIso, row.id);
+
+    this.appendActionAudit({
+      actionId: row.id,
+      consentId: row.consent_id,
+      participantId: row.participant_id,
+      eventType: 'RECOVERED',
+      fromStatus,
+      toStatus: 'RECOVERED',
+      actorId,
+      reason: 'EXPLICIT_RECOVERY_VERIFIED',
+      detail: `${row.recovery_path} :: ${recoveryNote}`,
+      occurredAt: nowIso,
+    });
+
+    const updated = this.getActionRow(row.id)!;
+    return {
+      ok: true,
+      data: {
+        record: this.mapActionRow(updated),
+        audit: this.loadActionAudit(row.id),
+      },
+    };
+  }
+
+  actionSummary(nowMs = Date.now()): EteActionGovernanceSummary {
+    const rows = this.db
+      .prepare(
+        `SELECT a.lifecycle_status, c.status AS consent_status, c.expires_at AS consent_expires_at
+           FROM "EteActionProposals" a
+           JOIN "EteHouseholdConsents" c ON c.id = a.consent_id`,
+      )
+      .all() as Array<{
+      lifecycle_status: string;
+      consent_status: string;
+      consent_expires_at: string;
+    }>;
+
+    let total = 0;
+    let proposed = 0;
+    let approved = 0;
+    let overridden = 0;
+    let safeFailed = 0;
+    let executedDryRun = 0;
+    let recovered = 0;
+    let notExecuted = 0;
+
+    for (const row of rows) {
+      if (row.consent_status === 'DELETED') continue;
+      total += 1;
+      switch (row.lifecycle_status) {
+        case 'PROPOSED':
+          proposed += 1;
+          break;
+        case 'APPROVED':
+          approved += 1;
+          break;
+        case 'OVERRIDDEN':
+          overridden += 1;
+          break;
+        case 'SAFE_FAILED':
+          safeFailed += 1;
+          break;
+        case 'EXECUTED_DRY_RUN':
+          executedDryRun += 1;
+          break;
+        case 'RECOVERED':
+          recovered += 1;
+          break;
+        default:
+          notExecuted += 1;
+          break;
+      }
+    }
+
+    const status: EteConsentRegistryStatus =
+      total === 0
+        ? 'LOCAL_STORE_EMPTY'
+        : proposed > 0 || approved > 0 || executedDryRun > 0 || safeFailed > 0 || recovered > 0
+          ? 'LOCAL_STORE_ACTIVE'
+          : 'LOCAL_STORE_INACTIVE';
+
+    return {
+      status,
+      total,
+      proposed,
+      approved,
+      overridden,
+      safeFailed,
+      executedDryRun,
+      recovered,
+      notExecuted,
     };
   }
 }

@@ -38,7 +38,7 @@ describe('💧 ∆VRØ House panel', () => {
     expect(screen.getByText(/Selecting a node remains local until human consent is explicit/i)).toBeInTheDocument();
   });
 
-  it('probes live ETE Sanctuary and Slice 4 Resource Visibility without claiming physical control', async () => {
+  it('probes live ETE Sanctuary, Slice 4 Resource Visibility, and Slice 5 Action Governance without claiming physical control', async () => {
     installFetch({
       '/api/v1/house/ete': () =>
         json({
@@ -47,6 +47,17 @@ describe('💧 ∆VRØ House panel', () => {
           householdTelemetry: 'OBSERVED_AUTHORIZED_SLICE_4',
           sanctuaryRuntime: { enforcement: 'NO_EGRESS_ENFORCED' },
           resourceVisibility: { status: 'LOCAL_STORE_ACTIVE', total: 2, observed: 1, fresh: 1, stale: 1, divergent: 0, unknown: 0 },
+          actionGovernance: {
+            status: 'LOCAL_STORE_ACTIVE',
+            total: 2,
+            proposed: 1,
+            approved: 0,
+            overridden: 0,
+            safeFailed: 0,
+            executedDryRun: 0,
+            recovered: 1,
+            notExecuted: 0,
+          },
           physicalControl: 'NOT_EXECUTED',
         }),
     });
@@ -54,9 +65,9 @@ describe('💧 ∆VRØ House panel', () => {
     render(<EteHousePanel onClose={() => {}} />);
 
     await user.click(screen.getByRole('button', { name: /Probe Live ETE House/i }));
-    const liveStatus = screen.getByLabelText('ETE live Slice 3 and Slice 4 status');
+    const liveStatus = screen.getByLabelText('ETE live Slice 3, Slice 4, and Slice 5 status');
     expect(liveStatus).toHaveTextContent(
-      /ETE: VERIFIED · Sanctuary=NO_EGRESS_ENFORCED · Telemetry=OBSERVED_AUTHORIZED_SLICE_4 · Resources=LOCAL_STORE_ACTIVE \(fresh 1 · stale 1 · divergent 0\) · physicalControl=NOT_EXECUTED/i,
+      /ETE: VERIFIED · Sanctuary=NO_EGRESS_ENFORCED · Telemetry=OBSERVED_AUTHORIZED_SLICE_4 · Resources=LOCAL_STORE_ACTIVE \(fresh 1 · stale 1 · divergent 0\) · Actions=LOCAL_STORE_ACTIVE \(proposed 1 · approved 0 · recovered 1\) · physicalControl=NOT_EXECUTED/i,
     );
   });
 });

@@ -15,6 +15,7 @@ const {
   ETE_14D_COORDINATES,
   ETE_HOUSEHOLD_ORGANS,
   ETE_MACRO_DIMENSIONS,
+  evaluateEteActionSafety,
   evaluateEteResourceVisibility,
   evaluateEteTransition,
   mapWorkersToEteEcology,
@@ -636,7 +637,7 @@ test('ETE Slice 3 enforces Sanctuary no-egress across outbound routes, emergency
     assert.equal(initialAsync.statusCode, 200);
     assert.equal(initialAsync.json().concurrentTasks, 5);
     assert.equal(initialAsync.json().tasks.length, 5);
-    assert.equal(initialAsync.json().eteHouse.mode, 'ETE_GENERATIONAL_HOUSE_SLICE_4');
+    assert.equal(initialAsync.json().eteHouse.mode, 'ETE_GENERATIONAL_HOUSE_SLICE_5');
     assert.equal(initialAsync.json().eteHouse.sanctuaryRuntime.enforcement, 'STANDBY_OPEN');
 
     const enableRes = await app.inject({
@@ -995,14 +996,14 @@ test('ETE Slice 4 read-only resource visibility enforces named sources, freshnes
 
     const houseEte = await app.inject({ method: 'GET', url: '/v1/house/ete' });
     assert.equal(houseEte.statusCode, 200);
-    assert.equal(houseEte.json().mode, 'ETE_GENERATIONAL_HOUSE_SLICE_4');
+    assert.equal(houseEte.json().mode, 'ETE_GENERATIONAL_HOUSE_SLICE_5');
     assert.ok(houseEte.json().resourceVisibility.total >= 2);
 
     const houseAsync = await app.inject({ method: 'GET', url: '/v1/house/async' });
     assert.equal(houseAsync.statusCode, 200);
     assert.equal(houseAsync.json().concurrentTasks, 5);
     assert.equal(houseAsync.json().tasks.length, 5);
-    assert.equal(houseAsync.json().eteHouse.mode, 'ETE_GENERATIONAL_HOUSE_SLICE_4');
+    assert.equal(houseAsync.json().eteHouse.mode, 'ETE_GENERATIONAL_HOUSE_SLICE_5');
 
     // D13 SOUL preflight accepts consentId backed by active EteConsentStore and returns NOT_EXECUTED without executing.
     const soulOk = await app.inject({
@@ -1059,6 +1060,409 @@ test('ETE Slice 4 read-only resource visibility enforces named sources, freshnes
     const afterRestartSummary = await app.inject({ method: 'GET', url: '/v1/house/ete/resources/summary' });
     assert.equal(afterRestartSummary.statusCode, 200);
     assert.equal(afterRestartSummary.json().resourceVisibility.total, 0);
+  } finally {
+    await app.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('ETE Slice 5 human-approved actions enforce safety bounds, override, safe-failure, recovery, audit, and NOT_EXECUTED hardware boundary', async () => {
+  // Pure contract evaluator checks
+  const originBlocked = evaluateEteActionSafety({
+    organId: 'origin',
+    deviceId: 'odeli-vault',
+    capability: 'unlock',
+    requestedScope: 'origin:unlock',
+    hazardClass: 'high',
+    proposedMagnitude: 1,
+    minMagnitude: 0,
+    maxMagnitude: 1,
+    safeFailureBehavior: 'keep-sealed',
+    recoveryPath: 'human-inspect',
+    telemetryFreshnessStatus: 'FRESH',
+    telemetryStatus: 'OBSERVED',
+    consent: { optIn: true, participantId: 'ada-1', scope: 'origin:unlock' },
+  });
+  assert.equal(originBlocked.admitted, false);
+  assert.equal(originBlocked.reason, 'ACTION_ORGAN_INVALID');
+
+  const hazardBlocked = evaluateEteActionSafety({
+    organId: 'flow',
+    deviceId: 'cistern-intake-valve',
+    capability: 'set-flow-rate',
+    requestedScope: 'flow:cistern:adjust',
+    hazardClass: 'moderate',
+    proposedMagnitude: 95,
+    minMagnitude: 0,
+    maxMagnitude: 40,
+    safeFailureBehavior: 'close-intake-valve',
+    recoveryPath: 'manual-gauge-check',
+    telemetryFreshnessStatus: 'FRESH',
+    telemetryStatus: 'OBSERVED',
+    consent: { optIn: true, participantId: 'ada-1', scope: 'flow:cistern' },
+  });
+  assert.equal(hazardBlocked.admitted, false);
+  assert.equal(hazardBlocked.status, 'DIVERGENT');
+  assert.equal(hazardBlocked.reason, 'HAZARD_LIMIT_EXCEEDED');
+
+  const dir = mkdtempSync(join(tmpdir(), 'omega-ete-slice5-'));
+  const dbPath = join(dir, 'ete-slice5.db');
+  let faultNextRun = false;
+  const eteActionExecutor = async ({ action }: { action: { id: string } }) => {
+    if (faultNextRun) {
+      return { ok: false, outcome: 'SIMULATED_PRESSURE_SPIKE', detail: `Fault injected on ${action.id}` };
+    }
+    return { ok: true, outcome: 'DRY_RUN_BOUNDED_OK', detail: `Simulated dry-run passed on ${action.id}` };
+  };
+
+  let app = createApp(dbPath, false, { allowUnsignedCycle: true, eteActionExecutor });
+  await app.ready();
+
+  try {
+    // 1. Grant scoped adult consent (flow + vitality organs, scoped to house:flow)
+    const consentRes = await app.inject({
+      method: 'POST',
+      url: '/v1/house/ete/consents',
+      payload: {
+        participantId: 'adult-action-1',
+        actingParticipantId: 'adult-action-1',
+        role: 'adult',
+        scope: 'house:flow',
+        organIds: ['flow', 'vitality'],
+        optIn: true,
+        nowIso: '2026-12-26T14:00:00.000Z',
+      },
+    });
+    assert.equal(consentRes.statusCode, 201);
+    const consentId = consentRes.json().consent.id as string;
+
+    // 2. Without current FRESH telemetry, high-impact action proposal fails closed (UNKNOWN / 503)
+    const missingTelemetry = await app.inject({
+      method: 'POST',
+      url: '/v1/house/ete/actions',
+      payload: {
+        consentId,
+        actorId: 'adult-action-1',
+        proposerId: 'flow-planner-worker',
+        organId: 'flow',
+        deviceId: 'cistern-intake-valve',
+        capability: 'set-flow-rate',
+        requestedScope: 'house:flow:valve',
+        hazardClass: 'moderate',
+        proposedMagnitude: 20,
+        minMagnitude: 0,
+        maxMagnitude: 40,
+        safeFailureBehavior: 'close-intake-valve',
+        recoveryPath: 'verify-gauge-pressure',
+        nowIso: '2026-12-26T14:01:00.000Z',
+      },
+    });
+    assert.equal(missingTelemetry.statusCode, 503);
+    assert.equal(missingTelemetry.json().error, 'CURRENT_TELEMETRY_REQUIRED');
+    assert.equal(missingTelemetry.json().physicalControl, 'NOT_EXECUTED');
+
+    // 3. Record FRESH authorized Slice 4 flow observation
+    const obsFresh = await app.inject({
+      method: 'POST',
+      url: '/v1/house/ete/resources/observe',
+      payload: {
+        consentId,
+        actorId: 'adult-action-1',
+        organId: 'flow',
+        resourceKey: 'cistern.reserve.liters',
+        sourceId: 'local-ultrasonic-level-1',
+        value: '410',
+        unit: 'L',
+        uncertainty: '+/-3L',
+        maxAgeSeconds: 600,
+        observedAt: '2026-12-26T14:01:00.000Z',
+        nowIso: '2026-12-26T14:01:30.000Z',
+      },
+    });
+    assert.equal(obsFresh.statusCode, 201);
+    const resourceId = obsFresh.json().resource.id as string;
+
+    // 4. Reject preApprovedClaim, wildcard scope, harmful D13 SOUL impact, and hazard overflow
+    const selfApprovedProposal = await app.inject({
+      method: 'POST',
+      url: '/v1/house/ete/actions',
+      payload: {
+        consentId,
+        actorId: 'adult-action-1',
+        organId: 'flow',
+        resourceId,
+        deviceId: 'cistern-intake-valve',
+        capability: 'set-flow-rate',
+        requestedScope: 'house:flow:valve',
+        hazardClass: 'low',
+        proposedMagnitude: 10,
+        minMagnitude: 0,
+        maxMagnitude: 40,
+        safeFailureBehavior: 'close-intake-valve',
+        recoveryPath: 'verify-gauge-pressure',
+        preApprovedClaim: true,
+        nowIso: '2026-12-26T14:02:00.000Z',
+      },
+    });
+    assert.equal(selfApprovedProposal.statusCode, 403);
+    assert.equal(selfApprovedProposal.json().error, 'SELF_APPROVAL_PROHIBITED');
+
+    const soulHarmBlocked = await app.inject({
+      method: 'POST',
+      url: '/v1/house/ete/actions',
+      payload: {
+        consentId,
+        actorId: 'adult-action-1',
+        proposerId: 'flow-planner-worker',
+        organId: 'flow',
+        resourceId,
+        deviceId: 'cistern-intake-valve',
+        capability: 'set-flow-rate',
+        requestedScope: 'house:flow:valve',
+        hazardClass: 'moderate',
+        proposedMagnitude: 15,
+        minMagnitude: 0,
+        maxMagnitude: 40,
+        safeFailureBehavior: 'close-intake-valve',
+        recoveryPath: 'verify-gauge-pressure',
+        humanAuthorityVerified: true,
+        presenceImpact: 0.9,
+        mentalWellbeingImpact: 0.9,
+        culturalVitalityImpact: 0.9,
+        harmRisk: 0.45,
+        nowIso: '2026-12-26T14:02:00.000Z',
+      },
+    });
+    assert.equal(soulHarmBlocked.statusCode, 422);
+    assert.equal(soulHarmBlocked.json().error, 'SOUL_HARMONIC_BLOCKED');
+
+    // 5. Valid dry-run proposal enters PROPOSED (cannot run until separate human approves)
+    const proposeRes = await app.inject({
+      method: 'POST',
+      url: '/v1/house/ete/actions',
+      payload: {
+        consentId,
+        actorId: 'adult-action-1',
+        proposerId: 'flow-planner-worker',
+        organId: 'flow',
+        resourceId,
+        deviceId: 'cistern-intake-valve',
+        capability: 'set-flow-rate',
+        requestedScope: 'house:flow:valve',
+        hazardClass: 'moderate',
+        proposedMagnitude: 20,
+        minMagnitude: 0,
+        maxMagnitude: 40,
+        safeFailureBehavior: 'close-intake-valve',
+        recoveryPath: 'verify-gauge-pressure',
+        executionMode: 'dry-run',
+        humanAuthorityVerified: true,
+        spiritEvidenceObserved: true,
+        soulEvidenceObserved: true,
+        presenceImpact: 0.9,
+        mentalWellbeingImpact: 0.9,
+        culturalVitalityImpact: 0.9,
+        harmRisk: 0.02,
+        nowIso: '2026-12-26T14:02:00.000Z',
+      },
+    });
+    assert.equal(proposeRes.statusCode, 201);
+    const actionId = proposeRes.json().action.id as string;
+    assert.equal(proposeRes.json().status, 'PROPOSED');
+    assert.equal(proposeRes.json().physicalControl, 'NOT_EXECUTED');
+    assert.equal(proposeRes.json().action.soulPreflightStatus, 'VERIFIED');
+
+    // Unapproved run fails closed
+    const runUnapproved = await app.inject({
+      method: 'POST',
+      url: `/v1/house/ete/actions/${encodeURIComponent(actionId)}/run`,
+      payload: { actorId: 'adult-action-1', nowIso: '2026-12-26T14:02:10.000Z' },
+    });
+    assert.equal(runUnapproved.statusCode, 403);
+    assert.equal(runUnapproved.json().error, 'HUMAN_APPROVAL_REQUIRED');
+
+    // Proposer cannot self-approve
+    const selfApprove = await app.inject({
+      method: 'POST',
+      url: `/v1/house/ete/actions/${encodeURIComponent(actionId)}/approve`,
+      payload: { actorId: 'flow-planner-worker', nowIso: '2026-12-26T14:02:15.000Z' },
+    });
+    assert.equal(selfApprove.statusCode, 403);
+
+    // Explicit human approval succeeds
+    const approveRes = await app.inject({
+      method: 'POST',
+      url: `/v1/house/ete/actions/${encodeURIComponent(actionId)}/approve`,
+      payload: { actorId: 'adult-action-1', note: 'Verified cistern fill tolerance', nowIso: '2026-12-26T14:02:20.000Z' },
+    });
+    assert.equal(approveRes.statusCode, 200);
+    assert.equal(approveRes.json().status, 'APPROVED');
+
+    // 6. Dry-run fault triggers SAFE_FAILED -> blocks re-run -> requires explicit recovery -> transitions to RECOVERED
+    faultNextRun = true;
+    const faultRun = await app.inject({
+      method: 'POST',
+      url: `/v1/house/ete/actions/${encodeURIComponent(actionId)}/run`,
+      payload: { actorId: 'adult-action-1', nowIso: '2026-12-26T14:02:30.000Z' },
+    });
+    assert.equal(faultRun.statusCode, 200);
+    assert.equal(faultRun.json().status, 'SAFE_FAILED');
+    assert.equal(faultRun.json().safeFailureApplied, true);
+    assert.equal(faultRun.json().physicalControl, 'NOT_EXECUTED');
+    assert.match(faultRun.json().action.runDetail, /close-intake-valve/);
+
+    const missingRecoveryNote = await app.inject({
+      method: 'POST',
+      url: `/v1/house/ete/actions/${encodeURIComponent(actionId)}/recover`,
+      payload: { actorId: 'adult-action-1', nowIso: '2026-12-26T14:02:40.000Z' },
+    });
+    assert.equal(missingRecoveryNote.statusCode, 400);
+    assert.equal(missingRecoveryNote.json().error, 'RECOVERY_VERIFICATION_REQUIRED');
+
+    const recoverRes = await app.inject({
+      method: 'POST',
+      url: `/v1/house/ete/actions/${encodeURIComponent(actionId)}/recover`,
+      payload: {
+        actorId: 'adult-action-1',
+        resourceId,
+        recoveryNote: 'Confirmed intake valve seated and line pressure normal',
+        nowIso: '2026-12-26T14:02:50.000Z',
+      },
+    });
+    assert.equal(recoverRes.statusCode, 200);
+    assert.equal(recoverRes.json().status, 'RECOVERED');
+    assert.deepEqual(
+      recoverRes.json().audit.map((a: { eventType: string }) => a.eventType),
+      ['PROPOSED', 'APPROVED', 'SAFE_FAILED', 'RECOVERED'],
+    );
+
+    // 7. Manual override halts an APPROVED action, and physical mode always fails closed with NOT_EXECUTED
+    faultNextRun = false;
+    const secondProposal = await app.inject({
+      method: 'POST',
+      url: '/v1/house/ete/actions',
+      payload: {
+        consentId,
+        actorId: 'adult-action-1',
+        proposerId: 'flow-planner-worker',
+        organId: 'flow',
+        resourceId,
+        deviceId: 'cistern-intake-valve',
+        capability: 'set-flow-rate',
+        requestedScope: 'house:flow:valve',
+        hazardClass: 'moderate',
+        proposedMagnitude: 25,
+        minMagnitude: 0,
+        maxMagnitude: 40,
+        safeFailureBehavior: 'close-intake-valve',
+        recoveryPath: 'verify-gauge-pressure',
+        executionMode: 'physical',
+        nowIso: '2026-12-26T14:03:00.000Z',
+      },
+    });
+    assert.equal(secondProposal.statusCode, 201);
+    const physActionId = secondProposal.json().action.id as string;
+
+    await app.inject({
+      method: 'POST',
+      url: `/v1/house/ete/actions/${encodeURIComponent(physActionId)}/approve`,
+      payload: { actorId: 'adult-action-1', nowIso: '2026-12-26T14:03:05.000Z' },
+    });
+
+    const physicalBlocked = await app.inject({
+      method: 'POST',
+      url: `/v1/house/ete/actions/${encodeURIComponent(physActionId)}/run`,
+      payload: { actorId: 'adult-action-1', nowIso: '2026-12-26T14:03:10.000Z' },
+    });
+    assert.equal(physicalBlocked.statusCode, 501);
+    assert.equal(physicalBlocked.json().error, 'PHYSICAL_DRIVER_NOT_ATTACHED');
+    assert.equal(physicalBlocked.json().physicalControl, 'NOT_EXECUTED');
+
+    // Manual override halts a third approved dry-run action before execution
+    const thirdProposal = await app.inject({
+      method: 'POST',
+      url: '/v1/house/ete/actions',
+      payload: {
+        consentId,
+        actorId: 'adult-action-1',
+        proposerId: 'flow-planner-worker',
+        organId: 'flow',
+        resourceId,
+        deviceId: 'cistern-intake-valve',
+        capability: 'dry-run-check',
+        requestedScope: 'house:flow:valve',
+        hazardClass: 'low',
+        proposedMagnitude: 5,
+        minMagnitude: 0,
+        maxMagnitude: 40,
+        safeFailureBehavior: 'close-intake-valve',
+        recoveryPath: 'verify-gauge-pressure',
+        executionMode: 'dry-run',
+        nowIso: '2026-12-26T14:03:15.000Z',
+      },
+    });
+    const thirdId = thirdProposal.json().action.id as string;
+    const overrideRes = await app.inject({
+      method: 'POST',
+      url: `/v1/house/ete/actions/${encodeURIComponent(thirdId)}/override`,
+      payload: { actorId: 'adult-action-1', reason: 'Manual household quiet-hours stop', nowIso: '2026-12-26T14:03:20.000Z' },
+    });
+    assert.equal(overrideRes.statusCode, 200);
+    assert.equal(overrideRes.json().status, 'OVERRIDDEN');
+
+    const runOverridden = await app.inject({
+      method: 'POST',
+      url: `/v1/house/ete/actions/${encodeURIComponent(thirdId)}/run`,
+      payload: { actorId: 'adult-action-1', nowIso: '2026-12-26T14:03:25.000Z' },
+    });
+    assert.equal(runOverridden.statusCode, 409);
+    assert.equal(runOverridden.json().error, 'ACTION_OVERRIDDEN');
+
+    // 8. Non-PII summary & GET /v1/house/ete / async fold report Slice 5 cleanly
+    const actionsSummary = await app.inject({ method: 'GET', url: '/v1/house/ete/actions/summary' });
+    assert.equal(actionsSummary.statusCode, 200);
+    assert.equal(actionsSummary.json().actionGovernance.recovered, 1);
+    assert.equal(actionsSummary.json().actionGovernance.overridden, 1);
+    assert.equal(actionsSummary.json().actionGovernance.notExecuted, 1);
+    assert.equal(actionsSummary.json().physicalControl, 'NOT_EXECUTED');
+
+    const eteAfter = await app.inject({ method: 'GET', url: '/v1/house/ete' });
+    assert.equal(eteAfter.statusCode, 200);
+    assert.equal(eteAfter.json().mode, 'ETE_GENERATIONAL_HOUSE_SLICE_5');
+    assert.equal(eteAfter.json().actionGovernance.total, 3);
+    assert.equal(eteAfter.json().physicalControl, 'NOT_EXECUTED');
+
+    // 9. Restart persistence preserves action governance records & audit log
+    await app.close();
+    app = createApp(dbPath, false, { allowUnsignedCycle: true, eteActionExecutor });
+    await app.ready();
+
+    const getAfterRestart = await app.inject({
+      method: 'GET',
+      url: `/v1/house/ete/actions/${encodeURIComponent(actionId)}?actorId=adult-action-1`,
+    });
+    assert.equal(getAfterRestart.statusCode, 200);
+    assert.equal(getAfterRestart.json().action.lifecycleStatus, 'RECOVERED');
+    assert.equal(getAfterRestart.json().audit.length, 4);
+
+    // 10. Deleting consent erases linked action details and excludes deleted entries from summary
+    const delConsent = await app.inject({
+      method: 'POST',
+      url: `/v1/house/ete/consents/${encodeURIComponent(consentId)}/delete`,
+      payload: { actorId: 'adult-action-1', reason: 'Participant data erasure' },
+    });
+    assert.equal(delConsent.statusCode, 200);
+
+    const getAfterDelete = await app.inject({
+      method: 'GET',
+      url: `/v1/house/ete/actions/${encodeURIComponent(actionId)}?actorId=adult-action-1`,
+    });
+    assert.equal(getAfterDelete.statusCode, 403);
+    assert.equal(getAfterDelete.json().error, 'CONSENT_DELETED');
+
+    const summaryAfterDelete = await app.inject({ method: 'GET', url: '/v1/house/ete/actions/summary' });
+    assert.equal(summaryAfterDelete.statusCode, 200);
+    assert.equal(summaryAfterDelete.json().actionGovernance.total, 0);
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });

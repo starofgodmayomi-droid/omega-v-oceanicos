@@ -4097,8 +4097,12 @@ export function VibeOS({
         const resourceSuffix = rv
           ? `, Resources=${rv.status ?? 'UNKNOWN'}(fresh:${rv.fresh ?? 0},stale:${rv.stale ?? 0})`
           : '';
+        const ag = payload.eteHouse?.actionGovernance;
+        const actionSuffix = ag
+          ? `, Actions=${ag.status ?? 'UNKNOWN'}(approved:${ag.approved ?? 0},recovered:${ag.recovered ?? 0})`
+          : '';
         const etePart = payload.eteHouse
-          ? ` · ETE: ${payload.eteHouse.status ?? 'UNKNOWN'} (Sanctuary=${payload.eteHouse.sanctuaryRuntime?.enforcement ?? 'UNKNOWN'}${resourceSuffix})`
+          ? ` · ETE: ${payload.eteHouse.status ?? 'UNKNOWN'} (Sanctuary=${payload.eteHouse.sanctuaryRuntime?.enforcement ?? 'UNKNOWN'}${resourceSuffix}${actionSuffix})`
           : '';
         result = {
           role: 'ai',

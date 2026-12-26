@@ -502,6 +502,17 @@ describe('PresenceBridgeModal', () => {
             divergent: 0,
             unknown: 0,
           },
+          actionGovernance: {
+            status: 'LOCAL_STORE_ACTIVE',
+            total: 2,
+            proposed: 1,
+            approved: 0,
+            overridden: 0,
+            safeFailed: 0,
+            executedDryRun: 0,
+            recovered: 1,
+            notExecuted: 0,
+          },
           semanticCoordinates: new Array(14).fill({}),
           workerEcology: new Array(9).fill({ runtimeInstances: 'UNKNOWN', activeLeases: 'UNKNOWN' }),
           eteDigest: '1'.repeat(64),
@@ -606,6 +617,7 @@ describe('PresenceBridgeModal', () => {
       expect(eteBox).toHaveTextContent(/9 workers \(runtimeInstances=UNKNOWN, activeLeases=UNKNOWN\)/i);
       expect(eteBox).toHaveTextContent(/runtimeSanctuary=STANDBY_OPEN \(routes 4 · blocked 0\)/i);
       expect(eteBox).toHaveTextContent(/resources=LOCAL_STORE_ACTIVE \(fresh 1 · stale 0 · divergent 0\)/i);
+      expect(eteBox).toHaveTextContent(/actions=LOCAL_STORE_ACTIVE \(proposed 1 · approved 0 · overridden 0 · recovered 1\)/i);
 
       await user.click(screen.getByRole('button', { name: /Enforce Sanctuary No-Egress/i }));
       await waitFor(() => {

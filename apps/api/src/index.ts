@@ -51,7 +51,7 @@ import { registerStudioRoutes } from './studio-route.js';
 import { registerRealityToolsRoutes } from './reality-tools-route.js';
 import { registerRealityBrowserRoutes } from './reality-browser-route.js';
 import { registerPresenceBridgeRoutes, type PresenceRouteOptions } from './presence-bridge-route.js';
-import { EteConsentStore } from './ete-consent-store.js';
+import { EteConsentStore, type EteActionExecutor } from './ete-consent-store.js';
 import { registerEteHouseRoutes } from './ete-house-route.js';
 import { expandCompressedSingleBodyPayload, foldEteHouseBody } from './single-house-body.js';
 import { registerNotionUnificationRoutes } from './notion-route.js';
@@ -103,6 +103,7 @@ export type CreateAppOptions = {
     ledgerPath?: string;
   };
   eteSanctuaryEnabled?: boolean;
+  eteActionExecutor?: EteActionExecutor;
 };
 
 type AuthMode = 'local' | 'required';
@@ -410,10 +411,12 @@ export function createApp(
           consentRegistry: eteConsentStore.summary(),
           sanctuaryRuntime: eteConsentStore.getSanctuaryStatus(),
           resourceVisibility: eteConsentStore.resourceSummary(),
+          actionGovernance: eteConsentStore.actionSummary(),
         })),
   });
   registerEteHouseRoutes(fastify, eteConsentStore, jsonError, {
     presenceOptions: options.presenceOptions,
+    actionExecutor: options.eteActionExecutor,
   });
 
   fastify.get('/health', async (_request, reply) => {

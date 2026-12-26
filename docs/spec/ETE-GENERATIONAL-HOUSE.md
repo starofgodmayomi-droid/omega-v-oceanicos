@@ -91,7 +91,7 @@ Finite implementation sequence:
 2. Consent/data persistence model (`EteConsentStore`, `/v1/house/ete/consents*`, `POST /v1/house/ete/evaluate`): roles, scopes, self-consent & youth safeguards, revocation, retention, export, metadata-tombstone deletion, and tests. **[Implemented — Slice 2]**
 3. Sanctuary boundary enforcement across outbound network routes (`composio-gateway`, `connector-github-live`, `reality-browser-public-web`, `external-llm-egress`), `GET|POST /v1/house/ete/sanctuary`, `GET /v1/house/async` integration, and end-to-end no-egress tests. **[Implemented — Slice 3]**
 4. Read-only resource visibility (`evaluateEteResourceVisibility` for `flow` & `vitality`, `/v1/house/ete/resources*`, `POST /v1/house/soul/preflight`) using named authorized sources, freshness (`FRESH`/`STALE`/`UNKNOWN`), conflict detection (`DIVERGENT`), and uncertainty. **[Implemented — Slice 4]**
-5. Human-approved actions only after safety, manual override, audit, and recovery tests.
+5. Human-approved actions (`evaluateEteActionSafety`, `/v1/house/ete/actions*`, explicit approval separation, D13 SOUL gate, hazard bounds, dry-run/safe-fail fault isolation, manual override, verified recovery, and fail-closed `NOT_EXECUTED` physical hardware boundary) after safety, override, audit, and recovery tests. **[Implemented — Slice 5]**
 6. Opt-in, attributed, correctable generational memory only after privacy lifecycle controls pass.
 
 For every slice: inspect → distinguish → implement → test → observe → reconcile → report → choose the next finite step.
