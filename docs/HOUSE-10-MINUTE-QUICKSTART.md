@@ -29,6 +29,11 @@ pnpm build
 
 ```bash
 pnpm dev:house
+# Or detach all 5 House ports persistently on your PC and exit cleanly:
+node bin/dev-server.mjs --all --detach
+# Check port health / stop detached background processes:
+node bin/dev-server.mjs --status
+node bin/dev-server.mjs --stop
 ```
 
 `pnpm dev:house` starts and monitors the House runtime in one terminal:

@@ -4023,6 +4023,23 @@
       "tests_passed": true,
       "evidence_hash": "ef8c15494b85a52fdcebc1b31a508395a6a4457152522516189cbd928dc3ea1b",
       "next_delta": "Order 155: Complete ETE Generational House Slice 7 (consent-gated Macro-Micro Civic Outbox Bridge with transport=NONE, minimized disclosure, raw Origin/memory leak blocking, D13 SOUL + Sanctuary gates, result reconciliation, auto-disconnect on revocation, and 20-model Prisma parity). Stopping at REVIEW on PR #811 for maintainer merge."
+    },
+    {
+      "timestamp": "2026-12-26T18:16:00.000Z",
+      "agent_id": "agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui",
+      "branch": "agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui",
+      "status": "VERIFIED",
+      "files_touched": [
+        "bin/dev-server.mjs",
+        "docs/HOUSE-10-MINUTE-QUICKSTART.md",
+        "launch-oceanicos-desktop.bat",
+        "tests/integration/oceanicos-house-cli.integration.test.ts",
+        "ΩVØØS/ASSIGNMENTS/156-beta-detached-pc-house-launcher-and-venv-companion.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "e27cc1566b624553857b99603d3634783fad9863e060f970bf78140e8ded171b",
+      "next_delta": "Order 156: Add --detach/--status/--stop orchestration and .venv NumPy Python Companion detection to bin/dev-server.mjs and launch-oceanicos-desktop.bat for full 5-port PC operation (:3000/:3001/:5000/:8088/:11434). Stopping at REVIEW on PR #811 for maintainer merge."
     }
   ]
 }

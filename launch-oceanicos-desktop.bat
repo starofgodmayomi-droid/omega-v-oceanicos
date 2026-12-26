@@ -41,7 +41,11 @@ echo [3/5] Verifying Python Companion Tensor Engine (:8088)...
 netstat -ano | findstr ":8088 " | findstr "LISTENING" >nul 2>&1
 if %ERRORLEVEL% NEQ 0 (
     echo Starting Python Companion on port 8088...
-    start "OceanicOS Companion :8088" /b cmd /c "python companion/python/main.py"
+    if exist ".venv\Scripts\python.exe" (
+        start "OceanicOS Companion :8088" /b cmd /c ".venv\Scripts\python.exe companion/python/main.py"
+    ) else (
+        start "OceanicOS Companion :8088" /b cmd /c "python companion/python/main.py"
+    )
     timeout /t 2 /nobreak >nul
 ) else (
     echo Python Companion on port 8088 is active.

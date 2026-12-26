@@ -221,6 +221,15 @@ test('oceanicos house CLI runs Continuum and Presence Bridge against live API an
     assert.ok(offlineBody.houseBody.limbs.every((limb: { id: string; status: string }) => (
       limb.id === 'dav' || limb.status === 'UNKNOWN'
     )));
+
+    // dev-server --status probes the 5 House ports read-only without spawning processes
+    const { stdout: devStatusRaw } = await execFileAsync(
+      process.execPath,
+      [resolve(process.cwd(), 'bin/dev-server.mjs'), '--status'],
+    );
+    const devStatus = JSON.parse(devStatusRaw);
+    assert.equal(devStatus.totalPorts, 5);
+    assert.equal(typeof devStatus.activeCount, 'number');
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });
