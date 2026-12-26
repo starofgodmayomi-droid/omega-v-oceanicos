@@ -49,7 +49,7 @@ import { registerRealityBrowserRoutes } from './reality-browser-route.js';
 import { registerPresenceBridgeRoutes, type PresenceRouteOptions } from './presence-bridge-route.js';
 import { EteConsentStore } from './ete-consent-store.js';
 import { registerEteHouseRoutes } from './ete-house-route.js';
-import { expandCompressedSingleBodyPayload } from './single-house-body.js';
+import { expandCompressedSingleBodyPayload, foldEteHouseBody } from './single-house-body.js';
 import { registerNotionUnificationRoutes } from './notion-route.js';
 import { registerBelvilleRoutes } from './belville-route.js';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
@@ -98,6 +98,7 @@ export type CreateAppOptions = {
     probeRuntime?: SaosRuntimeProbe;
     ledgerPath?: string;
   };
+  eteSanctuaryEnabled?: boolean;
 };
 
 type AuthMode = 'local' | 'required';
@@ -218,7 +219,10 @@ export function createApp(
   const okunMemoryPath = dbPath === ':memory:' ? ':memory:' : `${dbPath}.okun.db`;
   const okunMemory = new OlokunMemoryStore(okunMemoryPath);
   const eteConsentPath = dbPath === ':memory:' ? ':memory:' : `${dbPath}.ete-consent.db`;
-  const eteConsentStore = new EteConsentStore(eteConsentPath);
+  const eteConsentStore = new EteConsentStore(eteConsentPath, {
+    defaultSanctuaryEnabled:
+      options.eteSanctuaryEnabled ?? (process.env.OMEGA_ETE_SANCTUARY_MODE === 'on' ? true : undefined),
+  });
 
   fastify.addHook('onClose', async () => {
     ledgerMemory.close();
@@ -355,6 +359,7 @@ export function createApp(
     browserFetch: options.browserFetch,
     kaiMemory,
     onEvent: broadcastHouseEvent,
+    checkSanctuaryEgress: (req) => eteConsentStore.checkOutboundEgress(req),
   });
   registerNotionUnificationRoutes(fastify, connectorObservationStore);
   fastify.register(async (scope) => {
@@ -371,6 +376,7 @@ export function createApp(
   registerConnectorObservationRoute(fastify, jsonError, connectorObservationStore, {
     githubFetch: options.githubFetch,
     resolveAdmissionEvidence: options.connectorAdmissionEvidence,
+    checkSanctuaryEgress: (req) => eteConsentStore.checkOutboundEgress(req),
   });
   fastify.register(async (scope) => {
     await scope.register(rateLimit, { global: false });
@@ -381,15 +387,24 @@ export function createApp(
       fetch: options.composioFetch,
       resolveAdmissionEvidence: options.connectorAdmissionEvidence,
       requireReadAccess,
+      checkSanctuaryEgress: (req) => eteConsentStore.checkOutboundEgress(req),
     });
   });
   registerMeshValidationRoute(fastify, ledgerMemory, requireReadAccess, jsonError);
   registerExecuteRoute(fastify, kaiMemory, jsonError, attestationSigningKey, {
     onEvent: broadcastHouseEvent,
+    checkSanctuaryEgress: (req) => eteConsentStore.checkOutboundEgress(req),
   });
   registerPresenceBridgeRoutes(fastify, kaiMemory, jsonError, {
     ...options.presenceOptions,
     onEvent: options.presenceOptions?.onEvent ?? broadcastHouseEvent,
+    eteSummaryProvider:
+      options.presenceOptions?.eteSummaryProvider ??
+      ((body) =>
+        foldEteHouseBody(body, {
+          consentRegistry: eteConsentStore.summary(),
+          sanctuaryRuntime: eteConsentStore.getSanctuaryStatus(),
+        })),
   });
   registerEteHouseRoutes(fastify, eteConsentStore, jsonError, {
     presenceOptions: options.presenceOptions,

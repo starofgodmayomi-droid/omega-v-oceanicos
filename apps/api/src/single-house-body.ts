@@ -7,6 +7,7 @@ import {
   summarizeEteHouseContract,
   type CompressedSingleBody,
   type EteConsentRegistrySummary,
+  type EteSanctuaryRuntimeSummary,
   type SingleBodyAddress,
   type SingleBodyEntry,
   type SingleBodyForm,
@@ -550,7 +551,10 @@ export function foldBrainMindSoulWaterSync(
 
 export function foldEteHouseBody(
   body: ReturnType<typeof foldSingleHouseBody>,
-  options: { consentRegistry?: EteConsentRegistrySummary | null } = {},
+  options: {
+    consentRegistry?: EteConsentRegistrySummary | null;
+    sanctuaryRuntime?: EteSanctuaryRuntimeSummary | null;
+  } = {},
 ) {
   const summary = summarizeEteHouseContract({
     houseStatus: body.status,
@@ -559,15 +563,20 @@ export function foldEteHouseBody(
     unknownLimbs: body.synchronization.unknownLimbs,
     bodyDigest: body.bodyDigest,
     consentRegistry: options.consentRegistry ?? null,
+    sanctuaryRuntime: options.sanctuaryRuntime ?? null,
   });
+
+  const mode =
+    options.sanctuaryRuntime !== undefined && options.sanctuaryRuntime !== null
+      ? ('ETE_GENERATIONAL_HOUSE_SLICE_3' as const)
+      : options.consentRegistry !== undefined && options.consentRegistry !== null
+        ? ('ETE_GENERATIONAL_HOUSE_SLICE_2' as const)
+        : ('ETE_GENERATIONAL_HOUSE_SLICE_1' as const);
 
   return {
     success: body.status !== 'DIVERGENT',
     identity: SINGLE_HOUSE_IDENTITY,
-    mode:
-      options.consentRegistry !== undefined && options.consentRegistry !== null
-        ? ('ETE_GENERATIONAL_HOUSE_SLICE_2' as const)
-        : ('ETE_GENERATIONAL_HOUSE_SLICE_1' as const),
+    mode,
     ...summary,
   };
 }

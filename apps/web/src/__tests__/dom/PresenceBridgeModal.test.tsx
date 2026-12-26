@@ -474,12 +474,41 @@ describe('PresenceBridgeModal', () => {
           success: true,
           status: 'VERIFIED',
           sanctuaryModeDefault: true,
+          sanctuaryRuntime: {
+            enabled: false,
+            enforcement: 'STANDBY_OPEN',
+            enforcedRoutesCount: 4,
+            enforcedRoutes: [
+              'composio-gateway',
+              'connector-github-live',
+              'reality-browser-public-web',
+              'external-llm-egress',
+            ],
+            blockedAttemptsCount: 0,
+            emergencyExceptionActive: false,
+            updatedAt: null,
+            updatedBy: null,
+            reason: null,
+          },
           householdTelemetry: 'UNKNOWN',
           consentRegistryStatus: 'LOCAL_STORE_ACTIVE',
           consentSummary: { status: 'LOCAL_STORE_ACTIVE', total: 2, active: 1, revoked: 1, expired: 0, deleted: 0 },
           semanticCoordinates: new Array(14).fill({}),
           workerEcology: new Array(9).fill({ runtimeInstances: 'UNKNOWN', activeLeases: 'UNKNOWN' }),
           eteDigest: '1'.repeat(64),
+          ledgerMutation: false,
+          execution: 'NOT_EXECUTED',
+        }),
+      '/api/v1/house/ete/sanctuary': () =>
+        json({
+          success: true,
+          sanctuary: {
+            enabled: true,
+            enforcement: 'NO_EGRESS_ENFORCED',
+            enforcedRoutesCount: 4,
+            blockedAttemptsCount: 0,
+            emergencyExceptionActive: false,
+          },
           ledgerMutation: false,
           execution: 'NOT_EXECUTED',
         }),
@@ -566,6 +595,12 @@ describe('PresenceBridgeModal', () => {
       expect(eteBox).toHaveTextContent(/14D · Sanctuary=ON · householdTelemetry=UNKNOWN/i);
       expect(eteBox).toHaveTextContent(/consent=LOCAL_STORE_ACTIVE \(active 1 · revoked 1 · deleted 0\)/i);
       expect(eteBox).toHaveTextContent(/9 workers \(runtimeInstances=UNKNOWN, activeLeases=UNKNOWN\)/i);
+      expect(eteBox).toHaveTextContent(/runtimeSanctuary=STANDBY_OPEN \(routes 4 · blocked 0\)/i);
+
+      await user.click(screen.getByRole('button', { name: /Enforce Sanctuary No-Egress/i }));
+      await waitFor(() => {
+        expect(eteBox).toHaveTextContent(/runtimeSanctuary=NO_EGRESS_ENFORCED \(routes 4 · blocked 0\)/i);
+      });
     } finally {
       globalThis.EventSource = previous;
     }

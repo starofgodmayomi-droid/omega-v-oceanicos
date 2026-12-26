@@ -10,6 +10,8 @@
  * - POST /v1/house/ete/consents/:id/revoke (participant/guardian revocation)
  * - POST /v1/house/ete/consents/:id/delete (metadata erasure + tombstone audit)
  * - POST /v1/house/ete/evaluate            (bounded Sanctuary/Consent/14D gate; NOT_EXECUTED, no ledger mutation)
+ * - GET  /v1/house/ete/sanctuary           (runtime Sanctuary no-egress policy + bounded audit log)
+ * - POST /v1/house/ete/sanctuary           (update Sanctuary enforcement + narrow auditable exception)
  */
 import type { FastifyInstance } from 'fastify';
 import {
@@ -44,14 +46,58 @@ export function registerEteHouseRoutes(
     const snapshot = await collectHousePresenceSnapshot(probeFn);
     const body = foldSingleHouseBody(snapshot);
     const consentRegistry = consentStore.summary();
+    const sanctuaryRuntime = consentStore.getSanctuaryStatus();
     return {
-      ...foldEteHouseBody(body, { consentRegistry }),
+      ...foldEteHouseBody(body, { consentRegistry, sanctuaryRuntime }),
       observedAt: new Date().toISOString(),
     };
   };
 
   for (const path of ['/v1/house/ete', '/api/v1/house/ete']) {
     fastify.get(path, houseEteHandler);
+  }
+
+  const sanctuaryGetHandler = async () => ({
+    success: true,
+    version: ETE_HOUSE_VERSION,
+    sanctuary: consentStore.getSanctuaryStatus(),
+    recentAudit: consentStore.listSanctuaryAudit(25),
+    ledgerMutation: false as const,
+    execution: 'NOT_EXECUTED' as const,
+    observedAt: new Date().toISOString(),
+  });
+
+  const sanctuaryPostHandler = async (request: any, reply: any) => {
+    const payload = parseObject(request.body);
+    if (!payload) {
+      return jsonError(reply, 400, 'INVALID_SANCTUARY_POLICY_PAYLOAD', {
+        detail: 'JSON object body required.',
+      });
+    }
+    const result = consentStore.updateSanctuaryPolicy({
+      enabled: payload.enabled,
+      actorId: payload.actorId,
+      reason: payload.reason,
+      emergencyException: payload.emergencyException,
+      nowIso: payload.nowIso,
+    });
+    if (!result.ok) {
+      return jsonError(reply, result.statusCode, result.error, { detail: result.detail });
+    }
+    return {
+      success: true,
+      version: ETE_HOUSE_VERSION,
+      sanctuary: result.data,
+      recentAudit: consentStore.listSanctuaryAudit(25),
+      ledgerMutation: false as const,
+      execution: 'NOT_EXECUTED' as const,
+      observedAt: new Date().toISOString(),
+    };
+  };
+
+  for (const path of ['/v1/house/ete/sanctuary', '/api/v1/house/ete/sanctuary']) {
+    fastify.get(path, sanctuaryGetHandler);
+    fastify.post(path, sanctuaryPostHandler);
   }
 
   fastify.get('/v1/house/ete/consents/summary', async () => ({

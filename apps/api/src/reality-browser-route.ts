@@ -49,10 +49,17 @@ export interface BrowserHistoryEntry {
   observedAt: string;
 }
 
+import type { EteOutboundCheckResult } from './ete-consent-store.js';
+
 export interface RealityBrowserOptions {
   readonly browserFetch?: typeof fetch;
   readonly kaiMemory?: KaiMemoryStore;
   readonly onEvent?: (event: string, data: Record<string, unknown>) => void;
+  readonly checkSanctuaryEgress?: (input: {
+    route: 'reality-browser-public-web';
+    host: string;
+    url?: string;
+  }) => EteOutboundCheckResult;
 }
 
 const BROWSER_PRESETS: readonly RealityBrowserPreset[] = [
@@ -258,7 +265,11 @@ type ValidatedTarget =
   | { ok: true; scope: 'PUBLIC_WEB'; parsed: URL; resolvedIp?: string }
   | { ok: false; code: string; reason: string };
 
-async function validateBrowseTarget(rawUrl: string, resolveDns: boolean): Promise<ValidatedTarget> {
+async function validateBrowseTarget(
+  rawUrl: string,
+  resolveDns: boolean,
+  checkSanctuaryEgress?: RealityBrowserOptions['checkSanctuaryEgress'],
+): Promise<ValidatedTarget> {
   let parsed: URL;
   try {
     parsed = new URL(rawUrl.trim());
@@ -315,6 +326,21 @@ async function validateBrowseTarget(rawUrl: string, resolveDns: boolean): Promis
 
   if (isIP(hostLower) && isPrivateOrReservedIp(hostLower)) {
     return { ok: false, code: 'BLOCKED_PRIVATE_IP', reason: 'Private, loopback, or metadata IP addresses are blocked.' };
+  }
+
+  if (checkSanctuaryEgress) {
+    const sanctuary = checkSanctuaryEgress({
+      route: 'reality-browser-public-web',
+      host: hostLower,
+      url: parsed.href,
+    });
+    if (!sanctuary.allowed) {
+      return {
+        ok: false,
+        code: 'SANCTUARY_NO_EGRESS_BLOCK',
+        reason: sanctuary.detail,
+      };
+    }
   }
 
   if (!resolveDns) {
@@ -498,10 +524,20 @@ export function registerRealityBrowserRoutes(
     }
 
     const useInjectedFetcher = Boolean(options.browserFetch);
-    const target = await validateBrowseTarget(rawUrl, !useInjectedFetcher);
+    const target = await validateBrowseTarget(rawUrl, !useInjectedFetcher, options.checkSanctuaryEgress);
     if (!target.ok) {
-      return jsonError(reply, target.code === 'KAI_SHIELD_BLOCKED' ? 403 : 400, target.code, {
+      const statusCode =
+        target.code === 'KAI_SHIELD_BLOCKED' || target.code === 'SANCTUARY_NO_EGRESS_BLOCK' ? 403 : 400;
+      return jsonError(reply, statusCode, target.code, {
         message: target.reason,
+        ...(target.code === 'SANCTUARY_NO_EGRESS_BLOCK'
+          ? {
+              sanctuaryBlocked: true,
+              sanctuaryEnforcement: 'NO_EGRESS_ENFORCED',
+              status: 'NOT_EXECUTED',
+              execution: 'NOT_EXECUTED',
+            }
+          : {}),
       });
     }
 

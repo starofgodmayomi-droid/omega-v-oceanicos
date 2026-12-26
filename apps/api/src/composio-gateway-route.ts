@@ -7,6 +7,7 @@ import {
   type OmegaConnectorDeclaration,
 } from '@oceanicos/mini';
 import type { ConnectorAdmissionEvidenceResolver } from './connector-observation-route.js';
+import type { EteOutboundCheckResult } from './ete-consent-store.js';
 import {
   ComposioGateway,
   canonicalComposioToolSlug,
@@ -21,6 +22,11 @@ export interface ComposioGatewayRouteOptions {
   readonly fetch?: typeof fetch;
   readonly resolveAdmissionEvidence?: ConnectorAdmissionEvidenceResolver;
   readonly requireReadAccess?: (request: any, reply: any) => void | Promise<unknown>;
+  readonly checkSanctuaryEgress?: (input: {
+    route: 'composio-gateway';
+    host: string;
+    url?: string;
+  }) => EteOutboundCheckResult;
 }
 function parseObject(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
@@ -76,8 +82,20 @@ export function registerComposioGatewayRoute(
     let providerData: unknown = null;
     let evidenceHash: string | null = null;
     let execution: ConnectorExecutionObservation | undefined;
+    let sanctuaryBlocked = false;
+    let sanctuaryDetail: string | null = null;
     if (admission.admitted) {
-      if (!gateway.isConfigured()) {
+      const targetUrl = `https://backend.composio.dev/api/v3.1/tools/execute/${toolSlug}`;
+      const sanctuaryCheck = options.checkSanctuaryEgress?.({
+        route: 'composio-gateway',
+        host: 'backend.composio.dev',
+        url: targetUrl,
+      });
+      if (sanctuaryCheck && !sanctuaryCheck.allowed) {
+        sanctuaryBlocked = true;
+        sanctuaryDetail = sanctuaryCheck.detail;
+        execution = { attempted: false, executed: false, error: 'SANCTUARY_NO_EGRESS_BLOCK' };
+      } else if (!gateway.isConfigured()) {
         execution = { attempted: false, executed: false, error: 'COMPOSIO_NOT_CONFIGURED' };
       } else {
         const provider = await gateway.execute(toolSlug, args, connector.timeoutMs);
@@ -110,6 +128,13 @@ export function registerComposioGatewayRoute(
       result: providerData,
       evidenceHash,
       observation,
+      ...(sanctuaryBlocked
+        ? {
+            sanctuaryBlocked: true,
+            sanctuaryEnforcement: 'NO_EGRESS_ENFORCED',
+            sanctuaryDetail,
+          }
+        : {}),
       journal: { sequence: journalEntry.sequence, hash: journalEntry.hash, limitation: journalEntry.limitation },
       limitation: 'A Composio response is an observation only. This route does not independently verify provider data or authorize write actions.',
     });

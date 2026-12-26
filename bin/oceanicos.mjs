@@ -562,6 +562,12 @@ async function handleHouse(argsAfterCommand) {
       for (const task of a.tasks ?? []) {
         console.log(`  [${task.status}] ${task.id}: ${task.elapsedMs}ms (${task.settled ? 'settled' : 'rejected'})`);
       }
+      if (a.eteHouse) {
+        const sr = a.eteHouse.sanctuaryRuntime ?? {};
+        console.log(
+          `  ETE House: ${a.eteHouse.status} · Sanctuary=${sr.enforcement ?? 'UNKNOWN'} (blocked=${sr.blockedAttemptsCount ?? 0}) · Consent=${a.eteHouse.consentRegistryStatus ?? 'UNKNOWN'}`,
+        );
+      }
       printProjection360(a.singleBody?.projection360);
     } else if (payload.mode === 'okun') {
       const o = payload.okun;

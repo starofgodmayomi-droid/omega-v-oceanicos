@@ -3852,6 +3852,38 @@
       "tests_passed": true,
       "evidence_hash": "59723c5622eaf9cd00c1bc4688908bb7dcd92ac9a8454564b5908876873a2600",
       "next_delta": "Order 150: Implement ETE Generational House Slice 2 local SQLite consent lifecycle (roles, scopes, self-consent & youth safeguards, revocation, export, metadata-tombstone deletion, Sanctuary evaluation) plus Composio streaming 64 KiB cancellation and VerificationReplayEngine FAILED status handling. Maintainer review/merge of PR #811 only; worker must not merge to main."
+    },
+    {
+      "timestamp": "2026-12-26T12:39:40.626Z",
+      "agent_id": "agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui",
+      "branch": "agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/README.md",
+        "apps/api/src/composio-gateway-route.ts",
+        "apps/api/src/connector-observation-route.ts",
+        "apps/api/src/ete-consent-store.ts",
+        "apps/api/src/ete-house-route.ts",
+        "apps/api/src/execute-route.ts",
+        "apps/api/src/index.ts",
+        "apps/api/src/presence-bridge-route.ts",
+        "apps/api/src/reality-browser-route.ts",
+        "apps/api/src/route-contract.ts",
+        "apps/api/src/single-house-body.ts",
+        "apps/web/src/VibeOS.tsx",
+        "apps/web/src/__tests__/dom/PresenceBridgeModal.test.tsx",
+        "apps/web/src/components/PresenceBridgeModal.tsx",
+        "bin/oceanicos.mjs",
+        "docs/spec/ETE-GENERATIONAL-HOUSE.md",
+        "packages/mini/src/ete-house.ts",
+        "packages/mini/src/index.ts",
+        "tests/integration/ete-house.integration.test.ts",
+        "ΩVØØS/ASSIGNMENTS/151-alpha-ete-slice3-sanctuary-egress-and-whole-house-async.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "ec9bd604185ca222e72fb6dc96779eec215d92ab4d71e9516d9a0208a5fdbd8e",
+      "next_delta": "Order 151: Complete ETE Generational House Slice 3 runtime Sanctuary no-egress enforcement across outbound HTTP/model routes + GET|POST /v1/house/ete/sanctuary + Whole-House Async (/v1/house/async), Presence UI, VibeOS & CLI convergence. Maintainer review/merge of PR #811 (plus PRs #857/#858/#859) only; worker must not merge to main."
     }
   ]
 }

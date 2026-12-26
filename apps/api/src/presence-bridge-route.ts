@@ -12,6 +12,7 @@ import type { KaiMemoryStore } from './kai-memory.js';
 import {
   expandCompressedSingleBodyPayload,
   foldBrainMindSoulWaterSync,
+  foldEteHouseBody,
   foldSingleHouseBody,
   formatOceanicosSyncBlock,
 } from './single-house-body.js';
@@ -477,6 +478,7 @@ export type PresenceRouteOptions = {
   probeUrl?: ProbeFetcher;
   companionFetch?: typeof fetch;
   onEvent?: (event: string, data: Record<string, unknown>) => void;
+  eteSummaryProvider?: (body: ReturnType<typeof foldSingleHouseBody>) => ReturnType<typeof foldEteHouseBody>;
 };
 
 export function registerPresenceBridgeRoutes(
@@ -937,6 +939,9 @@ export function registerPresenceBridgeRoutes(
 
     const singleBody = foldSingleHouseBody(snapshot);
     const waterSync = foldBrainMindSoulWaterSync(singleBody, { intent, organ });
+    const eteHouse = options.eteSummaryProvider
+      ? options.eteSummaryProvider(singleBody)
+      : foldEteHouseBody(singleBody);
 
     const taskNames = ['presence', 'voiceBridge', 'evals', 'dependencies', 'okun'] as const;
     const tasks = settled.map((result, idx) => {
@@ -1000,6 +1005,8 @@ export function registerPresenceBridgeRoutes(
       bodyDigest: singleBody.bodyDigest,
       waterSyncDigest: waterSync.waterSyncDigest,
       presenceDigest: snapshot.presenceDigest,
+      eteDigest: eteHouse.eteDigest,
+      sanctuaryEnforcement: eteHouse.sanctuaryRuntime.enforcement,
       okun: okunSummary,
     };
     const asyncDigest = sha256Hex(JSON.stringify(asyncPayload));
@@ -1031,6 +1038,7 @@ export function registerPresenceBridgeRoutes(
       },
       singleBody,
       waterSync,
+      eteHouse,
       evals: evalsSummary,
       dependencies: depSummary,
       okun: okunSummary,

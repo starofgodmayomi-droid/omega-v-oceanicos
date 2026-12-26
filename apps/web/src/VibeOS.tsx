@@ -4090,9 +4090,12 @@ export function VibeOS({
           .join(' · ');
         const depsTotal = payload.dependencies?.total ?? 0;
         const okunContract = payload.okun?.contract ?? 'okun.os.v14';
+        const etePart = payload.eteHouse
+          ? ` · ETE: ${payload.eteHouse.status ?? 'UNKNOWN'} (Sanctuary=${payload.eteHouse.sanctuaryRuntime?.enforcement ?? 'UNKNOWN'})`
+          : '';
         result = {
           role: 'ai',
-          content: `⚡ Whole House Async Sweep [${statusRaw}] in ${payload.wallClockMs ?? 0}ms · ${activePorts}/${totalPorts} ports online · ${payload.concurrentTasks ?? payload.tasks.length} concurrent tasks: ${tasksSummary} · Deps: ${depsTotal} · Òkun: ${okunContract}.`,
+          content: `⚡ Whole House Async Sweep [${statusRaw}] in ${payload.wallClockMs ?? 0}ms · ${activePorts}/${totalPorts} ports online · ${payload.concurrentTasks ?? payload.tasks.length} concurrent tasks: ${tasksSummary} · Deps: ${depsTotal} · Òkun: ${okunContract}${etePart}.`,
           verified,
           status: statusRaw,
           hash: typeof payload.asyncDigest === 'string' ? payload.asyncDigest : undefined,

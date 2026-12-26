@@ -29,6 +29,27 @@ export type EteConsentRegistryStatus =
   | 'LOCAL_STORE_ACTIVE'
   | 'LOCAL_STORE_INACTIVE';
 
+export const ETE_SANCTUARY_ENFORCED_ROUTES = Object.freeze([
+  'composio-gateway',
+  'connector-github-live',
+  'reality-browser-public-web',
+  'external-llm-egress',
+] as const);
+export type EteSanctuaryRoute = (typeof ETE_SANCTUARY_ENFORCED_ROUTES)[number];
+export type EteSanctuaryEnforcementStatus = 'UNKNOWN' | 'STANDBY_OPEN' | 'NO_EGRESS_ENFORCED';
+
+export interface EteSanctuaryRuntimeSummary {
+  readonly enabled: boolean;
+  readonly enforcement: EteSanctuaryEnforcementStatus;
+  readonly enforcedRoutesCount: number;
+  readonly enforcedRoutes: readonly EteSanctuaryRoute[];
+  readonly blockedAttemptsCount: number;
+  readonly emergencyExceptionActive: boolean;
+  readonly updatedAt: string | null;
+  readonly updatedBy: string | null;
+  readonly reason: string | null;
+}
+
 export interface EteConsentRegistrySummary {
   readonly status: EteConsentRegistryStatus;
   readonly total: number;
@@ -515,6 +536,7 @@ export interface EteHouseFoldInput {
   readonly unknownLimbs?: readonly string[];
   readonly bodyDigest?: string | null;
   readonly consentRegistry?: EteConsentRegistrySummary | null;
+  readonly sanctuaryRuntime?: EteSanctuaryRuntimeSummary | null;
 }
 
 export function summarizeEteHouseContract(input: EteHouseFoldInput = {}) {
@@ -523,6 +545,17 @@ export function summarizeEteHouseContract(input: EteHouseFoldInput = {}) {
   const unknownLimbs = [...(input.unknownLimbs ?? [])];
   const consentRegistryStatus: EteConsentRegistryStatus = input.consentRegistry?.status ?? 'UNKNOWN';
   const consentSummary = input.consentRegistry ?? null;
+  const sanctuaryRuntime: EteSanctuaryRuntimeSummary = input.sanctuaryRuntime ?? {
+    enabled: false,
+    enforcement: 'UNKNOWN',
+    enforcedRoutesCount: ETE_SANCTUARY_ENFORCED_ROUTES.length,
+    enforcedRoutes: ETE_SANCTUARY_ENFORCED_ROUTES,
+    blockedAttemptsCount: 0,
+    emergencyExceptionActive: false,
+    updatedAt: null,
+    updatedBy: null,
+    reason: null,
+  };
   const workerEcology = mapWorkersToEteEcology();
 
   const core = {
@@ -531,6 +564,7 @@ export function summarizeEteHouseContract(input: EteHouseFoldInput = {}) {
     parentConstitutionPath: ETE_PARENT_CONSTITUTION_PATH,
     status: houseStatus,
     sanctuaryModeDefault: true,
+    sanctuaryRuntime,
     householdTelemetry: 'UNKNOWN' as const,
     consentRegistryStatus,
     consentSummary,
@@ -561,8 +595,8 @@ export function summarizeEteHouseContract(input: EteHouseFoldInput = {}) {
     ...core,
     eteDigest: sha256Hex(JSON.stringify(core)),
     evidenceBoundary:
-      consentSummary !== null
-        ? 'ETE Generational House binds constitutional macro/micro/14D contracts, registered worker ecology, and local SQLite consent lifecycle governance to the current House fold. Household physical sensing, runtime worker instances, and active leases remain UNKNOWN until independently observed.'
+      sanctuaryRuntime.enforcement !== 'UNKNOWN' && consentSummary !== null
+        ? 'ETE Generational House binds constitutional macro/micro/14D contracts, registered worker ecology, local SQLite consent lifecycle, and runtime Sanctuary egress enforcement to the current House fold. Household physical sensing, runtime worker instances, and active leases remain UNKNOWN until independently observed.'
         : 'ETE Generational House Slice 1 binds constitutional macro/micro/14D contracts and registered worker ecology to the current House fold. Household sensing, persistent consent records, runtime worker instances, and active leases remain UNKNOWN until implemented and independently observed.',
   };
 }

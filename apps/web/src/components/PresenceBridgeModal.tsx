@@ -134,6 +134,14 @@ type HouseExpandReceipt =
   | { status: 'EXPANDED'; entries: HouseExpandedEntry[]; digestMatches: boolean }
   | { status: 'INVALID'; error: string };
 
+type EteSanctuaryRuntimeUiState = {
+  enabled: boolean;
+  enforcement: string;
+  blockedAttemptsCount: number;
+  enforcedRoutesCount: number;
+  emergencyExceptionActive: boolean;
+};
+
 type HouseAsyncSweepReceipt = {
   success: boolean;
   status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN';
@@ -147,6 +155,11 @@ type HouseAsyncSweepReceipt = {
     elapsedMs: number | null;
     detail?: string;
   }>;
+  eteHouse?: {
+    status: string;
+    consentRegistryStatus?: string;
+    sanctuaryRuntime?: EteSanctuaryRuntimeUiState | null;
+  } | null;
 };
 
 type NotionBridgeSummary = {
@@ -234,11 +247,13 @@ export function PresenceBridgeModal({
       deleted: number;
     } | null;
     sanctuaryModeDefault: boolean;
+    sanctuaryRuntime: EteSanctuaryRuntimeUiState | null;
     coordinatesCount: number;
     workersCount: number;
     eteDigest: string | null;
     error?: string;
   } | null>(null);
+  const [togglingSanctuary, setTogglingSanctuary] = useState(false);
   const [syncBlockText, setSyncBlockText] = useState<string>('Fetching lossless /v1/house/sync snapshot…');
   const [streamStatus, setStreamStatus] = useState<'CONNECTED' | 'UNAVAILABLE'>('UNAVAILABLE');
   const [streamEvents, setStreamEvents] = useState<StreamEventEntry[]>([]);
@@ -818,6 +833,7 @@ export function PresenceBridgeModal({
         wallClockMs: typeof payload.wallClockMs === 'number' ? payload.wallClockMs : 0,
         asyncDigest: typeof payload.asyncDigest === 'string' ? payload.asyncDigest : null,
         tasks: Array.isArray(payload.tasks) ? payload.tasks : [],
+        eteHouse: payload.eteHouse ?? null,
       });
       void refreshNotionUnification();
     } catch {
@@ -1207,6 +1223,7 @@ export function PresenceBridgeModal({
                         deleted?: number;
                       } | null;
                       sanctuaryModeDefault?: boolean;
+                      sanctuaryRuntime?: EteSanctuaryRuntimeUiState | null;
                       semanticCoordinates?: unknown[];
                       workerEcology?: unknown[];
                       eteDigest?: string;
@@ -1214,6 +1231,7 @@ export function PresenceBridgeModal({
                     if (!r.ok) throw new Error(`HTTP ${r.status}`);
                     if (!mountedRef.current) return;
                     const cs = data?.consentSummary;
+                    const sr = data?.sanctuaryRuntime;
                     setEteSummary({
                       status: typeof data?.status === 'string' ? data.status : 'UNKNOWN',
                       householdTelemetry:
@@ -1231,6 +1249,18 @@ export function PresenceBridgeModal({
                             }
                           : null,
                       sanctuaryModeDefault: data?.sanctuaryModeDefault !== false,
+                      sanctuaryRuntime:
+                        sr && typeof sr.enforcement === 'string'
+                          ? {
+                              enabled: Boolean(sr.enabled),
+                              enforcement: sr.enforcement,
+                              blockedAttemptsCount:
+                                typeof sr.blockedAttemptsCount === 'number' ? sr.blockedAttemptsCount : 0,
+                              enforcedRoutesCount:
+                                typeof sr.enforcedRoutesCount === 'number' ? sr.enforcedRoutesCount : 4,
+                              emergencyExceptionActive: Boolean(sr.emergencyExceptionActive),
+                            }
+                          : null,
                       coordinatesCount: Array.isArray(data?.semanticCoordinates) ? data.semanticCoordinates.length : 14,
                       workersCount: Array.isArray(data?.workerEcology) ? data.workerEcology.length : 0,
                       eteDigest: typeof data?.eteDigest === 'string' ? data.eteDigest : null,
@@ -1244,6 +1274,7 @@ export function PresenceBridgeModal({
                       consentRegistryStatus: 'UNKNOWN',
                       consentSummary: null,
                       sanctuaryModeDefault: true,
+                      sanctuaryRuntime: null,
                       coordinatesCount: 14,
                       workersCount: 0,
                       eteDigest: null,
@@ -1262,16 +1293,67 @@ export function PresenceBridgeModal({
                 eteSummary.error ? (
                   <span>ETE Generational House ({eteSummary.status}): {eteSummary.error}</span>
                 ) : (
-                  <span>
-                    ETE Generational House ({eteSummary.status}) · Body / Spirit / Soul · 💧∆VRØ ·{' '}
-                    {eteSummary.coordinatesCount}D · Sanctuary={eteSummary.sanctuaryModeDefault ? 'ON' : 'OFF'} ·{' '}
-                    householdTelemetry={eteSummary.householdTelemetry} · consent={eteSummary.consentRegistryStatus}
-                    {eteSummary.consentSummary
-                      ? ` (active ${eteSummary.consentSummary.active} · revoked ${eteSummary.consentSummary.revoked} · deleted ${eteSummary.consentSummary.deleted})`
-                      : ''}{' '}
-                    · {eteSummary.workersCount} workers (runtimeInstances=UNKNOWN, activeLeases=UNKNOWN)
-                    {eteSummary.eteDigest ? ` · ${eteSummary.eteDigest.slice(0, 12)}…` : ''}
-                  </span>
+                  <div className="presence-controls-row">
+                    <span>
+                      ETE Generational House ({eteSummary.status}) · Body / Spirit / Soul · 💧∆VRØ ·{' '}
+                      {eteSummary.coordinatesCount}D · Sanctuary={eteSummary.sanctuaryModeDefault ? 'ON' : 'OFF'} ·{' '}
+                      householdTelemetry={eteSummary.householdTelemetry} · consent={eteSummary.consentRegistryStatus}
+                      {eteSummary.consentSummary
+                        ? ` (active ${eteSummary.consentSummary.active} · revoked ${eteSummary.consentSummary.revoked} · deleted ${eteSummary.consentSummary.deleted})`
+                        : ''}{' '}
+                      · {eteSummary.workersCount} workers (runtimeInstances=UNKNOWN, activeLeases=UNKNOWN)
+                      {eteSummary.sanctuaryRuntime
+                        ? ` · runtimeSanctuary=${eteSummary.sanctuaryRuntime.enforcement} (routes ${eteSummary.sanctuaryRuntime.enforcedRoutesCount} · blocked ${eteSummary.sanctuaryRuntime.blockedAttemptsCount})`
+                        : ''}
+                      {eteSummary.eteDigest ? ` · ${eteSummary.eteDigest.slice(0, 12)}…` : ''}
+                    </span>
+                    <button
+                      type="button"
+                      className="presence-btn"
+                      disabled={togglingSanctuary}
+                      onClick={() => {
+                        if (togglingSanctuary) return;
+                        const nextEnabled = !(eteSummary.sanctuaryRuntime?.enabled ?? false);
+                        setTogglingSanctuary(true);
+                        void fetch(apiPath('/v1/house/ete/sanctuary'), {
+                          method: 'POST',
+                          headers: { 'content-type': 'application/json', accept: 'application/json' },
+                          body: JSON.stringify({
+                            enabled: nextEnabled,
+                            actorId: 'human-root',
+                            reason: nextEnabled
+                              ? 'Enabled Sanctuary no-egress from House UI'
+                              : 'Switched Sanctuary to standby from House UI',
+                          }),
+                        })
+                          .then(async (r) => {
+                            const updated = (await r.json()) as { sanctuary?: EteSanctuaryRuntimeUiState };
+                            if (!r.ok || !updated?.sanctuary) throw new Error(`HTTP ${r.status}`);
+                            if (!mountedRef.current) return;
+                            setEteSummary((prev) =>
+                              prev
+                                ? {
+                                    ...prev,
+                                    sanctuaryRuntime: updated.sanctuary!,
+                                  }
+                                : prev,
+                            );
+                          })
+                          .catch(() => {
+                            // Keep last known policy if update endpoint unavailable
+                          })
+                          .finally(() => {
+                            if (mountedRef.current) setTogglingSanctuary(false);
+                          });
+                      }}
+                    >
+                      {togglingSanctuary
+                        ? 'Updating Sanctuary…'
+                        : eteSummary.sanctuaryRuntime?.enabled
+                          ? '🛡️ Set Sanctuary Standby'
+                          : '🛡️ Enforce Sanctuary No-Egress'}
+                    </button>
+                  </div>
                 )
               ) : (
                 <span>Querying GET /v1/house/ete (household telemetry stays UNKNOWN)…</span>
@@ -1412,6 +1494,14 @@ node bin/oceanicos.mjs house --browse https://example.com/ "Summarize safely"`}
                   </div>
                 ))}
               </div>
+              {asyncSweepReceipt.eteHouse && (
+                <div className="presence-meta-line">
+                  ETE House ({asyncSweepReceipt.eteHouse.status}) · Sanctuary=
+                  {asyncSweepReceipt.eteHouse.sanctuaryRuntime?.enforcement ?? 'UNKNOWN'} · blocked=
+                  {asyncSweepReceipt.eteHouse.sanctuaryRuntime?.blockedAttemptsCount ?? 0} · consent=
+                  {asyncSweepReceipt.eteHouse.consentRegistryStatus ?? 'UNKNOWN'}
+                </div>
+              )}
             </div>
           )}
 

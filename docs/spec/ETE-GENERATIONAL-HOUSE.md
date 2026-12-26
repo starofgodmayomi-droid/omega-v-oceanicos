@@ -89,7 +89,7 @@ The repository’s parent constitutional model is the governing design reference
 Finite implementation sequence:
 1. Documentation traceability, `@oceanicos/mini` typed ETE/14D/Sanctuary/worker-map evaluators (`ete-house.ts`), and read-only `GET /v1/house/ete` House contract folding (`execution: 'NOT_EXECUTED'`, `ledgerMutation: false`, `householdTelemetry: 'UNKNOWN'`). **[Implemented — Slice 1]**
 2. Consent/data persistence model (`EteConsentStore`, `/v1/house/ete/consents*`, `POST /v1/house/ete/evaluate`): roles, scopes, self-consent & youth safeguards, revocation, retention, export, metadata-tombstone deletion, and tests. **[Implemented — Slice 2]**
-3. Sanctuary boundary enforcement across outbound network routes with end-to-end no-egress tests.
+3. Sanctuary boundary enforcement across outbound network routes (`composio-gateway`, `connector-github-live`, `reality-browser-public-web`, `external-llm-egress`), `GET|POST /v1/house/ete/sanctuary`, `GET /v1/house/async` integration, and end-to-end no-egress tests. **[Implemented — Slice 3]**
 4. Read-only resource visibility using named authorized sources, freshness, and uncertainty.
 5. Human-approved actions only after safety, manual override, audit, and recovery tests.
 6. Opt-in, attributed, correctable generational memory only after privacy lifecycle controls pass.

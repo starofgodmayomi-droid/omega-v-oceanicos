@@ -562,3 +562,232 @@ test('VerificationReplayEngine marks snapshot FAILED without changing provenance
   assert.equal(engine.getSnapshot(captured.id)?.status, 'FAILED');
   assert.equal(engine.getSnapshot(captured.id)?.fingerprint, fingerprint);
 });
+
+test('ETE Slice 3 enforces Sanctuary no-egress across outbound routes, emergency exceptions, /v1/house/async, and restarts', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'omega-ete-slice3-'));
+  const dbPath = join(dir, 'sanctuary-house.db');
+  let composioFetchCalls = 0;
+  let githubFetchCalls = 0;
+  let browserFetchCalls = 0;
+
+  const prevBaseUrl = process.env.OMEGA_LLM_BASE_URL;
+  const prevProvider = process.env.OMEGA_LLM_PROVIDER;
+
+  const makeTestApp = (sanctuaryFlag?: boolean) =>
+    createApp(dbPath, false, {
+      allowUnsignedCycle: true,
+      eteSanctuaryEnabled: sanctuaryFlag,
+      composioGatewayConfig: {
+        apiKey: 'composio-slice3-test-key',
+        userId: 'ete-house-test',
+        connectedAccounts: { github: 'ca_gh_test', notion: 'ca_nt_test' },
+        toolkitVersions: { github: '20261115_00', notion: '20261115_00' },
+      },
+      composioFetch: async () => {
+        composioFetchCalls += 1;
+        return new Response(JSON.stringify({ successful: true, data: { ok: true } }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      },
+      githubFetch: async () => {
+        githubFetchCalls += 1;
+        return new Response(JSON.stringify({ full_name: 'starofgodmayomi-droid/omega-v-oceanicos' }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      },
+      browserFetch: async (input) => {
+        browserFetchCalls += 1;
+        return new Response(`<html><title>Ok ${String(input)}</title><body>Bounded</body></html>`, {
+          status: 200,
+          headers: { 'content-type': 'text/html' },
+        });
+      },
+      connectorAdmissionEvidence: () => ({
+        authorityVerified: true,
+        policySatisfied: true,
+        approvalVerified: false,
+      }),
+      presenceOptions: {
+        probeUrl: async () => true,
+        companionFetch: async () =>
+          new Response(
+            JSON.stringify({ status: 'VERIFIED', size: 4, invariants: { checksum: 1536 }, sha256: 'e'.repeat(64) }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          ),
+      },
+    });
+
+  let app = makeTestApp();
+  try {
+    await app.ready();
+
+    const initialSanctuary = await app.inject({ method: 'GET', url: '/v1/house/ete/sanctuary' });
+    assert.equal(initialSanctuary.statusCode, 200);
+    assert.equal(initialSanctuary.json().sanctuary.enabled, false);
+    assert.equal(initialSanctuary.json().sanctuary.enforcement, 'STANDBY_OPEN');
+    assert.equal(initialSanctuary.json().sanctuary.enforcedRoutesCount, 4);
+
+    const initialAsync = await app.inject({ method: 'GET', url: '/v1/house/async' });
+    assert.equal(initialAsync.statusCode, 200);
+    assert.equal(initialAsync.json().concurrentTasks, 5);
+    assert.equal(initialAsync.json().tasks.length, 5);
+    assert.equal(initialAsync.json().eteHouse.mode, 'ETE_GENERATIONAL_HOUSE_SLICE_3');
+    assert.equal(initialAsync.json().eteHouse.sanctuaryRuntime.enforcement, 'STANDBY_OPEN');
+
+    const enableRes = await app.inject({
+      method: 'POST',
+      url: '/v1/house/ete/sanctuary',
+      payload: {
+        enabled: true,
+        actorId: 'human-root',
+        reason: 'Enforce strict Sanctuary no-egress boundary',
+      },
+    });
+    assert.equal(enableRes.statusCode, 200);
+    assert.equal(enableRes.json().sanctuary.enabled, true);
+    assert.equal(enableRes.json().sanctuary.enforcement, 'NO_EGRESS_ENFORCED');
+
+    // 1. Outbound Composio gateway is blocked with zero fetch calls.
+    const composioBlocked = await app.inject({
+      method: 'POST',
+      url: '/v1/omega/composio/read',
+      payload: {
+        toolSlug: 'GITHUB_GET_A_REPOSITORY',
+        arguments: { owner: 'starofgodmayomi-droid', repo: 'omega-v-oceanicos' },
+      },
+    });
+    assert.equal(composioBlocked.statusCode, 200);
+    assert.equal(composioBlocked.json().sanctuaryBlocked, true);
+    assert.equal(composioBlocked.json().observation.status, 'NOT_EXECUTED');
+    assert.equal(composioFetchCalls, 0);
+
+    // 2. Outbound GitHub connector adapter is blocked with zero fetch calls.
+    const githubBlocked = await app.inject({
+      method: 'POST',
+      url: '/v1/omega/connectors/observe',
+      payload: {
+        connector: {
+          id: 'github.read-repository',
+          version: '1.0.0',
+          system: 'github',
+          capability: 'read repository metadata',
+          authRef: 'secret-ref:github-readonly',
+          scope: ['repo:starofgodmayomi-droid/omega-v-oceanicos'],
+          mode: 'read-only',
+          policyRefs: ['policy:connector-read.v1'],
+          stopCondition: 'stop after bounded read',
+          expectedObservation: 'github:starofgodmayomi-droid/omega-v-oceanicos:metadata',
+          timeoutMs: 5000,
+          maxAttempts: 1,
+          rollbackSupported: false,
+        },
+        liveAdapter: 'github-public-repository',
+      },
+    });
+    assert.equal(githubBlocked.statusCode, 200);
+    assert.equal(githubBlocked.json().sanctuaryBlocked, true);
+    assert.equal(githubBlocked.json().status, 'NOT_EXECUTED');
+    assert.equal(githubFetchCalls, 0);
+
+    // 3. Outbound public HTTPS browse is blocked with 403 and zero fetch calls.
+    const browserBlocked = await app.inject({
+      method: 'POST',
+      url: '/v1/reality/browser/browse',
+      payload: { url: 'https://example.com/' },
+    });
+    assert.equal(browserBlocked.statusCode, 403);
+    assert.equal(browserBlocked.json().error, 'SANCTUARY_NO_EGRESS_BLOCK');
+    assert.equal(browserBlocked.json().sanctuaryBlocked, true);
+    assert.equal(browserFetchCalls, 0);
+
+    // 4. Local loopback ecosystem browse remains allowed under Sanctuary.
+    const loopbackBrowse = await app.inject({
+      method: 'POST',
+      url: '/v1/reality/browser/browse',
+      payload: { url: 'http://127.0.0.1:5000/health' },
+    });
+    assert.equal(loopbackBrowse.statusCode, 200);
+    assert.equal(browserFetchCalls, 1);
+
+    // 5. External LLM egress via /api/execute is blocked cleanly.
+    process.env.OMEGA_LLM_BASE_URL = 'https://api.openai.com/v1';
+    delete process.env.OMEGA_LLM_PROVIDER;
+    const llmBlocked = await app.inject({
+      method: 'POST',
+      url: '/api/execute',
+      payload: { intent: 'Test Sanctuary external model block', useExternalModel: true },
+    });
+    assert.equal(llmBlocked.statusCode, 200);
+    assert.equal(llmBlocked.json().status, 'NOT_EXECUTED');
+    assert.equal(llmBlocked.json().model_error, 'SANCTUARY_NO_EGRESS_BLOCK');
+    assert.equal(llmBlocked.json().sanctuaryBlocked, true);
+
+    const auditSummary = await app.inject({ method: 'GET', url: '/v1/house/ete/sanctuary' });
+    assert.equal(auditSummary.statusCode, 200);
+    assert.equal(auditSummary.json().sanctuary.blockedAttemptsCount, 4);
+
+    const enforcedAsync = await app.inject({ method: 'GET', url: '/v1/house/async' });
+    assert.equal(enforcedAsync.statusCode, 200);
+    assert.equal(enforcedAsync.json().concurrentTasks, 5);
+    assert.equal(enforcedAsync.json().eteHouse.sanctuaryRuntime.enforcement, 'NO_EGRESS_ENFORCED');
+    assert.equal(enforcedAsync.json().eteHouse.sanctuaryRuntime.blockedAttemptsCount, 4);
+
+    // Narrow visible auditable emergency exception permits ONLY example.com on reality-browser-public-web.
+    const emergencySet = await app.inject({
+      method: 'POST',
+      url: '/v1/house/ete/sanctuary',
+      payload: {
+        enabled: true,
+        actorId: 'human-root',
+        reason: 'Narrow public notice exception',
+        emergencyException: {
+          configured: true,
+          visible: true,
+          narrow: true,
+          auditable: true,
+          allowedRoutes: ['reality-browser-public-web'],
+          allowedHosts: ['example.com'],
+          reason: 'Inspect municipal storm advisory once',
+        },
+      },
+    });
+    assert.equal(emergencySet.statusCode, 200);
+    assert.equal(emergencySet.json().sanctuary.emergencyExceptionActive, true);
+
+    const allowedHostBrowse = await app.inject({
+      method: 'POST',
+      url: '/v1/reality/browser/browse',
+      payload: { url: 'https://example.com/' },
+    });
+    assert.equal(allowedHostBrowse.statusCode, 200);
+    assert.equal(browserFetchCalls, 2);
+
+    const unallowedHostBrowse = await app.inject({
+      method: 'POST',
+      url: '/v1/reality/browser/browse',
+      payload: { url: 'https://other.example.org/' },
+    });
+    assert.equal(unallowedHostBrowse.statusCode, 403);
+    assert.equal(unallowedHostBrowse.json().error, 'SANCTUARY_NO_EGRESS_BLOCK');
+
+    await app.close();
+    app = makeTestApp();
+    await app.ready();
+
+    const persisted = await app.inject({ method: 'GET', url: '/v1/house/ete/sanctuary' });
+    assert.equal(persisted.statusCode, 200);
+    assert.equal(persisted.json().sanctuary.enabled, true);
+    assert.equal(persisted.json().sanctuary.enforcement, 'NO_EGRESS_ENFORCED');
+    assert.equal(persisted.json().sanctuary.emergencyExceptionActive, true);
+    assert.ok(persisted.json().recentAudit.some((e: any) => e.action === 'EMERGENCY_EGRESS_ALLOWED'));
+  } finally {
+    if (prevBaseUrl === undefined) delete process.env.OMEGA_LLM_BASE_URL;
+    else process.env.OMEGA_LLM_BASE_URL = prevBaseUrl;
+    if (prevProvider === undefined) delete process.env.OMEGA_LLM_PROVIDER;
+    else process.env.OMEGA_LLM_PROVIDER = prevProvider;
+    await app.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -16,10 +16,13 @@ import { createHash, randomUUID } from 'node:crypto';
 import {
   ETE_ALLOWED_ROLES,
   ETE_HOUSEHOLD_ORGANS,
+  ETE_SANCTUARY_ENFORCED_ROUTES,
   type EteConsentRegistryStatus,
   type EteConsentRegistrySummary,
   type EteOrganId,
   type EteParticipantRole,
+  type EteSanctuaryRoute,
+  type EteSanctuaryRuntimeSummary,
 } from '@oceanicos/mini';
 import { openDatabase, type SqliteDb } from './sqlite.js';
 
@@ -34,7 +37,51 @@ const DEFAULT_RETENTION_DAYS = 90;
 
 const VALID_ROLE_SET = new Set<string>(ETE_ALLOWED_ROLES);
 const VALID_ORGAN_SET = new Set<string>(ETE_HOUSEHOLD_ORGANS.map((organ) => organ.id));
+const VALID_SANCTUARY_ROUTE_SET = new Set<string>(ETE_SANCTUARY_ENFORCED_ROUTES);
 const WILDCARD_SCOPES = new Set(['*', 'all', 'everything', 'household', 'all-household', 'full-house']);
+
+export interface EteSanctuaryEmergencyException {
+  readonly configured: true;
+  readonly visible: true;
+  readonly narrow: true;
+  readonly auditable: true;
+  readonly allowedRoutes: readonly EteSanctuaryRoute[];
+  readonly allowedHosts: readonly string[];
+  readonly reason: string;
+  readonly approvedBy: string;
+  readonly expiresAt: string | null;
+}
+
+export interface EteSanctuaryPolicyState extends EteSanctuaryRuntimeSummary {
+  readonly emergencyException: EteSanctuaryEmergencyException | null;
+  readonly auditCount: number;
+}
+
+export interface EteSanctuaryAuditEntry {
+  readonly id: string;
+  readonly action: 'POLICY_UPDATED' | 'EGRESS_BLOCKED' | 'EMERGENCY_EGRESS_ALLOWED';
+  readonly route: string | null;
+  readonly host: string | null;
+  readonly actorId: string;
+  readonly reason: string | null;
+  readonly occurredAt: string;
+  readonly eventDigest: string;
+}
+
+export type EteOutboundCheckResult =
+  | {
+      readonly allowed: true;
+      readonly enforcement: 'STANDBY_OPEN' | 'NO_EGRESS_ENFORCED';
+      readonly emergencyExceptionUsed: boolean;
+      readonly reason: 'SANCTUARY_STANDBY_OPEN' | 'EMERGENCY_EXCEPTION_PERMITTED';
+    }
+  | {
+      readonly allowed: false;
+      readonly enforcement: 'NO_EGRESS_ENFORCED';
+      readonly emergencyExceptionUsed: false;
+      readonly error: 'SANCTUARY_NO_EGRESS_BLOCK';
+      readonly detail: string;
+    };
 
 export interface EteConsentRecord {
   readonly id: string;
@@ -190,7 +237,7 @@ function mapRowToRecord(raw: RawConsentRow, nowMs: number): EteConsentRecord {
 export class EteConsentStore {
   private readonly db: SqliteDb;
 
-  constructor(path = ':memory:') {
+  constructor(path = ':memory:', options: { defaultSanctuaryEnabled?: boolean } = {}) {
     this.db = openDatabase(path);
     this.db.exec(`
       PRAGMA busy_timeout = 5000;
@@ -229,7 +276,54 @@ export class EteConsentStore {
       );
       CREATE INDEX IF NOT EXISTS "EteConsentAudit_consent_idx"
         ON "EteConsentAudit" (consent_id, occurred_at ASC);
+      CREATE TABLE IF NOT EXISTS "EteSanctuaryPolicy" (
+        id TEXT PRIMARY KEY,
+        enabled INTEGER NOT NULL,
+        updated_at TEXT,
+        updated_by TEXT,
+        reason TEXT,
+        emergency_exception TEXT,
+        blocked_attempts INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS "EteSanctuaryAudit" (
+        id TEXT PRIMARY KEY,
+        action TEXT NOT NULL,
+        route TEXT,
+        host TEXT,
+        actor_id TEXT NOT NULL,
+        reason TEXT,
+        occurred_at TEXT NOT NULL,
+        event_digest TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS "EteSanctuaryAudit_occurred_idx"
+        ON "EteSanctuaryAudit" (occurred_at DESC);
     `);
+
+    const existingPolicy = this.db
+      .prepare('SELECT id, enabled FROM "EteSanctuaryPolicy" WHERE id = ?')
+      .get('default') as { id: string; enabled: number } | undefined;
+    if (!existingPolicy) {
+      const initialEnabled = options.defaultSanctuaryEnabled === true;
+      const nowIso = new Date().toISOString();
+      this.db
+        .prepare(
+          'INSERT INTO "EteSanctuaryPolicy" (id, enabled, updated_at, updated_by, reason, emergency_exception, blocked_attempts) VALUES (?, ?, ?, ?, ?, NULL, 0)',
+        )
+        .run(
+          'default',
+          initialEnabled ? 1 : 0,
+          initialEnabled ? nowIso : null,
+          initialEnabled ? 'system-config' : null,
+          initialEnabled ? 'Configured at startup via sanctuary option/env' : null,
+        );
+    } else if (options.defaultSanctuaryEnabled === true && existingPolicy.enabled === 0) {
+      const nowIso = new Date().toISOString();
+      this.db
+        .prepare(
+          'UPDATE "EteSanctuaryPolicy" SET enabled = 1, updated_at = ?, updated_by = ?, reason = ? WHERE id = ?',
+        )
+        .run(nowIso, 'system-config', 'Enforced at startup via sanctuary option/env', 'default');
+    }
   }
 
   private appendAudit(entry: Omit<EteConsentAuditEntry, 'id' | 'eventDigest'>): EteConsentAuditEntry {
@@ -722,6 +816,317 @@ export class EteConsentStore {
       expired,
       deleted,
       deletionModel: ETE_DELETION_MODEL,
+    };
+  }
+
+  private appendSanctuaryAudit(entry: Omit<EteSanctuaryAuditEntry, 'id' | 'eventDigest'>): EteSanctuaryAuditEntry {
+    const id = `ete-sanctuary-${randomUUID()}`;
+    const eventDigest = sha256Hex(
+      JSON.stringify({
+        id,
+        action: entry.action,
+        route: entry.route,
+        host: entry.host,
+        actorId: entry.actorId,
+        reason: entry.reason,
+        occurredAt: entry.occurredAt,
+      }),
+    );
+    this.db
+      .prepare(
+        'INSERT INTO "EteSanctuaryAudit" (id, action, route, host, actor_id, reason, occurred_at, event_digest) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      )
+      .run(id, entry.action, entry.route, entry.host, entry.actorId, entry.reason, entry.occurredAt, eventDigest);
+    return { id, ...entry, eventDigest };
+  }
+
+  private readEmergencyException(rawJson: string | null, nowMs: number): {
+    exception: EteSanctuaryEmergencyException | null;
+    active: boolean;
+  } {
+    if (!rawJson) return { exception: null, active: false };
+    try {
+      const parsed = JSON.parse(rawJson) as EteSanctuaryEmergencyException;
+      const active =
+        parsed.configured === true &&
+        parsed.visible === true &&
+        parsed.narrow === true &&
+        parsed.auditable === true &&
+        Array.isArray(parsed.allowedRoutes) &&
+        parsed.allowedRoutes.length > 0 &&
+        (!parsed.expiresAt || (Number.isFinite(Date.parse(parsed.expiresAt)) && Date.parse(parsed.expiresAt) > nowMs));
+      return { exception: parsed, active };
+    } catch {
+      return { exception: null, active: false };
+    }
+  }
+
+  getSanctuaryStatus(nowMs = Date.now()): EteSanctuaryPolicyState {
+    const row = this.db
+      .prepare(
+        'SELECT enabled, updated_at, updated_by, reason, emergency_exception, blocked_attempts FROM "EteSanctuaryPolicy" WHERE id = ?',
+      )
+      .get('default') as
+      | {
+          enabled: number;
+          updated_at: string | null;
+          updated_by: string | null;
+          reason: string | null;
+          emergency_exception: string | null;
+          blocked_attempts: number;
+        }
+      | undefined;
+    const auditRow = this.db.prepare('SELECT COUNT(*) AS count FROM "EteSanctuaryAudit"').get() as
+      | { count: number }
+      | undefined;
+    const enabled = row?.enabled === 1;
+    const { exception, active } = this.readEmergencyException(row?.emergency_exception ?? null, nowMs);
+    return {
+      enabled,
+      enforcement: enabled ? 'NO_EGRESS_ENFORCED' : 'STANDBY_OPEN',
+      enforcedRoutesCount: ETE_SANCTUARY_ENFORCED_ROUTES.length,
+      enforcedRoutes: ETE_SANCTUARY_ENFORCED_ROUTES,
+      blockedAttemptsCount: row?.blocked_attempts ?? 0,
+      emergencyExceptionActive: enabled && active,
+      updatedAt: row?.updated_at ?? null,
+      updatedBy: row?.updated_by ?? null,
+      reason: row?.reason ?? null,
+      emergencyException: exception,
+      auditCount: Number(auditRow?.count ?? 0),
+    };
+  }
+
+  listSanctuaryAudit(limit = 50): EteSanctuaryAuditEntry[] {
+    const boundedLimit = Math.max(1, Math.min(200, Math.trunc(limit)));
+    const rows = this.db
+      .prepare('SELECT * FROM "EteSanctuaryAudit" ORDER BY occurred_at DESC LIMIT ?')
+      .all(boundedLimit) as Array<{
+      id: string;
+      action: EteSanctuaryAuditEntry['action'];
+      route: string | null;
+      host: string | null;
+      actor_id: string;
+      reason: string | null;
+      occurred_at: string;
+      event_digest: string;
+    }>;
+    return rows.map((row) => ({
+      id: row.id,
+      action: row.action,
+      route: row.route,
+      host: row.host,
+      actorId: row.actor_id,
+      reason: row.reason,
+      occurredAt: row.occurred_at,
+      eventDigest: row.event_digest,
+    }));
+  }
+
+  updateSanctuaryPolicy(input: {
+    enabled?: unknown;
+    actorId?: unknown;
+    reason?: unknown;
+    emergencyException?: unknown;
+    nowIso?: unknown;
+  }): EteConsentResult<EteSanctuaryPolicyState> {
+    if (typeof input.enabled !== 'boolean') {
+      return {
+        ok: false,
+        statusCode: 400,
+        error: 'SANCTUARY_ENABLED_REQUIRED',
+        detail: 'enabled must be a boolean.',
+      };
+    }
+    const actorId = cleanString(input.actorId, MAX_PARTICIPANT_ID_LENGTH);
+    if (!actorId) {
+      return {
+        ok: false,
+        statusCode: 400,
+        error: 'SANCTUARY_ACTOR_REQUIRED',
+        detail: 'Non-empty actorId is required to update Sanctuary mode.',
+      };
+    }
+    const nowMs = normalizeNowMs(input.nowIso);
+    const reason = cleanString(input.reason, MAX_NOTE_LENGTH) || (input.enabled ? 'sanctuary-enabled' : 'sanctuary-standby');
+
+    let parsedException: EteSanctuaryEmergencyException | null = null;
+    if (input.emergencyException !== undefined && input.emergencyException !== null) {
+      if (typeof input.emergencyException !== 'object' || Array.isArray(input.emergencyException)) {
+        return {
+          ok: false,
+          statusCode: 400,
+          error: 'EMERGENCY_EXCEPTION_INVALID',
+          detail: 'emergencyException must be an object or null.',
+        };
+      }
+      const ex = input.emergencyException as Record<string, unknown>;
+      if (ex.configured !== true || ex.visible !== true || ex.narrow !== true || ex.auditable !== true) {
+        return {
+          ok: false,
+          statusCode: 400,
+          error: 'EMERGENCY_EXCEPTION_UNBOUNDED',
+          detail: 'Sanctuary emergencyException requires configured=true, visible=true, narrow=true, and auditable=true.',
+        };
+      }
+      const exReason = cleanString(ex.reason, MAX_NOTE_LENGTH);
+      const approvedBy = cleanString(ex.approvedBy, MAX_PARTICIPANT_ID_LENGTH) || actorId;
+      if (!exReason) {
+        return {
+          ok: false,
+          statusCode: 400,
+          error: 'EMERGENCY_EXCEPTION_REASON_REQUIRED',
+          detail: 'Emergency exception requires an explicit reason.',
+        };
+      }
+      const rawRoutes = Array.isArray(ex.allowedRoutes) ? ex.allowedRoutes : [];
+      const allowedRoutes = [
+        ...new Set(
+          rawRoutes.filter((r): r is EteSanctuaryRoute => typeof r === 'string' && VALID_SANCTUARY_ROUTE_SET.has(r)),
+        ),
+      ];
+      if (allowedRoutes.length === 0 || allowedRoutes.length !== rawRoutes.length) {
+        return {
+          ok: false,
+          statusCode: 400,
+          error: 'EMERGENCY_EXCEPTION_ROUTES_INVALID',
+          detail: `allowedRoutes must be a non-empty subset of: ${ETE_SANCTUARY_ENFORCED_ROUTES.join(', ')}.`,
+        };
+      }
+      const rawHosts = Array.isArray(ex.allowedHosts) ? ex.allowedHosts : [];
+      const allowedHosts: string[] = [];
+      for (const h of rawHosts) {
+        if (typeof h !== 'string' || !h.trim() || h.includes('*') || h.trim().length > 120) {
+          return {
+            ok: false,
+            statusCode: 400,
+            error: 'EMERGENCY_EXCEPTION_HOSTS_INVALID',
+            detail: 'allowedHosts must list explicit non-wildcard hostnames.',
+          };
+        }
+        allowedHosts.push(h.trim().toLowerCase());
+      }
+      if (allowedRoutes.includes('reality-browser-public-web') && allowedHosts.length === 0) {
+        return {
+          ok: false,
+          statusCode: 400,
+          error: 'EMERGENCY_EXCEPTION_HOSTS_REQUIRED',
+          detail: 'Public web emergency exceptions must pin explicit allowedHosts.',
+        };
+      }
+      let expiresAt: string | null = null;
+      if (typeof ex.expiresAt === 'string' && ex.expiresAt.trim().length > 0) {
+        const expMs = Date.parse(ex.expiresAt);
+        if (!Number.isFinite(expMs) || expMs <= nowMs) {
+          return {
+            ok: false,
+            statusCode: 400,
+            error: 'EMERGENCY_EXCEPTION_EXPIRES_INVALID',
+            detail: 'Emergency exception expiresAt must be a future ISO-8601 timestamp.',
+          };
+        }
+        expiresAt = new Date(expMs).toISOString();
+      }
+      parsedException = {
+        configured: true,
+        visible: true,
+        narrow: true,
+        auditable: true,
+        allowedRoutes,
+        allowedHosts: [...new Set(allowedHosts)],
+        reason: exReason,
+        approvedBy,
+        expiresAt,
+      };
+    }
+
+    const updatedAt = new Date(nowMs).toISOString();
+    this.db
+      .prepare(
+        'UPDATE "EteSanctuaryPolicy" SET enabled = ?, updated_at = ?, updated_by = ?, reason = ?, emergency_exception = ? WHERE id = ?',
+      )
+      .run(
+        input.enabled ? 1 : 0,
+        updatedAt,
+        actorId,
+        reason,
+        parsedException ? JSON.stringify(parsedException) : null,
+        'default',
+      );
+    this.appendSanctuaryAudit({
+      action: 'POLICY_UPDATED',
+      route: null,
+      host: null,
+      actorId,
+      reason: `${input.enabled ? 'NO_EGRESS_ENFORCED' : 'STANDBY_OPEN'}: ${reason}`,
+      occurredAt: updatedAt,
+    });
+
+    return { ok: true, data: this.getSanctuaryStatus(nowMs) };
+  }
+
+  checkOutboundEgress(input: {
+    route: EteSanctuaryRoute;
+    host?: string;
+    url?: string;
+    nowMs?: number;
+  }): EteOutboundCheckResult {
+    const nowMs = input.nowMs ?? Date.now();
+    const status = this.getSanctuaryStatus(nowMs);
+    if (!status.enabled) {
+      return {
+        allowed: true,
+        enforcement: 'STANDBY_OPEN',
+        emergencyExceptionUsed: false,
+        reason: 'SANCTUARY_STANDBY_OPEN',
+      };
+    }
+
+    const host = input.host?.trim().toLowerCase() || null;
+    const occurredAt = new Date(nowMs).toISOString();
+    const ex = status.emergencyException;
+    const routeMatch = Boolean(ex && status.emergencyExceptionActive && ex.allowedRoutes.includes(input.route));
+    const hostMatch = Boolean(
+      ex &&
+        (ex.allowedHosts.length === 0
+          ? input.route !== 'reality-browser-public-web'
+          : host !== null && ex.allowedHosts.includes(host)),
+    );
+
+    if (ex && routeMatch && hostMatch) {
+      this.appendSanctuaryAudit({
+        action: 'EMERGENCY_EGRESS_ALLOWED',
+        route: input.route,
+        host,
+        actorId: ex.approvedBy,
+        reason: `Emergency exception (${ex.reason})`,
+        occurredAt,
+      });
+      return {
+        allowed: true,
+        enforcement: 'NO_EGRESS_ENFORCED',
+        emergencyExceptionUsed: true,
+        reason: 'EMERGENCY_EXCEPTION_PERMITTED',
+      };
+    }
+
+    this.db
+      .prepare('UPDATE "EteSanctuaryPolicy" SET blocked_attempts = blocked_attempts + 1 WHERE id = ?')
+      .run('default');
+    this.appendSanctuaryAudit({
+      action: 'EGRESS_BLOCKED',
+      route: input.route,
+      host,
+      actorId: 'sanctuary-guard',
+      reason: `Blocked outbound egress on ${input.route}${host ? ` (${host})` : ''}`,
+      occurredAt,
+    });
+
+    return {
+      allowed: false,
+      enforcement: 'NO_EGRESS_ENFORCED',
+      emergencyExceptionUsed: false,
+      error: 'SANCTUARY_NO_EGRESS_BLOCK',
+      detail: `Sanctuary Mode (NO_EGRESS_ENFORCED) blocked external egress on ${input.route}${host ? ` (${host})` : ''}.`,
     };
   }
 
