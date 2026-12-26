@@ -300,6 +300,35 @@ export type {
   OkunCycleResult,
 } from './okun-os.js';
 
+export {
+  ETE_HOUSE_VERSION,
+  ETE_SPEC_PATH,
+  ETE_PARENT_CONSTITUTION_PATH,
+  ETE_MACRO_DIMENSIONS,
+  ETE_HOUSEHOLD_ORGANS,
+  ETE_14D_COORDINATES,
+  mapWorkersToEteEcology,
+  evaluateEteTransition,
+  summarizeEteHouseContract,
+} from './ete-house.js';
+export type {
+  EteMacroDimensionId,
+  EteOrganId,
+  EteCoordinateSymbol,
+  EteMacroDimension,
+  EteHouseholdOrgan,
+  EteSemanticCoordinate,
+  EteWorkerEcologyEntry,
+  EteEmergencyException,
+  EteConsentClaim,
+  EteObservationClaim,
+  EteTransitionInput,
+  EteEvaluationStatus,
+  EteEvaluationReason,
+  EteTransitionEvaluation,
+  EteHouseFoldInput,
+} from './ete-house.js';
+
 export function executeOceanicosMaxExpansion(): CryptographicBlock {
   const kernelChain = new PluralisticHashChain();
   const telemetry = observePlanetaryBase();

@@ -12,6 +12,7 @@ import type { KaiMemoryStore } from './kai-memory.js';
 import {
   expandCompressedSingleBodyPayload,
   foldBrainMindSoulWaterSync,
+  foldEteHouseBody,
   foldSingleHouseBody,
   formatOceanicosSyncBlock,
 } from './single-house-body.js';
@@ -863,6 +864,19 @@ export function registerPresenceBridgeRoutes(
 
   for (const path of ['/v1/house/water-sync', '/api/v1/house/water-sync']) {
     fastify.get(path, houseWaterSyncHandler);
+  }
+
+  const houseEteHandler = async () => {
+    const snapshot = await collectHousePresenceSnapshot(probeFn);
+    const body = foldSingleHouseBody(snapshot);
+    return {
+      ...foldEteHouseBody(body),
+      observedAt: new Date().toISOString(),
+    };
+  };
+
+  for (const path of ['/v1/house/ete', '/api/v1/house/ete']) {
+    fastify.get(path, houseEteHandler);
   }
 
   const houseAsyncHandler = async (request: any) => {

@@ -3787,6 +3787,38 @@
       "tests_passed": true,
       "evidence_hash": "9f871c5162a684675e6273df460e82409ec96d6bef80d2f7a66b6edd3ab2b0cf",
       "next_delta": "Order 148: Add accessible modal focus trap & surface dock focus continuity, 360-degree 4x4x4x4 Singular Body expandedEntries + ring UI, and Project Belville House metadata branding + dependency prune. Maintainer review/merge of PR #811 only; worker must not merge to main."
+    },
+    {
+      "timestamp": "2026-12-26T00:30:22.179Z",
+      "agent_id": "agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui",
+      "branch": "agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui",
+      "status": "VERIFIED",
+      "files_touched": [
+        ".house-sync/HANDOFF_LOG.md",
+        "apps/api/README.md",
+        "apps/api/src/__tests__/single-house-body.test.mjs",
+        "apps/api/src/ecosystem-route.ts",
+        "apps/api/src/presence-bridge-route.ts",
+        "apps/api/src/route-contract.ts",
+        "apps/api/src/single-house-body.ts",
+        "apps/web/src/__tests__/dom/PresenceBridgeModal.test.tsx",
+        "apps/web/src/components/PresenceBridgeModal.tsx",
+        "docs/HOUSE-10-MINUTE-QUICKSTART.md",
+        "docs/README.md",
+        "docs/architecture/OCEANICOS-CONSTITUTION.md",
+        "docs/spec/ETE-GENERATIONAL-HOUSE.md",
+        "package.json",
+        "packages/mini/src/ete-house.ts",
+        "packages/mini/src/index.ts",
+        "tests/integration/api-route-contract.integration.test.ts",
+        "tests/integration/ete-house.integration.test.ts",
+        "tests/integration/one-body-ecosystem.integration.test.ts",
+        "ΩVØØS/ASSIGNMENTS/149-alpha-ete-generational-house-contract-and-truth-sync.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "6760ba5ff05a5c4e91142623aeaaa233e0befa661a19d0abd8be09a237676f72",
+      "next_delta": "Order 149: Reconcile ETE Generational House spec, constitutional/handoff links, and ecosystem/companion /health truthfulness fixes, and ship Slice 1 bounded ETE 14D/Sanctuary/Consent/worker-ecology contracts + read-only GET /v1/house/ete + Presence ETE inspector. Maintainer review/merge of PR #811 only; worker must not merge to main."
     }
   ]
 }

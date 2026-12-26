@@ -469,6 +469,19 @@ describe('PresenceBridgeModal', () => {
           execution: 'NOT_EXECUTED',
         });
       },
+      '/api/v1/house/ete': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          sanctuaryModeDefault: true,
+          householdTelemetry: 'UNKNOWN',
+          consentRegistryStatus: 'UNKNOWN',
+          semanticCoordinates: new Array(14).fill({}),
+          workerEcology: new Array(9).fill({ runtimeInstances: 'UNKNOWN', activeLeases: 'UNKNOWN' }),
+          eteDigest: '1'.repeat(64),
+          ledgerMutation: false,
+          execution: 'NOT_EXECUTED',
+        }),
       '/api/kai/memory?limit=5': () => {
         memoryFetches += 1;
         return json({
@@ -545,6 +558,12 @@ describe('PresenceBridgeModal', () => {
 
       await user.click(screen.getByRole('button', { name: /Reverse-Expand 4⁴/i }));
       expect(await screen.findByText(/Expansion refused · compressed digest mismatch/i)).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: /🏡 ETE House/i }));
+      const eteBox = await screen.findByLabelText(/ETE Generational House Contract Summary/i);
+      expect(eteBox).toHaveTextContent(/ETE Generational House \(VERIFIED\)/i);
+      expect(eteBox).toHaveTextContent(/14D · Sanctuary=ON · householdTelemetry=UNKNOWN/i);
+      expect(eteBox).toHaveTextContent(/9 workers \(runtimeInstances=UNKNOWN, activeLeases=UNKNOWN\)/i);
     } finally {
       globalThis.EventSource = previous;
     }

@@ -40,6 +40,25 @@ test('foldSingleHouseBody keeps one entity and does not pretend offline limbs ar
   assert.match(body.bodyDigest, /^[0-9a-f]{64}$/);
 });
 
+test('foldSingleHouseBody requires every limb VERIFIED before alignment', () => {
+  const body = foldSingleHouseBody({
+    status: 'VERIFIED',
+    presenceDigest: 'f'.repeat(64),
+    ports: verifiedPorts.map((port) => ({
+      ...port,
+      online: true,
+      status: port.id === 'belville' ? 'DIVERGENT' : 'VERIFIED',
+    })),
+    davInvariants: { verified: true, n4: 1536, n6: 12960, n8: 57344 },
+    ledger: { status: 'VERIFIED', count: 5 },
+    voiceOrgans: organs,
+  });
+
+  assert.equal(body.status, 'DIVERGENT');
+  assert.equal(body.synchronization.aligned, false);
+  assert.ok(body.limbs.some((limb) => limb.id === 'belville' && limb.status === 'DIVERGENT'));
+});
+
 test('foldSingleHouseBody halts DIVERGENT when DAV invariants fail', () => {
   const body = foldSingleHouseBody({
     status: 'VERIFIED',
@@ -114,6 +133,8 @@ test('foldBrainMindSoulWaterSync unifies Brain, Mind, Soul, and Water Formless f
   });
 
   const fullWater = foldBrainMindSoulWaterSync(fullBody, { organ: organs[0] });
+  assert.equal(fullBody.status, 'VERIFIED');
+  assert.equal(fullBody.synchronization.aligned, true);
   assert.equal(fullWater.status, 'VERIFIED');
   assert.equal(fullWater.aligned, true);
   assert.equal(fullWater.water.properties.incompressibility, 'VERIFIED');

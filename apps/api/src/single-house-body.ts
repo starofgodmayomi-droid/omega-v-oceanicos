@@ -4,6 +4,7 @@ import {
   compressSingleBody,
   expandSingleBody,
   SINGLE_BODY_AXES,
+  summarizeEteHouseContract,
   type CompressedSingleBody,
   type SingleBodyAddress,
   type SingleBodyEntry,
@@ -311,7 +312,7 @@ const OFFLINE_HOUSE_PORTS: readonly HouseBodyPort[] = Object.freeze([
   Object.freeze({ id: 'web', port: 3000, label: 'VibeOS & Reality Browser', role: 'Ω · Liquid Skin', online: false, status: 'UNKNOWN' }),
   Object.freeze({ id: 'belville', port: 3001, label: 'Project Belville', role: 'Ω · Continuity terminal', online: false, status: 'UNKNOWN' }),
   Object.freeze({ id: 'api', port: 5000, label: 'Fastify API Spine', role: 'Θ · Verification gate', online: false, status: 'UNKNOWN' }),
-  Object.freeze({ id: 'voice', port: 8088, label: 'Python Voice Bridge', role: 'Ψ · Companion', online: false, status: 'UNKNOWN' }),
+  Object.freeze({ id: 'voice', port: 8088, label: 'Python DAV Companion', role: 'Ψ · tensor /health', online: false, status: 'UNKNOWN' }),
   Object.freeze({ id: 'ollama', port: 11434, label: 'Ollama Local Brain', role: 'Ψ · Local inference', online: false, status: 'UNKNOWN' }),
 ]);
 
@@ -543,5 +544,22 @@ export function foldBrainMindSoulWaterSync(
     waterSyncDigest: sha256Hex(JSON.stringify(core)),
     evidenceBoundary:
       'Brain-Mind-Soul-Water sync folds live House limbs with bounded local water-flow telemetry. Offline limbs stay UNKNOWN and symbolic flow keeps provenance.verified=false.',
+  };
+}
+
+export function foldEteHouseBody(body: ReturnType<typeof foldSingleHouseBody>) {
+  const summary = summarizeEteHouseContract({
+    houseStatus: body.status,
+    aligned: body.synchronization.aligned,
+    verifiedLimbs: body.synchronization.verifiedLimbs,
+    unknownLimbs: body.synchronization.unknownLimbs,
+    bodyDigest: body.bodyDigest,
+  });
+
+  return {
+    success: body.status !== 'DIVERGENT',
+    identity: SINGLE_HOUSE_IDENTITY,
+    mode: 'ETE_GENERATIONAL_HOUSE_SLICE_1' as const,
+    ...summary,
   };
 }

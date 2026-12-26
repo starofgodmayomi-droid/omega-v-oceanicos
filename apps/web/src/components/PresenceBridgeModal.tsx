@@ -221,6 +221,17 @@ export function PresenceBridgeModal({
   const [autoPulse, setAutoPulse] = useState(false);
   const [cliOpen, setCliOpen] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
+  const [eteOpen, setEteOpen] = useState(false);
+  const [eteSummary, setEteSummary] = useState<{
+    status: string;
+    householdTelemetry: string;
+    consentRegistryStatus: string;
+    sanctuaryModeDefault: boolean;
+    coordinatesCount: number;
+    workersCount: number;
+    eteDigest: string | null;
+    error?: string;
+  } | null>(null);
   const [syncBlockText, setSyncBlockText] = useState<string>('Fetching lossless /v1/house/sync snapshot…');
   const [streamStatus, setStreamStatus] = useState<'CONNECTED' | 'UNAVAILABLE'>('UNAVAILABLE');
   const [streamEvents, setStreamEvents] = useState<StreamEventEntry[]>([]);
@@ -1168,7 +1179,76 @@ export function PresenceBridgeModal({
             >
               {syncOpen ? '🔄 Hide /sync' : '🔄 /sync'}
             </button>
+            <button
+              type="button"
+              className="presence-btn"
+              onClick={() => {
+                const nextOpen = !eteOpen;
+                setEteOpen(nextOpen);
+                if (!nextOpen) return;
+                void fetch(apiPath('/v1/house/ete'), { headers: { accept: 'application/json' } })
+                  .then(async (r) => {
+                    const data = (await r.json()) as {
+                      status?: string;
+                      householdTelemetry?: string;
+                      consentRegistryStatus?: string;
+                      sanctuaryModeDefault?: boolean;
+                      semanticCoordinates?: unknown[];
+                      workerEcology?: unknown[];
+                      eteDigest?: string;
+                    };
+                    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                    if (!mountedRef.current) return;
+                    setEteSummary({
+                      status: typeof data?.status === 'string' ? data.status : 'UNKNOWN',
+                      householdTelemetry:
+                        typeof data?.householdTelemetry === 'string' ? data.householdTelemetry : 'UNKNOWN',
+                      consentRegistryStatus:
+                        typeof data?.consentRegistryStatus === 'string' ? data.consentRegistryStatus : 'UNKNOWN',
+                      sanctuaryModeDefault: data?.sanctuaryModeDefault !== false,
+                      coordinatesCount: Array.isArray(data?.semanticCoordinates) ? data.semanticCoordinates.length : 14,
+                      workersCount: Array.isArray(data?.workerEcology) ? data.workerEcology.length : 0,
+                      eteDigest: typeof data?.eteDigest === 'string' ? data.eteDigest : null,
+                    });
+                  })
+                  .catch(() => {
+                    if (!mountedRef.current) return;
+                    setEteSummary({
+                      status: 'UNKNOWN',
+                      householdTelemetry: 'UNKNOWN',
+                      consentRegistryStatus: 'UNKNOWN',
+                      sanctuaryModeDefault: true,
+                      coordinatesCount: 14,
+                      workersCount: 0,
+                      eteDigest: null,
+                      error: 'GET /v1/house/ete unreachable; household telemetry stays UNKNOWN.',
+                    });
+                  });
+              }}
+            >
+              {eteOpen ? '🏡 Hide ETE' : '🏡 ETE House'}
+            </button>
           </div>
+
+          {eteOpen && (
+            <div className="presence-cli-box" aria-label="ETE Generational House Contract Summary">
+              {eteSummary ? (
+                eteSummary.error ? (
+                  <span>ETE Generational House ({eteSummary.status}): {eteSummary.error}</span>
+                ) : (
+                  <span>
+                    ETE Generational House ({eteSummary.status}) · Body / Spirit / Soul · 💧∆VRØ ·{' '}
+                    {eteSummary.coordinatesCount}D · Sanctuary={eteSummary.sanctuaryModeDefault ? 'ON' : 'OFF'} ·{' '}
+                    householdTelemetry={eteSummary.householdTelemetry} · consent={eteSummary.consentRegistryStatus} ·{' '}
+                    {eteSummary.workersCount} workers (runtimeInstances=UNKNOWN, activeLeases=UNKNOWN)
+                    {eteSummary.eteDigest ? ` · ${eteSummary.eteDigest.slice(0, 12)}…` : ''}
+                  </span>
+                )
+              ) : (
+                <span>Querying GET /v1/house/ete (household telemetry stays UNKNOWN)…</span>
+              )}
+            </div>
+          )}
 
           {syncOpen && (
             <pre className="presence-cli-box" aria-label="Lossless Entity Teleportation Sync Block">

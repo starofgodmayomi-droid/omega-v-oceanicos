@@ -156,6 +156,12 @@ GET  /v1/value-navigator/proposals
 GET  /v1/value-navigator/proposals/:proposalId
 POST /v1/value-navigator/proposals
 POST /v1/value-navigator/proposals/:proposalId/observe
+GET  /v1/house/body
+POST /v1/house/body/expand
+GET  /v1/house/sync
+GET  /v1/house/water-sync
+GET  /v1/house/async
+GET  /v1/house/ete
 ```
 
 `POST /v1/therapeutic/transition` records a bounded local transition; it does
