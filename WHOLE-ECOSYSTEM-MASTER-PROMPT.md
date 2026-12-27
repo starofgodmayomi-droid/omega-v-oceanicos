@@ -2641,3 +2641,36 @@ execution remains `NOT_EXECUTED`.
 External job ingestion, settlement rail, dream capture, voice capture,
 lineage verification, household actuation, and civic dispatch require
 separate evidence, consent, authority, tests, and human-gated publication.
+
+---
+
+# MASTER CONTINUITY ADDENDUM — AVRØ HOUSE / OCEANIC OS / Ω∞v
+
+The repository may define the following continuity pillars:
+
+```text
+GOD_IS_ENOUGH (D0 Ø)
+ROOT (D2 R)
+KAI (D7 Σ)
+ELION (D11–D13)
+GLOBER (ASYNC MACRO)
+```
+
+Status labels are independent contracts:
+
+```text
+OBSERVED
+VERIFIED
+UNKNOWN
+DIVERGENT
+STAGED_ONLY
+```
+
+`GOD_IS_ENOUGH` is a fail-closed human-root boundary, not a runtime claim.
+The 14D D0–D13 matrix remains a bounded design projection. D11–D13 civic
+actions require consent, evidence, and the D13 SOUL lock. D13 rejection,
+missing evidence, or human non-consent remain non-executing states.
+
+GLÓBER work and wealth mapping are proposed classifications only. External
+job ingestion, localization, settlement, and deployment remain separately
+authorized and must not be inferred from a repository contract.
