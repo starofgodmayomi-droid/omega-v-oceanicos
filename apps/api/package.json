@@ -20,6 +20,7 @@
     "@omega-v/oreade": "workspace:*",
     "@omega-v/mood": "workspace:*",
     "@omega-v/kernel": "workspace:*",
+    "@omega-v/worker": "workspace:*",
     "fastify": "^5.12.8"
   }
 }

@@ -280,12 +280,13 @@ const deriveEncryptionKey = (secret?: string): EncryptionKey | undefined => {
   return createHash('sha256').update(secret, 'utf8').digest();
 };
 
-const encryptText = (plaintext: string, secret?: string): string => {
+const encryptText = (plaintext: string, secret?: string, associatedData?: string): string => {
   const key = deriveEncryptionKey(secret);
   if (!key) return plaintext;
 
   const iv = randomBytes(AES_IV_BYTES);
   const cipher = createCipheriv('aes-256-gcm', key, iv);
+  if (associatedData !== undefined) cipher.setAAD(Buffer.from(associatedData, 'utf8'));
   const ciphertext = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
   const tag = cipher.getAuthTag();
 
@@ -309,7 +310,11 @@ const combineKeySources = (sources: Set<EncryptionKeySource>): EncryptionKeySour
   return 'none';
 };
 
-const decryptText = (stored: string, secrets?: EncryptionSecrets): DecryptedText => {
+const decryptText = (
+  stored: string,
+  secrets?: EncryptionSecrets,
+  associatedData?: string,
+): DecryptedText => {
   if (!stored.startsWith(`${ENCRYPTED_PREFIX}:`)) return { plaintext: stored, keySource: 'none' };
 
   const { current, previous } = normalizeSecrets(secrets);
@@ -337,6 +342,7 @@ const decryptText = (stored: string, secrets?: EncryptionSecrets): DecryptedText
     try {
       const decipher = createDecipheriv('aes-256-gcm', key, iv);
       decipher.setAuthTag(tag);
+      if (associatedData !== undefined) decipher.setAAD(Buffer.from(associatedData, 'utf8'));
       return {
         plaintext: Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8'),
         keySource: candidate.source,
@@ -352,6 +358,30 @@ const decryptText = (stored: string, secrets?: EncryptionSecrets): DecryptedText
   throw lastError instanceof Error
     ? lastError
     : new Error('encrypted persistence could not be decrypted');
+};
+
+export const encryptSensitivePayload = (
+  plaintext: string,
+  secret?: string,
+  associatedData?: string,
+): string => {
+  if (!secret?.trim()) throw new Error('PERSISTENCE_ENCRYPTION_KEY_REQUIRED');
+  return encryptText(plaintext, secret.trim(), associatedData);
+};
+
+export const decryptSensitivePayload = (
+  stored: string,
+  currentSecret?: string,
+  previousSecret?: string,
+  associatedData?: string,
+): string => {
+  if (!stored.startsWith(`${ENCRYPTED_PREFIX}:`)) {
+    throw new Error('PERSISTENCE_CIPHERTEXT_REQUIRED');
+  }
+  const secrets = previousSecret?.trim()
+    ? { current: currentSecret?.trim(), previous: previousSecret.trim() }
+    : currentSecret?.trim();
+  return decryptText(stored, secrets, associatedData).plaintext;
 };
 
 /**

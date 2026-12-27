@@ -121,3 +121,23 @@ surfaces. Those surfaces remain bounded by their own tests and runtime
 observations. This record does not authorize external job ingestion,
 settlement rails, voice capture, dream interpretation, household actuation,
 civic dispatch, or lineage verification.
+
+## Master continuity reconciliation — PROPOSED
+
+Identity may be represented as:
+
+```text
+AVRØ HOUSE (Studio)
+OCEANICOS / OCEANIC OS (Platform)
+Ω∞v (Verification Engine)
+```
+
+The master matrix remains D0 through D13. The continuity contract exports
+`GOD_IS_ENOUGH`, `ROOT`, `KAI`, `ELION`, and `GLOBER` types with explicit
+states `OBSERVED`, `VERIFIED`, `UNKNOWN`, `DIVERGENT`, and `STAGED_ONLY`.
+These types do not execute any model, voice, dream, civic, job, wealth,
+lineage, or household operation.
+
+The local sync plane remains :5000 API, :8088 companion/voice, :3000 UI,
+and optional local models. The async plane remains proposed until observed
+evidence, consent, authority, and D13 SOUL pre-flight are available.

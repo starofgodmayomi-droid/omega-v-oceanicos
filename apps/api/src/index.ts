@@ -42,6 +42,8 @@ import { registerSoulHarmonicRoute } from './soul-harmonic-route.js';
 import { matchesOllamaModel } from './llm-health.js';
 
 export { EteHouseStore } from './ete-house-store.js';
+export { EteConsentStore } from './ete-consent-store.js';
+export { createEteAsyncOutboxService } from './async-outbox-service.js';
 export { evaluateHarmonicPreflight, soulHarmonicGate } from './harmonic-preflight.js';
 import { registerContinuumAuditRoutes } from './continuum-audit-route.js';
 import { registerContinuumActivationRoutes } from './continuum-activation-route.js';

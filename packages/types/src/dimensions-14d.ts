@@ -12,7 +12,21 @@ export type DimensionAxis =
   | 'D10_SKIN'
   | 'D11_BODY'
   | 'D12_SPIRIT'
-  | 'D13_SOUL';
+  | 'D13_SOUL'
+  | 'D0_ORIGIN_VOID'
+  | 'D1_HUMAN_INTENT'
+  | 'D2_ETETE_TAPROOT'
+  | 'D3_NOW_PRESENCE'
+  | 'D4_DREAM_THRESHOLD'
+  | 'D5_VITALITY_VISION'
+  | 'D6_HOMEOSTATIC_FLOW'
+  | 'D7_KAI_SHIELD'
+  | 'D8_BOUNDED_SPINE'
+  | 'D9_SOVEREIGN_COMPUTE'
+  | 'D10_LIQUID_SKIN'
+  | 'D11_CIVIC_BODY'
+  | 'D12_CIVIC_SPIRIT'
+  | 'D13_CIVIC_SOUL';
 
 export type DimensionEvidenceState =
   | 'PROPOSED'
