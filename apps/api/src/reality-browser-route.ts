@@ -9,11 +9,9 @@ import {
   compressTowardUpgrade,
   deriveAuthorityLevel,
   executeElion,
-  expectedOutcomeFor,
   requiredAuthorityFor,
   scanIntent,
   sha256Hex,
-  verifyOmega,
 } from './invisible-computer.js';
 import type { KaiMemoryStore } from './kai-memory.js';
 import { runRealityPipeline } from './reality-tools-route.js';
@@ -790,69 +788,40 @@ export function registerRealityBrowserRoutes(
       at: new Date().toISOString(),
     });
 
-    const expectedOutcome = expectedOutcomeFor(authorityLevel);
-    const boundedIntent = `[BROWSER] ${intent}${url ? ` @ ${url}` : ''}`.slice(0, 500);
-    const contract = options.kaiMemory?.createContract({
-      intent: boundedIntent,
-      authorityLevel,
-      expectedOutcome,
-    }) ?? null;
-
-    const evidenceHash = sha256Hex(elion.output);
-    const omega = verifyOmega({
-      output: elion.output,
-      evidenceHash,
-      authorityLevel,
-    });
-    const verifiedHash = omega.status === 'VERIFIED' ? evidenceHash : null;
+    const sentenceDigest = elion.output.trim() ? sha256Hex(elion.output) : '';
 
     steps.push({
       actor: 'OMEGA',
       phase: 'VERIFY',
-      status: omega.status,
-      detail: omega.status === 'VERIFIED' ? `SHA-256 verified (${evidenceHash.slice(0, 12)})` : omega.reason ?? 'UNVERIFIED',
+      status: 'UNKNOWN',
+      detail: sentenceDigest
+        ? `Local sentence digest ${sentenceDigest.slice(0, 12)}…. Composition is not verification. KaiMemory was not written.`
+        : 'No model output. Nothing was written.',
       at: new Date().toISOString(),
     });
 
-    let contractId: string | null = contract?.id ?? null;
-    if (omega.status === 'VERIFIED' && options.kaiMemory && contract) {
-      const remembered = options.kaiMemory.remember({
-        intent: boundedIntent,
-        evidenceHash,
-        status: omega.status,
-        contractId: contract.id,
-      });
-      contractId = remembered.contract_id;
-      steps.push({
-        actor: 'KAI',
-        phase: 'REMEMBER',
-        status: 'RECORDED',
-        detail: `KAI Memory record ${remembered.id}`,
-        at: new Date().toISOString(),
-      });
-    }
-
     options.onEvent?.('REALITY_INTENT', {
-      status: omega.status,
+      status: 'UNKNOWN',
       engine: elion.engine,
-      hashPrefix: verifiedHash ? verifiedHash.slice(0, 12) : null,
+      hashPrefix: null,
     });
 
     return {
       success: true,
-      status: omega.status,
-      verified: omega.status === 'VERIFIED',
+      status: 'UNKNOWN',
+      verified: false,
+      ledgerMutation: false,
       authorityLevel,
       engine: elion.engine,
       provenance: elion.provenance,
       output: elion.output,
-      evidenceHash: verifiedHash,
-      contractId,
+      evidenceHash: null,
+      contractId: null,
       toolRun,
       steps,
       upgrade: compressTowardUpgrade({
-        cycleStatus: omega.status,
-        evidenceHash: verifiedHash,
+        cycleStatus: 'UNKNOWN',
+        evidenceHash: null,
       }),
     };
   });

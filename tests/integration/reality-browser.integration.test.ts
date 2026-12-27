@@ -142,12 +142,15 @@ test('Reality Browser API exposes presets, blocks SSRF/redirects, and executes K
     });
     assert.equal(verifiedIntent.statusCode, 200);
     const verBody = verifiedIntent.json();
-    assert.equal(verBody.status, 'VERIFIED');
-    assert.equal(verBody.verified, true);
-    assert.match(verBody.evidenceHash, /^[0-9a-f]{64}$/);
-    assert.ok(verBody.contractId);
+    assert.equal(verBody.status, 'UNKNOWN');
+    assert.equal(verBody.verified, false);
+    assert.equal(verBody.ledgerMutation, false);
+    assert.equal(verBody.evidenceHash, null);
+    assert.equal(verBody.contractId, null);
     assert.equal(verBody.steps.some((s: any) => s.actor === 'TOOL' && s.status === 'VERIFIED'), true);
-    assert.equal(verBody.steps.some((s: any) => s.actor === 'KAI' && s.phase === 'REMEMBER'), true);
+    assert.equal(verBody.steps.some((s: any) => s.actor === 'KAI' && s.phase === 'REMEMBER'), false);
+    const memory = await app.inject({ method: 'GET', url: '/api/kai/memory' });
+    assert.equal(memory.json().total, 0);
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });
