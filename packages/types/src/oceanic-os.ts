@@ -232,8 +232,37 @@ export function executeDeltaPipeline<TInput, TOutput>(params: {
     };
   }
 
+  if (!humanAuthorized) {
+    const stagedPayload = {
+      timestamp,
+      pillar: params.pillar,
+      dimension: params.dimension,
+      prevHash: params.prevHash,
+      status: 'STAGED_ONLY',
+    };
+    return {
+      deltaId,
+      timestamp,
+      houseNode: 'DAVRO_HOUSE_ETETE_JAKPA',
+      pillar: params.pillar,
+      dimension: params.dimension,
+      evidence: 'STAGED_ONLY',
+      humanAuthorized: false,
+      soulImpactScore,
+      prevHash: params.prevHash,
+      hash: computeKaiHash(stagedPayload),
+      delta: { currentState: params.currentState, targetState: params.targetState },
+      vector: params.vector,
+      reasoningTrace: [
+        ...params.reasoningTrace,
+        'STAGED_ONLY: No synthesis executed without explicit D1 human authorization.',
+      ],
+      zeroSignal: null,
+    };
+  }
+
   const zeroSignal = params.synthesize(params.vector);
-  const evidence: EvidenceState = humanAuthorized ? 'OBSERVED' : 'STAGED_ONLY';
+  const evidence: EvidenceState = 'OBSERVED';
   const hash = computeKaiHash({
     timestamp,
     pillar: params.pillar,

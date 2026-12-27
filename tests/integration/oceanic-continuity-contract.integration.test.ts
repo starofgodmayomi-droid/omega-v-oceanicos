@@ -114,4 +114,26 @@ test('executeDeltaPipeline hashes verified envelopes and fails closed for ELION'
   assert.deepEqual(authorized.zeroSignal, { families: 1 });
   assert.equal(authorized.hash.length, 64);
   assert.equal(authorized.prevHash, blocked.hash);
+
+  let stagedCalls = 0;
+  const staged = pkg.executeDeltaPipeline({
+    prevHash: '0'.repeat(64),
+    pillar: 'GOD_IS_ENOUGH_ORIGIN',
+    dimension: 'D0_ORIGIN_VOID',
+    currentState: 'STILLNESS',
+    targetState: 'OBSERVED',
+    vector: { seed: 1 },
+    reasoningTrace: ['drop'],
+    synthesize: () => {
+      stagedCalls += 1;
+      return { shouldNotRun: true };
+    },
+    timestamp,
+    deltaId: 'delta_staged',
+  });
+
+  assert.equal(stagedCalls, 0);
+  assert.equal(staged.evidence, 'STAGED_ONLY');
+  assert.equal(staged.zeroSignal, null);
+  assert.match(staged.reasoningTrace.at(-1) ?? '', /STAGED_ONLY/);
 });
