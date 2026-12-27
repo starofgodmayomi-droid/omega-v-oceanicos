@@ -22,7 +22,9 @@
   ],
   "author": "Ω∞v Community",
   "license": "Apache-2.0",
-  "dependencies": {},
+  "dependencies": {
+    "@oceanicos/types": "workspace:*"
+  },
   "devDependencies": {
     "@types/jest": "^30.0.0",
     "jest": "^30.5.2",

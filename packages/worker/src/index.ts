@@ -562,3 +562,4 @@ export class OceanicosWorkerPool {
 }
 
 export default OceanicosWorkerPool;
+export * from './async-outbox.ts';
