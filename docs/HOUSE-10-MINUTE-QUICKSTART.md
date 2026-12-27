@@ -11,7 +11,7 @@ Every interactive organ inside the House is wired around one reversible verifica
 1. **Identity & Skill Root (`Δ`):** `AVRØ HOUSE` (`avro-house/{MEANING,OCEANIC_OS}.md`), `skills/delta-vro-house/`, and `skills/omega-entity-full-stack/` preserve human authority (`READ_ONLY` vs explicit `AUTONOMOUS`) and Non-Collapse Rules (`MEMORY != PROOF`, `CAPABILITY != AUTHORITY`, `PLAN != EXECUTION`).
 2. **KAI Immune Shield & DAV Math (`Σ`):** Scam/injection filters block malicious intents (`DIVERGENT`); 4D hypercube `T[i,j,k,l] = i + j + k + l` verifies exact sums (`N=4 -> 1,536`, `N=6 -> 12,960`, `N=8 -> 57,344`).
 3. **Fastify Verification Spine (`Θ` · `:5000`):** Runs `POST /api/execute` (`KAI -> ELION -> OMEGA -> KAI`), **House Intelligence** routing (`invisible-computer.ts` with compact Ollama prompt), **Real-Time Reality Browser** (`/v1/reality/browser/*`, SSRF-pinned HTTPS + allowlisted ecosystem ports), **Presence AI + Voice Bridge + Bounded Actions** (`/v1/presence/{state,voice-synth,bridge,continuum-run}`), **Single House Body** (`GET /v1/house/body`, one entity, offline limbs stay `UNKNOWN`, no ledger write), and unified live **SSE `/v1/stream`**.
-4. **DAV Companion & Local Brain (`Ψ` · `:8088` & `:11434`):** Python Companion serves `GET /health` and DAV tensors only (`/voice` is `404`). Harmonic voice stays on the API Web Audio path. Local Ollama (`qwen2.5:0.5b`) is optional on-device synthesis when `useExternalModel: true`.
+4. **DAV Companion & Local Brain (`Ψ` · `:8088` & `:11434`):** Python Companion serves `GET /health` and DAV tensors only (`/voice` is `404`). Harmonic voice stays on the API Web Audio path. Local Ollama (`qwen2.5-coder:7b` by default) is optional on-device synthesis when `useExternalModel: true`; set `OMEGA_LLM_MODEL=qwen2.5:0.5b` for a small local test model.
 5. **Lucid Liquid Skin (`Ω` · `:3000` & `:3001`):** VibeOS exposes `⚡ Presence AI` (`?presence=1`), `🌐 Reality Browser` (`?browser=1`), `🎙️ Voice Bridge (432Hz)`, `🔍 DAV Inspector`, and Project Belville (`?terminal=belville` & standalone `:3001`).
 
 ---
@@ -44,7 +44,13 @@ node bin/dev-server.mjs --stop
 | `:3000` | Vite Web OS + Reality Browser + Presence AI | Always started (`/?presence=1`, `/?browser=1`, `/?terminal=belville`) |
 | `:8088` | Python DAV companion (`/health`, `/tensor/{4,6,8}`). `/voice` is not this process | Auto-started if `python` / `python3` is installed (else Web Audio fallback) |
 | `:3001` | Project Belville (Next.js) | Auto-started if `project-belville/.next` is built (else skipped cleanly) |
-| `:11434` | Local Ollama LLM (`qwen2.5:0.5b`) | Probed on boot; deterministic House Intelligence stays active if offline |
+| `:11434` | Local Ollama LLM (`qwen2.5-coder:7b` by default) | Probed on boot; deterministic House Intelligence stays active if offline |
+
+### NVIDIA launcher preflight
+
+`ignite-nvidia.bat` and `ignite-nvidia.sh` set Ollama flash attention, q8 KV cache, and one loaded model, then run `scripts/ollama-gpu-preflight.mjs`. If Ollama is already serving, the launcher warns that it cannot change that daemon's environment. The preflight compares an estimated model footprint with the selected GPU's observed free/used VRAM against a 6,800 MiB budget (about 7.13 GB decimal) and blocks unknown or over-budget startup. These model footprints are conservative estimates, not measured allocations. **This is a launch-time admission check, not a hard runtime VRAM cap or ongoing monitor.**
+
+For an explicit small-model CPU test when NVIDIA hardware is unavailable, install Ollama and the model separately, then set `OMEGA_LLM_MODEL=qwen2.5:0.5b` and `OMEGA_ALLOW_CPU_FALLBACK=1` before launching. This opt-in skips GPU verification and must not be reported as GPU/VRAM verification. The launcher does not download models.
 
 ---
 
