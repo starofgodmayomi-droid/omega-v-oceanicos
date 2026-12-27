@@ -69,6 +69,18 @@ test('requires consent, positive SOUL evidence, and a matching envelope digest',
   );
   assert.equal(missingConsent.unknown[0], 'outbox-1');
 
+  const missingSoulEvidence = await processAsyncOutboxBatch(
+    [createEntry({ soulEvidenceVerified: null })],
+    options,
+  );
+  assert.equal(missingSoulEvidence.unknown[0], 'outbox-1');
+
+  const rejectedSoulEvidence = await processAsyncOutboxBatch(
+    [createEntry({ soulEvidenceVerified: false })],
+    options,
+  );
+  assert.equal(rejectedSoulEvidence.blocked[0]?.status, 'BLOCKED_DIVERGENT');
+
   const tampered = createEnvelope();
   tampered.vector.surplusKw = 99;
   const hashMismatch = await processAsyncOutboxBatch(
