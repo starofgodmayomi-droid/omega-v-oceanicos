@@ -4189,6 +4189,25 @@
       "tests_passed": true,
       "evidence_hash": "63502fb15614c254f30b96d69078b49228c5b7dab153d90952b75d6550c503a8",
       "next_delta": "Push the Δ1 continuity lock, reconcile rerun checks, then continue to one bounded D2/D13 implementation slice only after PR evidence is green."
+    },
+    {
+      "timestamp": "2026-12-27T11:43:04Z",
+      "agent_id": "copilot",
+      "branch": "agent/copilot/ollama-vram-preflight",
+      "status": "VERIFIED",
+      "files_touched": [
+        "docs/HOUSE-10-MINUTE-QUICKSTART.md",
+        "ignite-nvidia.bat",
+        "ignite-nvidia.sh",
+        "package.json",
+        "scripts/ignite-nvidia-lifecycle.test.mjs",
+        "scripts/ollama-gpu-preflight.mjs",
+        "scripts/ollama-gpu-preflight.test.mjs",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "01e0706a37741b28fa00886b84308775e10d714f1392685f483cfcb75223262b",
+      "next_delta": "Push this branch, open a PR, rerun hosted checks, and stop at merge authorization."
     }
   ]
 }
