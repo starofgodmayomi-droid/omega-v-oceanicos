@@ -1134,20 +1134,6 @@ export function registerPresenceBridgeRoutes(
     };
     const runDigest = sha256Hex(JSON.stringify(runPayload));
 
-    if (overallStatus === 'VERIFIED') {
-      const contract = kaiMemory.createContract({
-        intent: `[CONTINUUM_RUN] ${intent}`,
-        authorityLevel: 'READ_ONLY',
-        expectedOutcome: 'Finite 5-phase House continuum check completed without hidden mutations.',
-      });
-      kaiMemory.remember({
-        intent: `[CONTINUUM_RUN] ${intent}`,
-        evidenceHash: runDigest,
-        status: 'VERIFIED',
-        contractId: contract.id,
-      });
-    }
-
     onEvent?.('CONTINUUM_RUN', {
       status: overallStatus,
       activePortsCount: snapshot.activePortsCount,
@@ -1159,7 +1145,9 @@ export function registerPresenceBridgeRoutes(
     return reply.status(200).send({
       success: overallStatus !== 'DIVERGENT',
       status: overallStatus,
-      verified: overallStatus === 'VERIFIED',
+      verified: false,
+      ledgerMutation: false,
+      evidence_hash: null,
       runDigest,
       organ,
       phases,
