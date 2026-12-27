@@ -24,7 +24,6 @@ import {
   requiredAuthorityFor,
   scanIntent,
   sha256Hex,
-  verifyOmega,
   type AuthorityLevel,
 } from './invisible-computer.js';
 
@@ -710,14 +709,6 @@ export function registerPresenceBridgeRoutes(
       at: new Date().toISOString(),
     });
 
-    // 4. Create bounded contract & run ELION
-    const expectedOutcome = `Presence response grounded in ${actionId} with ${organ.id} (${organ.frequencyHz} Hz).`;
-    const contract = kaiMemory.createContract({
-      intent,
-      authorityLevel: grantedAuthority,
-      expectedOutcome,
-    });
-
     const elionInput = useExternalModel
       ? `Presence Organ: ${organ.id} (${organ.frequencyHz} Hz) | Action: ${actionId} -> ${actionOutcome} | User Intent: ${intent}`
       : intent;
@@ -729,55 +720,41 @@ export function registerPresenceBridgeRoutes(
       : useExternalModel
         ? ''
         : actionOutcome;
-    const evidenceHash = finalOutput ? sha256Hex(finalOutput) : '';
-
-    const verified = verifyOmega({
-      authorityLevel: grantedAuthority,
-      output: finalOutput,
-      evidenceHash,
-    });
-
-    if (verified.status === 'VERIFIED') {
-      kaiMemory.remember({
-        intent,
-        evidenceHash,
-        status: 'VERIFIED',
-        contractId: contract.id,
-      });
-    }
+    const sentenceDigest = finalOutput ? sha256Hex(finalOutput) : '';
 
     steps.push({
       actor: 'OMEGA',
       phase: 'VERIFY',
-      status: verified.status,
-      detail: evidenceHash
-        ? `Digest ${evidenceHash.slice(0, 12)}… · ${elion.engine} (${elion.provenance})`
-        : `${elion.error || 'No model output'} · ${elion.engine}`,
+      status: 'UNKNOWN',
+      detail: sentenceDigest
+        ? `Local sentence digest ${sentenceDigest.slice(0, 12)}…. Composition is not verification. KaiMemory was not written.`
+        : `${elion.error || 'No model output'} · ${elion.engine}. Nothing was written.`,
       at: new Date().toISOString(),
     });
 
     onEvent?.('PRESENCE_ACTION', {
       actionId,
-      status: verified.status,
+      status: 'UNKNOWN',
       organ: organ.id,
       frequencyHz: organ.frequencyHz,
       engine: elion.engine,
-      hashPrefix: evidenceHash ? evidenceHash.slice(0, 12) : null,
+      hashPrefix: sentenceDigest ? sentenceDigest.slice(0, 12) : null,
     });
 
     return reply.status(200).send({
-      success: verified.status === 'VERIFIED',
-      status: verified.status,
-      verified: verified.status === 'VERIFIED',
+      success: true,
+      status: 'UNKNOWN',
+      verified: false,
+      ledgerMutation: false,
       actionId,
       actionResult: actionOutcome,
       organ,
       authority: { granted: grantedAuthority, required: requiredAuthority },
       output: finalOutput || null,
-      reason: verified.reason,
-      hash: evidenceHash || null,
-      evidence_hash: evidenceHash || null,
-      contractId: contract.id,
+      reason: 'Local presence sentence is not an independent observation.',
+      hash: sentenceDigest || null,
+      evidence_hash: null,
+      contractId: null,
       engine: elion.engine,
       provenance: elion.provenance,
       modelError: elion.error,
