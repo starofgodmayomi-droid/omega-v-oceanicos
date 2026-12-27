@@ -506,7 +506,18 @@ async function handleHouse(argsAfterCommand) {
       };
     } else if (ragIndexOnly) {
       if (!intent) throw new Error('house --rag-index requires text to remember');
-      const ragIndex = await omegaRequest('/v1/brain/rag/index', 'POST', { text: intent });
+      let ragIndex;
+      try {
+        ragIndex = await omegaRequest('/v1/brain/rag/index', 'POST', { text: intent });
+      } catch (error) {
+        ragIndex = {
+          success: false,
+          status: 'UNKNOWN',
+          execution: 'NOT_EXECUTED',
+          ledgerMutation: false,
+          error: error instanceof Error ? error.message : 'RAG_INDEX_UNAVAILABLE',
+        };
+      }
       payload = {
         mode: 'rag-index',
         dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
@@ -514,7 +525,18 @@ async function handleHouse(argsAfterCommand) {
       };
     } else if (ragSearchOnly) {
       if (!intent) throw new Error('house --rag-search requires a query');
-      const ragSearch = await omegaRequest('/v1/brain/rag/search', 'POST', { query: intent, limit: 5 });
+      let ragSearch;
+      try {
+        ragSearch = await omegaRequest('/v1/brain/rag/search', 'POST', { query: intent, limit: 5 });
+      } catch (error) {
+        ragSearch = {
+          success: false,
+          status: 'UNKNOWN',
+          execution: 'NOT_EXECUTED',
+          ledgerMutation: false,
+          error: error instanceof Error ? error.message : 'RAG_SEARCH_UNAVAILABLE',
+        };
+      }
       payload = {
         mode: 'rag-search',
         dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
