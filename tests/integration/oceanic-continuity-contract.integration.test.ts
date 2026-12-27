@@ -68,3 +68,50 @@ test('iterateDelta preserves evidence and authority boundaries', () => {
     conflictingEvidence: false,
   }).status, 'VERIFIED');
 });
+
+test('executeDeltaPipeline hashes verified envelopes and fails closed for ELION', () => {
+  const timestamp = '2026-12-27T13:35:55Z';
+
+  const blocked = pkg.executeDeltaPipeline({
+    prevHash: '0'.repeat(64),
+    pillar: 'ELION_SOUL',
+    dimension: 'D13_CIVIC_SOUL',
+    currentState: 'STILLNESS',
+    targetState: 'CIVIC_ACTION',
+    vector: { familyCount: 1 },
+    reasoningTrace: ['pre-flight'],
+    synthesize: () => ({ staged: true }),
+    timestamp,
+    deltaId: 'delta_blocked',
+  });
+
+  assert.equal(blocked.evidence, 'DIVERGENT');
+  assert.equal(blocked.zeroSignal, null);
+  assert.equal(blocked.hash.length, 64);
+  assert.match(blocked.reasoningTrace.at(-1) ?? '', /422 DIVERGENT/);
+
+  let synthesizeCalls = 0;
+  const authorized = pkg.executeDeltaPipeline({
+    prevHash: blocked.hash,
+    pillar: 'ELION_SOUL',
+    dimension: 'D13_CIVIC_SOUL',
+    currentState: 'STILLNESS',
+    targetState: 'CIVIC_ACTION',
+    vector: { familyCount: 1 },
+    reasoningTrace: ['pre-flight'],
+    synthesize: (vector) => {
+      synthesizeCalls += 1;
+      return { families: vector.familyCount };
+    },
+    humanAuthorized: true,
+    soulImpactScore: 0.75,
+    timestamp,
+    deltaId: 'delta_authorized',
+  });
+
+  assert.equal(synthesizeCalls, 1);
+  assert.equal(authorized.evidence, 'OBSERVED');
+  assert.deepEqual(authorized.zeroSignal, { families: 1 });
+  assert.equal(authorized.hash.length, 64);
+  assert.equal(authorized.prevHash, blocked.hash);
+});

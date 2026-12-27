@@ -1,3 +1,6 @@
+import { createHash, randomUUID } from 'node:crypto';
+import type { DimensionAxis } from './dimensions-14d.js';
+
 export type OceanicEvidenceStatus =
   | 'OBSERVED'
   | 'VERIFIED'
@@ -131,5 +134,129 @@ export function iterateDelta(input: OceanicDeltaInput): OceanicDeltaResult {
     status: 'VERIFIED',
     evidenceDigest: input.evidenceDigest,
     humanAuthorized: true,
+  };
+}
+
+export type EvidenceState =
+  | 'OBSERVED'
+  | 'VERIFYING'
+  | 'VERIFIED'
+  | 'AUTHORIZED'
+  | 'EXECUTING'
+  | 'UNKNOWN'
+  | 'DIVERGENT'
+  | 'NOT_EXECUTED'
+  | 'STAGED_ONLY';
+
+export type Pillar =
+  | 'GOD_IS_ENOUGH_ORIGIN'
+  | 'ROOT_ETETE'
+  | 'KAI_SHIELD'
+  | 'ELION_SOUL';
+
+export type OceanicDimensionAxis = DimensionAxis;
+
+export interface DeltaEnvelope<TInput = unknown, TOutput = unknown> {
+  readonly deltaId: string;
+  readonly timestamp: string;
+  readonly houseNode: 'DAVRO_HOUSE_ETETE_JAKPA';
+  readonly pillar: Pillar;
+  readonly dimension: DimensionAxis;
+  readonly evidence: EvidenceState;
+  readonly humanAuthorized: boolean;
+  readonly soulImpactScore: number;
+  readonly prevHash: string;
+  readonly hash: string;
+  readonly delta: {
+    readonly currentState: string;
+    readonly targetState: string;
+  };
+  readonly vector: TInput;
+  readonly reasoningTrace: readonly string[];
+  readonly zeroSignal: TOutput | null;
+}
+
+export function computeKaiHash(payload: Record<string, unknown>): string {
+  return createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+}
+
+export function executeDeltaPipeline<TInput, TOutput>(params: {
+  readonly prevHash: string;
+  readonly pillar: Pillar;
+  readonly dimension: DimensionAxis;
+  readonly currentState: string;
+  readonly targetState: string;
+  readonly vector: TInput;
+  readonly reasoningTrace: readonly string[];
+  readonly synthesize: (vector: TInput) => TOutput;
+  readonly humanAuthorized?: boolean;
+  readonly soulImpactScore?: number;
+  readonly timestamp?: string;
+  readonly deltaId?: string;
+}): DeltaEnvelope<TInput, TOutput> {
+  const timestamp = params.timestamp ?? new Date().toISOString();
+  const deltaId = params.deltaId ?? `delta_${randomUUID()}`;
+  const humanAuthorized = params.humanAuthorized ?? false;
+  const soulImpactScore = params.soulImpactScore ?? 0;
+  const civicDimension = params.dimension === 'D11_CIVIC_BODY'
+    || params.dimension === 'D12_CIVIC_SPIRIT'
+    || params.dimension === 'D13_CIVIC_SOUL';
+  const positiveSoulImpact = Number.isFinite(soulImpactScore) && soulImpactScore > 0;
+
+  if (civicDimension && (!humanAuthorized || !positiveSoulImpact)) {
+    const blockedPayload = {
+      timestamp,
+      pillar: params.pillar,
+      dimension: params.dimension,
+      prevHash: params.prevHash,
+      status: 'DIVERGENT',
+    };
+    return {
+      deltaId,
+      timestamp,
+      houseNode: 'DAVRO_HOUSE_ETETE_JAKPA',
+      pillar: params.pillar,
+      dimension: params.dimension,
+      evidence: 'DIVERGENT',
+      humanAuthorized,
+      soulImpactScore,
+      prevHash: params.prevHash,
+      hash: computeKaiHash(blockedPayload),
+      delta: { currentState: params.currentState, targetState: params.targetState },
+      vector: params.vector,
+      reasoningTrace: [
+        ...params.reasoningTrace,
+        '422 DIVERGENT: Blocked by ELION (D13 SOUL) or missing D1 human authorization.',
+      ],
+      zeroSignal: null,
+    };
+  }
+
+  const zeroSignal = params.synthesize(params.vector);
+  const evidence: EvidenceState = humanAuthorized ? 'OBSERVED' : 'STAGED_ONLY';
+  const hash = computeKaiHash({
+    timestamp,
+    pillar: params.pillar,
+    dimension: params.dimension,
+    prevHash: params.prevHash,
+    vector: params.vector,
+    zeroSignal,
+  });
+
+  return {
+    deltaId,
+    timestamp,
+    houseNode: 'DAVRO_HOUSE_ETETE_JAKPA',
+    pillar: params.pillar,
+    dimension: params.dimension,
+    evidence,
+    humanAuthorized,
+    soulImpactScore,
+    prevHash: params.prevHash,
+    hash,
+    delta: { currentState: params.currentState, targetState: params.targetState },
+    vector: params.vector,
+    reasoningTrace: params.reasoningTrace,
+    zeroSignal,
   };
 }
