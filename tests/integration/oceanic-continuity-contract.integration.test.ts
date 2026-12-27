@@ -20,3 +20,51 @@ test('Oceanic continuity exports fail-closed pillar contracts and status labels'
   assert.equal(envelope.evidenceDigest, null);
   assert.equal(envelope.humanAuthorized, false);
 });
+
+test('iterateDelta preserves evidence and authority boundaries', () => {
+  const base = {
+    intent: 'stage one finite Oceanic delta',
+    source: 'repository-contract',
+    observedAt: '2026-12-27T13:18:35Z',
+  };
+
+  assert.equal(pkg.iterateDelta({
+    ...base,
+    evidenceObserved: false,
+    evidenceDigest: null,
+    humanAuthorized: false,
+    conflictingEvidence: false,
+  }).status, 'UNKNOWN');
+
+  assert.equal(pkg.iterateDelta({
+    ...base,
+    evidenceObserved: true,
+    evidenceDigest: null,
+    humanAuthorized: false,
+    conflictingEvidence: false,
+  }).status, 'OBSERVED');
+
+  assert.equal(pkg.iterateDelta({
+    ...base,
+    evidenceObserved: true,
+    evidenceDigest: '97d4f7f6b2be51c1674c76f5ae910b60c151d61b89124515254eb7b5099e40fd',
+    humanAuthorized: false,
+    conflictingEvidence: false,
+  }).status, 'STAGED_ONLY');
+
+  assert.equal(pkg.iterateDelta({
+    ...base,
+    evidenceObserved: true,
+    evidenceDigest: '97d4f7f6b2be51c1674c76f5ae910b60c151d61b89124515254eb7b5099e40fd',
+    humanAuthorized: true,
+    conflictingEvidence: true,
+  }).status, 'DIVERGENT');
+
+  assert.equal(pkg.iterateDelta({
+    ...base,
+    evidenceObserved: true,
+    evidenceDigest: '97d4f7f6b2be51c1674c76f5ae910b60c151d61b89124515254eb7b5099e40fd',
+    humanAuthorized: true,
+    conflictingEvidence: false,
+  }).status, 'VERIFIED');
+});

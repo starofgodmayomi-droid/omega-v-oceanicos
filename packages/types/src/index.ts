@@ -189,7 +189,7 @@ export * from './water-flow.js';
 export * from './ete-lineage.js';
 export * from './dimensions-14d.js';
 export * from './glober-opportunity.js';
-export * from './oceanic-continuity.js';
+export * from './oceanic-os.js';
 
 export type SceneState =
   | 'darkness'
