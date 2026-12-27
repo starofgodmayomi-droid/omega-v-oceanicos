@@ -1,11 +1,11 @@
 import Fastify, { FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { MAX_PROOF_OF_WORK_ATTEMPTS, RememberEngine } from '@oceanicos/remember';
+import { LocalEmbeddingMemory, MAX_PROOF_OF_WORK_ATTEMPTS, RememberEngine } from '@oceanicos/remember';
 import { FileConnectorObservationStore, FileValueNavigatorStore, LocalSenderbox, MiniKernel, buildOmegaWaterFlow, compressRepoEquation, compressRepoTowardUpgrade, compressSingleBody, evaluateEcosystemFixpoint, executeAuthorizedTransition, expandRepoEquation, expandSingleBody, ECOSYSTEM_BODY_EQUATION_ID, ECOSYSTEM_BODY_EQUATION_SOURCE, ECOSYSTEM_BODY_REALITY, EQUATION_LAW_OBSERVATION, EQUATION_TEXT, REPO_OUTWARD_RING, listOmegaWorkers, resolveChangeAdmission, verifyExecutedReality, trainBPE, mergesToArray, OCEANIC_LIVING_CHARTER_CORE_TEXT } from '@oceanicos/mini';
 import type { SingleBodyEntry } from '@oceanicos/mini';
 import { AsymmetricValidationGuard, DeclarativeVerificationEngine, MultiRegionMeshConvergence } from '@oceanicos/verification';
@@ -39,6 +39,7 @@ import { registerLocalActionsStatusRoutes } from './local-actions-status-route.j
 import { registerEvalsStatusRoutes } from './evals-status-route.js';
 import { registerEdgeFinopsRoutes } from './edge-finops-route.js';
 import { registerSoulHarmonicRoute } from './soul-harmonic-route.js';
+import { matchesOllamaModel } from './llm-health.js';
 
 export { EteHouseStore } from './ete-house-store.js';
 export { evaluateHarmonicPreflight, soulHarmonicGate } from './harmonic-preflight.js';
@@ -89,6 +90,7 @@ export type CreateAppOptions = {
   attestationSigningKey?: string;
   valueNavigatorPath?: string;
   connectorObservationPath?: string;
+  embeddingMemoryPath?: string;
   githubFetch?: typeof fetch;
   connectorAdmissionEvidence?: ConnectorAdmissionEvidenceResolver;
   pipelineAdmissionEvidence?: PipelineAdmissionEvidenceResolver;
@@ -221,6 +223,14 @@ export function createApp(
   const connectorObservationStore = new FileConnectorObservationStore(connectorObservationPath);
   const kaiMemoryPath = dbPath === ':memory:' ? ':memory:' : `${dbPath}.kai.db`;
   const kaiMemory = new KaiMemoryStore(kaiMemoryPath);
+  const embeddingMemoryPath =
+    options.embeddingMemoryPath?.trim()
+    || process.env.OMEGA_EMBEDDING_MEMORY_PATH?.trim()
+    || (dbPath === ':memory:' ? ':memory:' : `${dbPath}.embeddings.jsonl`);
+  const embeddingMemory = new LocalEmbeddingMemory(embeddingMemoryPath, {
+    origin: (process.env.OMEGA_LLM_BASE_URL || 'http://127.0.0.1:11434/v1').replace(/\/v1\/?$/, ''),
+    model: process.env.OMEGA_EMBEDDING_MODEL?.trim() || 'nomic-embed-text',
+  });
   const okunMemoryPath = dbPath === ':memory:' ? ':memory:' : `${dbPath}.okun.db`;
   const okunMemory = new OlokunMemoryStore(okunMemoryPath);
   const eteConsentPath = dbPath === ':memory:' ? ':memory:' : `${dbPath}.ete-consent.db`;
@@ -401,6 +411,130 @@ export function createApp(
     onEvent: broadcastHouseEvent,
     checkSanctuaryEgress: (req) => eteConsentStore.checkOutboundEgress(req),
   });
+  for (const path of ['/v1/brain/rag/status', '/api/v1/brain/rag/status']) {
+    fastify.get(path, { preHandler: requireReadAccess }, async () => {
+      const model = process.env.OMEGA_EMBEDDING_MODEL?.trim() || 'nomic-embed-text';
+    const configuredBaseUrl = (process.env.OMEGA_LLM_BASE_URL || 'http://127.0.0.1:11434/v1').replace(/\/$/, '');
+    let origin = 'http://127.0.0.1:11434';
+    try {
+      const parsed = new URL(configuredBaseUrl);
+      if (parsed.port === '11434' && ['127.0.0.1', 'localhost', '[::1]', '::1'].includes(parsed.hostname)) {
+        origin = `${parsed.protocol}//${parsed.host}`.replace(/\/v1$/, '');
+      }
+    } catch {
+      origin = 'http://127.0.0.1:11434';
+    }
+    let modelPresent: boolean | null = null;
+    try {
+      const res = await fetch(`${origin}/api/tags`, { signal: AbortSignal.timeout(1500) });
+      if (res.ok) {
+        const data = await res.json() as { models?: Array<{ name?: unknown }> };
+        const names = Array.isArray(data.models)
+          ? data.models
+              .map((entry) => typeof entry.name === 'string' ? entry.name : '')
+              .filter(Boolean)
+          : [];
+        modelPresent = matchesOllamaModel(names, model);
+      }
+    } catch {
+      modelPresent = null;
+    }
+    const integrity = embeddingMemory.verifyIntegrity();
+      return {
+        success: modelPresent === true && integrity.valid,
+        status: modelPresent === true && integrity.valid ? 'VERIFIED' : 'UNKNOWN',
+        provider: 'ollama',
+        model,
+        modelPresent,
+        execution: 'NOT_EXECUTED',
+        ledgerMutation: false,
+        integrity,
+      };
+    });
+  }
+  for (const path of ['/v1/brain/rag/index', '/api/v1/brain/rag/index']) {
+    fastify.post(path, { preHandler: requireAdminAccess }, async (request: any, reply: any) => {
+    const body = request.body && typeof request.body === 'object' && !Array.isArray(request.body)
+      ? request.body as Record<string, unknown>
+      : {};
+    const text = typeof body.text === 'string' ? body.text : '';
+    try {
+      const record = await embeddingMemory.append(text);
+      return reply.status(201).send({
+        success: true,
+        status: 'VERIFIED',
+        execution: 'EXECUTED',
+        ledgerMutation: true,
+        record: {
+          id: record.id,
+          timestamp: record.timestamp,
+          model: record.model,
+          sha256: record.sha256,
+          previousSha256: record.previousSha256,
+        },
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'EMBEDDING_INDEX_FAILED';
+      return reply.status(503).send({
+        success: false,
+        status: 'UNKNOWN',
+        execution: 'NOT_EXECUTED',
+        ledgerMutation: false,
+        error: message,
+      });
+    }
+    });
+  }
+  for (const path of ['/v1/brain/rag/search', '/api/v1/brain/rag/search']) {
+    fastify.post(path, { preHandler: requireReadAccess }, async (request: any, reply: any) => {
+    const body = request.body && typeof request.body === 'object' && !Array.isArray(request.body)
+      ? request.body as Record<string, unknown>
+      : {};
+    const query = typeof body.query === 'string' ? body.query : '';
+    const limit = typeof body.limit === 'number' ? body.limit : 5;
+    try {
+      const results = await embeddingMemory.search(query, limit);
+      const timestamp = new Date().toISOString();
+      const resultIds = results.map((result) => ({
+        id: result.id,
+        sha256: result.sha256,
+        score: result.score,
+      }));
+      const retrievalSha256 = createHash('sha256')
+        .update(JSON.stringify({ timestamp, query, model: process.env.OMEGA_EMBEDDING_MODEL?.trim() || 'nomic-embed-text', results: resultIds }))
+        .digest('hex');
+      return {
+        success: true,
+        status: 'VERIFIED',
+        execution: 'NOT_EXECUTED',
+        ledgerMutation: false,
+        retrieval: {
+          timestamp,
+          sha256: retrievalSha256,
+        },
+        count: results.length,
+        results: results.map((result) => ({
+          id: result.id,
+          timestamp: result.timestamp,
+          text: result.text,
+          model: result.model,
+          score: result.score,
+          sha256: result.sha256,
+          previousSha256: result.previousSha256,
+        })),
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'EMBEDDING_SEARCH_FAILED';
+      return reply.status(503).send({
+        success: false,
+        status: 'UNKNOWN',
+        execution: 'NOT_EXECUTED',
+        ledgerMutation: false,
+        error: message,
+      });
+    }
+    });
+  }
   registerPresenceBridgeRoutes(fastify, kaiMemory, jsonError, {
     ...options.presenceOptions,
     onEvent: options.presenceOptions?.onEvent ?? broadcastHouseEvent,

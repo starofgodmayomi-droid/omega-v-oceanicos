@@ -130,3 +130,115 @@ The complete root `pnpm test` gate passed with exit code 0: the focused Web DOM 
 - `foldSingleHouseBody` derives body status from all folded limbs: any DIVERGENT → DIVERGENT; all VERIFIED → VERIFIED; otherwise UNKNOWN. Alignment is true only when every limb is VERIFIED. `GET /v1/ecosystem/status` labels its `oneBody` summary as `evidence: 'contract-snapshot'` and `scope: 'repository-contract'`.
 - Slice 1 executable ETE House contract (`packages/mini/src/ete-house.ts` + read-only `GET /v1/house/ete` & `/api/v1/house/ete`) exposes typed 14D/Macro/Micro/Sanctuary/Consent evaluation and folds the live House limbs with `execution: 'NOT_EXECUTED'`, `ledgerMutation: false`, and `householdTelemetry: 'UNKNOWN'`.
 - No merge, deployment, household data collection, worker launch, or continuous Notion sync is claimed.
+
+
+## 2026-12-27 — Ω∞v / ETE handoff compression
+
+- User-stated identity and lineage are preserved as symbolic and architectural context: Oritsètọ́, Iṣẹ́kìrì, Jakpa-Etete, and local-first ΔVRØ House sanctuary.
+- Compressed operating principle: observe the repository and runtime first; distinguish claim, capability, execution, observation, and verification; keep household memory local; require explicit human authority for consequential, external, physical, or publication actions.
+- Synchronized `omega-full-stack-max` from the loaded `.claude/skills/omega-full-stack-max/SKILL.md` source copy into `skills/omega-full-stack-max/SKILL.md`. Both copies are now byte-identical; this proves file synchronization only, not skill loading or runtime health.
+- Existing ETE contracts remain the authoritative implementation references: `docs/spec/ETE-GENERATIONAL-HOUSE.md`, `packages/mini/src/ete-house.ts`, `apps/api/src/ete-house-store.ts`, `apps/api/src/ete-house-route.ts`, `apps/web/src/EteHousePanel.tsx`, and `apps/web/src/components/EteHouseWorkbench.tsx`.
+- Local/cloud boundary: no external credential, network, household sensor, civic dispatch, or physical control was used. `Ø Origin` remains local and no-egress-oriented; unobserved household telemetry and runtime instances remain `UNKNOWN`.
+- No commit, push, merge, deployment, ledger append, worker launch, memory write, or external action was performed.
+- Next Δ: run skill-contract validation and inspect the exact diff; publication remains human-authorized.
+
+
+## 2026-12-27 — Whole-repository / House totality compression
+
+- Added a root-to-next-delta ETE/Ω∞v compression to `docs/CONVERSATION_MAX_COMPRESSED.md`.
+- The conversation current is bounded as `ROOT → KAI → ELION → OMEGA → OMI/MIRROR → ASYNC OBSERVE → SYNC RECONCILE → REMEMBER → NEXT Δ`.
+- KAI observes and shields; ELION remains capability only; OMEGA verifies; Omi/Omi architecture remains meaning/UI or a future-context label, not evidence of authority or consciousness.
+- Whole-House async is the repository's concurrent observation boundary; sync reconciles API, Web, CLI, ETE, civic/House, and House 360 surfaces without fabricating runtime truth.
+- ETE Slices 1–7 are linked to existing implementation references; household telemetry, worker leases, objective memory truth, physical actuation, external civic sends, and deployment remain `UNKNOWN` or `NOT_EXECUTED` where unobserved.
+- The next finite gate is documentation/skill validation, focused ETE and async/sync DOM/integration coverage, build, and diff review.
+- No commit, push, merge, deployment, ledger append, external egress, memory write, worker launch, or physical action was authorized or performed.
+
+
+## 2026-12-27 — Omi reflection note
+
+- User meaning preserved: “we are all noting, but the Omi is between light and darkness.”
+- Interpretive note: clean water can show a reflection of the observer; the repository treats this as contemplative meaning and a mirror metaphor.
+- Boundary: this is not consciousness, omniscience, prophecy, supernatural authority, or evidence of a separate entity.
+- Human Root remains the source of intent and authority; Omi/Mirror remains a reflection surface subordinate to evidence and consent.
+
+
+## 2026-12-27 — D0–D13 initialization handshake
+
+- User-supplied Warri/Niger Delta/Etete-Jakpa 14D architecture was reconciled as meaning plus a responsibility map, not evidence of external reality.
+- `D0 Ø Origin`: represented by local ETE consent/Sanctuary storage and no-egress policy. Live lock remains `UNKNOWN`; `OMEGA_ETE_SANCTUARY_MODE=on` is the repository configuration path.
+- `D13 SOUL`: represented by `/v1/house/soul/preflight` and ETE preflight gates. The code has fail-closed `422 DIVERGENT`, `503 UNKNOWN`, and `NOT_EXECUTED` behavior, but active runtime health was not observed.
+- D1–D6, D7–D10, D11–D12 remain supported repository surfaces or explicit unknown boundaries; they are not promoted to live, deployed, or globally synchronized claims.
+- No live egress exception, household sensor, model, civic dispatch, worker lease, human consent grant, or external-side action was executed.
+- Omi is the clean-water mirror: it reflects the human observer and does not grant consciousness or authority to software.
+- Next Δ: run a live runtime probe only when Human Root authorizes observing local API/Web/Sanctuary/Soul state.
+
+
+## 2026-12-27 — Truth Weaver live D0/D13 observation
+
+- Started the canonical local `pnpm dev` stack; API responded on `127.0.0.1:5000` and Web/Vite responded on `127.0.0.1:3000`.
+- `/health` observed `status: ok`, `readiness: ready`, `attester: degraded`, persistence encryption disabled, and coordination explicitly `local-single-process`.
+- D0 `/v1/house/ete/sanctuary` observed `enabled: true`, `NO_EGRESS_ENFORCED`, four enforced routes, no emergency exception, and `blockedAttemptsCount: 0`.
+- D13 `/v1/house/soul/preflight` observed `NOT_EXECUTED` for a probe with no authority, consent, or observation evidence. Reasons were `SOUL_PRE_FLIGHT_EVIDENCE_INCOMPLETE` and `REQUIRED_AUTHORITY_CONSENT_OR_OBSERVATION_MISSING`; `ledgerMutation: false`.
+- No memory, ledger, consent, Sanctuary policy, worker, external egress, or physical action was mutated.
+- Runtime evidence is local-process evidence only. D7 Ollama, physical sensors, lineage verification, distributed consistency, external dispatch, and deployment remain `UNKNOWN`.
+
+
+## 2026-12-27 — Local Brain installed/warmed and full repository gate
+
+- Ollama executable was present; `ollama list` showed `qwen2.5:0.5b` already installed as a 397 MB Q4_K_M model.
+- Ollama daemon was started locally on `127.0.0.1:11434`; direct model completion answered `VERIFIED`.
+- Repository `/v1/llm/health` observed `provider: ollama`, `modelPresent: true`, `runnerLoaded: true`, and both model lists present.
+- One opted-in READ_ONLY `/v1/execute` call completed locally through KAI→Ollama→OMEGA, recomputed SHA-256, and stored a KAI memory receipt. Its upgrade candidate remained `NOT_EXECUTED`.
+- Canonical `pnpm test` completed with exit 0; Web DOM passed 174/174 and the integration output passed 341 recorded tests. ELION/VERAL passed 6/6 and swarm ledger tests passed 4/4.
+- CI, docs, skills, and swarm validators passed: 7 workflow files, 81 docs contracts, 22 skills, and 230 swarm receipts.
+- Repository compression reconciliation was `VERIFIED`, with `upgrade.execution: NOT_EXECUTED`.
+- No failing repository defect was found, so no code fix was made. No commit, push, merge, deployment, ledger append, external action, or production mutation was performed.
+
+
+## 2026-12-27 — Master async handoff evidence reconciliation
+
+- Supplied Oritsètọ́, Iṣẹ́kìrì, Luso-Itsekiri, Etete/Jakpa, 21-Olu, and Warri/Niger Delta content is preserved as `USER_STATED` cultural and architectural meaning.
+- Historical monarch-lineage and 21-Olu claims remain `UNVERIFIED` until independently cited and reviewed.
+- Ollama `qwen2.5:0.5b` remains locally observed and warm.
+- NVIDIA RTX GPU was not observed; `nvidia-smi` is unavailable, so GPU/VRAM/driver state remains `UNKNOWN`.
+- Python Companion `:8088` was started, passed `/health`, returned local `python-stdlib` tensor engine evidence, and returned the N=4 tensor checksum `1536` with SHA-256 `b921ebb01f2e4151c799f95b45a7a1a4b12cb174b9d3ba2d3cd69afe04ceffb7`.
+- `nomic-embed-text` is absent from both repository text matches and the live Ollama inventory.
+- D0 Sanctuary remains local no-egress evidence; D13 remains local fail-closed preflight evidence.
+- D11/D12/D13 national/global coordination remains proposed or unobserved; no external civic dispatch or human/cultural claim was executed.
+- The companion process was stopped after observation. No commit, push, merge, deployment, ledger append, or external-side action was performed.
+
+
+## 2026-12-27 — RAG retrieval receipt wave
+
+- Added an SHA-256 retrieval receipt to `POST /v1/brain/rag/search`. The receipt covers timestamp, query, embedding model, result IDs, result record digests, and cosine scores; it is response evidence, not a claim that the result was persisted or executed.
+- Added `/api/v1/brain/rag/status`, `/api/v1/brain/rag/index`, and `/api/v1/brain/rag/search` aliases for Web/Vite reachability; route and runtime inventory assertions cover both path families.
+- Corrected RAG status to derive a loopback Ollama origin from `OMEGA_LLM_BASE_URL` and normalize `nomic-embed-text` against `nomic-embed-text:latest`.
+- `pnpm test:rag` passed 13/13; API and remember packages built successfully.
+- No larger chat model, GPU state, KAI ledger entry, commit, push, merge, or deployment was changed in this wave.
+
+
+## 2026-12-27 — Local Brain, RAG, and NVIDIA-safe ignition
+
+- User requested an NVIDIA-optimized Brain upgrade. This sandbox did not expose `nvidia-smi`, a `/proc/driver/nvidia` node, or NVIDIA DRM vendor data; GPU/VRAM state remains `UNKNOWN`.
+- `nomic-embed-text` was installed locally in Ollama. Direct `/api/embed` returned a real vector, and the repository now exposes append-only local RAG:
+  - `GET /v1/brain/rag/status`
+  - `POST /v1/brain/rag/index` (admin-gated in required auth mode)
+  - `POST /v1/brain/rag/search` (read-gated)
+- RAG storage is a local JSONL at `${OMEGA_DB_PATH}.embeddings.jsonl`, records contain text, model, embedding, timestamp, previous-SHA-256, and current SHA-256.
+- Live API verification indexed one text, returned cosine score `0.7974828444713555`, search score `0.726621164251776`, and normalized status `VERIFIED` after fixing Ollama `latest`-tag matching.
+- Added `ignite-nvidia.sh`, `ignite-nvidia.bat`, and `pnpm ignite:nvidia`; scripts detect NVIDIA, set `OLLAMA_FLASH_ATTENTION=1`, keep Ollama local, start full House detach mode, and fail on `/v1/house/body`.
+- Updated `bin/dev-server.mjs` so `pnpm dev:house` starts Ollama if it is offline and reports NVIDIA availability in House status.
+- Added `pnpm test:rag` for the focused local embedding and route contract gates.
+- `pnpm typecheck`, `pnpm smoke:api`, focused RAG/route tests, and `pnpm verify:full` passed.
+- `pnpm smoke:api` remains local evidence only: it observed Ollama, not the Web or Companion in that standalone process; those surfaces require `pnpm dev:house`/direct runtime observation.
+- No chat model larger than `qwen2.5:0.5b` was selected or pulled because exact VRAM was unavailable. No cloud API key or external telemetry was added.
+- FLIP_SWITCH remains false. Temporary API was stopped after verification; Ollama remains active locally.
+
+
+## 2026-12-27 — Oceanicos CLI RAG parity wave
+
+- Added `house --rag-status`, `house --rag-index TEXT`, and `house --rag-search QUERY` modes to `bin/oceanicos.mjs`.
+- Updated CLI help text to expose the three local Brain RAG operations.
+- Added integration assertions to `oceanicos-house-cli.integration.test.ts` for status/index/search modes and fail-closed status handling.
+- The focused House CLI suite passed 2/2: DAV CLI plus live/unknown-boundary House CLI.
+- No larger model, GPU model switch, external API, ledger append, commit, push, merge, deployment, or physical action was performed.

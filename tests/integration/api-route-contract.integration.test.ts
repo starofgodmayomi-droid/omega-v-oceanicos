@@ -62,6 +62,15 @@ test('compiled API registers every inventoried method/path pair', async () => {
   }
 });
 
+test('local Brain RAG routes are inventoried as verified fail-closed contracts', () => {
+  assert.equal(API_ROUTE_INVENTORY.includes('GET /v1/brain/rag/status'), true);
+  assert.equal(API_ROUTE_INVENTORY.includes('POST /v1/brain/rag/index'), true);
+  assert.equal(API_ROUTE_INVENTORY.includes('POST /v1/brain/rag/search'), true);
+  assert.equal(API_ROUTE_INVENTORY.includes('GET /api/v1/brain/rag/status'), true);
+  assert.equal(API_ROUTE_INVENTORY.includes('POST /api/v1/brain/rag/index'), true);
+  assert.equal(API_ROUTE_INVENTORY.includes('POST /api/v1/brain/rag/search'), true);
+});
+
 test('route inventory rejects malformed and duplicate method/path contracts', () => {
   assert.throws(() => parseApiRouteContract('PATCH /v1/unsupported'), /invalid API route contract/);
   assert.throws(() => parseApiRouteContract('GET v1/missing-leading-slash'), /invalid API route contract/);

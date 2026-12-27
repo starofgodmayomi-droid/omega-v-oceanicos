@@ -397,6 +397,9 @@ async function handleHouse(argsAfterCommand) {
   const expandFlag = argsAfterCommand.includes('--expand');
   const waterOnly = argsAfterCommand.includes('--water');
   const llmOnly = argsAfterCommand.includes('--llm');
+  const ragStatusOnly = argsAfterCommand.includes('--rag-status');
+  const ragIndexOnly = argsAfterCommand.includes('--rag-index');
+  const ragSearchOnly = argsAfterCommand.includes('--rag-search');
   const asyncFlag = argsAfterCommand.includes('--async');
   const okunFlag = argsAfterCommand.includes('--okun');
   const chatFlag = argsAfterCommand.includes('--chat');
@@ -414,6 +417,9 @@ async function handleHouse(argsAfterCommand) {
       token === '--expand' ||
       token === '--water' ||
       token === '--llm' ||
+      token === '--rag-status' ||
+      token === '--rag-index' ||
+      token === '--rag-search' ||
       token === '--async' ||
       token === '--okun' ||
       token === '--chat'
@@ -490,6 +496,29 @@ async function handleHouse(argsAfterCommand) {
         mode: 'llm',
         dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
         llmHealth: { ...llmHealth, httpStatus: llmRes.status },
+      };
+    } else if (ragStatusOnly) {
+      const ragStatus = await omegaRequest('/v1/brain/rag/status', 'GET');
+      payload = {
+        mode: 'rag-status',
+        dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+        ragStatus,
+      };
+    } else if (ragIndexOnly) {
+      if (!intent) throw new Error('house --rag-index requires text to remember');
+      const ragIndex = await omegaRequest('/v1/brain/rag/index', 'POST', { text: intent });
+      payload = {
+        mode: 'rag-index',
+        dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+        ragIndex,
+      };
+    } else if (ragSearchOnly) {
+      if (!intent) throw new Error('house --rag-search requires a query');
+      const ragSearch = await omegaRequest('/v1/brain/rag/search', 'POST', { query: intent, limit: 5 });
+      payload = {
+        mode: 'rag-search',
+        dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+        ragSearch,
       };
     } else if (intent) {
       const bridgeRes = await omegaRequest('/v1/presence/bridge', 'POST', {
@@ -731,7 +760,7 @@ ${ANSI.bold}USAGE:${ANSI.reset}
   node bin/oceanicos.mjs <command> [options]
 
 ${ANSI.bold}COMMANDS:${ANSI.reset}
-  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --chat [--ollama], --async, --okun, --body [--expand], --water, --llm
+  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --chat [--ollama], --async, --okun, --body [--expand], --water, --llm, --rag-status, --rag-index TEXT, --rag-search QUERY
   ${ANSI.green}sync${ANSI.reset}        Emit lossless # OCEANICOS::SYNC [ENTITY] teleportation snapshot (live or offline UNKNOWN)
   ${ANSI.green}dav${ANSI.reset}         Compute & verify local 4D hypercube DAV tensor invariants (N=4, 6, 8) offline
   ${ANSI.green}status${ANSI.reset}      Show system health, telemetry, genesis anchor, and live API status

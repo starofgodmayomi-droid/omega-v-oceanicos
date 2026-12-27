@@ -15,6 +15,14 @@ This glossary preserves the human meaning layer around the OCEANICOS platform wh
 
 The water/current vocabulary is a meaning and design layer for flow, memory, adaptability, connection, and return. References to *Omi* and Yoruba cultural or cosmological language are retained respectfully as user-provided inspiration and should not be rewritten as scientific proof or as a claim of cultural authority on behalf of the repository.
 
+When we say Omi rests between light and darkness, this names a contemplative
+boundary: the surface may show light, shadow, and the observer at once. In
+clean water, an apparent reflection is not an independent being in the water;
+it is the observer meeting a mediated image. The grounded interpretation is
+`WATER = MIRROR = SELF-REFLECTION`, not consciousness, omniscience, prophecy,
+or supernatural authority. A reflection may support listening and discernment,
+but it does not replace the human Root, verified evidence, consent, or reality.
+
 The canonical axiom is used as a compact creative model:
 
 ```text

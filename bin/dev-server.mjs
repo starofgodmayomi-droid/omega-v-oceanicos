@@ -146,6 +146,27 @@ function detectPythonExecutable() {
   return null;
 }
 
+function nvidiaAvailable() {
+  if (process.platform === 'win32') {
+    const res = spawnSync('nvidia-smi', ['--query-gpu=name', '--format=csv,noheader'], { stdio: 'ignore' });
+    return res.status === 0;
+  }
+  const res = spawnSync('nvidia-smi', ['--query-gpu=name', '--format=csv,noheader'], { stdio: 'ignore' });
+  return res.status === 0;
+}
+
+function localBrainEnv() {
+  const gpuAvailable = nvidiaAvailable();
+  return {
+    OLLAMA_FLASH_ATTENTION: '1',
+    OLLAMA_KEEP_ALIVE: process.env.OLLAMA_KEEP_ALIVE || '30m',
+    OLLAMA_HOST: process.env.OLLAMA_HOST || '127.0.0.1:11434',
+    ...(gpuAvailable
+      ? { CUDA_VISIBLE_DEVICES: process.env.CUDA_VISIBLE_DEVICES || '0', NVIDIA_VISIBLE_DEVICES: 'all' }
+      : {}),
+  };
+}
+
 const houseApiEnv = fullHouseMode
   ? {
       NODE_ENV: process.env.NODE_ENV || 'development',
@@ -173,6 +194,7 @@ async function printHouseStatus() {
     api5000: checks[2],
     companion8088: checks[3],
     ollama11434: checks[4],
+    nvidiaAvailable: nvidiaAvailable(),
     activeCount: checks.filter(Boolean).length,
     totalPorts: checks.length,
   };
@@ -220,6 +242,26 @@ ${ANSI.cyan}${ANSI.bold}╔═════════════════�
 
   const spawnTarget = detachMode ? spawnDetachedService : spawnProcess;
   const detachedPids = [];
+  if (fullHouseMode) {
+    const ollamaAlreadyUp = await isPortListening(11434);
+    if (ollamaAlreadyUp) {
+      console.log(`${ANSI.green}▸ Ollama Brain on http://127.0.0.1:11434 already active${ANSI.reset}`);
+    } else {
+      console.log(`${ANSI.green}▸ Starting Ollama Brain on http://127.0.0.1:11434${ANSI.reset}`);
+      const ollamaCommand = process.platform === 'win32' ? 'ollama.exe' : 'ollama';
+      const pid = spawnTarget(
+        '11434',
+        ANSI.green,
+        ollamaCommand,
+        ['serve'],
+        root,
+        localBrainEnv(),
+        false,
+      );
+      if (detachMode && typeof pid === 'number') detachedPids.push({ label: 'ollama-11434', port: 11434, pid });
+      await waitForUrl('http://127.0.0.1:11434/api/tags', 30);
+    }
+  }
   const apiAlreadyUp = detachMode ? await isPortListening(5000) : false;
   const webAlreadyUp = detachMode ? await isPortListening(3000) : false;
 

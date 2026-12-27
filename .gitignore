@@ -51,6 +51,7 @@ docker-compose.override.yml
 *.db
 *.db-shm
 *.db-wal
+*.embeddings.jsonl
 
 # Cache
 .eslintcache

@@ -134,6 +134,35 @@ test('oceanicos house CLI runs Continuum and Presence Bridge against live API an
     assert.ok(llmOut.llmHealth.status === 'VERIFIED' || llmOut.llmHealth.status === 'UNKNOWN');
     assert.ok(llmOut.llmHealth.httpStatus === 200 || llmOut.llmHealth.httpStatus === 503);
 
+    const { stdout: ragStatusRaw } = await execFileAsync(
+      process.execPath,
+      [CLI_PATH, 'house', '--rag-status', '--json'],
+      { env: { ...process.env, OMEGA_API_URL: apiUrl } },
+    );
+    const ragStatusOut = JSON.parse(ragStatusRaw);
+    assert.equal(ragStatusOut.mode, 'rag-status');
+    assert.ok(ragStatusOut.ragStatus.status === 'VERIFIED' || ragStatusOut.ragStatus.status === 'UNKNOWN');
+    assert.equal(ragStatusOut.ragStatus.execution, 'NOT_EXECUTED');
+
+    const { stdout: ragIndexRaw } = await execFileAsync(
+      process.execPath,
+      [CLI_PATH, 'house', '--rag-index', '--json', 'Evidence-bound clean water'],
+      { env: { ...process.env, OMEGA_API_URL: apiUrl } },
+    );
+    const ragIndexOut = JSON.parse(ragIndexRaw);
+    assert.equal(ragIndexOut.mode, 'rag-index');
+    assert.ok(ragIndexOut.ragIndex.status === 'VERIFIED' || ragIndexOut.ragIndex.status === 'UNKNOWN');
+    assert.equal(ragIndexOut.ragIndex.execution === 'EXECUTED' || ragIndexOut.ragIndex.execution === 'NOT_EXECUTED', true);
+
+    const { stdout: ragSearchRaw } = await execFileAsync(
+      process.execPath,
+      [CLI_PATH, 'house', '--rag-search', '--json', 'clean water evidence'],
+      { env: { ...process.env, OMEGA_API_URL: apiUrl } },
+    );
+    const ragSearchOut = JSON.parse(ragSearchRaw);
+    assert.equal(ragSearchOut.mode, 'rag-search');
+    assert.ok(ragSearchOut.ragSearch.status === 'VERIFIED' || ragSearchOut.ragSearch.status === 'UNKNOWN');
+
     const { stdout: asyncRaw } = await execFileAsync(
       process.execPath,
       [CLI_PATH, 'house', '--async', '--json'],
