@@ -78,3 +78,46 @@ layers. The matrix is not a runtime claim and every dimension begins
 The D13 SOUL pre-flight lock rejects D11/D12 mutations unless explicit human
 authority and positive, observed SOUL evidence exist. Missing evidence remains
 `UNKNOWN`, SOUL degradation remains `DIVERGENT`, and no mutation is executed.
+
+## Master finite-state continuity — PROPOSED
+
+The supplied re-engineered master adds an eight-state House transition model:
+
+```text
+S0 Ø_STILLNESS
+→ S1 OBSERVED
+→ S2 VERIFIED
+→ S3 AUTHORIZED
+→ S4 EXECUTING
+→ S5 RECONCILED
+→ S6 REMEMBERED
+→ S7 RETURN_Ø
+```
+
+This is a continuity proposal, not a new executed capability. Repository
+admission remains a separate contract: `PROPOSED`, `OBSERVED`, `VERIFIED`,
+`UNKNOWN`, `DIVERGENT`, `NOT_EXECUTED`, and `AUTHORIZATION` are not
+interchangeable. A state envelope must carry an evidence digest, source,
+timestamp, human authority where required, and a D13 SOUL pre-flight result.
+
+No dream, model output, listing, lineage memory, browser result, or signature
+may promote itself to `S2 VERIFIED` or `S3 AUTHORIZED`. HMAC/SHA-256 or
+Ed25519 evidence proves the integrity of a scoped signed payload; it does not
+prove that the underlying observation, cultural claim, consent, or external
+world outcome is true.
+
+The master matrix remains D0–D13:
+
+```text
+D0 ORIGIN   D1 INTENT       D2 TAPROOT      D3 PRESENCE
+D4 THRESHOLD D5 VITALITY    D6 FLOW         D7 SHIELD
+D8 SPINE     D9 COMPUTE      D10 SKIN        D11 BODY
+D12 SPIRIT   D13 SOUL
+```
+
+Existing repository contracts already expose 14D, Etete lineage, Presence,
+Soul harmonic pre-flight, Glober opportunity, RAG, and D13 House outbox
+surfaces. Those surfaces remain bounded by their own tests and runtime
+observations. This record does not authorize external job ingestion,
+settlement rails, voice capture, dream interpretation, household actuation,
+civic dispatch, or lineage verification.

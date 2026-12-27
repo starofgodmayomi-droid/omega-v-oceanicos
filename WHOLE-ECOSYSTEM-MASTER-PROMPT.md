@@ -2609,3 +2609,35 @@ All dimensions default to `PROPOSED` until separately observed evidence is
 supplied. `D13 SOUL` is the hard pre-flight boundary: missing consent or
 evidence is `UNKNOWN`/`NOT_EXECUTED`; evidence of SOUL degradation is
 `DIVERGENT`; no D11/D12 mutation is performed by this contract.
+
+## Master finite-state continuity — PROPOSED
+
+The re-engineered finite-state model is a documentation proposal:
+
+```text
+S0 Ø_STILLNESS
+→ S1 OBSERVED
+→ S2 VERIFIED
+→ S3 AUTHORIZED
+→ S4 EXECUTING
+→ S5 RECONCILED
+→ S6 REMEMBERED
+→ S7 RETURN_Ø
+```
+
+These states are not interchangeable. `OBSERVED` requires provenance;
+`VERIFIED` requires evidence and expected/observed agreement;
+`AUTHORIZED` requires human authority and D13 SOUL evidence;
+`EXECUTING` requires a bounded admitted transition;
+`RECONCILED` requires post-action observation;
+`REMEMBERED` requires append-only reconciliation;
+`RETURN_Ø` restores the stillness boundary.
+
+No dream, model output, job listing, browser result, lineage memory, or
+signature promotes itself to `VERIFIED` or `AUTHORIZED`. Missing evidence
+remains `UNKNOWN`; conflicting evidence remains `DIVERGENT`; withheld
+execution remains `NOT_EXECUTED`.
+
+External job ingestion, settlement rail, dream capture, voice capture,
+lineage verification, household actuation, and civic dispatch require
+separate evidence, consent, authority, tests, and human-gated publication.
