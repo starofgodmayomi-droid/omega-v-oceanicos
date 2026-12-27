@@ -4253,6 +4253,24 @@
       "tests_passed": true,
       "evidence_hash": "520f78d08619884a9f6fb53f218b604d596b9d6d85c0334f8faf9042bc0307e8",
       "next_delta": "Push the staged-synthesis guard, reconcile hosted CI, and stop at human-authorized merge."
+    },
+    {
+      "timestamp": "2026-12-27T14:13:14Z",
+      "agent_id": "copilot",
+      "branch": "agent/copilot/master-continuity-contracts",
+      "status": "VERIFIED",
+      "files_touched": [
+        "packages/worker/package.json",
+        "packages/worker/src/__tests__/async-outbox.test.mjs",
+        "packages/worker/src/async-outbox.ts",
+        "packages/worker/src/index.ts",
+        "packages/worker/tsconfig.json",
+        "pnpm-lock.yaml",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "3366708ff3e2c68d710239bf8163c1033eef05b8af9441a3830785889555dda0",
+      "next_delta": "Connect only through a separately authorized persistent outbox boundary; keep verification and transport injected, and do not enable live dispatch."
     }
   ]
 }
