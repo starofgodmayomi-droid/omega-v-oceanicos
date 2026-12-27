@@ -38,6 +38,19 @@ test('applications index describes the actual app packages and canonical guides'
   assert.doesNotMatch(index, /Express/);
 });
 
+test('Glober public and Web mirrors expose read-only live evidence probes', () => {
+  const rootGlober = read('public/Glober/index.html');
+  const webGlober = read('apps/web/public/Glober/index.html');
+  assert.equal(rootGlober, webGlober);
+  assert.match(rootGlober, /Live House Evidence/);
+  assert.match(rootGlober, /Refresh local evidence/);
+  assert.match(rootGlober, /\/api\$\{path\}/);
+  assert.match(rootGlober, /\/v1\/llm\/health/);
+  assert.match(rootGlober, /\/v1\/house\/async/);
+  assert.match(rootGlober, /\/v1\/brain\/rag\/status/);
+  assert.match(rootGlober, /no execution or ledger mutation/);
+});
+
 test('documented app URLs and API proxy match source configuration', () => {
   assert.match(apiSource, /process\.env\.PORT\s*\?\?\s*process\.env\.API_PORT\s*\?\?\s*5000/);
   assert.equal(viteConfig.server?.port, 3000);

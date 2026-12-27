@@ -242,3 +242,14 @@ The complete root `pnpm test` gate passed with exit code 0: the focused Web DOM 
 - Added integration assertions to `oceanicos-house-cli.integration.test.ts` for status/index/search modes and fail-closed status handling.
 - The focused House CLI suite passed 2/2: DAV CLI plus live/unknown-boundary House CLI.
 - No larger model, GPU model switch, external API, ledger append, commit, push, merge, deployment, or physical action was performed.
+
+
+## 2026-12-27 — Glober live evidence and browser-tool wave
+
+- Added a read-only live evidence panel to both mirrored Glober surfaces: `public/Glober/index.html` and `apps/web/public/Glober/index.html`.
+- The panel probes Spine `:5000`, Brain `:11434`, Companion `:8088`, RAG, Whole-House async, and Continuum through the Vite `/api` proxy. It explicitly shows `NOT_PROBED`, `OBSERVING`, `UNKNOWN`, or `VERIFIED` and announces no execution or ledger mutation.
+- Static parity test passed: root and Web Glober mirrors are byte-identical and assert live evidence markers.
+- Live `pnpm dev:house` observation returned `/health=ok`, Ollama health `VERIFIED`/cold runner, RAG `VERIFIED`, Whole-House async `VERIFIED`, Continuum `VERIFIED`, and Companion DAV checksum `1536`.
+- Vite served `/Glober/index.html` through `:3000`; the browser browse endpoint returned HTTP 200 and content hash `00d58b31c3361123d0f921302e4571acd047d618d1c8e62f1e3af3ca8b5a8b3b`.
+- A local Ollama Brain response was verified with SHA-256 `09aadce5edb61585fa367f3090076c55a85106e681a66a8bfdd2d44008647477`.
+- An exact `toolId: tool-dav-tensor-validator` Reality Browser intent dispatched one tool, completed DAV N=8 checksum `57344`, and returned bundle seal `24f15b68851db7b01abc89b93e1927503d0f1d138bf48ba8b1709ae80daae29d`; it remembered a KAI memory record and retained `upgrade.execution: NOT_EXECUTED`.
