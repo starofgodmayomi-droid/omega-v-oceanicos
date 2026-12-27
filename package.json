@@ -14,6 +14,7 @@
     "validate:skills": "node scripts/validate-skill-contracts.mjs",
     "validate:docs": "node scripts/validate-readme-contract.mjs",
     "validate:swarm": "node scripts/validate-swarm-ledger.mjs",
+    "test:ollama-preflight": "node --test ./scripts/ollama-gpu-preflight.test.mjs ./scripts/ignite-nvidia-lifecycle.test.mjs",
     "lint": "pnpm typecheck",
     "type-check": "pnpm typecheck",
     "verify": "pnpm build && node --input-type=module -e \"const { executeOceanicosMaxExpansion } = await import('./packages/mini/dist/index.js'); executeOceanicosMaxExpansion();\"",
