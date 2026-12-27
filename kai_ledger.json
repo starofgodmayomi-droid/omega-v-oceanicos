@@ -4189,6 +4189,20 @@
       "tests_passed": true,
       "evidence_hash": "63502fb15614c254f30b96d69078b49228c5b7dab153d90952b75d6550c503a8",
       "next_delta": "Push the Δ1 continuity lock, reconcile rerun checks, then continue to one bounded D2/D13 implementation slice only after PR evidence is green."
+    },
+    {
+      "timestamp": "2026-12-27T05:20:00Z",
+      "agent_id": "grok",
+      "branch": "agent/grok/presence-no-local-memory",
+      "status": "UNKNOWN",
+      "files_touched": [
+        "apps/api/src/presence-bridge-route.ts",
+        "tests/integration/presence-bridge.integration.test.ts",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "079669a882498d0ce2ea40ebeacd70a656aa2acd6fb308e864e27a8de2fa3c42",
+      "next_delta": "POST /v1/presence/continuum-run still writes KaiMemory when the local snapshot status is VERIFIED. That write was not changed. Full pnpm test was not run. Do not merge from this node."
     }
   ]
 }
