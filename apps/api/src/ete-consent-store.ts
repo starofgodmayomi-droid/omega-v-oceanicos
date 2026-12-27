@@ -49,6 +49,10 @@ import {
 } from '@oceanicos/mini';
 import { soulHarmonicGate } from './harmonic-preflight.js';
 import { openDatabase, type SqliteDb } from './sqlite.js';
+import {
+  AsyncOutboxSqliteAdapter,
+  type AsyncOutboxSqliteAdapterOptions,
+} from './async-outbox-sqlite-adapter.js';
 
 export type EteConsentStatus = 'ACTIVE' | 'REVOKED' | 'EXPIRED' | 'DELETED';
 
@@ -851,6 +855,10 @@ export class EteConsentStore {
     return { id, ...entry, eventDigest };
   }
 
+  createAsyncOutboxAdapter(options: AsyncOutboxSqliteAdapterOptions): AsyncOutboxSqliteAdapter {
+    return new AsyncOutboxSqliteAdapter(this.db, options);
+  }
+
   grant(input: EteConsentGrantInput): EteConsentResult<EteConsentRecord> {
     if (
       input.adExposure === true ||
@@ -1196,6 +1204,34 @@ export class EteConsentStore {
     const nowMs = normalizeNowMs(opts.nowIso);
     const deletedAt = raw.deleted_at ?? new Date(nowMs).toISOString();
     const reason = cleanString(opts.reason, MAX_NOTE_LENGTH) || 'participant-erasure';
+
+    const asyncOutboxExists = this.db.prepare(
+      "SELECT 1 AS present FROM sqlite_master WHERE type = 'table' AND name = ?",
+    ).get('EteAsyncOutbox');
+    if (asyncOutboxExists) {
+      this.db.prepare(`
+        UPDATE "EteAsyncOutbox"
+        SET participant_id = '[ERASED]',
+            purpose_scope = '[ERASED]',
+            payload_ciphertext = '[ERASED]',
+            state = CASE
+              WHEN state IN ('QUEUED', 'CLAIMED') THEN 'NOT_EXECUTED'
+              WHEN state = 'ATTEMPTING' THEN 'BLOCKED_UNKNOWN'
+              ELSE state
+            END,
+            decision_status = CASE
+              WHEN state IN ('QUEUED', 'CLAIMED') THEN 'NOT_EXECUTED'
+              WHEN state = 'ATTEMPTING' THEN 'BLOCKED_UNKNOWN'
+              ELSE decision_status
+            END,
+            decision_reason = 'CONSENT_ERASED',
+            batch_id = NULL,
+            fencing_token = NULL,
+            lease_expires_at = NULL,
+            updated_at = ?
+        WHERE consent_id = ?
+      `).run(deletedAt, raw.id);
+    }
 
     if (raw.status !== 'DELETED') {
       const redactionDigest = sha256Hex(

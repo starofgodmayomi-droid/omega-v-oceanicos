@@ -28,8 +28,8 @@ export type AsyncOutboxOptions = {
   readonly maxBatchSize?: number;
 };
 
-const DEFAULT_MAX_BATCH_SIZE = 50;
-const MAX_BATCH_SIZE = 100;
+export const DEFAULT_ASYNC_OUTBOX_BATCH_SIZE = 50;
+export const MAX_ASYNC_OUTBOX_BATCH_SIZE = 100;
 const ORIGIN_DIMENSIONS = new Set(['D0_ORIGIN', 'D0_ORIGIN_VOID']);
 const CIVIC_DIMENSIONS = new Set([
   'D11_BODY', 'D11_CIVIC_BODY',
@@ -62,9 +62,9 @@ export async function processAsyncOutboxBatch(
   entries: readonly AsyncOutboxEntry[],
   options: AsyncOutboxOptions,
 ): Promise<AsyncOutboxBatchResult> {
-  const maxBatchSize = options.maxBatchSize ?? DEFAULT_MAX_BATCH_SIZE;
-  if (!Number.isInteger(maxBatchSize) || maxBatchSize < 1 || maxBatchSize > MAX_BATCH_SIZE) {
-    throw new Error(`maxBatchSize must be an integer between 1 and ${MAX_BATCH_SIZE}`);
+  const maxBatchSize = options.maxBatchSize ?? DEFAULT_ASYNC_OUTBOX_BATCH_SIZE;
+  if (!Number.isInteger(maxBatchSize) || maxBatchSize < 1 || maxBatchSize > MAX_ASYNC_OUTBOX_BATCH_SIZE) {
+    throw new Error(`maxBatchSize must be an integer between 1 and ${MAX_ASYNC_OUTBOX_BATCH_SIZE}`);
   }
   if (entries.length > maxBatchSize) {
     throw new Error(`batch exceeds maxBatchSize (${maxBatchSize})`);

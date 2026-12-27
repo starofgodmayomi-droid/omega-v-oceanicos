@@ -365,7 +365,22 @@ test('GET /v1/dependencies scans live pnpm-workspace.yaml, apps/api deps, and pa
   const app = createApp(join(directory, 'deps.db'), false, { allowUnsignedCycle: true });
 
   const wsYaml = readFileSync(resolve(process.cwd(), 'pnpm-workspace.yaml'), 'utf8');
-  const expectedWsCount = Array.from(wsYaml.matchAll(/^\s*-\s*['"]?packages\/([^'"\s]+)['"]?\s*$/gm)).length;
+  const workspacePackages = Array.from(
+    wsYaml.matchAll(/^\s*-\s*['"]?packages\/([^'"\s]+)['"]?\s*$/gm),
+    (match) => match[1],
+  );
+  const apiManifest = JSON.parse(readFileSync(resolve(process.cwd(), 'apps/api/package.json'), 'utf8'));
+  const apiWorkspaceDependencies = new Set(
+    Object.entries({ ...apiManifest.dependencies, ...apiManifest.devDependencies })
+      .filter(([, version]) => typeof version === 'string' && version.startsWith('workspace:'))
+      .map(([name]) => name),
+  );
+  const expectedBuiltCount = workspacePackages.filter((name) => {
+    const manifestPath = resolve(process.cwd(), 'packages', name, 'package.json');
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    return apiWorkspaceDependencies.has(manifest.name);
+  }).length;
+  const expectedWorkspaceCount = workspacePackages.length - expectedBuiltCount;
 
   try {
     await app.ready();
@@ -375,9 +390,9 @@ test('GET /v1/dependencies scans live pnpm-workspace.yaml, apps/api deps, and pa
     assert.equal(body.success, true);
     assert.equal(body.contract.schemaVersion, '3');
     assert.equal(body.contract.evidence.includes('61b5fff'), false);
-    assert.equal(body.summary.built + body.summary.workspace, expectedWsCount);
-    assert.equal(body.summary.built, 9);
-    assert.equal(body.summary.workspace, 10);
+    assert.equal(body.summary.built + body.summary.workspace, workspacePackages.length);
+    assert.equal(body.summary.built, expectedBuiltCount);
+    assert.equal(body.summary.workspace, expectedWorkspaceCount);
     assert.equal(body.summary.total, body.nodes.length);
     assert.ok(body.summary.total >= 65, `expected >= 65 live packages on disk, got ${body.summary.total}`);
     assert.equal(

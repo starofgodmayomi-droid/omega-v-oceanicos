@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { executeDeltaPipeline } from '../../../types/dist/index.js';
 import { processAsyncOutboxBatch } from '../../dist/async-outbox.js';
+import { processPersistentAsyncOutboxBatch } from '../../dist/async-outbox-persistence.js';
 
 const createEnvelope = (dimension = 'D13_CIVIC_SOUL') => ({
   ...executeDeltaPipeline({
@@ -27,6 +28,15 @@ const createEntry = (overrides = {}) => ({
   status: 'PENDING',
   consentVerified: true,
   soulEvidenceVerified: true,
+  ...overrides,
+});
+
+const createClaim = (entry = createEntry(), overrides = {}) => ({
+  batchId: 'batch-1',
+  fencingToken: `fence-${entry.id}`,
+  leaseExpiresAt: new Date(Date.now() + 30_000).toISOString(),
+  state: 'CLAIMED',
+  entry,
   ...overrides,
 });
 
@@ -172,4 +182,210 @@ test('does not verify envelopes lacking VERIFIED evidence or process oversized b
     }),
     /batch exceeds maxBatchSize/,
   );
+});
+
+test('persists a fenced ATTEMPTING state before dispatch and records only acceptance', async () => {
+  const events = [];
+  const claim = createClaim();
+  const adapter = {
+    claimPendingBatch: async ({ batchId, limit, leaseDurationMs }) => {
+      events.push(`claim:${batchId}:${limit}:${leaseDurationMs}`);
+      return [claim];
+    },
+    markAttempting: async ({ entry }) => {
+      events.push(`attempting:${entry.id}`);
+      return true;
+    },
+    recordDecision: async ({ entry }, decision) => {
+      events.push(`record:${entry.id}:${decision.status}`);
+      return true;
+    },
+  };
+
+  const result = await processPersistentAsyncOutboxBatch({
+    adapter,
+    batchId: 'batch-1',
+    verifyEnvelope: () => {
+      events.push('verify');
+      return true;
+    },
+    dispatch: () => {
+      events.push('dispatch');
+      return true;
+    },
+  });
+
+  assert.deepEqual(events, [
+    'claim:batch-1:50:30000',
+    'verify',
+    'attempting:outbox-1',
+    'dispatch',
+    'record:outbox-1:ATTEMPTED',
+  ]);
+  assert.deepEqual(result.attempted, ['outbox-1']);
+});
+
+test('persists preflight denials without entering the dispatch state', async () => {
+  const events = [];
+  const entry = createEntry({ consentVerified: false });
+  const adapter = {
+    claimPendingBatch: async () => [createClaim(entry)],
+    markAttempting: async () => {
+      events.push('attempting');
+      return true;
+    },
+    recordDecision: async (_claim, decision) => {
+      events.push(`record:${decision.status}`);
+      return true;
+    },
+  };
+
+  const result = await processPersistentAsyncOutboxBatch({
+    adapter,
+    batchId: 'batch-1',
+    verifyEnvelope: () => true,
+    dispatch: () => {
+      events.push('dispatch');
+      return true;
+    },
+  });
+
+  assert.deepEqual(events, ['record:BLOCKED_DIVERGENT']);
+  assert.equal(result.decisions[0]?.status, 'BLOCKED_DIVERGENT');
+});
+
+test('does not begin ATTEMPTING after its lease expires during envelope verification', async () => {
+  const claim = createClaim();
+  let attemptingCalls = 0;
+  let dispatchCalls = 0;
+  const result = await processPersistentAsyncOutboxBatch({
+    adapter: {
+      claimPendingBatch: async () => [claim],
+      markAttempting: async () => {
+        attemptingCalls += 1;
+        return true;
+      },
+      recordDecision: async () => true,
+    },
+    batchId: 'batch-1',
+    verifyEnvelope: () => {
+      claim.leaseExpiresAt = new Date(0).toISOString();
+      return true;
+    },
+    dispatch: () => {
+      dispatchCalls += 1;
+      return true;
+    },
+  });
+
+  assert.equal(attemptingCalls, 0);
+  assert.equal(dispatchCalls, 0);
+  assert.equal(result.unknown[0], 'outbox-1');
+  assert.equal(result.decisions[0]?.reason, 'OUTBOX_CLAIM_EXPIRED');
+});
+
+test('does not dispatch when fencing or final decision persistence is inconclusive', async () => {
+  const fencedEvents = [];
+  const claim = createClaim();
+  const fencedResult = await processPersistentAsyncOutboxBatch({
+    adapter: {
+      claimPendingBatch: async () => [claim],
+      markAttempting: async () => false,
+      recordDecision: async () => true,
+    },
+    batchId: 'batch-1',
+    verifyEnvelope: () => true,
+    dispatch: () => {
+      fencedEvents.push('dispatch');
+      return true;
+    },
+  });
+  assert.deepEqual(fencedEvents, []);
+  assert.equal(fencedResult.unknown[0], 'outbox-1');
+  assert.equal(fencedResult.decisions[0]?.reason, 'OUTBOX_CLAIM_FENCED');
+
+  const persistenceEvents = [];
+  const persistenceResult = await processPersistentAsyncOutboxBatch({
+    adapter: {
+      claimPendingBatch: async () => [claim],
+      markAttempting: async () => true,
+      recordDecision: async (_claim, decision) => {
+        persistenceEvents.push(decision.status);
+        return false;
+      },
+    },
+    batchId: 'batch-1',
+    verifyEnvelope: () => true,
+    dispatch: () => {
+      persistenceEvents.push('DISPATCH');
+      return true;
+    },
+  });
+  assert.deepEqual(persistenceEvents, ['DISPATCH', 'ATTEMPTED']);
+  assert.deepEqual(persistenceResult.attempted, []);
+  assert.equal(persistenceResult.unknown[0], 'outbox-1');
+  assert.equal(persistenceResult.decisions[0]?.reason, 'OUTBOX_PERSISTENCE_OUTCOME_UNKNOWN');
+});
+
+test('validates callbacks before claiming and persists ambiguous dispatch outcomes', async () => {
+  let claimCalls = 0;
+  const adapter = {
+    claimPendingBatch: async () => {
+      claimCalls += 1;
+      return [createClaim()];
+    },
+    markAttempting: async () => true,
+    recordDecision: async () => true,
+  };
+
+  await assert.rejects(
+    processPersistentAsyncOutboxBatch({
+      adapter,
+      batchId: 'batch-1',
+      verifyEnvelope: undefined,
+      dispatch: () => true,
+    }),
+    /verifyEnvelope and dispatch callbacks are required/,
+  );
+  assert.equal(claimCalls, 0);
+
+  await assert.rejects(
+    processPersistentAsyncOutboxBatch({
+      adapter,
+      batchId: 'batch-1',
+      maxBatchSize: 101,
+      verifyEnvelope: () => true,
+      dispatch: () => true,
+    }),
+    /maxBatchSize must be an integer/,
+  );
+  await assert.rejects(
+    processPersistentAsyncOutboxBatch({
+      adapter,
+      batchId: 'batch-1',
+      leaseDurationMs: 0,
+      verifyEnvelope: () => true,
+      dispatch: () => true,
+    }),
+    /leaseDurationMs must be an integer/,
+  );
+  assert.equal(claimCalls, 0);
+
+  const persisted = [];
+  const result = await processPersistentAsyncOutboxBatch({
+    adapter: {
+      ...adapter,
+      recordDecision: async (_claim, decision) => {
+        persisted.push(decision.status);
+        return true;
+      },
+    },
+    batchId: 'batch-1',
+    verifyEnvelope: () => true,
+    dispatch: () => {
+      throw new Error('dispatch outcome unavailable');
+    },
+  });
+  assert.deepEqual(persisted, ['BLOCKED_UNKNOWN']);
+  assert.deepEqual(result.unknown, ['outbox-1']);
 });

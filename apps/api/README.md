@@ -86,6 +86,46 @@ These routes expose or act on local evidence only. They do not prove HSM/KMS
 custody, distributed recovery, distributed coordination, or external backup
 state.
 
+## ETE async outbox persistence
+
+`EteConsentStore.createAsyncOutboxAdapter()` provides an API-owned SQLite
+adapter for `@omega-v/worker`'s persistent outbox contract. It uses a dedicated
+`EteAsyncOutbox` table in the consent store's database and encrypts entry
+payloads with the API's AES-256-GCM persistence format. A current
+`OMEGA_PERSISTENCE_KEY` is required; the previous key may be supplied for
+decryption during key rotation. Participant ID, consent ID, purpose scope,
+state, and timestamps remain plaintext SQLite metadata and need the same
+filesystem access controls as the consent database. The encrypted payload is
+authenticated against its entry ID, participant, consent, and purpose scope so
+metadata changes fail closed on read.
+
+Enqueue requires a matching active, opted-in consent for the participant and
+exact purpose scope. Consent is rechecked when a batch is claimed and before
+`ATTEMPTING` is persisted. Claims are fenced and bounded (50 by default, 100
+maximum; 30-second lease by default). Expired `CLAIMED` rows may be reclaimed;
+expired `ATTEMPTING` rows become `BLOCKED_UNKNOWN` and are never requeued.
+Reusing a batch ID cannot reissue an attempted or finalized row. Entries are
+capped at 64 KiB, and the store stops accepting records at its 10,000-row
+capacity rather than silently deleting history.
+Consent erasure replaces stored payloads and personal metadata with tombstones:
+queued or claimed work becomes `NOT_EXECUTED`, while in-flight work becomes
+`BLOCKED_UNKNOWN` and cannot be redispatched.
+
+`createEteAsyncOutboxService()` composes the store adapter with the worker
+coordinator for an internal caller. It requires injected batch authorization,
+envelope verification, and dispatch callbacks; batch authorization runs before
+any claim is made. The API does not register an outbox HTTP route or provide a
+default transport, and creating or storing the service does not execute an
+external action. The stored `soulEvidenceVerified` flag is not independent
+proof.
+
+Focused local verification:
+
+```bash
+pnpm --filter api... run build
+node --test apps/api/src/__tests__/async-outbox-sqlite-adapter.test.mjs packages/worker/src/__tests__/async-outbox.test.mjs
+```
+
 ## Local jobs
 
 Enable the bounded local evidence ledger with:
