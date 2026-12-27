@@ -442,7 +442,7 @@ export function createApp(
     const integrity = embeddingMemory.verifyIntegrity();
       return {
         success: modelPresent === true && integrity.valid,
-        status: modelPresent === true && integrity.valid ? 'VERIFIED' : 'UNKNOWN',
+        status: integrity.valid ? 'UNKNOWN' : 'DIVERGENT',
         provider: 'ollama',
         model,
         modelPresent,
@@ -458,13 +458,25 @@ export function createApp(
       ? request.body as Record<string, unknown>
       : {};
     const text = typeof body.text === 'string' ? body.text : '';
+    const integrity = embeddingMemory.verifyIntegrity();
+    if (!integrity.valid) {
+      return reply.status(409).send({
+        success: false,
+        status: 'DIVERGENT',
+        execution: 'NOT_EXECUTED',
+        ledgerMutation: false,
+        error: 'EMBEDDING_CHAIN_DIVERGENT',
+        integrity,
+      });
+    }
     try {
       const record = await embeddingMemory.append(text);
       return reply.status(201).send({
         success: true,
-        status: 'VERIFIED',
+        status: 'UNKNOWN',
         execution: 'EXECUTED',
         ledgerMutation: true,
+        reason: 'Local vector stored. The text was not independently observed.',
         record: {
           id: record.id,
           timestamp: record.timestamp,
@@ -492,6 +504,19 @@ export function createApp(
       : {};
     const query = typeof body.query === 'string' ? body.query : '';
     const limit = typeof body.limit === 'number' ? body.limit : 5;
+    const integrity = embeddingMemory.verifyIntegrity();
+    if (!integrity.valid) {
+      return reply.status(409).send({
+        success: false,
+        status: 'DIVERGENT',
+        execution: 'NOT_EXECUTED',
+        ledgerMutation: false,
+        error: 'EMBEDDING_CHAIN_DIVERGENT',
+        count: 0,
+        results: [],
+        integrity,
+      });
+    }
     try {
       const results = await embeddingMemory.search(query, limit);
       const timestamp = new Date().toISOString();
@@ -505,9 +530,10 @@ export function createApp(
         .digest('hex');
       return {
         success: true,
-        status: 'VERIFIED',
+        status: 'UNKNOWN',
         execution: 'NOT_EXECUTED',
         ledgerMutation: false,
+        reason: 'Local ranking is not an independent observation.',
         retrieval: {
           timestamp,
           sha256: retrievalSha256,

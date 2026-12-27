@@ -28,6 +28,17 @@ export function globeRealityKind(status: string | null | undefined): GlobeRealit
     : 'UNKNOWN';
 }
 
+/**
+ * Live house probes keep only a reality word already on `status`.
+ * `ok`, `success: true`, and a healthy HTTP response are not VERIFIED.
+ */
+export function classifyLiveHouseProbe(
+  payload: { status?: unknown } | null | undefined,
+): GlobeRealityKind {
+  if (!payload || typeof payload !== 'object') return 'UNKNOWN';
+  return globeRealityKind(typeof payload.status === 'string' ? payload.status : null);
+}
+
 export function globeShellCaption(status: string | null | undefined): string {
   const kind = globeRealityKind(status);
   return `UI shell · reality status ${kind} · globe view is not verification`;
