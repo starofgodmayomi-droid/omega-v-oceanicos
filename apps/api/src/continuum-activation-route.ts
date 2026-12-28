@@ -141,6 +141,63 @@ async function readCompanionTensor(companionUrl: string, n: 4 | 6 | 8, checksum:
   }
 }
 
+type MirrorObservation = {
+  status: 'OBSERVED' | 'DEGRADED' | 'UNKNOWN';
+  http: number;
+  surface: 'static-public' | null;
+  render8k: 'NOT_EXECUTED';
+  detail: string;
+};
+
+async function readMirror(mirrorUrl: string): Promise<MirrorObservation> {
+  try {
+    const response = await fetch(mirrorUrl, {
+      headers: { accept: 'text/html' },
+      signal: AbortSignal.timeout(800),
+    });
+    if (!response.ok) {
+      return { status: 'UNKNOWN', http: response.status, surface: null, render8k: 'NOT_EXECUTED', detail: `HTTP_${response.status}. 8K render NOT_EXECUTED.` };
+    }
+    const html = await response.text();
+    if (!html.includes('id="house-drop"')) {
+      return {
+        status: 'DEGRADED',
+        http: response.status,
+        surface: null,
+        render8k: 'NOT_EXECUTED',
+        detail: 'Port 3000 answered, but it was not the house page. 8K render NOT_EXECUTED.',
+      };
+    }
+    return {
+      status: 'OBSERVED',
+      http: response.status,
+      surface: 'static-public',
+      render8k: 'NOT_EXECUTED',
+      detail: 'GET / returned the static house page. 8K render NOT_EXECUTED.',
+    };
+  } catch (error) {
+    return {
+      status: 'UNKNOWN',
+      http: 0,
+      surface: null,
+      render8k: 'NOT_EXECUTED',
+      detail: `${error instanceof Error ? error.message : 'unreachable'}. 8K render NOT_EXECUTED.`,
+    };
+  }
+}
+
+function houseNext(
+  tensors: { n4: CompanionTensor; n6: CompanionTensor; n8: CompanionTensor },
+  ollamaOnline: boolean,
+  mirror: MirrorObservation,
+): string {
+  const missing = [tensors.n4, tensors.n6, tensors.n8].find((item) => item.status !== 'VERIFIED');
+  if (missing) return `Companion N=${missing.n} is ${missing.status}. Do not compress past the tensor floor.`;
+  if (!ollamaOnline) return 'Ollama generation is NOT_EXECUTED. :11434 did not answer. Do not promote Ψ.';
+  if (mirror.status !== 'OBSERVED') return `Mirror is ${mirror.status}. 8K render stays NOT_EXECUTED.`;
+  return 'Static mirror was observed. Ollama generation, the 8K render, and the Composio mesh stay NOT_EXECUTED.';
+}
+
 export function registerContinuumActivationRoutes(fastify: FastifyInstance): void {
   const handler = async () => {
     const dav4 = createTensorDav(4);
@@ -158,10 +215,15 @@ export function registerContinuumActivationRoutes(fastify: FastifyInstance): voi
     const companionUrl = (process.env.OMEGA_COMPANION_URL || 'http://127.0.0.1:8088').replace(/\/$/, '');
     const llmBaseUrl = (process.env.OMEGA_LLM_BASE_URL || 'http://127.0.0.1:11434/v1').replace(/\/v1\/?$/, '');
 
-    const [voiceOnline, ollamaOnline, n4, n6, n8] = await Promise.all([
+    const mirrorUrl = (process.env.OMEGA_MIRROR_URL || 'http://127.0.0.1:3000').replace(/\/$/, '');
+    const [n4spec, n6spec, n8spec] = COMPANION_SIZES;
+    const [voiceOnline, ollamaOnline, n4, n6, n8, mirror] = await Promise.all([
       probeLocalEndpoint(`${companionUrl}/voice`),
       probeLocalEndpoint(`${llmBaseUrl}/api/tags`),
-      ...COMPANION_SIZES.map((size) => readCompanionTensor(companionUrl, size.n, size.checksum)),
+      readCompanionTensor(companionUrl, n4spec.n, n4spec.checksum),
+      readCompanionTensor(companionUrl, n6spec.n, n6spec.checksum),
+      readCompanionTensor(companionUrl, n8spec.n, n8spec.checksum),
+      readMirror(`${mirrorUrl}/`),
     ]);
     const companionTensors = { n4, n6, n8 };
 
@@ -199,7 +261,7 @@ export function registerContinuumActivationRoutes(fastify: FastifyInstance): voi
         symbol: 'Ω',
         name: 'The Liquid Skin (React / Vite :3000)',
         status: 'UNKNOWN',
-        detail: 'VibeOS source is in the repo. 8K render NOT_EXECUTED.',
+        detail: `Mirror ${mirror.status}. ${mirror.detail}`,
       },
     ];
 
@@ -227,6 +289,8 @@ export function registerContinuumActivationRoutes(fastify: FastifyInstance): voi
       dropScope: 'name',
       companionTensor: n4,
       companionTensors,
+      mirror,
+      next: houseNext(companionTensors, ollamaOnline, mirror),
     };
 
     const activationDigest = createHash('sha256')

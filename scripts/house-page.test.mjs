@@ -5,7 +5,8 @@ import test from 'node:test';
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 
 test('the house page reads the spine and does not assert total sync', () => {
-  assert.match(html, /companionTensors/);
+  assert.match(html, /continuum\.next/);
+  assert.match(html, /render8k/);
   assert.match(html, /not read from the spine/);
   assert.match(html, /Where possibility takes form/);
   assert.match(html, /not a measurement/);

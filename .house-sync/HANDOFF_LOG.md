@@ -74,6 +74,17 @@
 - Live spine `companionTensors`: N4/N6/N8 all `VERIFIED` with those checksums. Ψ stays `UNKNOWN`. `dropScope` stays `name`. `totalSync false`. Ollama is not installed.
 - Next unblocked priority: Ollama generation stays `NOT_EXECUTED` until the binary exists and a real completion is attested. Do not promote Ψ because the three grids matched.
 
+## 2026-12-28T22:55:00Z — grok
+
+- Branch: `agent/grok/entity-upgrade`
+- Asked the live House before the change. It had no `next` field. Σ `VERIFIED`. Companion tensors `VERIFIED/VERIFIED/VERIFIED`. Θ Composio mesh `NOT_EXECUTED`. Ψ Ollama `:11434 DOWN`, generation `NOT_EXECUTED`. Ω `8K render NOT_EXECUTED`. Mirror port was `CLOSED`.
+- Files: `apps/api/src/continuum-activation-route.ts`, `public/index.html`, `scripts/house-page.test.mjs`, `tests/integration/api-route-contract.integration.test.ts`
+- Ran: `pnpm --filter api build`. Contract test 8/8 with companion and mirror forced to `:9`: `next` says `Companion N=4 is UNKNOWN`, mirror `UNKNOWN`, `render8k NOT_EXECUTED`. Page test 1/1.
+- After restart, live `next`: `Ollama generation is NOT_EXECUTED. :11434 did not answer. Do not promote Ψ.`
+- Live mirror: `OBSERVED`, `static-public`, `render8k NOT_EXECUTED`. Ω stays `UNKNOWN`. Tensors stay `VERIFIED`. `totalSync false`. Ollama binary is still absent, so generation was not run.
+- Next unblocked priority: one real Ollama completion. Do not promote Ψ, and do not call the static page an 8K render.
+
+
 
 
 

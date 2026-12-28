@@ -98,6 +98,9 @@
           }
           const dropRead = typeof continuum.drop === 'string' && continuum.dropScope === 'name';
           line('drop ' + (dropRead ? 'NAME' : 'UNKNOWN') + ' — ' + (dropRead ? continuum.drop : 'not read from the spine'));
+          line('next — ' + (continuum.next || 'UNKNOWN'));
+          const mirror = continuum.mirror || {};
+          line('mirror ' + (mirror.status || 'UNKNOWN') + ' — 8K ' + (mirror.render8k || 'NOT_EXECUTED'));
           const tensors = continuum.companionTensors || {};
           for (const key of ['n4', 'n6', 'n8']) {
             const tensor = tensors[key] || {};

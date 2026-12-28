@@ -164,10 +164,14 @@ test('continuum activation endpoint reports live 5-layer SAOS telemetry and DAV 
   try {
     await app.ready();
     const previousCompanion = process.env.OMEGA_COMPANION_URL;
+    const previousMirror = process.env.OMEGA_MIRROR_URL;
     process.env.OMEGA_COMPANION_URL = 'http://127.0.0.1:9';
+    process.env.OMEGA_MIRROR_URL = 'http://127.0.0.1:9';
     const res = await app.inject({ method: 'GET', url: '/api/v1/continuum/activation' });
     if (previousCompanion === undefined) delete process.env.OMEGA_COMPANION_URL;
     else process.env.OMEGA_COMPANION_URL = previousCompanion;
+    if (previousMirror === undefined) delete process.env.OMEGA_MIRROR_URL;
+    else process.env.OMEGA_MIRROR_URL = previousMirror;
     assert.equal(res.statusCode, 200);
     const body = res.json();
     assert.equal(body.success, true);
@@ -185,6 +189,9 @@ test('continuum activation endpoint reports live 5-layer SAOS telemetry and DAV 
     assert.equal(body.companionTensor.checksum, null);
     assert.equal(body.companionTensors.n6.status, 'UNKNOWN');
     assert.equal(body.companionTensors.n8.checksum, null);
+    assert.equal(body.mirror.status, 'UNKNOWN');
+    assert.equal(body.mirror.render8k, 'NOT_EXECUTED');
+    assert.match(body.next, /Companion N=4 is UNKNOWN/);
     assert.notEqual(body.layers.find((layer: { symbol: string }) => layer.symbol === 'Θ')?.status, 'VERIFIED');
     assert.notEqual(body.layers.find((layer: { symbol: string }) => layer.symbol === 'Ψ')?.status, 'VERIFIED');
     assert.notEqual(body.layers.find((layer: { symbol: string }) => layer.symbol === 'Ω')?.status, 'VERIFIED');
