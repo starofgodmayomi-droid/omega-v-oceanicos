@@ -443,7 +443,12 @@ export async function collectHousePresenceSnapshot(probeFn: ProbeFetcher = defau
   ];
 
   const activePortsCount = ports.filter((p) => p.online).length;
-  const overallStatus = !davVerified ? 'DIVERGENT' : ledger.status === 'VERIFIED' ? 'VERIFIED' : 'UNKNOWN';
+  const portsVerified = ports.length > 0 && ports.every((port) => port.online && port.status === 'VERIFIED');
+  const overallStatus = !davVerified
+    ? 'DIVERGENT'
+    : portsVerified && ledger.status === 'VERIFIED'
+      ? 'VERIFIED'
+      : 'UNKNOWN';
 
   const corePayload = {
     overallStatus,
