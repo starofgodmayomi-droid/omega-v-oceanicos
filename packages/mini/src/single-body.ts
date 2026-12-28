@@ -657,6 +657,7 @@ export function attestSingleHouseBodyThroughTaproot(body: SingleHouseBodyAttesta
 }
 
 /**
+/**
  * The whole-house fold as the Taproot kernel observes it: one fold over the
  * whole-house async sweep, its whole-house digest, its 4×4×4×4 projection, the
  * limbs the sweep settled, and the folded sub-body digests. Structural only, so
@@ -793,6 +794,38 @@ export type HouseSyncAttestationInput =
   | undefined;
 
 /**
+ * The whole-house Brain·Mind·Soul·Water sync fold (`GET /v1/house/water-sync`)
+ * as the Taproot kernel observes it: the fold's own report — the overall status,
+ * the three organ verdicts, the bounded water current and its provenance, the
+ * limbs it could and could not verify, and the fold's own read-only claims.
+ * Structural only, so this module does not depend on the API fold.
+ */
+export type WaterSyncAttestationInput =
+  | {
+      status?: string | null;
+      aligned?: boolean | null;
+      organs?: readonly { id?: string | null; status?: string | null }[] | null;
+      water?: {
+        stagesCount?: number | null;
+        properties?: { incompressibility?: string | null } | null;
+        flow?: readonly { provenance?: { verified?: boolean | null } | null }[] | null;
+      } | null;
+      bodyDigest?: string | null;
+      waterSyncDigest?: string | null;
+      verifiedLimbs?: readonly string[] | null;
+      unknownLimbs?: readonly string[] | null;
+      projection360?: {
+        filled?: number | null;
+        capacity?: number | null;
+        roundTrip?: { status?: string | null } | null;
+      } | null;
+      ledgerMutation?: boolean | null;
+      execution?: string | null;
+    }
+  | null
+  | undefined;
+
+/**
  * Attest the lossless house sync block (`GET /v1/house/sync`) through the
  * five-step ΔVRØ Taproot loop. The block must carry a known house status and a
  * 64-hex `syncDigest` before anything can be recomputed; otherwise the record
@@ -838,6 +871,71 @@ export function attestHouseSyncThroughTaproot(sync: HouseSyncAttestationInput): 
     evidence: observed ? { kind: 'digest', digest: createHash('sha256').update(observed, 'utf8').digest('hex') } : null,
     authority: { granted: 'READ_ONLY', required: 'READ_ONLY' },
     action: { declared: 'read the ΔVRØ house sync block' },
+    symbols: ['omi'],
+  };
+
+  return runTaprootKernel(surface);
+}
+
+/**
+ * Attest the whole-house Brain·Mind·Soul·Water sync fold through the five-step
+ * ΔVRØ Taproot loop. The fold must carry a known sync status and a 64-hex
+ * `waterSyncDigest` before anything can be recomputed; otherwise the record
+ * stays UNKNOWN. A VERIFIED result attests this fold's digest and projection
+ * only, and the kernel still executes nothing and mutates no ledger.
+ */
+export function attestWaterSyncThroughTaproot(fold: WaterSyncAttestationInput): TaprootVerdict {
+  const record = fold && typeof fold === 'object' ? fold : null;
+  const syncStatus = taprootText(record?.status, 'UNRECORDED').toUpperCase();
+  const waterSyncDigest = taprootText(record?.waterSyncDigest, '').toLowerCase();
+  const complete = TAPROOT_HOUSE_STATUSES.has(syncStatus) && TAPROOT_DIGEST_PATTERN.test(waterSyncDigest);
+
+  const flow = Array.isArray(record?.water?.flow) ? record.water.flow : [];
+  const organs = Array.isArray(record?.organs)
+    ? record.organs
+        .map((organ) => ({
+          id: taprootText(organ?.id, 'unknown'),
+          status: taprootText(organ?.status, 'UNKNOWN').toUpperCase(),
+        }))
+        .sort((left, right) => left.id.localeCompare(right.id))
+    : [];
+  const filled = typeof record?.projection360?.filled === 'number' ? record.projection360.filled : null;
+  const capacity = typeof record?.projection360?.capacity === 'number' ? record.projection360.capacity : null;
+  const projection = complete
+    ? {
+        status: syncStatus,
+        aligned: record?.aligned === true,
+        organs,
+        waterStages: typeof record?.water?.stagesCount === 'number' ? record.water.stagesCount : null,
+        incompressibility: taprootText(record?.water?.properties?.incompressibility, 'UNKNOWN'),
+        flowStages: flow.length,
+        flowProvenanceVerified: flow.filter((stage) => stage?.provenance?.verified === true).length,
+        bodyDigest: typeof record?.bodyDigest === 'string' ? record.bodyDigest : null,
+        waterSyncDigest,
+        verifiedLimbs: sortedStrings(record?.verifiedLimbs),
+        unknownLimbs: sortedStrings(record?.unknownLimbs),
+        projection: `${filled ?? 0}/${capacity ?? SINGLE_BODY_CAPACITY}`,
+        roundTrip: taprootText(record?.projection360?.roundTrip?.status, 'UNKNOWN'),
+        ledgerMutation: record?.ledgerMutation === true,
+        execution: taprootText(record?.execution, 'UNKNOWN'),
+      }
+    : null;
+  const observed = projection ? JSON.stringify(projection) : '';
+  const organSummary = organs.map((organ) => `${organ.id}=${organ.status}`).join(' · ');
+  const observationDetail = projection
+    ? `whole-house water sync ${waterSyncDigest.slice(0, 12)}… reports ${projection.status} with ${organSummary || 'no organs'} and ${projection.waterStages ?? 0} water stages`
+    : 'the fold carries no known sync status or water sync digest to recompute';
+
+  const surface: TaprootSurface = {
+    claim: 'The ΔVRØ HOUSE folds brain, mind, soul and water into one current without inventing an organ',
+    observation: record
+      ? { source: 'whole-house-water-sync-fold', detail: observationDetail, epistemic: 'FACT' }
+      : null,
+    expectation: observed || null,
+    observed: observed || null,
+    evidence: observed ? { kind: 'digest', digest: createHash('sha256').update(observed, 'utf8').digest('hex') } : null,
+    authority: { granted: 'READ_ONLY', required: 'READ_ONLY' },
+    action: { declared: 'read the ΔVRØ whole-house water sync' },
     symbols: ['omi'],
   };
 

@@ -6,8 +6,9 @@ import { createApp } from '../../apps/api/dist/index.js';
 import { runTaprootKernel, type TaprootSurface } from '../../packages/mini/src/taproot.ts';
 
 const require = createRequire(import.meta.url);
-const { attestEcosystemBodyThroughTaproot } = require('../../packages/mini/dist/index.js') as {
+const { attestEcosystemBodyThroughTaproot, attestWaterSyncThroughTaproot } = require('../../packages/mini/dist/index.js') as {
   attestEcosystemBodyThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestEcosystemBodyThroughTaproot;
+  attestWaterSyncThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestWaterSyncThroughTaproot;
 };
 
 const sha256 = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
@@ -225,6 +226,52 @@ test('an ecosystem body fold with no compression digest halts UNKNOWN and a miss
   assert.equal(missing.ledgerMutation, false);
 
   const invalid = attestEcosystemBodyThroughTaproot({ status: 'VERIFIED', compression: { status: 'INVALID' } });
+  assert.equal(invalid.status, 'UNKNOWN');
+  assert.equal(invalid.halt, 'VERIFY');
+});
+
+test('GET /v1/house/water-sync carries the same five-step record verdict over its own fold', async () => {
+  const app = createApp(':memory:', false);
+  try {
+    const response = await app.inject({ method: 'GET', url: '/v1/house/water-sync' });
+    const body = response.json();
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(body.taproot.status, 'VERIFIED');
+    assert.equal(body.taproot.halt, null);
+    assert.equal(body.taproot.execution, 'NOT_EXECUTED');
+    assert.equal(body.taproot.ledgerMutation, false);
+    assert.equal(body.taproot.steps.length, 5);
+    assert.equal(body.taproot.steps.find((step: any) => step.step === 'EXECUTE').status, 'NOT_EXECUTED');
+    assert.match(body.taproot.anchorDigest, /^[0-9a-f]{64}$/);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a water-sync fold with no sync digest halts UNKNOWN and a missing fold halts at OBSERVE', () => {
+  const noDigest = attestWaterSyncThroughTaproot({
+    status: 'VERIFIED',
+    aligned: true,
+    organs: [
+      { id: 'brain', status: 'VERIFIED' },
+      { id: 'mind', status: 'VERIFIED' },
+      { id: 'soul', status: 'VERIFIED' },
+    ],
+    water: { stagesCount: 8 },
+    bodyDigest: sha256('body'),
+  });
+  assert.equal(noDigest.status, 'UNKNOWN');
+  assert.equal(noDigest.halt, 'VERIFY');
+  assert.equal(noDigest.reason, 'EVIDENCE_REQUIRED');
+  assert.equal(noDigest.execution, 'NOT_EXECUTED');
+
+  const missing = attestWaterSyncThroughTaproot(null);
+  assert.equal(missing.status, 'UNKNOWN');
+  assert.equal(missing.halt, 'OBSERVE');
+  assert.equal(missing.ledgerMutation, false);
+
+  const invalid = attestWaterSyncThroughTaproot({ status: 'UNKNOWN', waterSyncDigest: 'not-a-digest' });
   assert.equal(invalid.status, 'UNKNOWN');
   assert.equal(invalid.halt, 'VERIFY');
 });

@@ -4189,6 +4189,43 @@
       "tests_passed": true,
       "evidence_hash": "63502fb15614c254f30b96d69078b49228c5b7dab153d90952b75d6550c503a8",
       "next_delta": "Push the Δ1 continuity lock, reconcile rerun checks, then continue to one bounded D2/D13 implementation slice only after PR evidence is green."
+    },
+    {
+      "timestamp": "2026-12-28T19:53:21Z",
+      "agent_id": "grok",
+      "branch": "agent/grok/taproot-deltavro-cent-flow",
+      "status": "VERIFIED",
+      "files_touched": [
+        "taproot/DeltaVRO_Cent_Flow.mq5",
+        "taproot/delta-vro-cent-flow.observation.json",
+        "tests/taproot-delta-vro-cent-flow.test.mjs",
+        "avro-house/OCEANIC_OS.md",
+        "ΩVØØS/ASSIGNMENTS/158-beta-taproot-deltavro-cent-flow.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "a8a063c896770f9a63771ebe23194f6fc90fe4b82401479c01da14d79013c812",
+      "next_delta": "A human may compile this expert in MetaTrader. This house pass did not attach a broker, place an order, or merge to main."
+    },
+    {
+      "timestamp": "2026-12-28T19:55:32Z",
+      "agent_id": "grok",
+      "branch": "agent/grok/taproot-deltavro-cent-flow",
+      "status": "VERIFIED",
+      "files_touched": [
+        "packages/mini/src/taproot.ts",
+        "packages/mini/src/index.ts",
+        "apps/api/src/taproot-route.ts",
+        "apps/api/src/route-contract.ts",
+        "tests/taproot-cent-flow-kernel.test.mjs",
+        "docs/TAPROOT-KERNEL.md",
+        "avro-house/OCEANIC_OS.md",
+        "ΩVØØS/ASSIGNMENTS/159-beta-taproot-cent-flow-attestation.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "4cf099543164a3603286367acb59e6913b0665bdcab79ec2e7b7e64bb76df93f",
+      "next_delta": "A human may compile the expert in MetaTrader. This pass did not attach a broker or merge to main."
     }
   ]
 }

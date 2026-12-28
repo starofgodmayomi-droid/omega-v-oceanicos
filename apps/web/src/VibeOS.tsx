@@ -137,9 +137,10 @@ function parseWaterSyncObservation(ok: boolean, httpStatus: number, waterData: a
   const organSummary = Array.isArray(waterData?.organs)
     ? waterData.organs.map((o: { id?: string; status?: string }) => `${o.id}=${o.status}`).join(' · ')
     : 'organs unprobed';
+  const taprootStatus = typeof waterData?.taproot?.status === 'string' ? waterData.taproot.status : 'UNKNOWN';
   return {
     status,
-    detail: `${status} · ${organSummary} · ${stages}-stage Formless Current. No ledger write.`,
+    detail: `${status} · ΔVRØ taproot ${taprootStatus} · ${organSummary} · ${stages}-stage Formless Current. No ledger write.`,
   };
 }
 
