@@ -9,6 +9,7 @@ import {
   OKUN_OS_CONTRACT,
   OKUN_PARITY_AXIOM,
   OKUN_TRILINGUAL_PARITY,
+  compressOkunWaterAndOil,
   evaluateOkunCycle,
   isOkunArtifactKind,
   isOkunBasin,
@@ -235,6 +236,26 @@ export function registerOkunRoutes(
       timestamp: new Date().toISOString(),
     };
   });
+
+  const compressHandler = async (request: any) => {
+    const query = (request?.query ?? {}) as Record<string, unknown>;
+    const expectedToken = resolveApprovalToken()?.trim() ?? '';
+    const summary = store.summarize();
+    const compression = compressOkunWaterAndOil({
+      intent: typeof query.intent === 'string' ? query.intent : undefined,
+      approvalTokenConfigured: Boolean(expectedToken),
+      expectedApprovalToken: expectedToken || undefined,
+      recentRecords: summary.recentMemory,
+    });
+    return {
+      success: compression.status !== 'DIVERGENT',
+      ...compression,
+    };
+  };
+
+  for (const path of ['/v1/okun/compress', '/api/v1/okun/compress']) {
+    fastify.get(path, compressHandler);
+  }
 
   fastify.post('/v1/okun/execute', async (request, reply) => {
     const rawBody = request.body;

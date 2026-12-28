@@ -402,9 +402,11 @@ async function handleHouse(argsAfterCommand) {
   const ragSearchOnly = argsAfterCommand.includes('--rag-search');
   const asyncFlag = argsAfterCommand.includes('--async');
   const okunFlag = argsAfterCommand.includes('--okun');
+  const compressFlag = argsAfterCommand.includes('--compress');
   const chatFlag = argsAfterCommand.includes('--chat');
   let browseUrl = null;
   let organ = 'Soul AI';
+  let okunBasin = 'water';
   const promptParts = [];
 
   for (let i = 0; i < argsAfterCommand.length; i += 1) {
@@ -422,6 +424,7 @@ async function handleHouse(argsAfterCommand) {
       token === '--rag-search' ||
       token === '--async' ||
       token === '--okun' ||
+      token === '--compress' ||
       token === '--chat'
     ) {
       continue;
@@ -433,6 +436,11 @@ async function handleHouse(argsAfterCommand) {
     }
     if (token === '--organ' && i + 1 < argsAfterCommand.length) {
       organ = argsAfterCommand[i + 1];
+      i += 1;
+      continue;
+    }
+    if (token === '--basin' && i + 1 < argsAfterCommand.length) {
+      okunBasin = argsAfterCommand[i + 1];
       i += 1;
       continue;
     }
@@ -460,11 +468,15 @@ async function handleHouse(argsAfterCommand) {
       const asyncSweep = await omegaRequest('/v1/house/async', 'GET', undefined, 25_000);
       payload = { mode: 'async', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, asyncSweep };
     } else if (okunFlag) {
-      if (intent) {
+      if (compressFlag) {
+        const query = intent ? `?intent=${encodeURIComponent(intent)}` : '';
+        const okun = await omegaRequest(`/v1/okun/compress${query}`, 'GET');
+        payload = { mode: 'okun', action: 'compress', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, okun };
+      } else if (intent) {
         const okun = await omegaRequest('/v1/okun/execute', 'POST', {
           intent,
-          basin: 'water',
-          domain: 'software',
+          basin: okunBasin,
+          domain: okunBasin === 'oil' || okunBasin === 'money' ? 'commerce' : 'software',
           mode: 'verified_local',
         }, 20_000);
         payload = { mode: 'okun', action: 'execute', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, okun };
@@ -635,7 +647,17 @@ async function handleHouse(argsAfterCommand) {
       printProjection360(a.singleBody?.projection360);
     } else if (payload.mode === 'okun') {
       const o = payload.okun;
-      if (payload.action === 'execute') {
+      if (payload.action === 'compress') {
+        const sec = o.security ?? {};
+        const proj = o.projection360 ?? {};
+        const mem = o.memorySummary ?? {};
+        console.log(`  Okun.OS  : ${ANSI.cyan}${o.contract ?? 'okun.os.v14'}${ANSI.reset} · ${o.mode ?? 'WATER_AND_OIL_COMPRESSION'}`);
+        console.log(`  Status   : ${o.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${o.status ?? 'UNKNOWN'}${ANSI.reset} · Digest: ${ANSI.dim}${o.compressionDigest ?? 'null'}${ANSI.reset}`);
+        console.log(`  Basins   : water=${o.water?.status ?? 'UNKNOWN'} (${o.water?.domain ?? 'software'}) · oil=${o.oil?.status ?? 'UNKNOWN'} (${o.oil?.domain ?? 'commerce'}) · DAV N=4: ${o.davChecksumN4 ?? 'ERR'}`);
+        console.log(`  Security : Sync.Wu=${Boolean(sec.syncWuRedactionVerified)} · AseFailClosed=${Boolean(sec.liveGatedFailClosed)} · execution=${o.execution ?? 'NOT_EXECUTED'} · ledgerMutation=${Boolean(o.ledgerMutation)}`);
+        console.log(`  4⁴ Matrix: ${proj.filled ?? 0}/${proj.capacity ?? 256} cells · roundTrip=${proj.roundTrip?.status ?? 'UNKNOWN'} (lossless=${Boolean(proj.roundTrip?.lossless)}) · Memory=${mem.waterCount ?? 0}w/${mem.oilCount ?? 0}o`);
+        console.log(`  Taproot  : ${o.taproot?.status ?? 'UNKNOWN'} · anchor=${ANSI.dim}${o.taproot?.anchorDigest ?? 'null'}${ANSI.reset}`);
+      } else if (payload.action === 'execute') {
         console.log(`  Okun.OS  : ${ANSI.cyan}${o.contract ?? 'okun.os.v14'}${ANSI.reset} · ${o.basin}/${o.domain} · Mode: ${o.mode}`);
         console.log(`  Status   : ${o.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${o.status}${ANSI.reset} · Replayed=${Boolean(o.replayed)} · Gate=${o.gate ?? 'none'}`);
         console.log(`  Stage    : ${o.artifact?.kind ?? 'none'} · Checksum N=4: ${o.tensorChecksumN4 ?? 1536}`);
@@ -648,6 +670,25 @@ async function handleHouse(argsAfterCommand) {
         console.log(`  Okun.OS  : ${ANSI.cyan}${k.contract ?? 'okun.os.v14'}${ANSI.reset} · Status: ${o.status ?? 'UNKNOWN'} · Checksum N=4: ${k.tensorChecksumN4 ?? 'ERR'}`);
         console.log(`  Memory   : total=${mem.memoryCount ?? 0} ledger=${mem.ledgerEntryCount ?? 0} idempotency=${mem.idempotencyCount ?? 0}`);
         console.log(`  Roots    : ${Array.isArray(k.trilingualParity) ? k.trilingualParity.join(' | ') : ''}`);
+      }
+    } else if (payload.mode === 'rag-status') {
+      const r = payload.ragStatus ?? {};
+      const integrity = r.integrity ?? {};
+      console.log(`  RAG      : ${ANSI.cyan}${r.model ?? 'nomic-embed-text'}${ANSI.reset} (${r.provider ?? 'ollama'})`);
+      console.log(`  Status   : ${r.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${r.status ?? 'UNKNOWN'}${ANSI.reset} · modelPresent=${String(r.modelPresent ?? false)} · execution=${r.execution ?? 'NOT_EXECUTED'}`);
+      console.log(`  Ledger   : valid=${Boolean(integrity.valid)} · height=${integrity.height ?? 0} · ledgerMutation=${Boolean(r.ledgerMutation)}`);
+    } else if (payload.mode === 'rag-index') {
+      const r = payload.ragIndex ?? {};
+      console.log(`  RAG Index: ${r.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${r.status ?? 'UNKNOWN'}${ANSI.reset} · model=${r.model ?? 'nomic-embed-text'} · execution=${r.execution ?? 'NOT_EXECUTED'}`);
+      if (r.error) console.log(`  Detail   : ${ANSI.yellow}${r.error}${ANSI.reset}`);
+      if (r.record?.sha256) console.log(`  SHA-256  : ${ANSI.dim}${r.record.sha256}${ANSI.reset}`);
+    } else if (payload.mode === 'rag-search') {
+      const r = payload.ragSearch ?? {};
+      const matches = Array.isArray(r.results) ? r.results : [];
+      console.log(`  RAG Query: ${r.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${r.status ?? 'UNKNOWN'}${ANSI.reset} · matches=${matches.length}`);
+      if (r.error) console.log(`  Detail   : ${ANSI.yellow}${r.error}${ANSI.reset}`);
+      for (const m of matches) {
+        console.log(`  [${typeof m.score === 'number' ? m.score.toFixed(4) : '—'}] ${m.text ?? ''}`);
       }
     } else if (payload.mode === 'chat') {
       const c = payload.chat;
@@ -782,7 +823,7 @@ ${ANSI.bold}USAGE:${ANSI.reset}
   node bin/oceanicos.mjs <command> [options]
 
 ${ANSI.bold}COMMANDS:${ANSI.reset}
-  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --chat [--ollama], --async, --okun, --body [--expand], --water, --llm, --rag-status, --rag-index TEXT, --rag-search QUERY
+  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --chat [--ollama], --async, --okun [--compress] [--basin water|oil|money], --body [--expand], --water, --llm, --rag-status, --rag-index TEXT, --rag-search QUERY
   ${ANSI.green}sync${ANSI.reset}        Emit lossless # OCEANICOS::SYNC [ENTITY] teleportation snapshot (live or offline UNKNOWN)
   ${ANSI.green}dav${ANSI.reset}         Compute & verify local 4D hypercube DAV tensor invariants (N=4, 6, 8) offline
   ${ANSI.green}status${ANSI.reset}      Show system health, telemetry, genesis anchor, and live API status

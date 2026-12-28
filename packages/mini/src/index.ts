@@ -314,6 +314,7 @@ export {
   validateOkunLedgerEntries,
   verifyOkunApprovalToken,
   evaluateOkunCycle,
+  compressOkunWaterAndOil,
 } from './okun-os.js';
 export type {
   OkunBasin,
@@ -328,6 +329,10 @@ export type {
   OkunStepStatus,
   OkunPhaseTrace,
   OkunCycleResult,
+  OkunMemoryObservationRecord,
+  OkunWaterOilCompressionInput,
+  OkunCompressedBasinSummary,
+  OkunWaterOilCompression,
 } from './okun-os.js';
 
 export {
