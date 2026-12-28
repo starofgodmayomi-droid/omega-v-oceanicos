@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import {
   attestCentFlowRecord,
+  foldCentFlow,
   runTaprootKernel,
   TAPROOT_ANCHORS,
   TAPROOT_BOUNDARY,
@@ -170,7 +171,31 @@ export function registerTaprootRoutes(fastify: FastifyInstance): void {
     };
   };
 
+  const centFlowFoldHandler = async (request: any, reply: any) => {
+    const body = parseObject(request.body);
+    if (!body) {
+      return reply.status(400).send({
+        success: false,
+        status: 'UNKNOWN',
+        error: 'SNAPSHOT_REQUIRED',
+        execution: 'NOT_EXECUTED',
+        ordersSent: 0,
+        brokerMutation: false,
+        ledgerMutation: false,
+      });
+    }
+    const fold = foldCentFlow(body);
+    return reply.status(200).send({
+      success: true,
+      notation: TAPROOT_NOTATION,
+      ...fold,
+      observed_at: new Date().toISOString(),
+      boundary: 'The fold is local arithmetic on the supplied snapshot. It is not a quote and not an order.',
+    });
+  };
+
   for (const routePath of ['/v1/taproot/cent-flow', '/api/v1/taproot/cent-flow', '/taproot/cent-flow']) {
     fastify.get(routePath, centFlowHandler);
+    fastify.post(routePath, centFlowFoldHandler);
   }
 }
