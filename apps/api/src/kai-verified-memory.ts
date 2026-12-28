@@ -9,13 +9,10 @@
  * deliberately keeps every verdict because an audit trail that deletes its own
  * failures is not an audit trail.
  *
- * Like the journal it is append-only and hash-chained, and it degrades closed:
- * a tampered or unreadable line marks the store degraded and returns no entries,
- * rather than silently reloading a shorter history.
+ * The chain (append-only, hash-chained, degrades closed) is shared with the
+ * journal in `kai-chain-store.ts`; this module only declares what Σ admits.
  */
-import { createHash, randomUUID } from 'node:crypto';
-import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { FileKaiChainStore, type KaiChainEntryFields } from './kai-chain-store.js';
 
 export const KAI_VERIFIED_KIND = 'OMEGA_KAI_VERIFIED_MEMORY' as const;
 const GENESIS = 'omega-kai-verified-memory-genesis-v1';
@@ -28,101 +25,21 @@ export interface KaiVerifiedDraft {
   readonly dropHash: string;
 }
 
-export interface KaiVerifiedEntry extends KaiVerifiedDraft {
-  readonly kind: typeof KAI_VERIFIED_KIND;
-  readonly id: string;
-  readonly timestamp: string;
-  readonly sequence: number;
-  readonly previousHash: string;
-  readonly hash: string;
-}
+export type KaiVerifiedEntry = KaiVerifiedDraft & KaiChainEntryFields<typeof KAI_VERIFIED_KIND>;
 
-const hashEntry = (entry: Omit<KaiVerifiedEntry, 'hash'>): string =>
-  createHash('sha256').update(JSON.stringify(entry)).digest('hex');
-
-export class FileKaiVerifiedStore {
-  private entries: KaiVerifiedEntry[];
-  private integrity = true;
-
-  constructor(private readonly path: string) {
-    this.entries = this.load();
-  }
-
-  append(draft: KaiVerifiedDraft): KaiVerifiedEntry {
-    if (!this.integrity) throw new Error('verified memory integrity is degraded');
-    if (this.entries.length >= MAX_VERIFIED_ENTRIES) throw new Error('verified memory capacity exhausted');
-    const previousHash = this.entries.at(-1)?.hash ?? GENESIS;
-    const unsigned: Omit<KaiVerifiedEntry, 'hash'> = {
-      ...draft,
+export class FileKaiVerifiedStore extends FileKaiChainStore<KaiVerifiedDraft, typeof KAI_VERIFIED_KIND> {
+  constructor(path: string) {
+    super(path, {
       kind: KAI_VERIFIED_KIND,
-      id: `kai-verified-${randomUUID()}`,
-      timestamp: new Date().toISOString(),
-      sequence: this.entries.length + 1,
-      previousHash,
-    };
-    const entry: KaiVerifiedEntry = { ...unsigned, hash: hashEntry(unsigned) };
-    if (this.path !== ':memory:') {
-      mkdirSync(dirname(this.path), { recursive: true, mode: 0o700 });
-      appendFileSync(this.path, `${JSON.stringify(entry)}\n`, { encoding: 'utf8', flag: 'a', mode: 0o600 });
-    }
-    this.entries.push(entry);
-    return entry;
-  }
-
-  all(): readonly KaiVerifiedEntry[] {
-    return [...this.entries];
-  }
-
-  /** Newest first, bounded so a list surface stays finite. */
-  recent(limit: number): readonly KaiVerifiedEntry[] {
-    const bounded = Number.isInteger(limit) && limit > 0 ? Math.min(limit, MAX_VERIFIED_ENTRIES) : 20;
-    return this.entries.slice(-bounded).reverse();
-  }
-
-  height(): number {
-    return this.entries.length;
-  }
-
-  verifyIntegrity(): boolean {
-    return this.integrity;
-  }
-
-  private load(): KaiVerifiedEntry[] {
-    if (this.path === ':memory:') return [];
-    let raw: string;
-    try {
-      raw = readFileSync(this.path, 'utf8');
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
-      this.integrity = false;
-      return [];
-    }
-    const loaded: KaiVerifiedEntry[] = [];
-    let previousHash = GENESIS;
-    try {
-      for (const line of raw.split('\n')) {
-        if (!line.trim()) continue;
-        const parsed = JSON.parse(line) as KaiVerifiedEntry;
-        const { hash, ...unsigned } = parsed;
-        if (
-          parsed.kind !== KAI_VERIFIED_KIND ||
-          parsed.sequence !== loaded.length + 1 ||
-          parsed.previousHash !== previousHash ||
-          typeof parsed.intent !== 'string' ||
-          typeof parsed.evidenceHash !== 'string' ||
-          typeof parsed.dropHash !== 'string' ||
-          hashEntry(unsigned) !== hash
-        ) {
-          this.integrity = false;
-          return [];
-        }
-        previousHash = hash;
-        loaded.push(parsed);
-      }
-    } catch {
-      this.integrity = false;
-      return [];
-    }
-    return loaded;
+      genesis: GENESIS,
+      idPrefix: 'kai-verified',
+      maxEntries: MAX_VERIFIED_ENTRIES,
+      degradedMessage: 'verified memory integrity is degraded',
+      capacityMessage: 'verified memory capacity exhausted',
+      validate: (entry) =>
+        typeof entry.intent === 'string' &&
+        typeof entry.evidenceHash === 'string' &&
+        typeof entry.dropHash === 'string',
+    });
   }
 }
