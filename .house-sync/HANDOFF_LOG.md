@@ -253,3 +253,13 @@ The complete root `pnpm test` gate passed with exit code 0: the focused Web DOM 
 - Vite served `/Glober/index.html` through `:3000`; the browser browse endpoint returned HTTP 200 and content hash `00d58b31c3361123d0f921302e4571acd047d618d1c8e62f1e3af3ca8b5a8b3b`.
 - A local Ollama Brain response was verified with SHA-256 `09aadce5edb61585fa367f3090076c55a85106e681a66a8bfdd2d44008647477`.
 - An exact `toolId: tool-dav-tensor-validator` Reality Browser intent dispatched one tool, completed DAV N=8 checksum `57344`, and returned bundle seal `24f15b68851db7b01abc89b93e1927503d0f1d138bf48ba8b1709ae80daae29d`; it remembered a KAI memory record and retained `upgrade.execution: NOT_EXECUTED`.
+
+
+## 2026-12-28 — Taproot CLI parity and Glober live evidence
+
+- Merged `origin/main` (#874: five-step ΔVRØ Taproot Kernel, ETE status sync, whole-house body attestation) into `house-taproot-repo`.
+- Added `house --taproot` (kernel law + self-check) and `house --taproot-run JSON` (one surface through OBSERVE → VERIFY → AUTHORIZE → EXECUTE → REMEMBER) to `bin/oceanicos.mjs`. Both fail closed to `UNKNOWN` / `NOT_EXECUTED` when the Spine is unreachable and exit `1` only on a transport error or `DIVERGENT`.
+- Added a mirrored `Taproot Kernel` live-evidence cell to `public/Glober/index.html` and `apps/web/public/Glober/index.html`, probing `/v1/taproot/kernel` read-only.
+- Documented the taproot routes in `apps/api/README.md` and the CLI/Glober surfaces in `docs/TAPROOT-KERNEL.md`.
+- Tests: `oceanicos-house-cli.integration.test.ts` covers both CLI modes plus the offline fail-closed path; `apps-index-contract.integration.test.ts` asserts the Glober probe and cell.
+- No ledger entry, execution, external call, deployment, or physical action was performed by the kernel.

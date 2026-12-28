@@ -48,6 +48,8 @@ test('Glober public and Web mirrors expose read-only live evidence probes', () =
   assert.match(rootGlober, /\/v1\/llm\/health/);
   assert.match(rootGlober, /\/v1\/house\/async/);
   assert.match(rootGlober, /\/v1\/brain\/rag\/status/);
+  assert.match(rootGlober, /\/v1\/taproot\/kernel/);
+  assert.match(rootGlober, /data-state="taproot"/);
   assert.match(rootGlober, /no execution or ledger mutation/);
 });
 

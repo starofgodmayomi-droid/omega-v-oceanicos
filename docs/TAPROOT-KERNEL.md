@@ -15,7 +15,9 @@ verdict about one record, carrying its own boundary.
 | Kernel law + `runTaprootKernel` | `packages/mini/src/taproot.ts` |
 | HTTP surface | `apps/api/src/taproot-route.ts` |
 | Panel | `apps/web/src/TaprootKernelPanel.tsx` (drawer in `VibeOS`) |
-| Tests | `tests/integration/taproot-kernel.integration.test.ts` |
+| CLI | `bin/oceanicos.mjs` — `house --taproot`, `house --taproot-run JSON` |
+| Live evidence | `public/Glober/index.html` and `apps/web/public/Glober/index.html` (mirrored, "Taproot Kernel" cell) |
+| Tests | `tests/integration/taproot-kernel.integration.test.ts`, `tests/integration/oceanicos-house-cli.integration.test.ts` |
 
 ## The four anchors, as mechanical checks
 
@@ -77,6 +79,17 @@ curl -s -X POST http://localhost:5000/v1/taproot/kernel \
 
 Aliases: `/api/v1/taproot/kernel` (what the Vite dev server proxies) and
 `/taproot/kernel`.
+
+CLI parity:
+
+```bash
+node bin/oceanicos.mjs house --taproot --json
+node bin/oceanicos.mjs house --taproot-run '{"claim":"…","observation":{…},"observed":"…","evidence":{…},"authority":{…}}' --json
+```
+
+`--taproot` reads the law and its self-check; `--taproot-run` sends one surface
+through the loop. Both print `UNKNOWN` with `execution: NOT_EXECUTED` when the
+Spine is unreachable, and exit `1` only on a transport error or `DIVERGENT`.
 
 ## ETE Generational House sync
 

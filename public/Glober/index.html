@@ -114,6 +114,7 @@
           <div class="status-cell"><strong>Brain :11434</strong><span class="state" data-state="brain">UNKNOWN</span></div>
           <div class="status-cell"><strong>Companion :8088</strong><span class="state" data-state="companion">UNKNOWN</span></div>
           <div class="status-cell"><strong>RAG Memory</strong><span class="state" data-state="rag">UNKNOWN</span></div>
+          <div class="status-cell"><strong>Taproot Kernel</strong><span class="state" data-state="taproot">UNKNOWN</span></div>
           <div class="status-cell"><strong>Whole House Async</strong><span class="state" data-state="async">UNKNOWN</span></div>
           <div class="status-cell"><strong>Continuum</strong><span class="state" data-state="continuum">UNKNOWN</span></div>
         </div>
@@ -153,10 +154,11 @@
             probe('/v1/llm/health'),
             probe('/v1/companion/tensor/4'),
             probe('/v1/brain/rag/status'),
+            probe('/v1/taproot/kernel'),
             probe('/v1/house/async'),
             probe('/v1/continuum/audit'),
           ]);
-          const names = ['spine', 'brain', 'companion', 'rag', 'async', 'continuum'];
+          const names = ['spine', 'brain', 'companion', 'rag', 'taproot', 'async', 'continuum'];
           targets.forEach((target, index) => {
             const key = names[index];
             if (target.status !== 'fulfilled' || !target.value.ok) {

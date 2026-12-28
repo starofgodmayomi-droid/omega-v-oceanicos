@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -163,6 +164,41 @@ test('oceanicos house CLI runs Continuum and Presence Bridge against live API an
     assert.equal(ragSearchOut.mode, 'rag-search');
     assert.ok(ragSearchOut.ragSearch.status === 'VERIFIED' || ragSearchOut.ragSearch.status === 'UNKNOWN');
 
+    const { stdout: taprootLawRaw } = await execFileAsync(
+      process.execPath,
+      [CLI_PATH, 'house', '--taproot', '--json'],
+      { env: { ...process.env, OMEGA_API_URL: apiUrl } },
+    );
+    const taprootLawOut = JSON.parse(taprootLawRaw);
+    assert.equal(taprootLawOut.mode, 'taproot');
+    assert.equal(taprootLawOut.taproot.status, 'VERIFIED');
+    assert.equal(taprootLawOut.taproot.execution, 'NOT_EXECUTED');
+    assert.equal(taprootLawOut.taproot.ledgerMutation, false);
+    assert.equal(taprootLawOut.taproot.selfCheck.cases.length, 5);
+    assert.ok(taprootLawOut.taproot.selfCheck.cases.every((entry: { matches: boolean }) => entry.matches));
+
+    const observed = 'the gate recomputed the digest and met the declared expectation';
+    const taprootSurface = JSON.stringify({
+      claim: 'The taproot kernel attests a record',
+      observation: { source: 'cli', detail: 'typed by hand', epistemic: 'FACT' },
+      observed,
+      evidence: { kind: 'digest', digest: createHash('sha256').update(observed, 'utf8').digest('hex') },
+      authority: { granted: 'READ_ONLY', required: 'READ_ONLY' },
+      action: { declared: 'attest this record' },
+      symbols: ['omi'],
+    });
+    const { stdout: taprootRunRaw } = await execFileAsync(
+      process.execPath,
+      [CLI_PATH, 'house', '--taproot-run', taprootSurface, '--json'],
+      { env: { ...process.env, OMEGA_API_URL: apiUrl } },
+    );
+    const taprootRunOut = JSON.parse(taprootRunRaw);
+    assert.equal(taprootRunOut.mode, 'taproot-run');
+    assert.equal(taprootRunOut.taprootRun.status, 'VERIFIED');
+    assert.equal(taprootRunOut.taprootRun.execution, 'NOT_EXECUTED');
+    assert.equal(taprootRunOut.taprootRun.ledgerMutation, false);
+    assert.match(taprootRunOut.taprootRun.anchorDigest, /^[0-9a-f]{64}$/);
+
     const { stdout: asyncRaw } = await execFileAsync(
       process.execPath,
       [CLI_PATH, 'house', '--async', '--json'],
@@ -247,6 +283,23 @@ test('oceanicos house CLI runs Continuum and Presence Bridge against live API an
     assert.equal(offlineBody.houseBody.davInvariants.n8, 57344);
     const apiLimb = offlineBody.houseBody.limbs.find((limb: { id: string }) => limb.id === 'api');
     assert.equal(apiLimb.status, 'UNKNOWN');
+
+    let offlineTaprootExit = 0;
+    let offlineTaprootStdout = '';
+    try {
+      await execFileAsync(process.execPath, [CLI_PATH, 'house', '--taproot', '--json'], {
+        env: { ...process.env, OMEGA_API_URL: `http://127.0.0.1:${closedPort}` },
+      });
+    } catch (err: any) {
+      offlineTaprootExit = err.code ?? 1;
+      offlineTaprootStdout = String(err.stdout ?? '');
+    }
+    assert.equal(offlineTaprootExit, 1);
+    const offlineTaproot = JSON.parse(offlineTaprootStdout);
+    assert.equal(offlineTaproot.mode, 'taproot');
+    assert.equal(offlineTaproot.taproot.status, 'UNKNOWN');
+    assert.equal(offlineTaproot.taproot.execution, 'NOT_EXECUTED');
+    assert.equal(offlineTaproot.taproot.ledgerMutation, false);
     assert.ok(offlineBody.houseBody.limbs.every((limb: { id: string; status: string }) => (
       limb.id === 'dav' || limb.status === 'UNKNOWN'
     )));

@@ -400,11 +400,14 @@ async function handleHouse(argsAfterCommand) {
   const ragStatusOnly = argsAfterCommand.includes('--rag-status');
   const ragIndexOnly = argsAfterCommand.includes('--rag-index');
   const ragSearchOnly = argsAfterCommand.includes('--rag-search');
+  const taprootOnly = argsAfterCommand.includes('--taproot');
+  const taprootRunOnly = argsAfterCommand.includes('--taproot-run');
   const asyncFlag = argsAfterCommand.includes('--async');
   const okunFlag = argsAfterCommand.includes('--okun');
   const chatFlag = argsAfterCommand.includes('--chat');
   let browseUrl = null;
   let organ = 'Soul AI';
+  let taprootSurface = null;
   const promptParts = [];
 
   for (let i = 0; i < argsAfterCommand.length; i += 1) {
@@ -420,10 +423,16 @@ async function handleHouse(argsAfterCommand) {
       token === '--rag-status' ||
       token === '--rag-index' ||
       token === '--rag-search' ||
+      token === '--taproot' ||
       token === '--async' ||
       token === '--okun' ||
       token === '--chat'
     ) {
+      continue;
+    }
+    if (token === '--taproot-run' && i + 1 < argsAfterCommand.length) {
+      taprootSurface = argsAfterCommand[i + 1];
+      i += 1;
       continue;
     }
     if (token === '--browse' && i + 1 < argsAfterCommand.length) {
@@ -542,6 +551,41 @@ async function handleHouse(argsAfterCommand) {
         dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
         ragSearch,
       };
+    } else if (taprootRunOnly) {
+      let taprootRun;
+      try {
+        const surface = JSON.parse(taprootSurface ?? '');
+        taprootRun = await omegaRequest('/v1/taproot/kernel', 'POST', surface);
+      } catch (error) {
+        taprootRun = {
+          status: 'UNKNOWN',
+          execution: 'NOT_EXECUTED',
+          ledgerMutation: false,
+          error: error instanceof Error ? error.message : 'TAPROOT_RUN_UNAVAILABLE',
+        };
+      }
+      payload = {
+        mode: 'taproot-run',
+        dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+        taprootRun,
+      };
+    } else if (taprootOnly) {
+      let taproot;
+      try {
+        taproot = await omegaRequest('/v1/taproot/kernel', 'GET');
+      } catch (error) {
+        taproot = {
+          status: 'UNKNOWN',
+          execution: 'NOT_EXECUTED',
+          ledgerMutation: false,
+          error: error instanceof Error ? error.message : 'TAPROOT_UNAVAILABLE',
+        };
+      }
+      payload = {
+        mode: 'taproot',
+        dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+        taproot,
+      };
     } else if (intent) {
       const bridgeRes = await omegaRequest('/v1/presence/bridge', 'POST', {
         intent,
@@ -586,13 +630,42 @@ async function handleHouse(argsAfterCommand) {
 
     if (jsonFlag) {
       console.log(JSON.stringify(payload, null, 2));
+      if (payload.mode === 'taproot') {
+        return payload.taproot?.error || payload.taproot?.status === 'DIVERGENT' ? 1 : 0;
+      }
+      if (payload.mode === 'taproot-run') {
+        return payload.taprootRun?.error || payload.taprootRun?.status === 'DIVERGENT' ? 1 : 0;
+      }
       return payload.mode === 'body' && payload.houseBody?.status === 'DIVERGENT' ? 1 : 0;
     }
 
     printBanner();
     console.log(`\n${ANSI.bold}=== ANTIGRAVITY TERMINAL · HOUSE COCKPIT (${apiBase}) ===${ANSI.reset}\n`);
     console.log(`  DAV N=8  : ${ANSI.green}${dav8.payload?.invariants?.checksum}${ANSI.reset} (verified=${dav8.status})`);
-    if (payload.mode === 'continuum') {
+    if (payload.mode === 'taproot') {
+      const t = payload.taproot;
+      console.log(`  Kernel   : ${ANSI.cyan}${t.notation ?? 'ΔVRØ TAPROOT'}${ANSI.reset} · ${t.entity ?? 'OCEANICOS Ω∞v'}`);
+      console.log(`  Status   : ${t.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${t.status ?? 'UNKNOWN'}${ANSI.reset} · execution=${t.execution ?? 'NOT_EXECUTED'}`);
+      if (t.error) {
+        console.log(`  Error    : ${ANSI.yellow}${t.error}${ANSI.reset}`);
+      }
+      for (const c of t.selfCheck?.cases ?? []) {
+        console.log(`  [${c.matches ? 'MATCH' : 'MISS'}] ${c.id}: expected=${c.expected} observed=${c.observed}${c.halt ? ` halt=${c.halt}` : ''}`);
+      }
+      for (const anchor of t.anchors ?? []) {
+        console.log(`  [${anchor.id}] ${anchor.name} — ${anchor.gloss}`);
+      }
+    } else if (payload.mode === 'taproot-run') {
+      const t = payload.taprootRun;
+      console.log(`  Status   : ${t.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${t.status ?? 'UNKNOWN'}${ANSI.reset} · halt=${t.halt ?? 'none'} · execution=${t.execution ?? 'NOT_EXECUTED'}`);
+      if (t.error) {
+        console.log(`  Error    : ${ANSI.yellow}${t.error}${ANSI.reset}`);
+      }
+      for (const step of t.steps ?? []) {
+        console.log(`  [${step.status}] ${step.step} (${step.layer}/${step.anchor}): ${step.detail}`);
+      }
+      console.log(`  Digest   : ${ANSI.dim}${t.anchorDigest ?? 'null'}${ANSI.reset} · ledgerMutation=${t.ledgerMutation ?? false}`);
+    } else if (payload.mode === 'continuum') {
       const c = payload.continuum;
       console.log(`  Status   : ${c.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${c.status}${ANSI.reset} · Digest: ${ANSI.dim}${c.runDigest}${ANSI.reset}`);
       for (const p of c.phases ?? []) {
@@ -782,7 +855,7 @@ ${ANSI.bold}USAGE:${ANSI.reset}
   node bin/oceanicos.mjs <command> [options]
 
 ${ANSI.bold}COMMANDS:${ANSI.reset}
-  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --chat [--ollama], --async, --okun, --body [--expand], --water, --llm, --rag-status, --rag-index TEXT, --rag-search QUERY
+  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --chat [--ollama], --async, --okun, --body [--expand], --water, --llm, --rag-status, --rag-index TEXT, --rag-search QUERY, --taproot, --taproot-run JSON
   ${ANSI.green}sync${ANSI.reset}        Emit lossless # OCEANICOS::SYNC [ENTITY] teleportation snapshot (live or offline UNKNOWN)
   ${ANSI.green}dav${ANSI.reset}         Compute & verify local 4D hypercube DAV tensor invariants (N=4, 6, 8) offline
   ${ANSI.green}status${ANSI.reset}      Show system health, telemetry, genesis anchor, and live API status

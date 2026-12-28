@@ -156,6 +156,8 @@ GET  /v1/value-navigator/proposals
 GET  /v1/value-navigator/proposals/:proposalId
 POST /v1/value-navigator/proposals
 POST /v1/value-navigator/proposals/:proposalId/observe
+GET  /v1/taproot/kernel
+POST /v1/taproot/kernel
 GET  /v1/house/body
 POST /v1/house/body/expand
 GET  /v1/house/sync
