@@ -5,7 +5,10 @@ import { tmpdir } from 'node:os';
 import test from 'node:test';
 import { createApp } from '../../apps/api/dist/index.js';
 import { validateHandoffTargetUrl } from '../../apps/api/dist/presence-bridge-route.js';
-import { attestSingleHouseBodyThroughTaproot } from '../../packages/mini/dist/single-body.js';
+import {
+  attestSingleHouseBodyThroughTaproot,
+  attestWholeHouseFoldThroughTaproot,
+} from '../../packages/mini/dist/single-body.js';
 
 test('validateHandoffTargetUrl permits safe HTTPS and allowlisted local ports while rejecting SSRF/schemes', () => {
   assert.equal(validateHandoffTargetUrl('https://example.com/path').valid, true);
@@ -631,6 +634,113 @@ test('continuum run does not treat external model text as a verified house obser
     if (previousProvider === undefined) delete process.env.OMEGA_LLM_PROVIDER;
     else process.env.OMEGA_LLM_PROVIDER = previousProvider;
   }
+});
+
+test('Whole-house fold compresses the async sweep into one attested, expandable body', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'omega-whole-house-fold-'));
+  let mode: 'offline' | 'verified' = 'offline';
+  const app = createApp(join(dir, 'ledger.db'), false, {
+    allowUnsignedCycle: true,
+    presenceOptions: {
+      probeUrl: async () => mode === 'verified',
+      companionFetch: async () => {
+        if (mode === 'offline') {
+          throw new Error('ECONNREFUSED');
+        }
+        return new Response(
+          JSON.stringify({
+            success: true,
+            status: 'VERIFIED',
+            size: 4,
+            invariants: { checksum: 1536 },
+            sha256: 'e'.repeat(64),
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      },
+    },
+  });
+
+  try {
+    await app.ready();
+
+    // Offline sweep: the fold stays UNKNOWN, and the attestation reads the fold as-is.
+    const offline = (await app.inject({ method: 'GET', url: '/v1/house/fold?organ=Truth+Weaver' })).json();
+    assert.equal(offline.mode, 'WHOLE_HOUSE_FOLD');
+    assert.equal(offline.status, 'UNKNOWN');
+    assert.equal(offline.entityCount, 1);
+    assert.equal(offline.ledgerMutation, false);
+    assert.equal(offline.execution, 'NOT_EXECUTED');
+    assert.equal(offline.limbs.length, 8);
+    assert.ok(offline.synchronization.unknownLimbs.includes('voice-bridge'));
+    assert.ok(offline.synchronization.observationLimbs.includes('dependencies'));
+    assert.match(offline.wholeHouseDigest, /^[0-9a-f]{64}$/);
+    assert.equal(offline.projection360.roundTrip.status, 'VERIFIED');
+    assert.equal(offline.projection360.records, 8);
+    assert.equal(offline.taproot.status, 'VERIFIED');
+    assert.equal(offline.taproot.halt, null);
+    assert.equal(offline.taproot.execution, 'NOT_EXECUTED');
+    assert.equal(offline.taproot.ledgerMutation, false);
+    assert.equal(offline.taproot.steps.length, 5);
+    assert.equal(offline.taproot.steps.find((step: any) => step.step === 'EXECUTE').status, 'NOT_EXECUTED');
+    assert.match(offline.taproot.anchorDigest, /^[0-9a-f]{64}$/);
+
+    // Lossless round trip, then a tampered payload is refused.
+    const expand = await app.inject({
+      method: 'POST',
+      url: '/v1/house/fold/expand',
+      payload: { compression: offline.projection360.compression },
+    });
+    assert.equal(expand.statusCode, 200);
+    const expanded = expand.json();
+    assert.equal(expanded.status, 'EXPANDED');
+    assert.equal(expanded.digestMatches, true);
+    assert.equal(expanded.entries.length, 8);
+    assert.equal(expanded.entries[0].id, 'presence');
+    assert.equal(expanded.ledgerMutation, false);
+
+    const tampered = structuredClone(offline.projection360.compression);
+    tampered.cells[0].entries[0].status = 'TAMPERED';
+    const refused = await app.inject({
+      method: 'POST',
+      url: '/api/v1/house/fold/expand',
+      payload: { compression: tampered },
+    });
+    assert.equal(refused.statusCode, 400);
+    assert.equal(refused.json().status, 'INVALID');
+    assert.ok(refused.json().issues.some((issue: { code: string }) => issue.code === 'DIGEST_MISMATCH'));
+
+    const alias = await app.inject({ method: 'GET', url: '/api/v1/house/fold' });
+    assert.equal(alias.statusCode, 200);
+    assert.equal(alias.json().mode, 'WHOLE_HOUSE_FOLD');
+
+    // Verified sweep: every verdict limb VERIFIED; the observation limb never gates.
+    mode = 'verified';
+    const verified = (await app.inject({ method: 'GET', url: '/v1/house/fold?organ=Truth+Weaver' })).json();
+    assert.equal(verified.status, 'VERIFIED');
+    assert.equal(verified.synchronization.aligned, true);
+    assert.deepEqual(verified.synchronization.observationLimbs, ['dependencies']);
+    assert.deepEqual(verified.synchronization.unknownLimbs, ['dependencies']);
+    assert.equal(verified.taproot.status, 'VERIFIED');
+    assert.match(verified.wholeHouseDigest, /^[0-9a-f]{64}$/);
+  } finally {
+    await app.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('attestWholeHouseFoldThroughTaproot stays fail-closed on an incomplete fold', () => {
+  const missing = attestWholeHouseFoldThroughTaproot(null);
+  assert.equal(missing.status, 'UNKNOWN');
+  assert.equal(missing.reason, 'OBSERVATION_REQUIRED');
+  assert.equal(missing.halt, 'OBSERVE');
+  assert.equal(missing.execution, 'NOT_EXECUTED');
+  assert.equal(missing.ledgerMutation, false);
+
+  const malformed = attestWholeHouseFoldThroughTaproot({ status: 'VERIFIED', wholeHouseDigest: 'not-a-digest' });
+  assert.equal(malformed.status, 'UNKNOWN');
+  assert.equal(malformed.reason, 'EVIDENCE_REQUIRED');
+  assert.equal(malformed.halt, 'VERIFY');
 });
 
 test('attestSingleHouseBodyThroughTaproot stays fail-closed on an incomplete fold', () => {

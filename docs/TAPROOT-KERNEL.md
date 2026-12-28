@@ -111,6 +111,29 @@ claims — and the digest is recomputed over exactly that text.
   as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing fold halts at `OBSERVE`.
 - `execution` stays `NOT_EXECUTED` and the ledger is untouched.
 
+## Whole-house fold
+
+`GET /v1/house/fold` (alias `/api/v1/house/fold`) runs the whole-house async
+sweep and folds it into one body: the five-port presence sweep, the Companion
+voice bridge, evals and ledger evidence, the workspace dependency scan, the
+`Òkun.OS v14` kernel, the single house body, the Brain·Mind·Soul·Water sync, and
+the ETE house. `foldWholeHouseBody()` in `apps/api/src/single-house-body.ts`
+projects the eight limbs through the same 4×4×4×4 (256-cell) matrix and
+reverse-expands them to prove the round trip.
+
+- A limb is `VERIFIED`, `UNKNOWN`, or `DIVERGENT`; the dependency scan is an
+  `OBSERVATION` limb and never gates the verdict. A rejected task keeps the fold
+  `UNKNOWN`, and any `DIVERGENT` limb makes the fold `DIVERGENT`.
+- `attestWholeHouseFoldThroughTaproot()` in `packages/mini/src/single-body.ts`
+  runs the fold through the same five steps, and the response carries the result
+  as its `taproot` block. A fold without a known status or a 64-hex
+  `wholeHouseDigest` halts at `VERIFY` as `UNKNOWN` (`EVIDENCE_REQUIRED`); a
+  missing fold halts at `OBSERVE`.
+- `POST /v1/house/fold/expand` (alias `/api/v1/house/fold/expand`) restores the
+  folded entries and refuses a tampered digest with `400 INVALID`.
+- `VERIFIED` attests this fold's digest and projection only, not house health.
+  `execution` stays `NOT_EXECUTED` and the ledger is untouched.
+
 ## Proof boundary
 
 `VERIFIED` from this kernel means the payload is internally consistent. It is not

@@ -655,3 +655,112 @@ export function attestSingleHouseBodyThroughTaproot(body: SingleHouseBodyAttesta
 
   return runTaprootKernel(surface);
 }
+
+/**
+ * The whole-house fold as the Taproot kernel observes it: one fold over the
+ * whole-house async sweep, its whole-house digest, its 4×4×4×4 projection, the
+ * limbs the sweep settled, and the folded sub-body digests. Structural only, so
+ * this module does not depend on the API fold.
+ */
+export type WholeHouseFoldAttestationInput =
+  | {
+      status?: string | null;
+      mode?: string | null;
+      wholeHouseDigest?: string | null;
+      entityCount?: number | null;
+      activePortsCount?: number | null;
+      totalPorts?: number | null;
+      limbs?: readonly { id?: string | null; status?: string | null }[] | null;
+      projection360?: {
+        filled?: number | null;
+        capacity?: number | null;
+        roundTrip?: { status?: string | null } | null;
+      } | null;
+      digests?: {
+        singleBody?: string | null;
+        waterSync?: string | null;
+        ete?: string | null;
+        presence?: string | null;
+      } | null;
+      tasks?: readonly { id?: string | null; settled?: string | null; status?: string | null }[] | null;
+      ledgerMutation?: boolean | null;
+      execution?: string | null;
+    }
+  | null
+  | undefined;
+
+/**
+ * Attest the whole-house fold (`GET /v1/house/fold`) through the five-step ΔVRØ
+ * Taproot loop. The fold must carry a known status and a 64-hex whole-house
+ * digest before anything can be recomputed; otherwise the record stays UNKNOWN.
+ * A VERIFIED result attests this fold's digest and projection only, and the
+ * kernel still executes nothing and mutates no ledger.
+ */
+export function attestWholeHouseFoldThroughTaproot(fold: WholeHouseFoldAttestationInput): TaprootVerdict {
+  const record = fold && typeof fold === 'object' ? fold : null;
+  const foldStatus = taprootText(record?.status, 'UNRECORDED').toUpperCase();
+  const wholeHouseDigest = taprootText(record?.wholeHouseDigest, '').toLowerCase();
+  const complete = TAPROOT_HOUSE_STATUSES.has(foldStatus) && TAPROOT_DIGEST_PATTERN.test(wholeHouseDigest);
+
+  const limbs = Array.isArray(record?.limbs)
+    ? record.limbs
+        .map((limb) => ({ id: taprootText(limb?.id, ''), status: taprootText(limb?.status, 'UNKNOWN').toUpperCase() }))
+        .filter((limb) => limb.id.length > 0)
+        .sort((a, b) => a.id.localeCompare(b.id))
+    : [];
+  const tasks = Array.isArray(record?.tasks)
+    ? record.tasks
+        .map((task) => ({
+          id: taprootText(task?.id, ''),
+          settled: taprootText(task?.settled, 'UNKNOWN'),
+          status: taprootText(task?.status, 'UNKNOWN').toUpperCase(),
+        }))
+        .filter((task) => task.id.length > 0)
+        .sort((a, b) => a.id.localeCompare(b.id))
+    : [];
+  const filled = typeof record?.projection360?.filled === 'number' ? record.projection360.filled : null;
+  const capacity = typeof record?.projection360?.capacity === 'number' ? record.projection360.capacity : null;
+  const projection = complete
+    ? {
+        mode: taprootText(record?.mode, 'WHOLE_HOUSE_FOLD'),
+        status: foldStatus,
+        entityCount: typeof record?.entityCount === 'number' ? record.entityCount : null,
+        house: `${typeof record?.activePortsCount === 'number' ? record.activePortsCount : 'UNKNOWN'}/${typeof record?.totalPorts === 'number' ? record.totalPorts : 'UNKNOWN'}`,
+        limbs,
+        verifiedLimbs: limbs.filter((limb) => limb.status === 'VERIFIED').map((limb) => limb.id),
+        unknownLimbs: limbs.filter((limb) => limb.status === 'UNKNOWN').map((limb) => limb.id),
+        divergentLimbs: limbs.filter((limb) => limb.status === 'DIVERGENT').map((limb) => limb.id),
+        tasks,
+        projection: `${filled ?? 0}/${capacity ?? SINGLE_BODY_CAPACITY}`,
+        roundTrip: taprootText(record?.projection360?.roundTrip?.status, 'UNKNOWN'),
+        wholeHouseDigest,
+        digests: {
+          singleBody: taprootText(record?.digests?.singleBody, ''),
+          waterSync: taprootText(record?.digests?.waterSync, ''),
+          ete: taprootText(record?.digests?.ete, ''),
+          presence: taprootText(record?.digests?.presence, ''),
+        },
+        ledgerMutation: record?.ledgerMutation === true,
+        execution: taprootText(record?.execution, 'UNKNOWN'),
+      }
+    : null;
+  const observed = projection ? JSON.stringify(projection) : '';
+  const observationDetail = projection
+    ? `whole-house fold ${wholeHouseDigest.slice(0, 12)}… reports ${projection.status} with ${projection.verifiedLimbs.length} verified / ${projection.unknownLimbs.length} unknown limbs`
+    : 'the fold carries no known house status or whole-house digest to recompute';
+
+  const surface: TaprootSurface = {
+    claim: 'The ΔVRØ HOUSE folds the whole-house sweep into one body without inventing limbs',
+    observation: record
+      ? { source: 'whole-house-fold', detail: observationDetail, epistemic: 'FACT' }
+      : null,
+    expectation: observed || null,
+    observed: observed || null,
+    evidence: observed ? { kind: 'digest', digest: createHash('sha256').update(observed, 'utf8').digest('hex') } : null,
+    authority: { granted: 'READ_ONLY', required: 'READ_ONLY' },
+    action: { declared: 'read the ΔVRØ whole-house fold' },
+    symbols: ['omi'],
+  };
+
+  return runTaprootKernel(surface);
+}
