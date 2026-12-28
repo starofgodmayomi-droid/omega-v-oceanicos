@@ -67,6 +67,16 @@ function continuumObservation(rawStatus: unknown, layerSummary: string): Continu
     rawStatus === 'VERIFIED' || rawStatus === 'DIVERGENT' ? rawStatus : 'UNKNOWN';
   return { status, detail: `${status} · ${layerSummary}` };
 }
+
+function ledgerReceiptObservation(count: number | null, rawStatus: unknown): ContinuumObservation {
+  const status: ContinuumObservation['status'] =
+    rawStatus === 'VERIFIED' || rawStatus === 'DIVERGENT' ? rawStatus : 'UNKNOWN';
+  const shown = typeof count === 'number' ? String(count) : '…';
+  return {
+    status,
+    detail: `kai_ledger.json · ${shown} receipts · ${status}. A count is not verification. No ledger write.`,
+  };
+}
 type ProbeActivity = {
   phase: 'IDLE' | 'CHECKING' | 'RESPONDED' | 'FAILED';
   lastResponseAt: string | null;
@@ -1010,7 +1020,10 @@ export function VibeOS({
   const logRef = useRef<HTMLDivElement | null>(null);
   const [waveActive, setWaveActive] = useState<boolean>(false);
   const [mirrorMode, setMirrorMode] = useState<boolean>(false);
-  const [ledgerCount, setLedgerCount] = useState<number>(0);
+  const [ledgerPill, setLedgerPill] = useState<ContinuumObservation>({
+    status: 'UNKNOWN',
+    detail: 'kai_ledger.json unprobed. A count is not verification.',
+  });
   const [continuumState, setContinuumState] = useState<ContinuumObservation>({
     status: 'UNKNOWN',
     detail: '5-Layer continuum unprobed.',
@@ -1286,9 +1299,8 @@ export function VibeOS({
             });
             const continuumData = await continuumRes.json();
             if (canCommit() && continuumRes.ok) {
-              if (typeof continuumData?.ledger?.count === 'number') {
-                setLedgerCount(continuumData.ledger.count);
-              }
+              const count = typeof continuumData?.ledger?.count === 'number' ? continuumData.ledger.count : null;
+              setLedgerPill(ledgerReceiptObservation(count, continuumData?.ledger?.status));
               if (continuumData?.status && Array.isArray(continuumData?.layers)) {
                 const layerSummary = continuumData.layers
                   .map((l: { symbol?: string; layer?: number; status?: string }) => `L${l.layer}(${l.symbol}):${l.status}`)
@@ -1297,7 +1309,7 @@ export function VibeOS({
               }
             }
           } catch {
-            // Continuum probe gracefully fails closed; ledgerCount retains last known value
+            // Continuum probe gracefully fails closed; an unprobed ledger stays UNKNOWN
           }
         })(),
         syncKaiMemoryAndWater(current.signal, canCommit, true, true),
@@ -5042,8 +5054,8 @@ export function VibeOS({
             />
             <StatusPill
               label="Ledger Receipts"
-              status="VERIFIED"
-              detail={`Layer 5: Immutable append-only kai_ledger.json (${ledgerCount > 0 ? ledgerCount : '…'} receipts).`}
+              status={ledgerPill.status}
+              detail={ledgerPill.detail}
             />
             <StatusPill
               label="KAI Memory"
