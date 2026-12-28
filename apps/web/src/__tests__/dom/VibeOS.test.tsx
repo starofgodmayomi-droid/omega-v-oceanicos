@@ -1053,7 +1053,7 @@ describe('Vibe OS surface', () => {
     render(<VibeOS active={false} />);
 
     expect(screen.getByLabelText('10-Layer Continuum Status')).toBeInTheDocument();
-    expect(screen.getByText(/🏛️ 10\/10 Layers Converged · VERIFY\(ΔREALITY\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Continuum unprobed · convergence not claimed/i)).toBeInTheDocument();
     expect(screen.getByLabelText('Frontend Surface · 3000 status')).toHaveTextContent('SUPPORTED');
     expect(screen.getByLabelText('Sandbox Runner status')).toHaveTextContent('SUPPORTED');
     expect(screen.getByLabelText('5-Layer Continuum status')).toBeInTheDocument();

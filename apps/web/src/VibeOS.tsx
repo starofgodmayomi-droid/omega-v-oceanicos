@@ -3733,12 +3733,13 @@ export function VibeOS({
           setContinuumAuditInfo(parsed.info);
           setContinuumAuditState(parsed.observation);
         }
+        const observedStatus = parsed?.observation.status ?? 'UNKNOWN';
         result = {
           role: 'ai',
           content: `ΔVRØ House Continuum Audit: Status ${convergence} (${active}/${total} layers active). Invariant: ${invariant}. 10-layer full-stack AI ecosystem unified: Frontend (:3000) ⊕ Backend (:5000) ⊕ Compute (:11434 ⊕ :8088) ⊕ MicroVM Sandboxes ⊕ Vector Memory ⊕ MCP Connectors ⊕ WebRTC Streaming ⊕ KAI Shield ⊕ Evals Flywheel ⊕ Edge FinOps.`,
-          verified: true,
-          status: 'VERIFIED',
-          detail: 'GET /v1/continuum/audit · Layer 1-10 complete continuum convergence verified.',
+          verified: false,
+          status: observedStatus === 'OBSERVED' ? 'OBSERVED' : 'UNKNOWN',
+          detail: `GET /v1/continuum/audit · observation ${observedStatus}. A converged reading is not a verification.`,
         };
       }
     } catch (error) {
@@ -4964,8 +4965,27 @@ export function VibeOS({
           <summary className="vibe-current-heading">
             <span className="vibe-current-kicker">ΔVRØ HOUSE 10-LAYER CONTINUUM</span>
             <span className="vibe-continuum-badge" aria-label="10-Layer Continuum Status">
-              <span className="vibe-status-dot vibe-status-dot--verified" aria-hidden="true" />
-              <span>🏛️ 10/10 Layers Converged · VERIFY(ΔREALITY) · 💯 100th Milestone</span>
+              <span
+                className={`vibe-status-dot vibe-status-dot--${
+                  continuumAuditProbe.phase === 'IDLE' && !continuumAuditInfo
+                    ? 'unknown'
+                    : continuumAuditState.status === 'DIVERGENT'
+                      ? 'divergent'
+                      : continuumAuditState.status === 'OBSERVED'
+                        ? 'observed'
+                        : 'unknown'
+                }`}
+                aria-hidden="true"
+              />
+              <span>
+                {continuumAuditProbe.phase === 'IDLE' && !continuumAuditInfo
+                  ? 'Continuum unprobed · convergence not claimed'
+                  : continuumAuditState.status === 'DIVERGENT'
+                    ? 'Continuum DIVERGENT · convergence not claimed'
+                    : continuumAuditInfo && continuumAuditState.status === 'OBSERVED'
+                      ? `Continuum observed · ${continuumAuditInfo.activeLayers}/${continuumAuditInfo.totalLayers} · ${continuumAuditInfo.convergence} · not verified`
+                      : 'Continuum UNKNOWN · convergence not claimed'}
+              </span>
             </span>
             <span className="vibe-current-note">
               {spineCheckedAt ? `Health observed ${spineCheckedAt}` : 'Waiting for first health observation'}
