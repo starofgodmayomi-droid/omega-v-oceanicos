@@ -1057,7 +1057,7 @@ describe('Vibe OS surface', () => {
     expect(screen.getByLabelText('Frontend Surface · 3000 status')).toHaveTextContent('SUPPORTED');
     expect(screen.getByLabelText('Sandbox Runner status')).toHaveTextContent('SUPPORTED');
     expect(screen.getByLabelText('5-Layer Continuum status')).toBeInTheDocument();
-    expect(screen.getByLabelText('Ledger Receipts status')).toHaveTextContent('VERIFIED');
+    expect(screen.getByLabelText('Ledger Receipts status')).toHaveTextContent('UNKNOWN');
     expect(screen.getByLabelText('MCP Connectors status')).toHaveTextContent('SUPPORTED');
     expect(screen.getByLabelText('Real-Time Stream status')).toHaveTextContent('UNKNOWN');
     expect(screen.getByLabelText('Real-Time Stream status')).toHaveTextContent('Stream subscription is inactive.');
@@ -1069,16 +1069,45 @@ describe('Vibe OS surface', () => {
     installFetch();
     render(<VibeOS active={true} />);
 
-    // The health probe fires immediately on mount and fetches /api/v1/continuum/activation
-    // which returns ledger.count = 126 from the harness default.
-    // Wait for the pill detail to reflect the live count (not the stale placeholder '…').
-    expect(await screen.findByLabelText('Ledger Receipts status')).toHaveTextContent('VERIFIED');
-    const pill = screen.getByLabelText('Ledger Receipts status');
-    // The containing element or its parent must display the live count
-    expect(pill.closest('[data-testid="status-pill-ledger-receipts"]') ?? pill.parentElement)
-      .toBeInTheDocument();
-    // Detail text with live count becomes available via aria-description or closest text node
     expect(await screen.findByText(/126 receipts/i)).toBeInTheDocument();
+    const pill = screen.getByLabelText('Ledger Receipts status');
+    expect(pill.querySelector('strong')).toHaveTextContent('UNKNOWN');
+    expect(pill).toHaveTextContent('A count is not verification.');
+  });
+
+  it('keeps a divergent ledger summary divergent', async () => {
+    installFetch({
+      '/api/v1/continuum/activation': () =>
+        json({
+          success: false,
+          status: 'DIVERGENT',
+          layers: [{ layer: 1, symbol: 'Ω', status: 'DIVERGENT' }],
+          ledger: { count: 4, status: 'DIVERGENT' },
+        }),
+    });
+    render(<VibeOS active={true} />);
+
+    const pill = await screen.findByLabelText('Ledger Receipts status');
+    expect(pill.querySelector('strong')).toHaveTextContent('DIVERGENT');
+    expect(pill).toHaveTextContent('4 receipts');
+    expect(pill).toHaveTextContent('No ledger write.');
+  });
+
+  it('shows a verified ledger summary only when the probe says so', async () => {
+    installFetch({
+      '/api/v1/continuum/activation': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          layers: [{ layer: 1, symbol: 'Ω', status: 'VERIFIED' }],
+          ledger: { count: 9, status: 'VERIFIED' },
+        }),
+    });
+    render(<VibeOS active={true} />);
+
+    const pill = await screen.findByLabelText('Ledger Receipts status');
+    expect(pill.querySelector('strong')).toHaveTextContent('VERIFIED');
+    expect(pill).toHaveTextContent('9 receipts');
   });
 
   it('updates 5-Layer Continuum StatusPill from continuum activation probe', async () => {

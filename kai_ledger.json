@@ -4226,6 +4226,20 @@
       "tests_passed": true,
       "evidence_hash": "4cf099543164a3603286367acb59e6913b0665bdcab79ec2e7b7e64bb76df93f",
       "next_delta": "A human may compile the expert in MetaTrader. This pass did not attach a broker or merge to main."
+    },
+    {
+      "timestamp": "2026-12-28T23:12:33Z",
+      "agent_id": "grok",
+      "branch": "agent/grok/ledger-pill-not-verified",
+      "status": "UNKNOWN",
+      "files_touched": [
+        "apps/web/src/VibeOS.tsx",
+        "apps/web/src/__tests__/dom/VibeOS.test.tsx",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "5bb4f917646e61c2d7756d598516066c76d53fadfd05debdb8eadf5eb64ea5ac",
+      "next_delta": "Human-review the Ledger Receipts pill. An omitted ledger status stays UNKNOWN, including a count of 126. DIVERGENT stays DIVERGENT. Four DOM tests passed. The rest of the web suite, build, and lint were not run. The Evals Flywheel pill is still hardcoded VERIFIED. Do not merge from this node."
     }
   ]
 }
