@@ -313,6 +313,8 @@ export {
   redactOkunSecrets,
   validateOkunLedgerEntries,
   verifyOkunApprovalToken,
+  compressWaterAndOil,
+  compressDeclaredWaterAndOil,
   evaluateOkunCycle,
   compressOkunWaterAndOil,
 } from './okun-os.js';
@@ -333,6 +335,9 @@ export type {
   OkunWaterOilCompressionInput,
   OkunCompressedBasinSummary,
   OkunWaterOilCompression,
+  WaterOilReadStatus,
+  WaterOilRead,
+  WaterOilCompression,
 } from './okun-os.js';
 
 export {

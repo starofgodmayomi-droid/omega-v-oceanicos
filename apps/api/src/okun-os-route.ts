@@ -11,6 +11,7 @@ import {
   OKUN_TRILINGUAL_PARITY,
   compressOkunWaterAndOil,
   evaluateOkunCycle,
+  compressDeclaredWaterAndOil,
   isOkunArtifactKind,
   isOkunBasin,
   isOkunDomain,
@@ -230,6 +231,7 @@ export function registerOkunRoutes(
         approvalTokenConfigured: Boolean(expectedToken),
         tensorChecksumN4: checksumN4,
       },
+      criticalCompression: compressDeclaredWaterAndOil(),
       olokunMemory: summary,
       evidenceBoundary:
         'STATE_OBSERVED_ONLY: Òkun.OS telemetry reports runtime capabilities and SQLite OlokunMemory counts; live_gated mutations remain blocked without a matching X-Approval-Token.',

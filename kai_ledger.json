@@ -4228,6 +4228,22 @@
       "next_delta": "A human may compile the expert in MetaTrader. This pass did not attach a broker or merge to main."
     },
     {
+      "timestamp": "2026-12-28T22:31:05Z",
+      "agent_id": "grok",
+      "branch": "agent/grok/water-oil-compress",
+      "status": "VERIFIED",
+      "files_touched": [
+        "packages/mini/src/okun-os.ts",
+        "packages/mini/src/index.ts",
+        "apps/api/src/okun-os-route.ts",
+        "tests/integration/okun-evals-release-truth.integration.test.ts",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "0e6d2df514469a22ebf8ba02a1586fd37218cac0dffb985496388cf9c4e2c04d",
+      "next_delta": "Human-review the water|oil compression. A single-basin cycle stays UNKNOWN for the pair. Money is excluded. Full pnpm test and pnpm dev:house were not run. Do not merge from this node."
+    },
+    {
       "timestamp": "2026-12-28T22:46:05.190Z",
       "agent_id": "antigravity",
       "branch": "agent/antigravity/house-pc-install-rag-taproot-wave",
