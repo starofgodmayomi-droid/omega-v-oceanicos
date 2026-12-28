@@ -49,6 +49,8 @@ export type {
   CentFlowAttestation,
 } from './taproot.js';
 export { observeCandidateChange } from './change.js';
+export { foldCentFlow, CENT_FLOW_DEFAULTS } from './cent-flow.js';
+export type { CentFlowFold, CentFlowPhase, CentFlowProposal } from './cent-flow.js';
 export { resolveChangeAdmission } from './admission.js';
 export type { OmegaAdmissionEvidence } from './admission.js';
 export { executeAuthorizedTransition } from './transition.js';

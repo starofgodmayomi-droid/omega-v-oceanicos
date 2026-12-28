@@ -82,8 +82,10 @@ Aliases: `/api/v1/taproot/kernel` (what the Vite dev server proxies) and
 
 `GET /v1/taproot/cent-flow` reads `taproot/DeltaVRO_Cent_Flow.mq5` and attests
 that the file digest matches `taproot/delta-vro-cent-flow.observation.json`.
-`VERIFIED` on that record means the sentence recomputes. `orderExecution` and
-`mt5Compile` stay `NOT_EXECUTED`. The route does not attach a broker.
+`VERIFIED` on that record means the sentence recomputes. `POST /v1/taproot/cent-flow`
+folds a supplied snapshot through Ø, R, cooldown, spread, Δ, and V.
+That fold stays `UNKNOWN`: it is not a broker quote. `ordersSent` stays 0.
+`orderExecution` and `mt5Compile` stay `NOT_EXECUTED`. The route does not attach a broker.
 
 ## ETE Generational House sync
 
