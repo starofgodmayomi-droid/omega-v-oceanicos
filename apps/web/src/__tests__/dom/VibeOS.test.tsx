@@ -696,6 +696,7 @@ describe('Vibe OS surface', () => {
             status: 'COMPRESSED',
             digest: '57e64fb1294dc84721425c55353b7aa24a7fb173d28f354fd60c39a7ff28741d',
           },
+          taproot: { status: 'VERIFIED', execution: 'NOT_EXECUTED', ledgerMutation: false, halt: null },
         }),
     });
     const user = userEvent.setup();
@@ -708,6 +709,7 @@ describe('Vibe OS surface', () => {
     expect(await screen.findByText(/Ecosystem Equation observed: omega.ecosystem-body.y.v1/i)).toBeInTheDocument();
     expect(screen.getByText(/COMPRESSED/i)).toBeInTheDocument();
     expect(screen.getByText(/ECOSYSTEM_BODY.md/i)).toBeInTheDocument();
+    expect(screen.getByText(/ΔVRØ taproot VERIFIED\./i)).toBeInTheDocument();
   });
 
   it('observes Therapeutic State Machine and displays calm KAI/ELION/OMEGA harmony', async () => {
@@ -3666,6 +3668,7 @@ describe('Vibe OS surface', () => {
       await screen.findByText(/⚡ Whole House Async Sweep \[VERIFIED\] in 4ms · 5\/5 ports online · 5 concurrent tasks/i),
     ).toBeInTheDocument();
     expect(screen.getByText(/Deps: 70 · Òkun: okun\.os\.v14/i)).toBeInTheDocument();
+    expect(screen.getByText(/ΔVRØ taproot VERIFIED\./i)).toBeInTheDocument();
 
     installFetch({
       '/api/v1/house/async': () => json({ error: 'ASYNC_UNAVAILABLE' }, { status: 503 }),

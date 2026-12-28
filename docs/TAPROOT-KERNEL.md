@@ -111,6 +111,24 @@ claims — and the digest is recomputed over exactly that text.
   as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing fold halts at `OBSERVE`.
 - `execution` stays `NOT_EXECUTED` and the ledger is untouched.
 
+## Whole-house async sync
+
+`attestWholeHouseAsyncThroughTaproot()` in `packages/mini/src/whole-house-async.ts`
+runs one whole-house async sweep through the same five steps, and
+`GET /v1/house/async` returns the result as its `taproot` block. The attested
+projection is the sweep's own report — mode, status, organ, concurrent task
+count, the settled task statuses, wall-clock time, `asyncDigest`, and the
+sweep's own `ledgerMutation` / `execution` claims — and the digest is recomputed
+over exactly that text.
+
+- `VERIFIED` means the sweep's projection recomputes to the digest carried with
+  it. It is not a claim that the house is healthy, deployed, or safe, and a
+  `DIVERGENT` or `UNKNOWN` sweep is still reported faithfully: the record
+  attests the read, not the house's condition.
+- A sweep without a known status or a 64-hex `asyncDigest` halts at `VERIFY` as
+  `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing sweep halts at `OBSERVE`.
+- `execution` stays `NOT_EXECUTED` and the ledger is untouched.
+
 ## Ecosystem body sync
 
 `attestEcosystemBodyThroughTaproot()` in `packages/mini/src/single-body.ts` runs
@@ -127,6 +145,27 @@ exactly that text.
   not the body's condition.
 - A fold without a known body status or a 64-hex compression digest halts at
   `VERIFY` as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing fold halts at `OBSERVE`.
+- `execution` stays `NOT_EXECUTED` and the ledger is untouched.
+
+## Ecosystem equation sync
+
+`attestEcosystemEquationThroughTaproot()` in
+`packages/mini/src/ecosystem-equation.ts` runs the equation fold through the same
+five steps, and both `GET` and `POST /v1/ecosystem/equation` return the result as
+their `taproot` block. The attested projection is the fold's own report —
+compression status, evidence class, the surface ids with their role and
+authority/required pair, the halt, and the compression `digest` — and the digest
+is recomputed over exactly that text.
+
+- `VERIFIED` means the fold's projection recomputes to the digest carried with
+  it. It is not a claim that the law holds in the world, that `ECOSYSTEM_BODY.md`
+  was read from disk, or that anything was upgraded.
+- The evidence class travels inside the record. `GET` attests
+  `IN_PROCESS_CONSTANT`; `POST` attests `CALLER_SUPPLIED`, and that class appears
+  in the observation detail and in the anchor digest, so a caller-supplied fold
+  can never be read as an independent observation of the repository.
+- A fold without a known compression status or a 64-hex digest halts at `VERIFY`
+  as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing fold halts at `OBSERVE`.
 - `execution` stays `NOT_EXECUTED` and the ledger is untouched.
 
 ## Proof boundary

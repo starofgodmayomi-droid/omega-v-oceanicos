@@ -466,6 +466,14 @@ export function installFetch(overrides: RouteOverrides = {}): jest.Mock {
         okun: { contract: 'okun.os.v14', tensorChecksumN4: 1536, status: 'VERIFIED' },
         ledgerMutation: false,
         execution: 'NOT_EXECUTED',
+        taproot: {
+          status: 'VERIFIED',
+          halt: null,
+          reason: null,
+          execution: 'NOT_EXECUTED',
+          ledgerMutation: false,
+          anchorDigest: 'bb22cc33dd44ee55ff6677889900aa11bb22cc33dd44ee55ff6677889900aa11',
+        },
       }),
     '/api/v1/saos/flow': () =>
       json({
