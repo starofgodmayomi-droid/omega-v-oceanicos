@@ -50,3 +50,17 @@ test('local embedding memory appends, hashes, replays, and ranks vectors', async
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('local embedding memory rejects oversized embedding responses before persistence', async () => {
+  const mockFetch = (async () => new Response('x'.repeat(256 * 1024 + 1), { status: 200 })) as typeof fetch;
+  const memory = new LocalEmbeddingMemory(':memory:', { fetchImpl: mockFetch });
+  await assert.rejects(memory.append('bounded input'), /OLLAMA_EMBED_RESPONSE_TOO_LARGE/);
+  assert.equal(memory.all().length, 0);
+});
+
+test('local embedding memory rejects vectors above the configured dimension bound', async () => {
+  const mockFetch = (async () => new Response(JSON.stringify({ embeddings: [new Array(8_193).fill(0.25)] }), { status: 200 })) as typeof fetch;
+  const memory = new LocalEmbeddingMemory(':memory:', { fetchImpl: mockFetch });
+  await assert.rejects(memory.append('bounded input'), /OLLAMA_EMBED_INVALID_VECTOR/);
+  assert.equal(memory.all().length, 0);
+});

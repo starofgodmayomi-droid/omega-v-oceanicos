@@ -22,8 +22,43 @@ export type LocalEmbeddingOptions = {
   fetchImpl?: typeof fetch;
 };
 
+const MAX_EMBEDDING_RESPONSE_BYTES = 256 * 1024;
+const MAX_EMBEDDING_VECTOR_DIMENSIONS = 8_192;
+
 const canonicalJson = (value: unknown): string =>
   JSON.stringify(value);
+
+async function readBoundedResponseText(response: Response): Promise<string> {
+  const declaredLength = Number(response.headers.get('content-length'));
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_EMBEDDING_RESPONSE_BYTES) {
+    throw new Error('OLLAMA_EMBED_RESPONSE_TOO_LARGE');
+  }
+  if (!response.body) throw new Error('OLLAMA_EMBED_INVALID_RESPONSE');
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_EMBEDDING_RESPONSE_BYTES) {
+        await reader.cancel();
+        throw new Error('OLLAMA_EMBED_RESPONSE_TOO_LARGE');
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
 
 export function cosineSimilarity(a: number[], b: number[]): number {
   if (a.length !== b.length || a.length === 0) return 0;
@@ -87,12 +122,18 @@ export class LocalEmbeddingMemory {
       signal: AbortSignal.timeout(15000),
     });
     if (!res.ok) throw new Error(`OLLAMA_EMBED_HTTP_${res.status}`);
-    const data = await res.json() as { embeddings?: unknown };
-    if (!Array.isArray(data.embeddings) || data.embeddings.length === 0) {
+    let data: { embeddings?: unknown };
+    try {
+      data = JSON.parse(await readBoundedResponseText(res)) as { embeddings?: unknown };
+    } catch (error) {
+      if (error instanceof Error && error.message === 'OLLAMA_EMBED_RESPONSE_TOO_LARGE') throw error;
+      throw new Error('OLLAMA_EMBED_INVALID_RESPONSE');
+    }
+    if (!Array.isArray(data.embeddings) || data.embeddings.length !== 1) {
       throw new Error('OLLAMA_EMBED_INVALID_RESPONSE');
     }
     const first = data.embeddings[0];
-    if (!Array.isArray(first) || first.length === 0) {
+    if (!Array.isArray(first) || first.length === 0 || first.length > MAX_EMBEDDING_VECTOR_DIMENSIONS) {
       throw new Error('OLLAMA_EMBED_INVALID_VECTOR');
     }
     if (!first.every((value) => typeof value === 'number' && Number.isFinite(value))) {
