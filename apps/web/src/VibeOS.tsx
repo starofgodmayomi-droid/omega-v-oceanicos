@@ -156,6 +156,8 @@ function parseSingleBodyObservation(payload: any): {
   lossless: boolean;
   fixpointEq: string;
   fixpointStatus: string;
+  taprootStatus: string;
+  taprootExecution: string;
 } | null {
   if (!payload?.success || !payload?.compression) {
     return null;
@@ -171,6 +173,8 @@ function parseSingleBodyObservation(payload: any): {
   const lossless = c.expansion?.lossless === true;
   const fixpointEq = payload.fixpoint?.equation ?? 'omega.ecosystem-body.fixpoint.v1';
   const fixpointStatus = payload.fixpoint?.status ?? 'UNKNOWN';
+  const taprootStatus = typeof payload.taproot?.status === 'string' ? payload.taproot.status : 'UNKNOWN';
+  const taprootExecution = typeof payload.taproot?.execution === 'string' ? payload.taproot.execution : 'NOT_EXECUTED';
   const status: LiveState =
     expansionStatus === 'VERIFIED' && lossless && (payload.status === 'VERIFIED' || fixpointStatus === 'VERIFIED')
       ? 'VERIFIED'
@@ -181,7 +185,7 @@ function parseSingleBodyObservation(payload: any): {
   return {
     observation: {
       status,
-      detail: `${filled}/${capacity} cells (${notation}) · ${rawDigest ? rawDigest.slice(0, 8) : 'no-digest'} · expand ${expansionStatus}`,
+      detail: `${filled}/${capacity} cells (${notation}) · ${rawDigest ? rawDigest.slice(0, 8) : 'no-digest'} · expand ${expansionStatus} · ΔVRØ taproot ${taprootStatus}`,
     },
     filled,
     capacity,
@@ -192,6 +196,8 @@ function parseSingleBodyObservation(payload: any): {
     lossless,
     fixpointEq,
     fixpointStatus,
+    taprootStatus,
+    taprootExecution,
   };
 }
 
@@ -2815,7 +2821,7 @@ export function VibeOS({
         setSingleBodyState(parsed.observation);
         result = {
           role: 'ai',
-          content: `Single Body 4×4×4×4 Compression: ${parsed.filled}/${parsed.capacity} cells (${parsed.notation} rank ${parsed.rank}) · Digest: ${parsed.digest} · Expansion: ${parsed.expansionStatus} (lossless: ${parsed.lossless ? 'YES' : 'NO'}) · Fixpoint: ${parsed.fixpointEq} (${parsed.fixpointStatus}).`,
+          content: `Single Body 4×4×4×4 Compression: ${parsed.filled}/${parsed.capacity} cells (${parsed.notation} rank ${parsed.rank}) · Digest: ${parsed.digest} · Expansion: ${parsed.expansionStatus} (lossless: ${parsed.lossless ? 'YES' : 'NO'}) · Fixpoint: ${parsed.fixpointEq} (${parsed.fixpointStatus}) · ΔVRØ taproot: ${parsed.taprootStatus} (execution: ${parsed.taprootExecution}).`,
           verified: false,
           status: 'OBSERVED',
           detail: 'GET /v1/ecosystem/body · 4×4×4×4 single body compression; declared projection, not inferred truth.',

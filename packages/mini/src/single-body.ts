@@ -764,3 +764,81 @@ export function attestWholeHouseFoldThroughTaproot(fold: WholeHouseFoldAttestati
 
   return runTaprootKernel(surface);
 }
+
+/**
+ * The fullstack ecosystem body (`GET /v1/ecosystem/body`) as the Taproot
+ * kernel observes it: the fold's own report — body status, the fixpoint read,
+ * the 4×4×4×4 projection and its local round trip, and the fold's own
+ * read-only claims. Structural only, so this module does not depend on the API.
+ */
+export type EcosystemBodyAttestationInput =
+  | {
+      status?: string | null;
+      fixpoint?: { status?: string | null; halt?: boolean | null; reason?: string | null } | null;
+      compression?: {
+        status?: string | null;
+        digest?: string | null;
+        filled?: number | null;
+        count?: number | null;
+        expansion?: { status?: string | null; digestMatches?: boolean | null; lossless?: boolean | null } | null;
+      } | null;
+      expansion?: { appendOnly?: boolean | null; readOnly?: boolean | null } | null;
+      ledgerMutation?: boolean | null;
+      execution?: string | null;
+    }
+  | null
+  | undefined;
+
+/**
+ * Attest the fullstack ecosystem body through the five-step ΔVRØ Taproot loop.
+ * The fold must carry a known body status and a 64-hex compression digest before
+ * anything can be recomputed; otherwise the record stays UNKNOWN. A VERIFIED
+ * result attests this fold's digest and projection only, and the kernel still
+ * executes nothing and mutates no ledger.
+ */
+export function attestEcosystemBodyThroughTaproot(body: EcosystemBodyAttestationInput): TaprootVerdict {
+  const record = body && typeof body === 'object' ? body : null;
+  const bodyStatus = taprootText(record?.status, 'UNRECORDED').toUpperCase();
+  const compression = record?.compression ?? null;
+  const digest = taprootText(compression?.digest, '').toLowerCase();
+  const complete = TAPROOT_HOUSE_STATUSES.has(bodyStatus) && TAPROOT_DIGEST_PATTERN.test(digest);
+
+  const filled = typeof compression?.filled === 'number' ? compression.filled : null;
+  const projection = complete
+    ? {
+        status: bodyStatus,
+        fixpoint: taprootText(record?.fixpoint?.status, 'UNKNOWN').toUpperCase(),
+        fixpointHalt: record?.fixpoint?.halt === true,
+        fixpointReason: taprootText(record?.fixpoint?.reason, 'UNKNOWN'),
+        compression: `${filled ?? 0}/${SINGLE_BODY_CAPACITY}`,
+        count: typeof compression?.count === 'number' ? compression.count : null,
+        digest,
+        roundTrip: taprootText(compression?.expansion?.status, 'UNKNOWN'),
+        digestMatches: compression?.expansion?.digestMatches === true,
+        lossless: compression?.expansion?.lossless === true,
+        appendOnly: record?.expansion?.appendOnly === true,
+        readOnly: record?.expansion?.readOnly === true,
+        ledgerMutation: record?.ledgerMutation === true,
+        execution: taprootText(record?.execution, 'UNKNOWN'),
+      }
+    : null;
+  const observed = projection ? JSON.stringify(projection) : '';
+  const observationDetail = projection
+    ? `ecosystem body ${digest.slice(0, 12)}… reports ${projection.status} with fixpoint ${projection.fixpoint} over ${projection.compression} cells`
+    : 'the fold carries no known body status or compression digest to recompute';
+
+  const surface: TaprootSurface = {
+    claim: 'The fullstack body folds its runtime layers into one compression without inventing a layer',
+    observation: record
+      ? { source: 'ecosystem-body-fold', detail: observationDetail, epistemic: 'FACT' }
+      : null,
+    expectation: observed || null,
+    observed: observed || null,
+    evidence: observed ? { kind: 'digest', digest: createHash('sha256').update(observed, 'utf8').digest('hex') } : null,
+    authority: { granted: 'READ_ONLY', required: 'READ_ONLY' },
+    action: { declared: 'read the fullstack ecosystem body' },
+    symbols: ['omi'],
+  };
+
+  return runTaprootKernel(surface);
+}

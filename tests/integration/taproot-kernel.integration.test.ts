@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
 import test from 'node:test';
 import { createApp } from '../../apps/api/dist/index.js';
 import { runTaprootKernel, type TaprootSurface } from '../../packages/mini/src/taproot.ts';
+
+const require = createRequire(import.meta.url);
+const { attestEcosystemBodyThroughTaproot } = require('../../packages/mini/dist/index.js') as {
+  attestEcosystemBodyThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestEcosystemBodyThroughTaproot;
+};
 
 const sha256 = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
 
@@ -180,6 +186,47 @@ test('POST /v1/taproot/kernel refuses a body that is not a surface', async () =>
   } finally {
     await app.close();
   }
+});
+
+test('GET /v1/ecosystem/body carries the same five-step record verdict over its own fold', async () => {
+  const app = createApp(':memory:', false);
+  try {
+    const response = await app.inject({ method: 'GET', url: '/v1/ecosystem/body' });
+    const body = response.json();
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(body.taproot.status, 'VERIFIED');
+    assert.equal(body.taproot.halt, null);
+    assert.equal(body.taproot.execution, 'NOT_EXECUTED');
+    assert.equal(body.taproot.ledgerMutation, false);
+    assert.equal(body.taproot.steps.length, 5);
+    assert.equal(body.taproot.steps.find((step: any) => step.step === 'EXECUTE').status, 'NOT_EXECUTED');
+    assert.match(body.taproot.anchorDigest, /^[0-9a-f]{64}$/);
+  } finally {
+    await app.close();
+  }
+});
+
+test('an ecosystem body fold with no compression digest halts UNKNOWN and a missing fold halts at OBSERVE', () => {
+  const noDigest = attestEcosystemBodyThroughTaproot({
+    status: 'VERIFIED',
+    fixpoint: { status: 'VERIFIED', halt: false, reason: 'VERIFIED_APPEND' },
+    compression: { filled: 7, count: 7 },
+    expansion: { appendOnly: true, readOnly: true },
+  });
+  assert.equal(noDigest.status, 'UNKNOWN');
+  assert.equal(noDigest.halt, 'VERIFY');
+  assert.equal(noDigest.reason, 'EVIDENCE_REQUIRED');
+  assert.equal(noDigest.execution, 'NOT_EXECUTED');
+
+  const missing = attestEcosystemBodyThroughTaproot(null);
+  assert.equal(missing.status, 'UNKNOWN');
+  assert.equal(missing.halt, 'OBSERVE');
+  assert.equal(missing.ledgerMutation, false);
+
+  const invalid = attestEcosystemBodyThroughTaproot({ status: 'VERIFIED', compression: { status: 'INVALID' } });
+  assert.equal(invalid.status, 'UNKNOWN');
+  assert.equal(invalid.halt, 'VERIFY');
 });
 
 test('the kernel always records all five steps, halting ones marked not reached', () => {
