@@ -129,6 +129,12 @@ exactly that text.
   `VERIFY` as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing fold halts at `OBSERVE`.
 - `execution` stays `NOT_EXECUTED` and the ledger is untouched.
 
+The surface mirrors that record: `apps/web/src/SingleBodyPanel.tsx` draws the
+same five steps, the halt, `execution`, `ledgerMutation`, and the anchor digest
+inside the 4×4×4×4 compression panel, and states the compression is unattested
+when a read arrives without a `taproot` block. The panel renders the API's
+verdict; it does not compute one.
+
 ## Proof boundary
 
 `VERIFIED` from this kernel means the payload is internally consistent. It is not

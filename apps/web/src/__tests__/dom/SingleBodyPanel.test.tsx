@@ -27,6 +27,22 @@ const fixture = {
     ],
     expansion: { status: 'VERIFIED', entries: 2, digestMatches: true, lossless: true },
   },
+  taproot: {
+    status: 'VERIFIED',
+    steps: [
+      { step: 'OBSERVE', layer: 'mind', anchor: 'omi', status: 'VERIFIED', detail: 'observed from ecosystem-body-fold' },
+      { step: 'VERIFY', layer: 'spine', anchor: 'garri-in-rice', status: 'VERIFIED', detail: 'digest recomputes' },
+      { step: 'AUTHORIZE', layer: 'soul', anchor: 'iwa', status: 'VERIFIED', detail: 'granted meets required' },
+      { step: 'EXECUTE', layer: 'voice', anchor: 'orise-to', status: 'NOT_EXECUTED', detail: 'recorded, not performed' },
+      { step: 'REMEMBER', layer: 'hands', anchor: 'orise-to', status: 'VERIFIED', detail: 'remembered for this record only' },
+    ],
+    halt: null,
+    reason: null,
+    execution: 'NOT_EXECUTED',
+    ledgerMutation: false,
+    anchorDigest: 'd'.repeat(64),
+    boundary: 'A VERIFIED taproot record means this payload is internally consistent.',
+  },
 };
 
 describe('single body 4×4×4×4 panel', () => {
@@ -67,6 +83,25 @@ describe('single body 4×4×4×4 panel', () => {
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, { method?: string }];
     expect(url).toContain('/v1/ecosystem/body/expand');
     expect(init.method).toBe('POST');
+  });
+
+  it('mirrors the ΔVRØ taproot record the API attested over this same body read', () => {
+    const { container } = render(<SingleBodyPanel body={fixture} />);
+
+    expect(screen.getByText('TAPROOT VERIFIED')).toBeInTheDocument();
+    const steps = container.querySelectorAll('.single-body-taproot-steps li');
+    expect(steps).toHaveLength(5);
+    expect(steps[3].getAttribute('data-status')).toBe('not_executed');
+    expect(screen.getByText(/execution NOT_EXECUTED · ledgerMutation false/)).toBeInTheDocument();
+    expect(screen.getByText(/anchor dddddddddddd…/)).toBeInTheDocument();
+  });
+
+  it('says the compression is unattested when the read carries no taproot record', () => {
+    const { compression } = fixture;
+    render(<SingleBodyPanel body={{ compression }} />);
+
+    expect(screen.getByText('TAPROOT UNKNOWN')).toBeInTheDocument();
+    expect(screen.getByText(/body compression is unattested/)).toBeInTheDocument();
   });
 
   it('states UNKNOWN rather than inventing a body it has not observed', () => {

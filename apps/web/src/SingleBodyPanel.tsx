@@ -44,6 +44,20 @@ type Compression = {
   expansion?: { status: string; digestMatches?: boolean; lossless?: boolean };
 };
 
+type TaprootStep = { step: string; layer: string; anchor: string; status: string; detail: string };
+
+/** The five-step ΔVRØ record the API attests over this same body read. */
+type TaprootRecord = {
+  status: string;
+  steps?: TaprootStep[];
+  halt?: string | null;
+  reason?: string | null;
+  execution?: string;
+  ledgerMutation?: boolean;
+  anchorDigest?: string | null;
+  boundary?: string;
+};
+
 type Props = { body: any };
 
 const keyFor = (layer: string, organ: string, form: string, evidence: string) =>
@@ -61,6 +75,8 @@ export function SingleBodyPanel({ body }: Props) {
   const filled = compression?.filled ?? 0;
   const count = compression?.count ?? 0;
   const roundTrip = compression?.expansion?.status ?? 'UNKNOWN';
+  const taproot: TaprootRecord | null = body?.taproot ?? null;
+  const taprootStatus = taproot?.status ?? 'UNKNOWN';
 
   const cellMap = useMemo(() => {
     const map = new Map<string, Cell>();
@@ -176,6 +192,38 @@ export function SingleBodyPanel({ body }: Props) {
       </div>
 
       {error && <p className="single-body-error" role="status">Expansion refused · {error}</p>}
+
+      <section className="single-body-taproot" aria-label="ΔVRØ taproot record over this body compression">
+        <div className="single-body-taproot-head">
+          <span className="single-body-label">ΔVRØ TAPROOT · OBSERVE → REMEMBER</span>
+          <span className={`single-body-badge single-body-badge-${taprootStatus.toLowerCase()}`}>
+            TAPROOT {taprootStatus}
+          </span>
+        </div>
+        {taproot ? (
+          <>
+            <ol className="single-body-taproot-steps">
+              {(taproot.steps ?? []).map((step) => (
+                <li key={step.step} data-status={step.status.toLowerCase()} title={step.detail}>
+                  <b>{step.step}</b>
+                  <span>{step.status}</span>
+                  <small>{step.layer} · {step.anchor}</small>
+                </li>
+              ))}
+            </ol>
+            <p className="single-body-taproot-note">
+              {taproot.halt ? `halt ${taproot.halt}${taproot.reason ? ` · ${taproot.reason}` : ''}` : 'no halt'} · execution{' '}
+              {taproot.execution ?? 'NOT_EXECUTED'} · ledgerMutation {String(taproot.ledgerMutation ?? false)} · anchor{' '}
+              {taproot.anchorDigest ? `${taproot.anchorDigest.slice(0, 12)}…` : 'none'}
+            </p>
+            <small className="single-body-taproot-boundary">{taproot.boundary}</small>
+          </>
+        ) : (
+          <p className="single-body-taproot-note">
+            No taproot record in this read — the body compression is unattested (UNKNOWN).
+          </p>
+        )}
+      </section>
 
       {view === 'compressed' ? (
         <div className="single-body-cells">
