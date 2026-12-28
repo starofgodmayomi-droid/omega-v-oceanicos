@@ -50,7 +50,8 @@ The following remain open and must not be represented as complete: real HSM/KMS 
 
 ## Next executable action
 
-The immediate gate is human review of PR #148. If approved, squash-merge it into `main`, observe the merged head and checks, then reconcile `WORKING_STATE.md` and `CONVERSATION_STATE.md`. Only after that merge is evidenced should the next bounded vector be selected. The next candidate should be the smallest complete slice that reduces a listed gap without pretending to provide the external system it cannot verify.
+The immediate gate is human review of PR #148. If approved, squash-merge it into `main`, observe the merged head and checks, then reconcile `docs/CURRENT_STATE.md` (the state
+records it replaced are archived under `docs/archive/state/`). Only after that merge is evidenced should the next bounded vector be selected. The next candidate should be the smallest complete slice that reduces a listed gap without pretending to provide the external system it cannot verify.
 
 ## Max-compression rule
 
@@ -73,4 +74,6 @@ Every claim requires a boundary. Every action produces evidence. Every failure r
 
 ## Source
 
-This brief is derived from the user-provided attachment `pasted_content.txt` and reconciled against the repository state and PR evidence recorded in `docs/WORKING_STATE.md`, `docs/CONVERSATION_STATE.md`, `docs/ROADMAP.md`, and PR #148.
+This brief is derived from the user-provided attachment `pasted_content.txt` and reconciled against the repository state and PR evidence recorded in `docs/CURRENT_STATE.md`
+(formerly `docs/WORKING_STATE.md` and `docs/CONVERSATION_STATE.md`, now archived under
+`docs/archive/state/`), `docs/ROADMAP.md`, and PR #148.

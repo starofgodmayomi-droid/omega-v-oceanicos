@@ -1,0 +1,140 @@
+# Ω∞v Oceanicos — Current State
+
+**Updated:** 2026-12-28
+
+This is the one current-state record. It replaces four overlapping documents that
+were moved, with their history intact, to [`docs/archive/state/`](./archive/state/)
+on 2026-12-28: `WORKING_STATE.md`, `CONVERSATION_STATE.md`,
+`CONTINUATION_HANDOFF.md` and `CONVERSATION_MAX_COMPRESSED.md`. Nothing was deleted.
+
+Every claim below names either a section and date of an archived document, or says
+it was observed directly on 2026-12-28. `MEMORY != PROOF`: this file records what
+was observed. It is not a deployment, a merge, a custody proof, or permission to
+execute anything.
+
+```text
+POSSIBLE ≠ KNOWN ≠ CONSENTED ≠ AUTHORIZED ≠ ATTEMPTED ≠ EXECUTED ≠ OBSERVED
+≠ RECONCILED ≠ VERIFIED ≠ DEPLOYED ≠ HEALTHY ≠ REAL-WORLD BENEFIT
+```
+
+## Laws (read-only)
+
+| Law                | Path                                                                    |
+| ------------------ | ----------------------------------------------------------------------- |
+| Ecosystem body     | [`ECOSYSTEM_BODY.md`](../ECOSYSTEM_BODY.md)                             |
+| Law archive        | [`ΩVØØS/CORE/ECOSYSTEM_BODY.md`](../ΩVØØS/CORE/ECOSYSTEM_BODY.md)       |
+| Charter            | [`CHARTER.md`](../CHARTER.md)                                           |
+| Swarm protocol     | [`SWARM_PROTOCOL.md`](../SWARM_PROTOCOL.md)                             |
+| Human root (Pidgin) | [`ΩVØØS/00_SOUL/human_root.txt`](../ΩVØØS/00_SOUL/human_root.txt)      |
+
+The four states every claim collapses into remain `VERIFIED`, `DIVERGENT`,
+`UNKNOWN` and `NOT_EXECUTED`. An answer is not an upgrade, and compression is not
+permission.
+
+## Observed directly — 2026-12-28
+
+Recorded in the Base44 development sandbox on this checkout:
+
+| Surface                        | Observation                                                                                |
+| ------------------------------ | ------------------------------------------------------------------------------------------ |
+| `docker compose ps`            | `api` healthy on `:5000`, `web` healthy on `:3000`                                          |
+| `GET :5000/health`             | `status=ok`                                                                                |
+| `pnpm compress:repo`           | `status=COMPRESSED`, `ring=36`, digest `c949428e…`, `reconciliation=VERIFIED`, `upgrade.execution=NOT_EXECUTED` |
+| `kai_ledger.json`              | 237 receipts                                                                               |
+| Local brain (`:11434`)         | not running in the sandbox stack; started only for observation, then removed               |
+
+The local brain is local inference. Its answers are not evidence and never a
+verified upgrade.
+
+## Last recorded full repository gate — 2026-12-27
+
+Source: archive `CONVERSATION_MAX_COMPRESSED.md` §33, "Local Brain and
+whole-repository working state".
+
+| Gate                | Result                                        |
+| ------------------- | --------------------------------------------- |
+| Build               | PASS                                          |
+| Web DOM             | 13 suites, 174 tests passed                   |
+| Integration batches | 341 passing tests                             |
+| ELION / VERAL       | 6/6 passed                                    |
+| Swarm ledger tests  | 4/4 passed                                    |
+| CI contracts        | 7 workflow files validated                    |
+| Docs contracts      | 81 ecosystem contracts validated              |
+| Skill contracts     | 22 skill contracts validated                  |
+| Swarm ledger        | 230 receipts and protocol contract validated  |
+| Compression         | `reconciliation=VERIFIED`, `upgrade.execution=NOT_EXECUTED` |
+
+No failing test or repository defect was exposed in that pass. That pass performed
+no commit, push, merge, deployment, or ledger append.
+
+## Layer status — 2026-12-27
+
+Source: archive `CONVERSATION_MAX_COMPRESSED.md` §34, "Master async handoff
+reconciliation".
+
+| Layer                  | Status                                                                              |
+| ---------------------- | ----------------------------------------------------------------------------------- |
+| D0 Ø Origin            | Local no-egress boundary `LIVE_VERIFIED` in the local API pass (`NO_EGRESS_ENFORCED`, 4 enforced routes) |
+| D2 R Taproot           | Lineage `USER_STATED` and documented; historical monarch or 21-Olu claims `UNVERIFIED` |
+| D7 Σ KAI               | Repository shield and local execution contracts `LOCAL_VERIFIED`                     |
+| D9 Ψ Local Brain       | Ollama `qwen2.5:0.5b` `LIVE_VERIFIED`; GPU presence `UNVERIFIED`; Python companion `:8088` tensor health `LIVE_VERIFIED` |
+| D13 SOUL               | Harm preflight `LIVE_FAIL_CLOSED`; missing authority/consent/observation `NOT_EXECUTED` |
+| D11–D12 Civic / global | `PROPOSED` / `UNKNOWN`; external dispatch `NOT_EXECUTED`                            |
+
+## Standing boundaries — 2026-12-27
+
+Source: archive `CONVERSATION_MAX_COMPRESSED.md` §32, "Whole-Repository / ETE
+House Totality Compression".
+
+- Household telemetry, active worker instances, leases, physical control, external
+  dispatch, and objective memory verification remain separate `UNKNOWN` or
+  `NOT_EXECUTED` states.
+- Worker descriptors are not active instances and not leases.
+- Omi has UI and meaning evidence only; no external service, device, model, civic
+  recipient, or physical system is authorized by that term.
+- "Singularity" is a bounded composition metaphor for one shared state graph and
+  one evidence discipline. It proves no consciousness, omniscience, distributed
+  consistency, deployment, production health, or autonomous control.
+
+## Open risks — 2026-09-05
+
+Source: archive `CONVERSATION_STATE.md` §"Open risks and next priorities".
+
+HSM/KMS custody; verified secure deletion; persistence-key recovery policy;
+complete data-at-rest coverage; distributed coordination proof and distributed
+revocation consistency; clock coordination; identity proofing; stronger
+administrative authorization; deployment hardening beyond the merged local
+healthcheck; mobile surface; and human cryptographic/revocation review.
+
+The declaration-only slices cited there (PRs #142, #144, #146, #148, #164) prove
+none of distributed consistency, leader election, replica agreement, custody,
+deployment availability, or external execution.
+
+## Current public identity and CI authority
+
+| Fact                                                                                                                              | Source                                                              |
+| --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `OCEANICOS` is the platform, `Ω∞v` the verification engine; lockup `REALITY, VERIFIED.`; creed `One root. One current. Infinite forms.` | archive `WORKING_STATE.md` §"Cross-surface brand reconciliation — 2026-10-02" |
+| `.github/workflows/verify.yml` is the canonical push and pull-request gate; `verification-ci.yml` is operator-triggered only         | archive `WORKING_STATE.md` §"CI authority reconciliation — 2026-10-01"        |
+| Release staging runs `scripts/validate-release-bundle.mjs` before packaging; a `DEPLOYED` manifest mutation fails closed            | archive `WORKING_STATE.md` §"Release-bundle provenance boundary — 2026-10-01" |
+
+## Human gates
+
+- Merge to `main`, deployment, ledger append, external egress, and physical action
+  each require explicit human authorization (`SWARM_PROTOCOL.md` §IV.4).
+- No deployment, production health, custody, or distributed consistency is claimed
+  anywhere in this repository. Absence of a deployment record is not a deployment.
+- Next finite transition stays one bounded, review-gated change; the previous
+  records' "next slice" lists are historical, not standing orders.
+
+## Archive index
+
+| Document                                                              | Dates covered       | Size              | What it holds                                                                                                                              |
+| --------------------------------------------------------------------- | ------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| [`archive/state/WORKING_STATE.md`](./archive/state/WORKING_STATE.md)   | 2026-08-16 → 2026-10-02 | 159 KB, 992 lines | Checkpoint-by-checkpoint CI and merge history, per-PR squash-commit table, release-bundle provenance, brand reconciliation                  |
+| [`archive/state/CONVERSATION_STATE.md`](./archive/state/CONVERSATION_STATE.md) | 2026-08-23 → 2026-08-25 | 31 KB, 143 lines | Post-PR182 observed state, audit-query and revocation-freshness evidence, open risks, human gates, pluralistic doctrine                     |
+| [`archive/state/CONTINUATION_HANDOFF.md`](./archive/state/CONTINUATION_HANDOFF.md) | 2026-09-24          | 7.5 KB, 151 lines | Repository anchor, human intent and authority, validation evidence, status ledger, rollback, next finite transition                        |
+| [`archive/state/CONVERSATION_MAX_COMPRESSED.md`](./archive/state/CONVERSATION_MAX_COMPRESSED.md) | 2026-09-25 → 2026-12-27 | 30 KB, 686 lines | Root kernel, authority boundary, canonical change contract, sections 26–34 (Voice Bridge, publication reconciliation, ETE House totality, 14D D0/D13, local brain observation) |
+
+Update this file instead of appending a new state document. Add a dated section
+with its evidence; move superseded detail into the archive rather than deleting it.

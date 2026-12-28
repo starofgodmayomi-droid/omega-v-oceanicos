@@ -26,6 +26,7 @@ This documentation set is intentionally explicit about what is implemented, what
 
 ### Development
 
+- **[Current state](./CURRENT_STATE.md)** — one current record of what was observed, and where the older state documents are archived
 - **[Development Setup](./DEVELOPMENT.md)** — Get the project running locally
 - **[MINI Kernel](./MINI.md)** — Zero → MINI → verified expansion (canonical growth model)
 - **[Architecture](./ARCHITECTURE.md)** — High-level system design from MINI outward

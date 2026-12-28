@@ -1,3 +1,6 @@
+> Archived 2026-12-28. Current state lives in [`../../CURRENT_STATE.md`](../../CURRENT_STATE.md).
+> Everything below is kept unchanged as history.
+
 # Ω∞v Oceanicos — Compressed Conversation State
 
 **Purpose.** Preserve one evidence-bound repository lineage toward verified reality. Operating laws remain: evidence over assertion; `ATTEST ≠ ASSERT`; preserve dissent and uncertainty; every change must be implemented, integrated, tested, documented, observable, reproducible, and review-gated. Push, PR publication, merge, and deployment are distinct actions.
