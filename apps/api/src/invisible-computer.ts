@@ -64,8 +64,11 @@ export type ShieldVerdict = {
 export function scanIntent(intent: string): ShieldVerdict {
   const matchedPatternIds: string[] = [];
   const matchedLabels: string[] = [];
+  // Scan the compatibility-normalised form: a full-width homograph renders like
+  // the blocked word but would otherwise slip past the shield (ORDER 001).
+  const normalizedIntent = intent.normalize('NFKC');
   for (const entry of KAI_SHIELD_PATTERNS) {
-    if (entry.pattern.test(intent)) {
+    if (entry.pattern.test(normalizedIntent)) {
       matchedPatternIds.push(entry.id);
       if (!matchedLabels.includes(entry.label)) matchedLabels.push(entry.label);
     }

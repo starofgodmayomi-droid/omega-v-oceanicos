@@ -155,6 +155,33 @@ test('KAI Shield halts a fraud pattern with DIVERGENT and remembers nothing', as
   }
 });
 
+test('KAI Shield blocks compatibility-normalized fraud intent before execution', async () => {
+  const app = createApp(':memory:', false);
+  try {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/execute',
+      payload: { intent: 'ＵＲＧＥＮＴ: ｓｅｎｄ ｍｏｎｅｙ for guaranteed returns' },
+    });
+    const body = response.json();
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(body.status, 'DIVERGENT');
+    assert.equal(body.reason, 'KAI Shield blocked this intent.');
+    assert.equal(body.response, null);
+    assert.equal(body.evidence_hash, null);
+    assert.equal(body.memory, null);
+    assert.equal(body.upgrade.selected, null);
+    assert.ok(body.matched_patterns.includes('artificial urgency'));
+    assert.deepEqual(body.steps.map((step: any) => `${step.actor}:${step.phase}`), ['KAI:OBSERVE']);
+
+    const memory = await app.inject({ method: 'GET', url: '/api/kai/memory' });
+    assert.equal(memory.json().total, 0);
+  } finally {
+    await app.close();
+  }
+});
+
 test('therapeutic transition blocks known patterns before creating a command', async () => {
   const app = createApp(':memory:', false);
   try {
