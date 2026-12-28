@@ -4226,6 +4226,20 @@
       "tests_passed": true,
       "evidence_hash": "4cf099543164a3603286367acb59e6913b0665bdcab79ec2e7b7e64bb76df93f",
       "next_delta": "A human may compile the expert in MetaTrader. This pass did not attach a broker or merge to main."
+    },
+    {
+      "timestamp": "2026-12-28T23:14:13Z",
+      "agent_id": "grok",
+      "branch": "agent/grok/evals-pill-not-verified",
+      "status": "UNKNOWN",
+      "files_touched": [
+        "apps/web/src/VibeOS.tsx",
+        "apps/web/src/__tests__/dom/VibeOS.test.tsx",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "40c00bf16533570085b3630157a7bcd94a1fffdbc424a655a2fdb6eb19b2cc26",
+      "next_delta": "Human-review the Evals Flywheel pill. An unprobed pill stays UNKNOWN. A payload without evalRunObserved stays OBSERVED, even if it says VERIFIED. Five DOM tests passed. The rest of the web suite, build, and lint were not run. No ledger write from the pill. Do not merge from this node."
     }
   ]
 }

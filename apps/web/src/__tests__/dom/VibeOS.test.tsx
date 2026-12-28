@@ -1061,8 +1061,47 @@ describe('Vibe OS surface', () => {
     expect(screen.getByLabelText('MCP Connectors status')).toHaveTextContent('SUPPORTED');
     expect(screen.getByLabelText('Real-Time Stream status')).toHaveTextContent('UNKNOWN');
     expect(screen.getByLabelText('Real-Time Stream status')).toHaveTextContent('Stream subscription is inactive.');
-    expect(screen.getByLabelText('Evals Flywheel status')).toHaveTextContent('VERIFIED');
+    expect(screen.getByLabelText('Evals Flywheel status')).toHaveTextContent('UNKNOWN');
     expect(screen.getByLabelText('Edge & FinOps status')).toHaveTextContent('SUPPORTED');
+  });
+
+  it('keeps the evals flywheel observed until a live run is claimed', async () => {
+    installFetch();
+    render(<VibeOS active={true} />);
+
+    const pill = await screen.findByLabelText('Evals Flywheel status');
+    await waitFor(() => expect(pill.querySelector('strong')).toHaveTextContent('OBSERVED'));
+    expect(pill).toHaveTextContent('69 DOM tests / 6 suites');
+    expect(pill).toHaveTextContent('no live test run');
+    expect(pill.querySelector('strong')).not.toHaveTextContent('VERIFIED');
+  });
+
+  it('does not verify an evals payload that has not executed a run', async () => {
+    installFetch({
+      '/api/v1/evals/status': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          evals: { domTests: 1, domSuites: 1, evalRunObserved: false },
+        }),
+    });
+    render(<VibeOS active={true} />);
+
+    const pill = await screen.findByLabelText('Evals Flywheel status');
+    await waitFor(() => expect(pill).toHaveTextContent('1 DOM tests / 1 suites'));
+    expect(pill.querySelector('strong')).toHaveTextContent('OBSERVED');
+    expect(pill).toHaveTextContent('no live test run');
+  });
+
+  it('keeps a failed evals probe unknown', async () => {
+    installFetch({
+      '/api/v1/evals/status': () => json({ success: false }, { status: 503 }),
+    });
+    render(<VibeOS active={true} />);
+
+    const pill = await screen.findByLabelText('Evals Flywheel status');
+    await waitFor(() => expect(pill).toHaveTextContent('HTTP 503'));
+    expect(pill.querySelector('strong')).toHaveTextContent('UNKNOWN');
   });
 
   it('updates Ledger Receipts StatusPill with live count from continuum activation probe', async () => {
