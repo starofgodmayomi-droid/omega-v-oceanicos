@@ -561,4 +561,13 @@ export class OceanicosWorkerPool {
   }
 }
 
+export { processAsyncOutboxBatch, computeOutboxKaiHash } from './async-outbox.js';
+export type {
+  AsyncOutboxBatchResult,
+  AsyncOutboxDecision,
+  AsyncOutboxItem,
+  AsyncOutboxRejectReason,
+  AsyncOutboxStatus,
+} from './async-outbox.js';
+
 export default OceanicosWorkerPool;

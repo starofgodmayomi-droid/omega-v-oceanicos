@@ -220,6 +220,14 @@ export type {
   RepoUpgradeCompression,
 } from './ecosystem-body-equation.js';
 
+export { runTaprootCycle, executeDeltaPipeline, TAPROOT_KERNEL_VERSION } from './taproot-kernel.js';
+export type {
+  TaprootCycleOptions,
+  TaprootResult,
+  TaprootStep,
+  TaprootStepName,
+} from './taproot-kernel.js';
+
 export function executeOceanicosMaxExpansion(): CryptographicBlock {
   const kernelChain = new PluralisticHashChain();
   const telemetry = observePlanetaryBase();

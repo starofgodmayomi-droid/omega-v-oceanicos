@@ -249,3 +249,4 @@ export interface SceneSimulation {
 }
 
 export * from './network-intelligence.js';
+export * from './oceanic-os.js';

@@ -14,6 +14,7 @@ import { DivergenceAlertsPanel } from './DivergenceAlertsPanel';
 import { ValueNavigatorPanel } from './ValueNavigatorPanel';
 import { ConnectorPanel } from './ConnectorPanel';
 import { WholeEcosystemDashboard } from './WholeEcosystemDashboard';
+import { SoulsEyesPresence } from './SoulsEyesPresence';
 import { InvisibleComputer } from './InvisibleComputer';
 import { WaterFlowPanel } from './WaterFlowPanel';
 import { LifecycleFlow, deriveStageStates, type LifecycleStage } from './LifecycleFlow';
@@ -61,6 +62,8 @@ const MODE_BUTTONS = [
 ];
 
 export function App() {
+  const presenceMode =
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('presence') === '1';
   const [tip, setTip] = useState<any>(null);
   const [ledgerIntegrity, setLedgerIntegrity] = useState<{
     valid: boolean;
@@ -651,6 +654,8 @@ export function App() {
       ),
     },
   ];
+
+  if (presenceMode) return <SoulsEyesPresence />;
 
   return (
     <div

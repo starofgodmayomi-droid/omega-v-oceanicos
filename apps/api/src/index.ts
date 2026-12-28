@@ -29,6 +29,7 @@ import {
 } from './omega.js';
 import { registerMeshValidationRoute } from './mesh-route.js';
 import { registerLocalActionsRoute } from './local-actions-route.js';
+import { registerOceanicosDeltaRoute } from './oceanicos-delta-route.js';
 import { KaiMemoryStore } from './kai-memory.js';
 import { registerExecuteRoute } from './execute-route.js';
 import { scanIntent } from './invisible-computer.js';
@@ -273,6 +274,7 @@ export function createApp(
   });
 
   registerLocalActionsRoute(fastify);
+  registerOceanicosDeltaRoute(fastify, jsonError);
   registerEcosystemRoute(fastify, authMode, Boolean(attestationSigningKey));
   registerNavigatorEvidenceRoute(fastify);
   registerRealityRoute(fastify, authMode, Boolean(attestationSigningKey), Boolean(ledgerMemory.getTip()));

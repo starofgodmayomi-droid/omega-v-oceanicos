@@ -55,6 +55,69 @@ test('local action surface answers fail-closed instead of 404', async () => {
   }
 });
 
+test('oceanicos delta gate answers fail-closed and never executes', async () => {
+  const { computeKaiHash } = await import('../../packages/types/src/oceanic-os.ts');
+  const directory = mkdtempSync(join(tmpdir(), 'omega-oceanicos-delta-'));
+  const app = createApp(join(directory, 'ledger.db'), false, { allowUnsignedCycle: true });
+  const envelope = (overrides: Record<string, unknown> = {}) => {
+    const content: Record<string, unknown> = {
+      intent: 'Observe the water flow',
+      observation: 'pressure steady',
+      consent: true,
+      dignitySafe: true,
+      authority: 'HUMAN',
+      ...overrides,
+    };
+    return { ...content, kaiHash: computeKaiHash(content) };
+  };
+
+  try {
+    await app.ready();
+
+    const verified = await app.inject({ method: 'POST', url: '/v1/oceanicos/delta', payload: envelope() });
+    assert.equal(verified.statusCode, 200);
+    assert.equal(verified.json().status, 'VERIFIED');
+    assert.equal(verified.json().execution, 'NOT_EXECUTED');
+    assert.equal(verified.json().remembered, false);
+    assert.equal(verified.json().ledgerMutation, false);
+
+    const tampered = await app.inject({
+      method: 'POST',
+      url: '/v1/oceanicos/delta',
+      payload: { ...envelope(), observation: 'pressure spiked' },
+    });
+    assert.equal(tampered.statusCode, 422);
+    assert.equal(tampered.json().error, 'DIVERGENT');
+
+    const noHash = await app.inject({
+      method: 'POST',
+      url: '/v1/oceanicos/delta',
+      payload: { intent: 'Observe', observation: 'steady', consent: true, dignitySafe: true },
+    });
+    assert.equal(noHash.statusCode, 503);
+    assert.equal(noHash.json().error, 'UNKNOWN');
+
+    const noConsent = await app.inject({
+      method: 'POST',
+      url: '/v1/oceanicos/delta',
+      payload: envelope({ consent: false }),
+    });
+    assert.equal(noConsent.statusCode, 403);
+    assert.equal(noConsent.json().error, 'NOT_EXECUTED');
+
+    const undignified = await app.inject({
+      method: 'POST',
+      url: '/v1/oceanicos/delta',
+      payload: envelope({ dignitySafe: false }),
+    });
+    assert.equal(undignified.statusCode, 422);
+    assert.equal(undignified.json().error, 'DIVERGENT');
+  } finally {
+    await app.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('route inventory rejects malformed and duplicate method/path contracts', () => {
   assert.throws(() => parseApiRouteContract('PATCH /v1/unsupported'), /invalid API route contract/);
   assert.throws(() => parseApiRouteContract('GET v1/missing-leading-slash'), /invalid API route contract/);

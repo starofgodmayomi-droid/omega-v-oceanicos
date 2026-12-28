@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import OceanicosWorkerPool from '../../packages/worker/src/index.ts';
+// The worker package is ESM and re-exports sibling modules with `.js`
+// specifiers, which only resolve from the built dist (like the API tests).
+import OceanicosWorkerPool from '../../packages/worker/dist/index.js';
 
 test('worker lifecycle remains fail-closed and capacity accounting is bounded', async (t) => {
   await t.test('does not allow completion after lease expiry and requeues the job', async () => {
