@@ -14,3 +14,4 @@ No active locks.
 | grok | companion tensors N=6 and N=8 | 2026-12-28T22:45:00Z | committed on `agent/grok/entity-upgrade` |
 | grok | activation next and static mirror observation | 2026-12-28T22:55:00Z | committed on `agent/grok/entity-upgrade` |
 | grok | same-origin `/house/health` and `/house/continuum` | 2026-12-29T00:10:00Z | committed on `agent/grok/entity-upgrade` |
+| grok | generation observation, binary absent | 2026-12-29T00:20:00Z | committed on `agent/grok/entity-upgrade` |

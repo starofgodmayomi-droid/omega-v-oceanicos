@@ -106,6 +106,9 @@
             const tensor = tensors[key] || {};
             line('companion ' + key + ' ' + (tensor.status || 'UNKNOWN') + (tensor.checksum != null ? ' checksum ' + tensor.checksum : '') + ' — ' + (tensor.detail || 'not read'));
           }
+          const generation = continuum.generation || {};
+          const generationRead = generation.status === 'NOT_EXECUTED' && generation.completion == null;
+          line('generation ' + (generationRead ? 'NOT_EXECUTED' : 'UNKNOWN') + ' — binary ' + (generation.binary || 'UNKNOWN') + ' — http ' + (generation.http || 'UNKNOWN'));
         } catch (error) {
           statusNode.textContent = 'UNKNOWN · spine not read · ' + (error instanceof Error ? error.message : 'NOT_EXECUTED');
         }

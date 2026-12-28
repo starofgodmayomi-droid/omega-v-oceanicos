@@ -184,6 +184,10 @@ export function readContinuumFloor(body) {
     n4: dav?.n4 ?? null,
     n6: dav?.n6 ?? null,
     n8: dav?.n8 ?? null,
+    wave: typeof body?.next === 'string' && body.next.trim().length > 0 ? body.next : 'UNKNOWN',
+    generation: body?.generation?.status === 'NOT_EXECUTED' && body?.generation?.completion == null
+      ? 'NOT_EXECUTED'
+      : 'UNKNOWN',
     detail: scoped
       ? 'Continuum status is the law-and-ledger floor only.'
       : 'Continuum body did not match the law-and-ledger floor.',

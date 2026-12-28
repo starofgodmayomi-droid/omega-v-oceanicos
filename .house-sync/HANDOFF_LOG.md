@@ -94,6 +94,17 @@
 - Ollama binary is still absent, so generation was not run.
 - Next unblocked priority: one real Ollama completion. Do not promote Ψ, and do not call the same-origin read a total sync.
 
+## 2026-12-29T00:20:00Z — grok
+
+- Branch: `agent/grok/entity-upgrade`
+- Files: `apps/api/src/continuum-activation-route.ts`, `public/index.html`, `scripts/house-use.mjs`
+- Claim: the next sentence said `:11434 did not answer` without saying whether the Ollama binary existed.
+- Ran: house tests 9/9. `pnpm --filter api build`. Contract test 8/8. Restarted the spine.
+- Live `GET /house/continuum`: `next` = `Ollama binary is ABSENT. Generation is NOT_EXECUTED. Do not promote Ψ.` `generation.status NOT_EXECUTED`, `binary ABSENT`, `http DOWN`, `completion null`. Companion N=4/6/8 `VERIFIED`. Mirror `OBSERVED`, `render8k NOT_EXECUTED`. `totalSync false`.
+- No completion was attempted. A missing binary is not a generated answer.
+- Next unblocked priority: one real Ollama completion after the binary exists. HTTP up, when it happens, is still not that completion.
+
+
 
 
 

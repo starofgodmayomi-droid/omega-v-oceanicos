@@ -132,5 +132,25 @@ test('a verified continuum floor does not become total sync', () => {
   assert.equal(floor.status, 'VERIFIED');
   assert.equal(floor.totalSync, false);
   assert.equal(floor.assertedTotalSync, true);
+  assert.equal(floor.wave, 'UNKNOWN');
+  assert.equal(floor.generation, 'UNKNOWN');
+  const named = readContinuumFloor({
+    status: 'VERIFIED',
+    statusScope: 'law-and-ledger',
+    entityStatus: 'PARTIAL_SYNC',
+    totalSync: false,
+    next: 'Ollama binary is ABSENT. Generation is NOT_EXECUTED. Do not promote Ψ.',
+    generation: { status: 'NOT_EXECUTED', binary: 'ABSENT', http: 'DOWN', completion: null },
+    davInvariants: { n4: 1536, n6: 12960, n8: 57344 },
+  });
+  assert.equal(named.wave.startsWith('Ollama binary is ABSENT'), true);
+  assert.equal(named.generation, 'NOT_EXECUTED');
+  assert.equal(named.totalSync, false);
+  assert.equal(readContinuumFloor({
+    status: 'VERIFIED',
+    statusScope: 'law-and-ledger',
+    generation: { status: 'VERIFIED', completion: 'invented' },
+    davInvariants: { n4: 1536, n6: 12960, n8: 57344 },
+  }).generation, 'UNKNOWN');
   assert.equal(readContinuumFloor({ status: 'VERIFIED', davInvariants: { n4: 1, n6: 1, n8: 1 } }).status, 'UNKNOWN');
 });

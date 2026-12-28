@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { execFile } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { FastifyInstance } from 'fastify';
@@ -188,14 +189,43 @@ async function readMirror(mirrorUrl: string): Promise<MirrorObservation> {
 
 function houseNext(
   tensors: { n4: CompanionTensor; n6: CompanionTensor; n8: CompanionTensor },
-  ollamaOnline: boolean,
+  generation: GenerationObservation,
   mirror: MirrorObservation,
 ): string {
   const missing = [tensors.n4, tensors.n6, tensors.n8].find((item) => item.status !== 'VERIFIED');
   if (missing) return `Companion N=${missing.n} is ${missing.status}. Do not compress past the tensor floor.`;
-  if (!ollamaOnline) return 'Ollama generation is NOT_EXECUTED. :11434 did not answer. Do not promote Ψ.';
-  if (mirror.status !== 'OBSERVED') return `Mirror is ${mirror.status}. 8K render stays NOT_EXECUTED.`;
-  return 'Static mirror was observed. Ollama generation, the 8K render, and the Composio mesh stay NOT_EXECUTED.';
+  if (generation.binary === 'ABSENT') return 'Ollama binary is ABSENT. Generation is NOT_EXECUTED. Do not promote Ψ.';
+  if (generation.http !== 'UP') return 'Ollama binary is PRESENT. :11434 did not answer. Generation is NOT_EXECUTED. Do not promote Ψ.';
+  if (mirror.status !== 'OBSERVED') return `Mirror is ${mirror.status}. 8K render stays NOT_EXECUTED. Generation is NOT_EXECUTED.`;
+  return 'Ollama HTTP is up. Generation is still NOT_EXECUTED. The 8K render and the Composio mesh stay NOT_EXECUTED.';
+}
+
+export type GenerationObservation = {
+  status: 'NOT_EXECUTED';
+  binary: 'PRESENT' | 'ABSENT';
+  http: 'UP' | 'DOWN';
+  completion: null;
+};
+
+export function probeOllamaBinary(command = 'ollama'): Promise<boolean> {
+  return new Promise((resolve) => {
+    execFile(command, ['--version'], { timeout: 800 }, (error) => {
+      if (!error) {
+        resolve(true);
+        return;
+      }
+      resolve((error as NodeJS.ErrnoException).code !== 'ENOENT');
+    });
+  });
+}
+
+export function observeGeneration(httpUp: boolean, binaryPresent: boolean): GenerationObservation {
+  return {
+    status: 'NOT_EXECUTED',
+    binary: binaryPresent ? 'PRESENT' : 'ABSENT',
+    http: httpUp ? 'UP' : 'DOWN',
+    completion: null,
+  };
 }
 
 export function registerContinuumActivationRoutes(fastify: FastifyInstance): void {
@@ -217,14 +247,16 @@ export function registerContinuumActivationRoutes(fastify: FastifyInstance): voi
 
     const mirrorUrl = (process.env.OMEGA_MIRROR_URL || 'http://127.0.0.1:3000').replace(/\/$/, '');
     const [n4spec, n6spec, n8spec] = COMPANION_SIZES;
-    const [voiceOnline, ollamaOnline, n4, n6, n8, mirror] = await Promise.all([
+    const [voiceOnline, ollamaOnline, binaryPresent, n4, n6, n8, mirror] = await Promise.all([
       probeLocalEndpoint(`${companionUrl}/voice`),
       probeLocalEndpoint(`${llmBaseUrl}/api/tags`),
+      probeOllamaBinary(),
       readCompanionTensor(companionUrl, n4spec.n, n4spec.checksum),
       readCompanionTensor(companionUrl, n6spec.n, n6spec.checksum),
       readCompanionTensor(companionUrl, n8spec.n, n8spec.checksum),
       readMirror(`${mirrorUrl}/`),
     ]);
+    const generation = observeGeneration(ollamaOnline, binaryPresent);
     const companionTensors = { n4, n6, n8 };
 
     const layers: LayerObservation[] = [
@@ -254,7 +286,7 @@ export function registerContinuumActivationRoutes(fastify: FastifyInstance): voi
         symbol: 'Ψ',
         name: 'The Brain & Muscle (Local Compute)',
         status: 'UNKNOWN',
-        detail: `Ollama :11434 ${ollamaOnline ? 'HTTP_UP' : 'DOWN'} · generation NOT_EXECUTED. Companion /voice ${voiceOnline ? 'HTTP_UP' : 'DOWN'}. Companion tensor ${n4.status}/${n6.status}/${n8.status}. HTTP up is not a tensor attestation.`,
+        detail: `Ollama binary ${generation.binary}. :11434 ${generation.http}. Generation NOT_EXECUTED. Companion /voice ${voiceOnline ? 'HTTP_UP' : 'DOWN'}. Companion tensor ${n4.status}/${n6.status}/${n8.status}. HTTP up is not a completion.`,
       },
       {
         layer: 5,
@@ -290,7 +322,8 @@ export function registerContinuumActivationRoutes(fastify: FastifyInstance): voi
       companionTensor: n4,
       companionTensors,
       mirror,
-      next: houseNext(companionTensors, ollamaOnline, mirror),
+      generation,
+      next: houseNext(companionTensors, generation, mirror),
     };
 
     const activationDigest = createHash('sha256')
