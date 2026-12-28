@@ -49,6 +49,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Enable pnpm
         uses: pnpm/action-setup@v6
@@ -80,9 +82,42 @@ jobs:
       - name: Validate README ecosystem alignment
         run: pnpm validate:docs
 
+      # Exercise the checkout, not only the in-process equation tests.
+      # A compressed ring may name a review candidate. It must not execute it.
+      # Ring length stays whatever this checkout declares.
+      - name: Compress repository ring and full-stack water
+        run: |
+          pnpm --silent compress:repo > /tmp/repo-compression.json
+          pnpm --silent flow:water > /tmp/water-flow.json
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          const repo = JSON.parse(readFileSync('/tmp/repo-compression.json', 'utf8'));
+          const water = JSON.parse(readFileSync('/tmp/water-flow.json', 'utf8'));
+          const failures = [];
+          if (repo.status !== 'COMPRESSED') failures.push(`repo.status=${repo.status}`);
+          if (repo.reconciliation !== 'VERIFIED') failures.push(`repo.reconciliation=${repo.reconciliation}`);
+          if (repo.remembered !== repo.ring) failures.push(`remembered=${repo.remembered}, ring=${repo.ring}`);
+          if (repo.upgrade?.execution !== 'NOT_EXECUTED') failures.push(`repo.upgrade.execution=${repo.upgrade?.execution}`);
+          if (!repo.upgrade?.selected?.evidenceHash) failures.push('repo upgrade evidenceHash is missing');
+          if (repo.upgrade?.selected?.evidenceHash !== repo.digest) failures.push('repo evidenceHash does not match digest');
+          if (water.status !== 'COMPRESSED') failures.push(`water.status=${water.status}`);
+          if (water.current !== 'FULL_STACK_WATER') failures.push(`water.current=${water.current}`);
+          if (water.skills !== 8) failures.push(`water.skills=${water.skills}`);
+          if (water.halt !== null) failures.push('water halt was not null');
+          if (water.upgrade?.execution !== 'NOT_EXECUTED') failures.push(`water.upgrade.execution=${water.upgrade?.execution}`);
+          if (water.upgrade?.selected?.evidenceHash !== water.digest) failures.push('water evidenceHash does not match digest');
+          if (failures.length) {
+            console.error(`Repository flow contract failed: ${failures.join(', ')}`);
+            process.exit(1);
+          }
+          console.log(`Flow held: ${repo.remembered} outward surfaces and ${water.skills} skills compressed; upgrade remains NOT_EXECUTED.`);
+          NODE
+
       # The swarm ledger is the cross-agent record. A missing check here is how
       # an unverified receipt becomes an accepted claim.
       - name: Validate swarm ledger
+        env:
+          SWARM_LEDGER_BASELINE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before || 'HEAD' }}
         run: pnpm validate:swarm
 
       # Runs on every matrix version. ESLint 10 calls util.styleText, added in
@@ -155,6 +190,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Enable pnpm
         uses: pnpm/action-setup@v6
@@ -184,6 +221,8 @@ jobs:
       # The swarm ledger is the cross-agent record. A missing check here is how
       # an unverified receipt becomes an accepted claim.
       - name: Validate swarm ledger
+        env:
+          SWARM_LEDGER_BASELINE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before || 'HEAD' }}
         run: pnpm validate:swarm
 
       - name: Run type checking
@@ -239,6 +278,7 @@ jobs:
         run: |
           docker run -d --name omega-smoke \
             -e OMEGA_SIGNING_KEY=ci-smoke-key-not-for-production-2026-strong \
+            -e OMEGA_PERSISTENCE_KEY=ci-smoke-persistence-key-not-for-production-2026-strong \
             -e OMEGA_AUTH_MODE=required \
             -e OMEGA_ALLOW_UNSIGNED_CYCLE=true \
             -e OMEGA_READ_TOKEN=ci-smoke-read-token \
@@ -380,6 +420,7 @@ jobs:
       - name: Validate Compose interpolation and service graph
         env:
           OMEGA_SIGNING_KEY: ci-compose-signing-key-not-for-production-2026-strong
+          OMEGA_PERSISTENCE_KEY: ci-compose-persistence-key-not-for-production-2026-strong
           OMEGA_READ_TOKEN: ci-compose-read-token
           OMEGA_ADMIN_TOKEN: ci-compose-admin-token
         run: docker compose config --quiet
@@ -468,14 +509,19 @@ jobs:
               'Package and smoke test',
             ];
 
-            const { data } = await github.rest.actions.listJobsForWorkflowRun({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              run_id: context.runId,
-              per_page: 100,
-            });
-
-            const jobs = new Map(data.jobs.map((job) => [job.name, job]));
+            const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+            let jobs = new Map();
+            for (let attempt = 0; attempt < 12; attempt += 1) {
+              const { data } = await github.rest.actions.listJobsForWorkflowRun({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                run_id: context.runId,
+                per_page: 100,
+              });
+              jobs = new Map(data.jobs.map((job) => [job.name, job]));
+              if (required.every((contextName) => jobs.get(contextName)?.status === 'completed')) break;
+              await sleep(5000);
+            }
             const targetUrl = context.serverUrl + '/' + context.repo.owner + '/' + context.repo.repo + '/actions/runs/' + context.runId;
 
             for (const contextName of required) {

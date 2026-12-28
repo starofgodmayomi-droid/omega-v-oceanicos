@@ -1,0 +1,296 @@
+.belville-shell {
+  position: relative;
+  min-height: 100vh;
+  background: radial-gradient(circle at 20% 10%, #102a29 0%, #070d10 58%, #040608 100%);
+  color: #d7f5e8;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  overflow: hidden;
+  padding: 16px 20px 28px;
+  box-sizing: border-box;
+}
+
+.belville-shell.belville-glitch-uv {
+  background-image:
+    linear-gradient(rgba(45, 212, 191, 0.14) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(45, 212, 191, 0.14) 1px, transparent 1px),
+    radial-gradient(circle at 50% 40%, #0c2c34 0%, #050a0d 80%);
+  background-size: 32px 32px, 32px 32px, 100% 100%;
+}
+
+.belville-shell.belville-glitch-chromatic .belville-glitchable {
+  text-shadow: -2px 0 rgba(239, 68, 68, 0.85), 2px 0 rgba(34, 211, 238, 0.85);
+}
+
+.belville-scanlines {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0px,
+    rgba(0, 0, 0, 0) 2px,
+    rgba(0, 0, 0, 0.22) 3px,
+    rgba(0, 0, 0, 0.22) 4px
+  );
+}
+
+.belville-cursor-ghost {
+  position: fixed;
+  pointer-events: none;
+  z-index: 60;
+  padding: 2px 6px;
+  font-size: 10px;
+  border: 1px solid rgba(239, 68, 68, 0.75);
+  background: rgba(15, 23, 42, 0.85);
+  color: #fca5a5;
+  border-radius: 3px;
+  transform: translate(18px, 18px);
+}
+
+.belville-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid rgba(45, 212, 191, 0.35);
+  background: rgba(8, 17, 22, 0.88);
+  padding: 12px 16px;
+  border-radius: 8px;
+  margin-bottom: 14px;
+}
+
+.belville-header-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.belville-garage-thumb {
+  width: 72px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid rgba(239, 68, 68, 0.55);
+}
+
+.belville-title {
+  margin: 0;
+  font-size: 16px;
+  letter-spacing: 0.08em;
+  color: #5eead4;
+}
+
+.belville-subtitle {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.belville-metrics-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.belville-meter {
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 6px;
+  padding: 6px 10px;
+  min-width: 146px;
+}
+
+.belville-meter-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #cbd5e1;
+  margin-bottom: 4px;
+}
+
+.belville-meter-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.9);
+  overflow: hidden;
+}
+
+.belville-meter-fill {
+  height: 100%;
+  transition: width 240ms ease;
+}
+
+.belville-btn {
+  border: 1px solid rgba(45, 212, 191, 0.4);
+  background: rgba(15, 36, 40, 0.78);
+  color: #ccfbf1;
+  font-family: inherit;
+  font-size: 11px;
+  padding: 6px 10px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.belville-btn:hover {
+  background: rgba(20, 83, 75, 0.85);
+}
+
+.belville-btn-danger {
+  border-color: rgba(239, 68, 68, 0.55);
+  background: rgba(69, 10, 10, 0.7);
+  color: #fecaca;
+}
+
+.belville-btn-active {
+  border-color: #5eead4;
+  background: rgba(13, 148, 136, 0.45);
+  color: #ffffff;
+}
+
+.belville-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.belville-main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 14px;
+}
+
+@media (max-width: 1040px) {
+  .belville-main-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.belville-corkboard {
+  position: relative;
+  min-height: 540px;
+  border: 2px solid rgba(180, 118, 62, 0.55);
+  border-radius: 8px;
+  background:
+    radial-gradient(rgba(217, 155, 86, 0.14) 1px, transparent 1px),
+    linear-gradient(145deg, #271b14 0%, #1d140f 52%, #140f0c 100%);
+  background-size: 16px 16px, 100% 100%;
+  overflow: auto;
+  user-select: none;
+}
+
+.belville-yarn-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.belville-note-card {
+  position: absolute;
+  width: 244px;
+  padding: 10px 11px 11px;
+  border-radius: 4px;
+  background: #171d24;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+  z-index: 4;
+  cursor: grab;
+  transition: border-color 140ms ease;
+}
+
+.belville-note-card:active {
+  cursor: grabbing;
+  z-index: 8;
+}
+
+.belville-note-card.is-decrypted {
+  border-color: #2dd4bf;
+  background: #0d1f22;
+}
+
+.belville-note-pin {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: #ef4444;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.9);
+  display: inline-block;
+  margin-right: 6px;
+}
+
+.belville-note-quote {
+  font-size: 12px;
+  font-weight: 700;
+  color: #fef3c7;
+  margin: 4px 0 6px;
+}
+
+.belville-note-detail {
+  font-size: 11px;
+  color: #cbd5e1;
+  line-height: 1.4;
+  margin: 0 0 8px;
+}
+
+.belville-note-cipher {
+  font-size: 10px;
+  padding: 5px 6px;
+  border-radius: 4px;
+  background: rgba(2, 6, 23, 0.72);
+  border: 1px dashed rgba(248, 113, 113, 0.45);
+  color: #fca5a5;
+  margin-bottom: 8px;
+}
+
+.belville-note-cipher.is-clear {
+  border-color: rgba(45, 212, 191, 0.65);
+  color: #99f6e4;
+}
+
+.belville-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.belville-panel {
+  border: 1px solid rgba(45, 212, 191, 0.28);
+  background: rgba(8, 17, 22, 0.88);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.belville-panel h3 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: #5eead4;
+}
+
+.belville-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 12, 0.82);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 70;
+  padding: 16px;
+}
+
+.belville-modal {
+  width: min(740px, 100%);
+  max-height: 88vh;
+  overflow-y: auto;
+  border: 1px solid #2dd4bf;
+  background: #071117;
+  border-radius: 8px;
+  padding: 18px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+}

@@ -24,6 +24,30 @@ export class MiniKernel {
 
 export const MiniKernelCoordinator = MiniKernel;
 export type MiniKernelCoordinator = MiniKernel;
+export {
+  attestCentFlowRecord,
+  runTaprootKernel,
+  TAPROOT_ANCHORS,
+  TAPROOT_BOUNDARY,
+  TAPROOT_ENTITY,
+  TAPROOT_LAYERS,
+  TAPROOT_NOTATION,
+  TAPROOT_STEPS,
+} from './taproot.js';
+export type {
+  TaprootAnchorId,
+  TaprootAuthority,
+  TaprootEpistemic,
+  TaprootEvidence,
+  TaprootLayerId,
+  TaprootObservation,
+  TaprootStatus,
+  TaprootStepId,
+  TaprootStepRecord,
+  TaprootSurface,
+  TaprootVerdict,
+  CentFlowAttestation,
+} from './taproot.js';
 export { observeCandidateChange } from './change.js';
 export { resolveChangeAdmission } from './admission.js';
 export type { OmegaAdmissionEvidence } from './admission.js';
@@ -116,8 +140,11 @@ export { KaiContinuity, kaiFromBlock, kaiUnknown, KAI_VERSION } from './kai.js';
 export type { KaiDrop, KaiSource, KaiStatus } from './kai.js';
 export { captureMiniKernelCycle } from './kai-cycle.js';
 export { buildOmegaWaterFlow } from './water-flow.js';
-export { MAX_TOTAL_COMPRESSION_LEASE_MS, TOTAL_COMPRESSION_PACKAGE_IDS, validateTotalCompressionRequest } from './total-compress.js';
+export { MAX_TOTAL_COMPRESSION_CONTEXT_TOKENS, MAX_TOTAL_COMPRESSION_LEASE_MS, TOTAL_COMPRESSION_PACKAGE_IDS, validateTotalCompressionRequest } from './total-compress.js';
 export {
+  attestEcosystemBodyThroughTaproot,
+  attestSingleHouseBodyThroughTaproot,
+  attestWaterSyncThroughTaproot,
   compressSingleBody,
   expandSingleBody,
   verifySingleBodyRoundTrip,
@@ -144,8 +171,30 @@ export type {
   SingleBodyOrgan,
   SingleBodyRoundTrip,
   SingleBodySpace,
+  EcosystemBodyAttestationInput,
+  SingleHouseBodyAttestationInput,
+  WaterSyncAttestationInput,
 } from './single-body.js';
 export type { TotalCompressionIssueCode, TotalCompressionPackage, TotalCompressionRequest, TotalCompressionScope, TotalCompressionValidationIssue, TotalCompressionValidationResult } from './total-compress.js';
+export {
+  LocalSenderbox,
+  LOCAL_SENDERBOX_DELIVERY,
+  LOCAL_SENDERBOX_LAW,
+  LOCAL_SENDERBOX_TRANSPORT,
+  MAX_BODY_LENGTH,
+  MAX_DRAFT_ID_LENGTH,
+  MAX_RECIPIENT_LABEL_LENGTH,
+  MAX_SENDERBOX_DRAFTS,
+  MAX_SUBJECT_LENGTH,
+} from './local-senderbox.js';
+export type {
+  LocalSenderboxCreateResult,
+  LocalSenderboxDeliveryResult,
+  LocalSenderboxDraft,
+  LocalSenderboxDraftInput,
+  LocalSenderboxIssue,
+  LocalSenderboxIssueCode,
+} from './local-senderbox.js';
 export {
   MAX_NEXT_CANDIDATES,
   NEXT_SELECTOR_EPSILON,
@@ -201,8 +250,12 @@ export {
   ECOSYSTEM_BODY_REALITY,
   EQUATION_LAW_OBSERVATION,
   EQUATION_TEXT,
+  EXECUTION_FLOW,
+  FULL_STACK_WATER,
   MAX_EQUATION_SURFACES,
   REPO_OUTWARD_RING,
+  SYMBOLIC_LAW_TEXT,
+  compressFullStackWater,
   compressRepoEquation,
   compressRepoTowardUpgrade,
   expandRepoEquation,
@@ -215,10 +268,142 @@ export type {
   EquationExpansion,
   EquationHalt,
   EquationIssue,
+  FullStackWaterReport,
   OutwardSurface,
   RepoSurfaceObservation,
   RepoUpgradeCompression,
 } from './ecosystem-body-equation.js';
+
+export {
+  trainBPE,
+  encode as encodeBPE,
+  decode as decodeBPE,
+  getStats as getBPEStats,
+  merge as mergeBPE,
+  bytesToString as bpeBytesToString,
+  serializeMerges,
+  deserializeMerges,
+  mergesToArray,
+  arrayToMerges,
+  getTokenFrequencies,
+  getVocabSizeDistribution,
+  OCEANIC_LIVING_CHARTER_CORE_TEXT,
+} from './minbpe.js';
+export type {
+  MergeStep,
+  TrainResult,
+  TokenizerConfig,
+} from './minbpe.js';
+
+export {
+  OKUN_OS_CONTRACT,
+  OKUN_ENTITY_NAMES,
+  OKUN_TRILINGUAL_PARITY,
+  OKUN_PARITY_AXIOM,
+  OKUN_BASINS,
+  OKUN_DOMAINS,
+  OKUN_MODES,
+  OKUN_ARTIFACT_KINDS,
+  OKUN_IMPACTS,
+  isOkunBasin,
+  isOkunDomain,
+  isOkunMode,
+  isOkunArtifactKind,
+  isOkunImpact,
+  redactOkunSecrets,
+  validateOkunLedgerEntries,
+  verifyOkunApprovalToken,
+  evaluateOkunCycle,
+} from './okun-os.js';
+export type {
+  OkunBasin,
+  OkunDomain,
+  OkunMode,
+  OkunArtifactKind,
+  OkunImpact,
+  OkunLedgerEntryInput,
+  NormalizedOkunLedgerEntry,
+  OkunCycleInput,
+  OkunCycleOptions,
+  OkunStepStatus,
+  OkunPhaseTrace,
+  OkunCycleResult,
+} from './okun-os.js';
+
+export {
+  ETE_HOUSE_VERSION,
+  ETE_SPEC_PATH,
+  ETE_PARENT_CONSTITUTION_PATH,
+  ETE_ALLOWED_ROLES,
+  ETE_SANCTUARY_ENFORCED_ROUTES,
+  ETE_RESOURCE_ORGANS,
+  ETE_ACTION_ORGANS,
+  ETE_ACTION_HAZARD_CLASSES,
+  ETE_MEMORY_ORGANS,
+  ETE_MEMORY_KINDS,
+  ETE_MEMORY_CLAIM_TYPES,
+  ETE_BRIDGE_RESOURCE_CATEGORIES,
+  ETE_MACRO_DIMENSIONS,
+  ETE_HOUSEHOLD_ORGANS,
+  ETE_14D_COORDINATES,
+  mapWorkersToEteEcology,
+  evaluateEteTransition,
+  evaluateEteResourceVisibility,
+  evaluateEteActionSafety,
+  evaluateEteGenerationalMemory,
+  evaluateEteCivicBridge,
+  summarizeEteHouseContract,
+  attestEteHouseThroughTaproot,
+} from './ete-house.js';
+export type {
+  EteMacroDimensionId,
+  EteOrganId,
+  EteParticipantRole,
+  EteSanctuaryRoute,
+  EteSanctuaryEnforcementStatus,
+  EteSanctuaryRuntimeSummary,
+  EteResourceOrganId,
+  EteResourceFreshnessStatus,
+  EteResourceVisibilityStatus,
+  EteResourceVisibilitySummary,
+  EteResourceVisibilityInput,
+  EteResourceVisibilityEvaluation,
+  EteActionOrganId,
+  EteActionHazardClass,
+  EteActionLifecycleStatus,
+  EteActionExecutionMode,
+  EteActionGovernanceSummary,
+  EteActionSafetyValidationInput,
+  EteActionSafetyEvaluation,
+  EteMemoryOrganId,
+  EteMemoryKind,
+  EteMemoryClaimType,
+  EteMemoryEpistemicStatus,
+  EteGenerationalMemorySummary,
+  EteMemoryValidationInput,
+  EteMemoryValidationEvaluation,
+  EteBridgeResourceCategory,
+  EteCivicBridgeDispatchStatus,
+  EteCivicBridgeSummary,
+  EteCivicBridgeInput,
+  EteCivicBridgeEvaluation,
+  EteConsentRegistryStatus,
+  EteConsentRegistrySummary,
+  EteCoordinateSymbol,
+  EteMacroDimension,
+  EteHouseholdOrgan,
+  EteSemanticCoordinate,
+  EteWorkerEcologyEntry,
+  EteEmergencyException,
+  EteConsentClaim,
+  EteObservationClaim,
+  EteTransitionInput,
+  EteEvaluationStatus,
+  EteEvaluationReason,
+  EteTransitionEvaluation,
+  EteHouseFoldInput,
+  EteTaprootAttestationInput,
+} from './ete-house.js';
 
 export function executeOceanicosMaxExpansion(): CryptographicBlock {
   const kernelChain = new PluralisticHashChain();

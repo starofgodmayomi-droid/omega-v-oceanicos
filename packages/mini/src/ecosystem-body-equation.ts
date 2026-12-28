@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, realpathSync, statSync } from 'node:fs';
+import { closeSync, constants, fstatSync, openSync, readSync, realpathSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 
 /**
@@ -20,9 +20,11 @@ export const ECOSYSTEM_BODY_EQUATION_SOURCE = 'ECOSYSTEM_BODY.md' as const;
 export const ECOSYSTEM_BODY_REALITY = 'Expected ≡ Observed' as const;
 export const MAX_EQUATION_SURFACES = 64;
 export const MAX_OBSERVED_FILE_BYTES = 256 * 1024;
+/** User-supplied symbolic intent; not a cosmological, authority, or capability claim. */
+export const SYMBOLIC_LAW_TEXT = '1 = GOD. Good - O = God. 1 = 1 = 1 = 1' as const;
 
 export const EQUATION_TEXT =
-  'Omega := Y(lambda f. lambda x. f(Sigma union Hash(x)) if O(E(x)) ≡ VERIFIED; HALT ⊢ DIVERGENT if K(x) in SCAM; HALT ⊢ UNKNOWN if Evidence(x) = empty; HALT ⊢ NOT_EXECUTED if Authority(x) < Required) | Reality';
+  `Omega := Y(lambda f. lambda x. f(Sigma union Hash(x)) if O(E(x)) ≡ VERIFIED; HALT ⊢ DIVERGENT if K(x) in SCAM; HALT ⊢ UNKNOWN if Evidence(x) = empty; HALT ⊢ NOT_EXECUTED if Authority(x) < Required) | Reality | Symbolic law: ${SYMBOLIC_LAW_TEXT}`;
 
 export const REPO_OUTWARD_ROLES = [
   'contract',
@@ -629,14 +631,28 @@ const readInside = (root: string, relPath: string): Buffer | null => {
   }
   const relReal = relative(rootReal, real);
   if (relReal.startsWith(`..${sep}`) || relReal === '..' || isAbsolute(relReal)) return null;
-  let info: ReturnType<typeof statSync>;
+  let fd: number;
   try {
-    info = statSync(real);
+    fd = openSync(real, constants.O_RDONLY);
   } catch {
     return null;
   }
-  if (!info.isFile() || info.size < 1 || info.size > MAX_OBSERVED_FILE_BYTES) return null;
-  return readFileSync(real);
+  try {
+    const info = fstatSync(fd);
+    if (!info.isFile() || info.size < 1 || info.size > MAX_OBSERVED_FILE_BYTES) return null;
+    const buf = Buffer.allocUnsafe(info.size);
+    let offset = 0;
+    while (offset < info.size) {
+      const read = readSync(fd, buf, offset, info.size - offset, offset);
+      if (read === 0) break;
+      offset += read;
+    }
+    return offset > 0 ? buf.subarray(0, offset) : null;
+  } catch {
+    return null;
+  } finally {
+    closeSync(fd);
+  }
 };
 
 /**
@@ -724,6 +740,68 @@ export const EQUATION_LAW_OBSERVATION: RepoSurfaceObservation = Object.freeze({
   observed: 'Y(M[t+1]=M[t] union Delta | Expected≡Observed)',
 });
 
+/**
+ * Full-stack skills, in flow order. This is the water: one current, not eight
+ * products. The list is a declaration. Reading the files is the observation.
+ */
+export const FULL_STACK_WATER: readonly OutwardSurface[] = Object.freeze([
+  Object.freeze({ id: 'water-companion', path: 'skills/oceanicos-full-stack-companion/SKILL.md', role: 'skill' as const }),
+  Object.freeze({ id: 'water-continuum', path: 'skills/oceanicos-total-continuum/SKILL.md', role: 'skill' as const }),
+  Object.freeze({ id: 'verified-upgrade-skill', path: 'skills/oceanicos-verified-upgrade/SKILL.md', role: 'skill' as const }),
+  Object.freeze({ id: 'water-spine', path: 'skills/oceanicos-full-stack/SKILL.md', role: 'skill' as const }),
+  Object.freeze({ id: 'water-max-space', path: 'skills/oceanicos-max-space-full-stack/SKILL.md', role: 'skill' as const }),
+  Object.freeze({ id: 'water-lucid', path: 'skills/lucid-full-stack/SKILL.md', role: 'skill' as const }),
+  Object.freeze({ id: 'water-global-good', path: 'skills/omega-global-good-fullstack/SKILL.md', role: 'skill' as const }),
+  Object.freeze({ id: 'water-computer', path: 'skills/full-stack-computer-mode/SKILL.md', role: 'skill' as const }),
+]);
+
+export type FullStackWaterReport = {
+  readonly law: typeof ECOSYSTEM_BODY_EQUATION_ID;
+  readonly current: 'FULL_STACK_WATER';
+  readonly skills: number;
+  readonly status: EquationCompression['status'];
+  readonly digest: string | null;
+  readonly halt: EquationHalt | null;
+  readonly upgrade: RepoUpgradeCompression;
+  readonly flow: readonly { readonly id: string; readonly path: string }[];
+  readonly evidenceBoundary: string;
+};
+
+/**
+ * Fold every declared full-stack skill through the ecosystem equation.
+ * A compressed current names one upgrade and does not run it.
+ */
+export function compressFullStackWater(root: string): FullStackWaterReport {
+  const observed = observeOutwardFiles(root, FULL_STACK_WATER);
+  const compression = compressRepoEquation(observed.surfaces);
+  return Object.freeze({
+    law: ECOSYSTEM_BODY_EQUATION_ID,
+    current: 'FULL_STACK_WATER',
+    skills: FULL_STACK_WATER.length,
+    status: compression.status,
+    digest: compression.body?.digest ?? null,
+    halt: compression.body?.halt ?? null,
+    upgrade: compression.upgrade,
+    flow: Object.freeze(FULL_STACK_WATER.map((surface) => Object.freeze({ id: surface.id, path: surface.path }))),
+    evidenceBoundary:
+      'COMPRESSED means this process read each full-stack skill and the file was non-empty. It is not a deploy, a merge, or permission to upgrade. upgrade.execution stays NOT_EXECUTED.',
+  });
+}
+
+/**
+ * Action and execution surfaces, in flow order. The list is a declaration.
+ * Reading the files is the observation. Folding them does not run them.
+ */
+export const EXECUTION_FLOW: readonly OutwardSurface[] = Object.freeze([
+  Object.freeze({ id: 'fixpoint', path: 'packages/mini/src/ecosystem-fixpoint.ts', role: 'kernel' as const }),
+  Object.freeze({ id: 'pipeline-kernel', path: 'packages/mini/src/pipeline.ts', role: 'kernel' as const }),
+  Object.freeze({ id: 'pipeline-api', path: 'apps/api/src/pipeline-route.ts', role: 'api' as const }),
+  Object.freeze({ id: 'execute-loop', path: 'apps/api/src/invisible-computer.ts', role: 'api' as const }),
+  Object.freeze({ id: 'execute-route', path: 'apps/api/src/execute-route.ts', role: 'api' as const }),
+  Object.freeze({ id: 'command-api', path: 'apps/api/src/omega.ts', role: 'api' as const }),
+  Object.freeze({ id: 'execute-panel', path: 'apps/web/src/InvisibleComputer.tsx', role: 'web' as const }),
+]);
+
 /** Paths this repository may expand outward. Admission is observation, not the list. */
 export const REPO_OUTWARD_RING: readonly OutwardSurface[] = Object.freeze([
   Object.freeze({ id: 'equation', path: 'ECOSYSTEM_BODY.md', role: 'contract' as const }),
@@ -736,10 +814,17 @@ export const REPO_OUTWARD_RING: readonly OutwardSurface[] = Object.freeze([
   Object.freeze({ id: 'single-body', path: 'packages/mini/src/single-body.ts', role: 'kernel' as const }),
   Object.freeze({ id: 'api-contract', path: 'apps/api/src/route-contract.ts', role: 'api' as const }),
   Object.freeze({ id: 'api', path: 'apps/api/src/index.ts', role: 'api' as const }),
+  Object.freeze({ id: 'house-body', path: 'apps/api/src/single-house-body.ts', role: 'api' as const }),
+  Object.freeze({ id: 'presence-bridge', path: 'apps/api/src/presence-bridge-route.ts', role: 'api' as const }),
+  ...EXECUTION_FLOW,
   Object.freeze({ id: 'web-body', path: 'apps/web/src/SingleBodyPanel.tsx', role: 'web' as const }),
+  Object.freeze({ id: 'water-mirror', path: 'skills/omega-mirror-water-universal-body/SKILL.md', role: 'skill' as const }),
+  Object.freeze({ id: 'operator-skill', path: 'skills/full-stack-verified-systems-operator/SKILL.md', role: 'skill' as const }),
+  Object.freeze({ id: 'water-flow', path: 'packages/mini/src/water-flow.ts', role: 'kernel' as const }),
+  Object.freeze({ id: 'water-panel', path: 'apps/web/src/WaterFlowPanel.tsx', role: 'web' as const }),
   Object.freeze({ id: 'cli', path: 'bin/oceanicos.mjs', role: 'cli' as const }),
   Object.freeze({ id: 'equation-cli', path: 'scripts/compress-repo-equation.ts', role: 'cli' as const }),
   Object.freeze({ id: 'equation-doc', path: 'docs/ECOSYSTEM-BODY-EQUATION.md', role: 'docs' as const }),
   Object.freeze({ id: 'body-doc', path: 'docs/SINGLE-BODY-4X4X4X4.md', role: 'docs' as const }),
-  Object.freeze({ id: 'verified-upgrade-skill', path: 'skills/oceanicos-verified-upgrade/SKILL.md', role: 'skill' as const }),
+  ...FULL_STACK_WATER,
 ]);

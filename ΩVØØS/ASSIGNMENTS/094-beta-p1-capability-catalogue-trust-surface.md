@@ -1,0 +1,21 @@
+# Order 094 — P1 Trusted Capability Catalogue & Read-Only vs. Human-Gated Mutating Trust Surface
+
+- **Branch:** `agent/gemini/p1-capability-catalogue-trust-surface`
+- **Status:** `VERIFIED`
+- **Touched Surfaces:**
+  - `apps/api/src/index.ts`:
+    - Extended `GET /v1/kernel/capabilities` with a P1 `catalogue` block (`authMode`, `routesCount` from `API_ROUTE_INVENTORY`, `readOnlyRoutesCount`, `mutatingRoutesCount`, `readOnlyWorkersCount`, `humanGatedMutatingCount`, registered worker summaries, and explicit `unsupportedCapabilities`: `external-autonomous-spend`, `unapproved-merge-or-deploy`, `live-cloud-production-health-claim`).
+  - `apps/web/src/VibeOS.tsx`:
+    - Added `CapabilityWorkerEntry`, `CapabilityCatalogueInfo`, and `parseCapabilityCatalogueObservation` pure helper.
+    - Added background probing of `GET /api/v1/omega/workers` + `GET /api/v1/kernel/capabilities` into `Capability Catalogue` `StatusPill` (`READ-ONLY` vs `HUMAN-GATED MUTATING`, failing closed to `UNKNOWN` when unprobed or on HTTP 503).
+    - Added collapsible `#vibe-capability-catalogue-panel` displaying kernel contract, inventoried route count, auth mode, per-worker `READ-ONLY` / `HUMAN-GATED MUTATING` badges, and `UNSUPPORTED / BLOCKED` boundaries.
+  - `apps/web/src/DivineMirror.tsx`:
+    - Added `'workers'` to `MirrorOrganId` and `ORGAN_SPECS` (`GET /v1/omega/workers`, fail-closed `UNKNOWN`, `verified: false`) plus `Capability & Worker Catalogue` in `.mirror-organs-tray`.
+  - `tests/integration/api-route-contract.integration.test.ts` & `apps/web/src/__tests__/dom/VibeOS.test.tsx`:
+    - Added API and DOM tests covering `GET /v1/kernel/capabilities` catalogue parity, `Capability Catalogue` StatusPill, toggling `#vibe-capability-catalogue-panel`, `DivineMirror` organ inspection, and HTTP 503 fail-closed `UNKNOWN` behavior.
+- **Verification (`2026-12-02`):**
+  - `pnpm --filter api... run build` -> exit 0
+  - `node --experimental-strip-types --test ./tests/integration/api-route-contract.integration.test.ts` -> 7/7 passed
+  - `pnpm --filter web run build` -> exit 0
+  - `pnpm --filter web test:current-dom` -> 6 suites, 116/116 passed
+  - `pnpm validate:docs`, `pnpm validate:skills`, `pnpm validate:ci`, `pnpm format:check` -> exit 0

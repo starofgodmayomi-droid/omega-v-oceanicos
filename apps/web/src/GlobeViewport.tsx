@@ -1,5 +1,6 @@
 import React from 'react';
 import { globeShellCaptionFromEvidence, type GlobeEvidence } from './globe-shell';
+import { WebGLWaterBlanket } from './WebGLWaterBlanket';
 
 type GlobeViewportProps = {
   active: boolean;
@@ -25,21 +26,24 @@ export function GlobeViewport({ active, evidence }: GlobeViewportProps) {
           'radial-gradient(ellipse at 50% 42%, rgba(140, 232, 200, 0.18), transparent 42%), #071312',
       }}
     >
-      <div
-        style={{
-          position: 'absolute',
-          left: '50%',
-          top: '42%',
-          width: 'min(72vw, 28rem)',
-          height: 'min(72vw, 28rem)',
-          transform: 'translate(-50%, -50%)',
-          borderRadius: '50%',
-          border: '1px dashed rgba(140, 232, 200, 0.35)',
-          boxShadow: '0 0 80px rgba(140, 232, 200, 0.18)',
-          background:
-            'radial-gradient(circle at 32% 28%, rgba(140, 232, 200, 0.45), transparent 32%), radial-gradient(circle at 70% 70%, #0b1d1a, #071312)',
-        }}
-      />
+      <WebGLWaterBlanket className="globe-water-blanket" />
+      <div className="globe-css-fallback" data-testid="globe-css-fallback">
+        <div
+          style={{
+            position: 'absolute',
+            left: '50%',
+            top: '42%',
+            width: 'min(72vw, 28rem)',
+            height: 'min(72vw, 28rem)',
+            transform: 'translate(-50%, -50%)',
+            borderRadius: '50%',
+            border: '1px dashed rgba(140, 232, 200, 0.35)',
+            boxShadow: '0 0 80px rgba(140, 232, 200, 0.18)',
+            background:
+              'radial-gradient(circle at 32% 28%, rgba(140, 232, 200, 0.45), transparent 32%), radial-gradient(circle at 70% 70%, #0b1d1a, #071312)',
+          }}
+        />
+      </div>
       <p
         style={{
           position: 'absolute',
