@@ -369,6 +369,18 @@ test('Companion tensor async check fails closed to UNKNOWN when :8088 offline an
     assert.equal(verifiedAsync.json().voiceBridge.status, 'VERIFIED');
     assert.equal(verifiedAsync.json().voiceBridge.bridgeMode, 'WEB_AUDIO_SYNTH_FALLBACK');
 
+    // ΔVRØ taproot sync: every sweep carries the same five-step record verdict,
+    // attesting the read (UNKNOWN or DIVERGENT included), never the house's health.
+    for (const sweep of [offlineAsync, mismatchAsync, verifiedAsync]) {
+      const taproot = sweep.json().taproot;
+      assert.equal(taproot.status, 'VERIFIED');
+      assert.equal(taproot.halt, null);
+      assert.equal(taproot.execution, 'NOT_EXECUTED');
+      assert.equal(taproot.ledgerMutation, false);
+      assert.equal(taproot.steps.length, 5);
+      assert.match(taproot.anchorDigest, /^[0-9a-f]{64}$/);
+    }
+
     const continuumRun = await app.inject({
       method: 'POST',
       url: '/v1/presence/continuum-run',

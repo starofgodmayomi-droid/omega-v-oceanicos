@@ -6,7 +6,11 @@ import { probeLocalEndpoint, readLiveLedgerSummary } from './continuum-activatio
 import { inspectWorkspaceDependencyGraph } from './dependency-route.js';
 import { readWorkspaceEvalManifestCounts } from './evals-status-route.js';
 import { extractOllamaModelNames, matchesOllamaModel, resolveConfiguredLlm } from './llm-health.js';
-import { attestSingleHouseBodyThroughTaproot, OKUN_OS_CONTRACT } from '@oceanicos/mini';
+import {
+  attestSingleHouseBodyThroughTaproot,
+  attestWholeHouseAsyncThroughTaproot,
+  OKUN_OS_CONTRACT,
+} from '@oceanicos/mini';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
 import type { KaiMemoryStore } from './kai-memory.js';
 import {
@@ -1022,7 +1026,7 @@ export function registerPresenceBridgeRoutes(
       hashPrefix: asyncDigest.slice(0, 12),
     });
 
-    return {
+    const asyncSweep = {
       success: overallStatus !== 'DIVERGENT',
       status: overallStatus,
       mode: 'WHOLE_HOUSE_ASYNC_CONCURRENT_SWEEP' as const,
@@ -1050,6 +1054,13 @@ export function registerPresenceBridgeRoutes(
       execution: 'NOT_EXECUTED' as const,
       evidenceBoundary:
         'Concurrent async fan-out measures local read-only subsystems with Promise.allSettled; offline or rejected tasks stay UNKNOWN without mutating ledgers.',
+    };
+
+    return {
+      ...asyncSweep,
+      // The same five-step ΔVRØ record verdict the Taproot panel serves, attested
+      // over this concurrent sweep. It stays NOT_EXECUTED and mutates nothing.
+      taproot: attestWholeHouseAsyncThroughTaproot(asyncSweep),
       observedAt: new Date().toISOString(),
     };
   };

@@ -210,6 +210,9 @@ test('oceanicos house CLI runs Continuum and Presence Bridge against live API an
     assert.equal(asyncOut.asyncSweep.concurrentTasks, 5);
     assert.equal(asyncOut.asyncSweep.okun.contract, 'okun.os.v14');
     assert.match(asyncOut.asyncSweep.asyncDigest, /^[0-9a-f]{64}$/);
+    assert.equal(asyncOut.asyncSweep.taproot.status, 'VERIFIED');
+    assert.equal(asyncOut.asyncSweep.taproot.execution, 'NOT_EXECUTED');
+    assert.match(asyncOut.asyncSweep.taproot.anchorDigest, /^[0-9a-f]{64}$/);
 
     const { stdout: okunStateRaw } = await execFileAsync(
       process.execPath,

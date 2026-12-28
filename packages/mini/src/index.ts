@@ -169,6 +169,8 @@ export type {
   SingleBodySpace,
   SingleHouseBodyAttestationInput,
 } from './single-body.js';
+export { attestWholeHouseAsyncThroughTaproot } from './house-async.js';
+export type { WholeHouseAsyncAttestationInput, WholeHouseAsyncTaskInput } from './house-async.js';
 export type { TotalCompressionIssueCode, TotalCompressionPackage, TotalCompressionRequest, TotalCompressionScope, TotalCompressionValidationIssue, TotalCompressionValidationResult } from './total-compress.js';
 export {
   LocalSenderbox,

@@ -705,6 +705,9 @@ async function handleHouse(argsAfterCommand) {
           `  ETE House: ${a.eteHouse.status} · Sanctuary=${sr.enforcement ?? 'UNKNOWN'} (blocked=${sr.blockedAttemptsCount ?? 0}) · Consent=${a.eteHouse.consentRegistryStatus ?? 'UNKNOWN'} · Resources=${rv.status ?? 'UNKNOWN'} (fresh=${rv.fresh ?? 0} stale=${rv.stale ?? 0} divergent=${rv.divergent ?? 0})${actionSuffix}${memorySuffix}${bridgeSuffix}`,
         );
       }
+      if (a.taproot) {
+        console.log(`  Taproot  : ${a.taproot.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${a.taproot.status}${ANSI.reset} · halt=${a.taproot.halt ?? 'none'} · digest=${ANSI.dim}${a.taproot.anchorDigest ?? 'null'}${ANSI.reset}`);
+      }
       printProjection360(a.singleBody?.projection360);
     } else if (payload.mode === 'okun') {
       const o = payload.okun;

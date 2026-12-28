@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { createApp } from '../../apps/api/dist/index.js';
 import { runTaprootKernel, type TaprootSurface } from '../../packages/mini/src/taproot.ts';
+import { attestWholeHouseAsyncThroughTaproot } from '../../packages/mini/dist/house-async.js';
 
 const sha256 = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
 
@@ -180,6 +181,54 @@ test('POST /v1/taproot/kernel refuses a body that is not a surface', async () =>
   } finally {
     await app.close();
   }
+});
+
+test('the whole-house async sweep attests through the taproot kernel', () => {
+  const sweep = {
+    status: 'UNKNOWN',
+    mode: 'WHOLE_HOUSE_ASYNC_CONCURRENT_SWEEP',
+    asyncDigest: 'a'.repeat(64),
+    concurrentTasks: 2,
+    wallClockMs: 12,
+    tasks: [
+      { id: 'presence', status: 'UNKNOWN', settled: 'fulfilled' },
+      { id: 'okun', status: 'VERIFIED', settled: 'fulfilled' },
+    ],
+    activePortsCount: 1,
+    totalPorts: 5,
+    bodyDigest: 'b'.repeat(64),
+    waterSyncDigest: 'c'.repeat(64),
+    presenceDigest: 'd'.repeat(64),
+    eteDigest: 'e'.repeat(64),
+    sanctuaryEnforcement: 'NO_EGRESS_ENFORCED',
+    okun: { status: 'VERIFIED' },
+    ledgerMutation: false,
+    execution: 'NOT_EXECUTED',
+  };
+
+  const verdict = attestWholeHouseAsyncThroughTaproot(sweep);
+  assert.equal(verdict.status, 'VERIFIED');
+  assert.equal(verdict.halt, null);
+  assert.equal(verdict.execution, 'NOT_EXECUTED');
+  assert.equal(verdict.ledgerMutation, false);
+  assert.equal(verdict.steps.length, 5);
+  assert.equal(verdict.steps.find((step) => step.step === 'EXECUTE')?.status, 'NOT_EXECUTED');
+  assert.match(String(verdict.anchorDigest), /^[0-9a-f]{64}$/);
+
+  // A DIVERGENT sweep is reported faithfully: the record attests the read, not the health.
+  const divergent = attestWholeHouseAsyncThroughTaproot({ ...sweep, status: 'DIVERGENT' });
+  assert.equal(divergent.status, 'VERIFIED');
+  assert.match(String(divergent.anchorDigest), /^[0-9a-f]{64}$/);
+  assert.notEqual(divergent.anchorDigest, verdict.anchorDigest);
+});
+
+test('a sweep without a status or digest stays UNKNOWN at VERIFY', () => {
+  const verdict = attestWholeHouseAsyncThroughTaproot({});
+  assert.equal(verdict.status, 'UNKNOWN');
+  assert.equal(verdict.halt, 'VERIFY');
+  assert.equal(verdict.reason, 'EVIDENCE_REQUIRED');
+  assert.equal(verdict.anchorDigest, null);
+  assert.equal(verdict.execution, 'NOT_EXECUTED');
 });
 
 test('the kernel always records all five steps, halting ones marked not reached', () => {

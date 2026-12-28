@@ -124,6 +124,23 @@ claims — and the digest is recomputed over exactly that text.
   as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing fold halts at `OBSERVE`.
 - `execution` stays `NOT_EXECUTED` and the ledger is untouched.
 
+## Whole-house async sync
+
+`attestWholeHouseAsyncThroughTaproot()` in `packages/mini/src/house-async.ts` runs
+the concurrent sweep through the same five steps, and `GET /v1/house/async`
+returns the result as its `taproot` block. The attested projection is the
+sweep's own report — status, mode, task settlements, port count, the
+`asyncDigest` / body / water / presence / ETE digests, Sanctuary enforcement,
+Okun status, and the sweep's own `ledgerMutation` / `execution` claims — and the
+digest is recomputed over exactly that text.
+
+- `VERIFIED` means the sweep's projection recomputes to the digest carried with
+  it. A `UNKNOWN` or `DIVERGENT` sweep is reported faithfully: the record attests
+  the read, not the house's condition.
+- A sweep without a known status or a 64-hex `asyncDigest` halts at `VERIFY` as
+  `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing sweep halts at `OBSERVE`.
+- `execution` stays `NOT_EXECUTED` and the ledger is untouched.
+
 ## Proof boundary
 
 `VERIFIED` from this kernel means the payload is internally consistent. It is not

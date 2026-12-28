@@ -263,3 +263,13 @@ The complete root `pnpm test` gate passed with exit code 0: the focused Web DOM 
 - Documented the taproot routes in `apps/api/README.md` and the CLI/Glober surfaces in `docs/TAPROOT-KERNEL.md`.
 - Tests: `oceanicos-house-cli.integration.test.ts` covers both CLI modes plus the offline fail-closed path; `apps-index-contract.integration.test.ts` asserts the Glober probe and cell.
 - No ledger entry, execution, external call, deployment, or physical action was performed by the kernel.
+
+
+## 2026-12-28 — Whole-house async taproot sync (wave 2)
+
+- Added `attestWholeHouseAsyncThroughTaproot()` in `packages/mini/src/house-async.ts` and exported it from `@oceanicos/mini`.
+- `GET /v1/house/async` now returns a `taproot` block over the sweep's own report: status, mode, task settlements, port count, the async/body/water/presence/ETE digests, Sanctuary enforcement, Okun status, and the sweep's `ledgerMutation` / `execution` claims.
+- A `UNKNOWN` or `DIVERGENT` sweep is attested faithfully as `VERIFIED` over its own projection; a sweep without a known status or 64-hex `asyncDigest` halts at `VERIFY` as `UNKNOWN` (`EVIDENCE_REQUIRED`). `execution` stays `NOT_EXECUTED`; the ledger is untouched.
+- CLI `house --async` prints the sweep's taproot verdict alongside the task list.
+- Tests: `taproot-kernel.integration.test.ts` covers the async attestation (VERIFIED, faithful DIVERGENT, missing-evidence UNKNOWN); `presence-bridge.integration.test.ts` asserts the route's `taproot` block for UNKNOWN, DIVERGENT and VERIFIED sweeps; the House CLI test asserts the payload carries it.
+- No ledger entry, execution, external call, deployment, or physical action was performed by the kernel.
