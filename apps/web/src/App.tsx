@@ -17,6 +17,7 @@ import { WholeEcosystemDashboard } from './WholeEcosystemDashboard';
 import { SoulsEyesPresence } from './SoulsEyesPresence';
 import { InvisibleComputer } from './InvisibleComputer';
 import { WaterFlowPanel } from './WaterFlowPanel';
+import type { WaterFlowFrameView } from './water-flow-panel-model';
 import { LifecycleFlow, deriveStageStates, type LifecycleStage } from './LifecycleFlow';
 import { GlobeViewport } from './GlobeViewport';
 import { bindGlobeEvidence } from './globe-shell';
@@ -101,6 +102,7 @@ export function App() {
   const [omegaObservedState, setOmegaObservedState] = useState('');
   const [omegaCommand, setOmegaCommand] = useState<any>(null);
   const [omegaLoading, setOmegaLoading] = useState(false);
+  const [waterFlowFrames, setWaterFlowFrames] = useState<WaterFlowFrameView[] | null>(null);
 
   const [openStageId, setOpenStageId] = useState<string | null>(null);
   const [globeMax, setGlobeMax] = useState(false);
@@ -159,11 +161,31 @@ export function App() {
     }
   };
 
+  // Water-flow frames come only from a real omega command receipt. When no
+  // command is readable, the panel stays NOT_EXECUTED instead of inventing a trace.
+  const fetchLatestWaterFlow = async () => {
+    try {
+      const list = await apiRequest<any>('/v1/omega/commands');
+      const latest = Array.isArray(list?.commands) ? list.commands[0] : null;
+      if (!latest?.commandId) {
+        setWaterFlowFrames(null);
+        return;
+      }
+      const detail = await apiRequest<any>(
+        `/v1/omega/commands/${encodeURIComponent(latest.commandId)}`
+      );
+      setWaterFlowFrames(Array.isArray(detail?.waterFlow) ? detail.waterFlow : null);
+    } catch {
+      setWaterFlowFrames(null);
+    }
+  };
+
   useEffect(() => {
     fetchMinerStatus();
     fetchKernelCapabilities();
     fetchMood();
     fetchEcosystemBody();
+    void fetchLatestWaterFlow();
 
     let es: EventSource | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -258,6 +280,12 @@ export function App() {
       clearInterval(interval);
     };
   }, [streamConnected]);
+
+  useEffect(() => {
+    if (Array.isArray(omegaCommand?.waterFlow)) {
+      setWaterFlowFrames(omegaCommand.waterFlow);
+    }
+  }, [omegaCommand]);
 
   const fetchTipFallback = async () => {
     try {
@@ -829,7 +857,7 @@ export function App() {
             omegaCommand={omegaCommand}
             onFocusCommand={setOmegaIntent}
           />
-          <WaterFlowPanel />
+          <WaterFlowPanel frames={waterFlowFrames} />
         </section>
 
         {/* Prompt */}

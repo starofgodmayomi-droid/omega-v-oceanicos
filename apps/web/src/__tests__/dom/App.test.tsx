@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../../App';
 import { installFetch, json } from './harness';
@@ -77,5 +77,62 @@ describe('current Oceanicos app shell', () => {
 
     expect(await screen.findByText('command service unavailable')).toBeInTheDocument();
     expect(screen.queryByRole('status', { name: 'Command receipt' })).not.toBeInTheDocument();
+  });
+
+  it('renders the latest omega command water-flow trace and keeps it UNKNOWN', async () => {
+    installFetch({
+      '/api/v1/omega/commands': () =>
+        json({ success: true, count: 1, commands: [{ commandId: 'omega-flow-1', status: 'REVIEW' }] }),
+      '/api/v1/omega/commands/omega-flow-1': () =>
+        json({
+          success: true,
+          command: { commandId: 'omega-flow-1', status: 'REVIEW' },
+          waterFlow: [
+            {
+              flowVersion: 'omega.water-flow.v1',
+              sequence: 0,
+              stage: 'REALITY',
+              state: 's0',
+              transition: 'observe:s0',
+              traceId: 'omega-flow-1',
+              deterministic: true,
+              bounds: { maxSteps: 2 },
+              provenance: { source: 'local-water-flow', verified: false, note: 'bounded' },
+            },
+            {
+              flowVersion: 'omega.water-flow.v1',
+              sequence: 1,
+              stage: 'ATTENTION',
+              state: 's0',
+              transition: 'attention:map',
+              traceId: 'omega-flow-1',
+              deterministic: true,
+              bounds: { maxSteps: 2 },
+              provenance: { source: 'local-water-flow', verified: false, note: 'bounded' },
+            },
+          ],
+        }),
+    });
+    const user = userEvent.setup();
+    await renderApp();
+
+    await user.click(screen.getByRole('button', { name: /open background full-stack/i }));
+    const panel = screen.getByRole('region', { name: 'KAI bounded water-flow trace' });
+    expect(await within(panel).findByText(/trace: omega-flow-1/)).toBeInTheDocument();
+    expect(within(panel).getByText('UNKNOWN')).toBeInTheDocument();
+    expect(within(panel).getByText(/provenance.verified remains false/)).toBeInTheDocument();
+  });
+
+  it('leaves the water-flow panel NOT_EXECUTED when no omega command is readable', async () => {
+    installFetch({
+      '/api/v1/omega/commands': () => json({ success: true, count: 0, commands: [] }),
+    });
+    const user = userEvent.setup();
+    await renderApp();
+
+    await user.click(screen.getByRole('button', { name: /open background full-stack/i }));
+    const panel = await screen.findByRole('region', { name: 'KAI bounded water-flow trace' });
+    expect(within(panel).getByText('NOT_EXECUTED')).toBeInTheDocument();
+    expect(within(panel).getByText(/No pipeline receipt supplied/)).toBeInTheDocument();
   });
 });
