@@ -3666,6 +3666,7 @@ describe('Vibe OS surface', () => {
       await screen.findByText(/⚡ Whole House Async Sweep \[VERIFIED\] in 4ms · 5\/5 ports online · 5 concurrent tasks/i),
     ).toBeInTheDocument();
     expect(screen.getByText(/Deps: 70 · Òkun: okun\.os\.v14/i)).toBeInTheDocument();
+    expect(screen.getByText(/ΔVRØ taproot VERIFIED\./i)).toBeInTheDocument();
 
     installFetch({
       '/api/v1/house/async': () => json({ error: 'ASYNC_UNAVAILABLE' }, { status: 503 }),

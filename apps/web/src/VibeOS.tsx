@@ -4124,7 +4124,7 @@ export function VibeOS({
           : '';
         result = {
           role: 'ai',
-          content: `⚡ Whole House Async Sweep [${statusRaw}] in ${payload.wallClockMs ?? 0}ms · ${activePorts}/${totalPorts} ports online · ${payload.concurrentTasks ?? payload.tasks.length} concurrent tasks: ${tasksSummary} · Deps: ${depsTotal} · Òkun: ${okunContract}${etePart}.`,
+          content: `⚡ Whole House Async Sweep [${statusRaw}] in ${payload.wallClockMs ?? 0}ms · ${activePorts}/${totalPorts} ports online · ${payload.concurrentTasks ?? payload.tasks.length} concurrent tasks: ${tasksSummary} · Deps: ${depsTotal} · Òkun: ${okunContract}${etePart} · ΔVRØ taproot ${payload.taproot?.status ?? 'UNKNOWN'}${payload.taproot?.halt ? ` (halt ${payload.taproot.halt})` : ''}.`,
           verified,
           status: statusRaw,
           hash: typeof payload.asyncDigest === 'string' ? payload.asyncDigest : undefined,

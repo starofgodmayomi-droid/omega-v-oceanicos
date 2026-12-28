@@ -253,3 +253,15 @@ The complete root `pnpm test` gate passed with exit code 0: the focused Web DOM 
 - Vite served `/Glober/index.html` through `:3000`; the browser browse endpoint returned HTTP 200 and content hash `00d58b31c3361123d0f921302e4571acd047d618d1c8e62f1e3af3ca8b5a8b3b`.
 - A local Ollama Brain response was verified with SHA-256 `09aadce5edb61585fa367f3090076c55a85106e681a66a8bfdd2d44008647477`.
 - An exact `toolId: tool-dav-tensor-validator` Reality Browser intent dispatched one tool, completed DAV N=8 checksum `57344`, and returned bundle seal `24f15b68851db7b01abc89b93e1927503d0f1d138bf48ba8b1709ae80daae29d`; it remembered a KAI memory record and retained `upgrade.execution: NOT_EXECUTED`.
+
+
+## 2026-12-28 — Antigravity sync and whole-house async taproot attestation
+
+- **Sync:** this checkout is `sync-antigravity-agent` at `1ae425e9`, identical to `origin/main`. `origin/agent/antigravity/omega-entity-full-stack` is 298 commits ahead and 676 behind with a merge base at `70c4c23d`; it was read, not merged. A wholesale merge would rewrite the runtime and is not a bounded slice, so nothing from it was promoted to evidence.
+- **What's new in the house since the previous entry:** the ΔVRØ taproot kernel (`GET`/`POST /v1/taproot/kernel`) and taproot attestation over the ETE fold (`GET /v1/house/ete`), the single-house body (`GET /v1/house/body`), and the ecosystem body (`GET /v1/ecosystem/body`). Live self-check: five fixtures, each matching its expected verdict.
+- **This wave:** `attestWholeHouseAsyncThroughTaproot()` in `packages/mini/src/whole-house-async.ts` attests the D11/D12 async sweep (`GET /v1/house/async`) through the same five steps. Live read: sweep `UNKNOWN` over 5 concurrent tasks, taproot `VERIFIED`, `execution: NOT_EXECUTED`, `ledgerMutation: false`, 64-hex `anchorDigest`. A sweep without a digest halts `UNKNOWN` at `VERIFY` (`EVIDENCE_REQUIRED`); a missing sweep halts at `OBSERVE`.
+- **Surfaces:** the VibeOS whole-house sweep response now carries `ΔVRØ taproot <status>`; `docs/TAPROOT-KERNEL.md` documents the new sync.
+- **Verification:** focused `taproot-kernel` + `presence-bridge` integration tests 17/17 pass; `ete-house` 13/13 pass after a full workspace build; web DOM suite 174/174 pass; `pnpm typecheck` exit 0; canonical `pnpm test` exit 0.
+- **Setup note:** the sandbox `setup` service builds only the API's dependency tree, so integration tests that import `packages/worker/dist` (for example `ete-house`) fail with `ERR_MODULE_NOT_FOUND` until a full `pnpm build` runs once in the container. That is a sandbox build gap, not a repository defect.
+- **Boundary:** the kernel attests the read, not the house's condition. `belville`, `voice`, and `ollama` remain `UNKNOWN` limbs in this sandbox (those services are not part of the compose stack), and no external dispatch, deployment, or ledger append was performed.
+- **Ledger append withheld:** the platform branch is `sync-antigravity-agent`, not `agent/<platform>/<task>`, so a truthful receipt would fail `validate:swarm`'s branch rule. The receipt stays in the pull request body instead.
