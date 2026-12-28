@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { MemoryInspector } from './MemoryInspector';
 import { theme } from './oceanicosTheme';
 import './InvisibleComputer.css';
 
@@ -119,6 +120,7 @@ export function OmegaConsole() {
   const [visibleSteps, setVisibleSteps] = useState<ExecutionStep[]>([]);
   const [memoryTotal, setMemoryTotal] = useState<number | null>(null);
   const [memoryRecords, setMemoryRecords] = useState<MemoryRecord[]>([]);
+  const [selectedMemoryId, setSelectedMemoryId] = useState<string | null>(null);
   const [localActionsEnabled, setLocalActionsEnabled] = useState<boolean | null>(null);
   const [localActionRuns, setLocalActionRuns] = useState<LocalActionRun[]>([]);
   const [activeLocalAction, setActiveLocalAction] = useState<LocalActionId | null>(null);
@@ -152,7 +154,13 @@ export function OmegaConsole() {
       : undefined;
     try {
       const response = await fetch(`${API_BASE_URL}/v1/local-actions`, { headers });
-      if (!response.ok) throw new Error(`Local action access failed (${response.status})`);
+      if (!response.ok) {
+        throw new Error(
+          response.status === 404
+            ? 'This API build exposes no local-action runner (404).'
+            : `Local action access failed (${response.status})`
+        );
+      }
       const payload = await response.json();
       setLocalActionsEnabled(payload?.enabled === true);
       setLocalActionAccessError(
@@ -587,19 +595,19 @@ export function OmegaConsole() {
               marginBottom: '6px',
             }}
           >
-            KAI MEMORY · LAST {memoryRecords.length}
+            KAI MEMORY · LAST {memoryRecords.length} · OPEN TO RECONCILE
           </div>
           {memoryRecords.map((record) => (
-            <div
+            <button
               key={record.id}
-              style={{
-                display: 'flex',
-                gap: '10px',
-                fontFamily: theme.fontMono,
-                fontSize: '10.5px',
-                color: theme.textDim,
-                padding: '2px 0',
-              }}
+              type="button"
+              className="ioc-memory-row"
+              aria-label={`Inspect memory ${record.id.slice(0, 8)}`}
+              aria-pressed={selectedMemoryId === record.id}
+              onClick={() =>
+                setSelectedMemoryId((current) => (current === record.id ? null : record.id))
+              }
+              style={{ fontFamily: theme.fontMono, fontSize: '10.5px' }}
             >
               <span style={{ color: STATUS_TONE[(record.status as Verdict) ?? 'NOT_EXECUTED'] }}>
                 {record.status}
@@ -608,9 +616,17 @@ export function OmegaConsole() {
                 {record.intent}
               </span>
               <span style={{ color: theme.accentWarm }}>{shortHash(record.evidence_hash)}</span>
-            </div>
+            </button>
           ))}
         </div>
+      )}
+
+      {selectedMemoryId && (
+        <MemoryInspector
+          apiBaseUrl={API_BASE_URL}
+          memoryId={selectedMemoryId}
+          onClose={() => setSelectedMemoryId(null)}
+        />
       )}
 
       {/* Bottom status bar */}
