@@ -4852,6 +4852,18 @@ export function VibeOS({
   };
 
   const empty = messages.length === 0 && !verifying;
+  const continuumDivergent =
+    continuumAuditState.status === 'DIVERGENT' || continuumState.status === 'DIVERGENT';
+  const continuumObserved =
+    continuumAuditState.status === 'OBSERVED' && continuumAuditInfo?.convergence === 'CONVERGED';
+  const continuumCompressed = continuumDivergent
+    ? 'Continuum DIVERGENT · convergence not claimed'
+    : continuumObserved
+      ? `${continuumAuditInfo.activeLayers}/${continuumAuditInfo.totalLayers} layers observed · ${continuumAuditInfo.invariant}`
+      : continuumState.status === 'VERIFIED'
+        ? '5-layer continuum VERIFIED · 10-layer convergence not claimed'
+        : 'Continuum unprobed · convergence not claimed';
+  const continuumTone = continuumDivergent ? 'divergent' : continuumObserved || continuumState.status === 'VERIFIED' ? 'observed' : 'unknown';
 
   return (
     <div className={`vibe-os ${waveActive ? 'vibe-wave-active' : ''}`}>
@@ -4964,8 +4976,8 @@ export function VibeOS({
           <summary className="vibe-current-heading">
             <span className="vibe-current-kicker">ΔVRØ HOUSE 10-LAYER CONTINUUM</span>
             <span className="vibe-continuum-badge" aria-label="10-Layer Continuum Status">
-              <span className="vibe-status-dot vibe-status-dot--verified" aria-hidden="true" />
-              <span>🏛️ 10/10 Layers Converged · VERIFY(ΔREALITY) · 💯 100th Milestone</span>
+              <span className={`vibe-status-dot vibe-status-dot--${continuumTone}`} aria-hidden="true" />
+              <span>{continuumCompressed}</span>
             </span>
             <span className="vibe-current-note">
               {spineCheckedAt ? `Health observed ${spineCheckedAt}` : 'Waiting for first health observation'}
@@ -6112,6 +6124,8 @@ export function VibeOS({
           )}
 
           <div className="vibe-composer-wrap">
+            <details className="vibe-tools-fold">
+              <summary className="vibe-tools-summary">House tools</summary>
             <div className="vibe-actions" role="group" aria-label="Quick actions">
               <button
                 type="button"
@@ -6343,6 +6357,7 @@ export function VibeOS({
                 🧊 Hypercube
               </button>
             </div>
+            </details>
             <label className="vibe-model-toggle">
               <input
                 type="checkbox"

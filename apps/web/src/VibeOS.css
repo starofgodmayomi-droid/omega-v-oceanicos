@@ -1053,6 +1053,45 @@
   max-width: 58ch;
 }
 
+.vibe-tools-fold {
+  margin: 0 0 8px;
+  border: 1px solid var(--vibe-line);
+  border-radius: 12px;
+  background: rgba(4, 15, 13, 0.46);
+}
+
+.vibe-tools-summary {
+  padding: 8px 12px;
+  cursor: pointer;
+  color: var(--vibe-ink-dim);
+  font: 9px 'DM Mono', ui-monospace, monospace;
+  letter-spacing: 0.12em;
+  list-style: none;
+  text-transform: uppercase;
+}
+
+.vibe-tools-summary::-webkit-details-marker {
+  display: none;
+}
+
+.vibe-tools-summary::after {
+  float: right;
+  content: 'OPEN';
+}
+
+.vibe-tools-fold[open] .vibe-tools-summary::after {
+  content: 'CLOSE';
+}
+
+.vibe-tools-fold .vibe-actions {
+  border: 0;
+  background: transparent;
+}
+
+.vibe-tools-fold .vibe-actions::before {
+  content: none;
+}
+
 .vibe-actions {
   position: relative;
   display: grid;
