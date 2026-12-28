@@ -69,7 +69,8 @@ test('oceanicos house CLI runs Continuum and Presence Bridge against live API an
     const continuumOut = JSON.parse(continuumRaw);
     assert.equal(continuumOut.mode, 'continuum');
     assert.equal(continuumOut.dav8Checksum, 57344);
-    assert.equal(continuumOut.continuum.status, 'VERIFIED');
+    assert.equal(continuumOut.continuum.status, 'UNKNOWN');
+    assert.equal(continuumOut.continuum.verified, false);
     assert.equal(continuumOut.continuum.phases.length, 5);
     assert.match(continuumOut.continuum.runDigest, /^[0-9a-f]{64}$/);
 
