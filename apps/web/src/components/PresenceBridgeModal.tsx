@@ -1246,9 +1246,11 @@ export function PresenceBridgeModal({
                 setSyncBlockText('Fetching lossless /v1/house/sync snapshot…');
                 void fetch(apiPath('/v1/house/sync'), { headers: { accept: 'application/json' } })
                   .then((r) => r.json())
-                  .then((data: { syncBlock?: string; syncDigest?: string }) => {
+                  .then((data: { syncBlock?: string; syncDigest?: string; taproot?: { status?: string; halt?: string | null; execution?: string } }) => {
                     if (typeof data?.syncBlock === 'string') {
-                      setSyncBlockText(`${data.syncBlock}\nSYNC_DIGEST: ${data.syncDigest ?? ''}`);
+                      const taproot = data.taproot;
+                      const verdict = `ΔVRØ TAPROOT: ${taproot?.status ?? 'UNKNOWN'}${taproot?.halt ? ` · halt ${taproot.halt}` : ''} · execution: ${taproot?.execution ?? 'NOT_EXECUTED'}`;
+                      setSyncBlockText(`${data.syncBlock}\nSYNC_DIGEST: ${data.syncDigest ?? ''}\n${verdict}`);
                     }
                   })
                   .catch(() => {

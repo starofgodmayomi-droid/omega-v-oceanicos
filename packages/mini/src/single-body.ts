@@ -761,6 +761,88 @@ export type EcosystemEquationAttestationInput =
 const EQUATION_STATUSES = new Set(['COMPRESSED', 'HALTED']);
 
 /**
+ * The house sync teleportation read (`GET /v1/house/sync`) as the Taproot
+ * kernel observes it: the serialized `# OCEANICOS::SYNC [ENTITY]` snapshot —
+ * house status, phase, target and next strike, the sync and body digests, the
+ * limb census, the 4×4×4×4 projection, and the block's own read-only claims.
+ * Structural only, so this module does not depend on the API fold.
+ */
+export type HouseSyncAttestationInput =
+  | {
+      status?: string | null;
+      phase?: string | null;
+      target?: string | null;
+      nextStrike?: string | null;
+      syncDigest?: string | null;
+      bodyDigest?: string | null;
+      verifiedLimbs?: readonly string[] | null;
+      unknownLimbs?: readonly string[] | null;
+      projection360?: {
+        filled?: number | null;
+        capacity?: number | null;
+        roundTrip?: { status?: string | null } | null;
+      } | null;
+      ledgerMutation?: boolean | null;
+      execution?: string | null;
+    }
+  | null
+  | undefined;
+
+/**
+ * Attest the house sync block through the five-step ΔVRØ Taproot loop. The read
+ * must carry a known house status and a 64-hex sync digest before anything can
+ * be recomputed; otherwise the record stays UNKNOWN. A `DIVERGENT` or `UNKNOWN`
+ * fold is still reported faithfully: the record attests the read, not the
+ * house's condition. The kernel executes nothing and mutates no ledger.
+ */
+export function attestHouseSyncThroughTaproot(sync: HouseSyncAttestationInput): TaprootVerdict {
+  const record = sync && typeof sync === 'object' ? sync : null;
+  const syncStatus = taprootText(record?.status, 'UNRECORDED').toUpperCase();
+  const syncDigest = taprootText(record?.syncDigest, '').toLowerCase();
+  const complete = TAPROOT_HOUSE_STATUSES.has(syncStatus) && TAPROOT_DIGEST_PATTERN.test(syncDigest);
+
+  const filled = typeof record?.projection360?.filled === 'number' ? record.projection360.filled : null;
+  const capacity = typeof record?.projection360?.capacity === 'number' ? record.projection360.capacity : null;
+  const verifiedLimbs = sortedStrings(record?.verifiedLimbs);
+  const unknownLimbs = sortedStrings(record?.unknownLimbs);
+  const projection = complete
+    ? {
+        status: syncStatus,
+        phase: taprootText(record?.phase, 'UNRECORDED'),
+        target: taprootText(record?.target, 'UNRECORDED'),
+        nextStrike: taprootText(record?.nextStrike, 'UNRECORDED'),
+        syncDigest,
+        bodyDigest: typeof record?.bodyDigest === 'string' ? record.bodyDigest : null,
+        verifiedLimbs,
+        unknownLimbs,
+        projection: `${filled ?? 0}/${capacity ?? SINGLE_BODY_CAPACITY}`,
+        roundTrip: taprootText(record?.projection360?.roundTrip?.status, 'UNKNOWN'),
+        ledgerMutation: record?.ledgerMutation === true,
+        execution: taprootText(record?.execution, 'UNKNOWN'),
+      }
+    : null;
+  const observed = projection ? JSON.stringify(projection) : '';
+  const observationDetail = projection
+    ? `house sync ${syncDigest.slice(0, 12)}… reports ${projection.status} at ${projection.projection} with ${projection.verifiedLimbs.length} verified / ${projection.unknownLimbs.length} unknown limbs`
+    : 'the sync read carries no known house status or sync digest to recompute';
+
+  const surface: TaprootSurface = {
+    claim: 'The house sync block serializes the live ΔVRØ HOUSE fold into one teleportation snapshot without inventing limbs',
+    observation: record
+      ? { source: 'house-sync-block', detail: observationDetail, epistemic: 'FACT' }
+      : null,
+    expectation: observed || null,
+    observed: observed || null,
+    evidence: observed ? { kind: 'digest', digest: createHash('sha256').update(observed, 'utf8').digest('hex') } : null,
+    authority: { granted: 'READ_ONLY', required: 'READ_ONLY' },
+    action: { declared: 'read the ΔVRØ house sync block' },
+    symbols: ['omi'],
+  };
+
+  return runTaprootKernel(surface);
+}
+
+/**
  * Attest the ecosystem equation law read through the five-step ΔVRØ Taproot
  * loop. The fold must carry a known compression status and a 64-hex digest
  * before anything can be recomputed; otherwise the record stays UNKNOWN. A

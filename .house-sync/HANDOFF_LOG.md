@@ -264,3 +264,11 @@ The complete root `pnpm test` gate passed with exit code 0: the focused Web DOM 
 - `pnpm build` rebuilt every package plus the API and web bundles; web DOM suites passed 174/174; `ecosystem-body-equation`, `ecosystem-fixpoint`, and `api-route-contract` integration suites passed 26/26.
 - Live preview: the Body Equation panel head reads `Expected ≡ Observed · upgrade.execution: NOT_EXECUTED · ΔVRØ taproot: VERIFIED (89ee3aef)`.
 - No ledger append, merge, deployment, external egress, or physical action was performed. `execution` remains `NOT_EXECUTED` and `ledgerMutation` is `false`.
+
+## 2026-12-28 — House sync taproot wave
+
+- House check before the change: `api` and `web` healthy; `/health` `ok`, the web app served on `:3000`, `/v1/house/sync` answered `UNKNOWN` with an `UNKNOWN_LIMBS:web,belville,voice,ollama` target and no `taproot` block.
+- Added `attestHouseSyncThroughTaproot()` in `packages/mini/src/single-body.ts` and exported it from `@oceanicos/mini`. The attested projection is the serialized `# OCEANICOS::SYNC [ENTITY]` block's own report — house status, phase, target, next strike, sync and body digests, verified/unknown limb census, the 4×4×4×4 filled/capacity and round trip, and the block's own `ledgerMutation` / `execution` — and the digest is recomputed over exactly that text.
+- `GET /v1/house/sync` (and its `/api/v1/house/sync` alias) now returns the result as its `taproot` block; the presence bridge `/sync` panel prints the verdict under `SYNC_DIGEST`.
+- The fail-closed cases stay explicit: a sync read without a known house status or a 64-hex sync digest halts `UNKNOWN` at `VERIFY`, a missing read halts at `OBSERVE`, and an `UNKNOWN`/`DIVERGENT` fold is still reported faithfully.
+- No ledger append, merge, deployment, external egress, or physical action was performed. `execution` remains `NOT_EXECUTED` and `ledgerMutation` is `false`.

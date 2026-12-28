@@ -148,6 +148,25 @@ recomputed over exactly that text.
   `VERIFY` as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing read halts at `OBSERVE`.
 - `execution` stays `NOT_EXECUTED` and the ledger is untouched.
 
+## House sync block
+
+`attestHouseSyncThroughTaproot()` in `packages/mini/src/single-body.ts` runs the
+`/sync` teleportation block through the same five steps, and
+`GET /v1/house/sync` returns the result as its `taproot` block. The attested
+projection is the serialized block's own report — house status, phase, target,
+next strike, the sync and body digests, the verified/unknown limb census, the
+4×4×4×4 filled/capacity and round trip, and the block's own
+`ledgerMutation` / `execution` — and the digest is recomputed over exactly that
+text. The presence bridge `/sync` panel prints the verdict under `SYNC_DIGEST`.
+
+- `VERIFIED` means the block's projection recomputes to the digest carried with
+  it. It is not a claim that the house is healthy or deployed, and a `UNKNOWN` or
+  `DIVERGENT` fold is still reported faithfully: the record attests the read,
+  not the house's condition.
+- A read without a known house status or a 64-hex sync digest halts at `VERIFY`
+  as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing read halts at `OBSERVE`.
+- `execution` stays `NOT_EXECUTED` and the ledger is untouched.
+
 ## Proof boundary
 
 `VERIFIED` from this kernel means the payload is internally consistent. It is not

@@ -286,6 +286,18 @@ test('Presence AI routes expose 5-port state, voice fallback synthesis, bounded 
     assert.ok(teleportBody.syncBlock.includes('INTENT: Teleport into next agent'));
     assert.ok(teleportBody.syncBlock.includes('4x4x4x4='));
     assert.equal(teleportBody.projection360.roundTrip.status, 'VERIFIED');
+    // ΔVRØ taproot sync: the /sync block carries the same five-step record verdict as the panel.
+    assert.equal(teleportBody.taproot.status, 'VERIFIED');
+    assert.equal(teleportBody.taproot.halt, null);
+    assert.equal(teleportBody.taproot.execution, 'NOT_EXECUTED');
+    assert.equal(teleportBody.taproot.ledgerMutation, false);
+    assert.equal(teleportBody.taproot.steps.length, 5);
+    assert.equal(teleportBody.taproot.steps.find((step: any) => step.step === 'EXECUTE').status, 'NOT_EXECUTED');
+    assert.match(teleportBody.taproot.anchorDigest, /^[0-9a-f]{64}$/);
+
+    const teleportAlias = await app.inject({ method: 'GET', url: '/api/v1/house/sync' });
+    assert.equal(teleportAlias.statusCode, 200);
+    assert.equal(teleportAlias.json().taproot.status, 'VERIFIED');
 
     // 11. Brain · Mind · Soul · Water Formless Intelligence sync route & inferred action
     const waterRouteRes = await app.inject({

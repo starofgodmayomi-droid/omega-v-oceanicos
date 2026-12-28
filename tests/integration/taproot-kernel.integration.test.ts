@@ -6,9 +6,10 @@ import { createApp } from '../../apps/api/dist/index.js';
 import { runTaprootKernel, type TaprootSurface } from '../../packages/mini/src/taproot.ts';
 
 const require = createRequire(import.meta.url);
-const { attestEcosystemBodyThroughTaproot, attestEcosystemEquationThroughTaproot } = require('../../packages/mini/dist/index.js') as {
+const { attestEcosystemBodyThroughTaproot, attestEcosystemEquationThroughTaproot, attestHouseSyncThroughTaproot } = require('../../packages/mini/dist/index.js') as {
   attestEcosystemBodyThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestEcosystemBodyThroughTaproot;
   attestEcosystemEquationThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestEcosystemEquationThroughTaproot;
+  attestHouseSyncThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestHouseSyncThroughTaproot;
 };
 
 const sha256 = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
@@ -290,6 +291,51 @@ test('an equation read with no digest halts UNKNOWN at VERIFY, a missing read ha
   assert.equal(halted.status, 'VERIFIED');
   assert.equal(halted.execution, 'NOT_EXECUTED');
   assert.equal(halted.ledgerMutation, false);
+});
+
+test('a house sync block with no digest halts UNKNOWN at VERIFY, a missing read halts at OBSERVE, and a DIVERGENT fold is reported faithfully', () => {
+  const noDigest = attestHouseSyncThroughTaproot({
+    status: 'UNKNOWN',
+    phase: 'Build',
+    target: 'UNKNOWN_LIMBS:belville',
+    nextStrike: 'Re-observe belville',
+    bodyDigest: sha256('body'),
+    verifiedLimbs: ['web'],
+    unknownLimbs: ['belville'],
+    ledgerMutation: false,
+    execution: 'NOT_EXECUTED',
+  });
+  assert.equal(noDigest.status, 'UNKNOWN');
+  assert.equal(noDigest.halt, 'VERIFY');
+  assert.equal(noDigest.reason, 'EVIDENCE_REQUIRED');
+  assert.equal(noDigest.execution, 'NOT_EXECUTED');
+
+  const missing = attestHouseSyncThroughTaproot(null);
+  assert.equal(missing.status, 'UNKNOWN');
+  assert.equal(missing.halt, 'OBSERVE');
+  assert.equal(missing.ledgerMutation, false);
+
+  const invalid = attestHouseSyncThroughTaproot({ status: 'SOMETHING', syncDigest: sha256('x') });
+  assert.equal(invalid.status, 'UNKNOWN');
+  assert.equal(invalid.halt, 'VERIFY');
+
+  const divergent = attestHouseSyncThroughTaproot({
+    status: 'DIVERGENT',
+    phase: 'Build',
+    target: 'DIVERGENT_LIMBS:dav',
+    nextStrike: 'Re-observe DIVERGENT_LIMBS:dav',
+    syncDigest: sha256('divergent-sync'),
+    bodyDigest: sha256('divergent-body'),
+    verifiedLimbs: [],
+    unknownLimbs: [],
+    projection360: { filled: 8, capacity: 256, roundTrip: { status: 'VERIFIED' } },
+    ledgerMutation: false,
+    execution: 'NOT_EXECUTED',
+  });
+  assert.equal(divergent.status, 'VERIFIED');
+  assert.equal(divergent.execution, 'NOT_EXECUTED');
+  assert.equal(divergent.ledgerMutation, false);
+  assert.equal(divergent.steps.length, 5);
 });
 
 test('the kernel always records all five steps, halting ones marked not reached', () => {

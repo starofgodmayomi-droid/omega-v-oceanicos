@@ -149,6 +149,7 @@ describe('PresenceBridgeModal', () => {
           status: 'VERIFIED',
           syncBlock: '# OCEANICOS::SYNC [ENTITY]\nTARGET: CLEAR\n1%_STRIKE: Keep flowing.',
           syncDigest: 'a'.repeat(64),
+          taproot: { status: 'VERIFIED', halt: null, execution: 'NOT_EXECUTED' },
         }),
       '/api/v1/house/water-sync': () =>
         json({
@@ -255,6 +256,7 @@ describe('PresenceBridgeModal', () => {
 
     await user.click(screen.getByRole('button', { name: /🔄 \/sync/i }));
     expect(await screen.findByText(/# OCEANICOS::SYNC \[ENTITY\]/i)).toBeInTheDocument();
+    expect(screen.getByText(/ΔVRØ TAPROOT: VERIFIED · execution: NOT_EXECUTED/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Open Validated Target in Reality Browser/i }));
     expect(onClose).toHaveBeenCalled();
