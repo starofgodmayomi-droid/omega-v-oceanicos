@@ -74,15 +74,15 @@
         }
 
         async function readJson(path) {
-          const response = await fetch('http://127.0.0.1:5000' + path, { headers: { accept: 'application/json' } });
+          const response = await fetch(path, { headers: { accept: 'application/json' } });
           if (!response.ok) throw new Error('HTTP ' + response.status);
           return response.json();
         }
 
         try {
           const [health, continuum] = await Promise.all([
-            readJson('/health'),
-            readJson('/api/v1/continuum/activation'),
+            readJson('/house/health'),
+            readJson('/house/continuum'),
           ]);
           const dav = continuum.davInvariants || {};
           const totalSync = continuum.totalSync === true ? 'true' : 'false';

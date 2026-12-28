@@ -84,6 +84,17 @@
 - Live mirror: `OBSERVED`, `static-public`, `render8k NOT_EXECUTED`. Ω stays `UNKNOWN`. Tensors stay `VERIFIED`. `totalSync false`. Ollama binary is still absent, so generation was not run.
 - Next unblocked priority: one real Ollama completion. Do not promote Ψ, and do not call the static page an 8K render.
 
+## 2026-12-29T00:10:00Z — grok
+
+- Branch: `agent/grok/entity-upgrade`
+- Files: `scripts/house-mirror.mjs`, `public/index.html`, `scripts/house-use.mjs`
+- Claim: the house page called `127.0.0.1:5000` itself, so the next wave was not readable from the page's own origin.
+- Ran: `node --test ONE_FILE_OS.test.js scripts/house-use.test.mjs scripts/house-page.test.mjs scripts/house-mirror.test.mjs` 14/14. `pnpm --filter api build`. Restarted mirror and spine.
+- Live `GET /house/continuum` on `:3000`: `next` = `Ollama generation is NOT_EXECUTED. :11434 did not answer. Do not promote Ψ.` Companion N=4/6/8 `VERIFIED` `1536/12960/57344` origin `0`. Mirror `OBSERVED` `static-public`, `render8k NOT_EXECUTED`. `dropScope name`. `entityStatus PARTIAL_SYNC`. `totalSync false`. `../package.json` returned `404`.
+- Ollama binary is still absent, so generation was not run.
+- Next unblocked priority: one real Ollama completion. Do not promote Ψ, and do not call the same-origin read a total sync.
+
+
 
 
 

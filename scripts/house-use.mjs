@@ -54,7 +54,7 @@ export function attestCompanionTensor(body, n = 4) {
   return { status: 'VERIFIED', n, checksum: sum, origin: 0 };
 }
 
-export function houseReport(tensor, ports, spine = 'NOT_EXECUTED', mirror = 'NOT_EXECUTED') {
+export function houseReport(tensor, ports, spine = 'NOT_EXECUTED', mirror = 'NOT_EXECUTED', floor = 'NOT_EXECUTED') {
   const spineNote = spine === 'NOT_EXECUTED'
     ? 'Spine was not started.'
     : spine.status === 'OBSERVED'
@@ -74,6 +74,7 @@ export function houseReport(tensor, ports, spine = 'NOT_EXECUTED', mirror = 'NOT
     mirror,
     cognition: 'NOT_EXECUTED',
     totalSync: false,
+    floor,
     next: tensor.status === 'VERIFIED'
       ? `Companion floor holds. ${spineNote} ${mirrorNote} Ollama was not started.`
       : 'Companion tensor did not verify. Do not treat the house as up.',
@@ -170,6 +171,25 @@ export function classifyMirror(result, attempted) {
   return { status: 'UNKNOWN', detail: result.detail };
 }
 
+export function readContinuumFloor(body) {
+  const dav = body?.davInvariants;
+  const lawHolds = dav?.n4 === 1536 && dav?.n6 === 12960 && dav?.n8 === 57344;
+  const scoped = body?.status === 'VERIFIED' && body?.statusScope === 'law-and-ledger' && lawHolds;
+  return {
+    status: scoped ? 'VERIFIED' : 'UNKNOWN',
+    scope: typeof body?.statusScope === 'string' ? body.statusScope : 'UNKNOWN',
+    entityStatus: typeof body?.entityStatus === 'string' ? body.entityStatus : 'UNKNOWN',
+    totalSync: false,
+    assertedTotalSync: body?.totalSync === true,
+    n4: dav?.n4 ?? null,
+    n6: dav?.n6 ?? null,
+    n8: dav?.n8 ?? null,
+    detail: scoped
+      ? 'Continuum status is the law-and-ledger floor only.'
+      : 'Continuum body did not match the law-and-ledger floor.',
+  };
+}
+
 export async function runHouse(options) {
   const fetchImpl = options.fetchImpl;
   const probe = options.probe;
@@ -205,6 +225,16 @@ export async function runHouse(options) {
       spine = classifySpine(health, true);
     }
   }
+  let floor = 'NOT_EXECUTED';
+  if (spine !== 'NOT_EXECUTED' && spine.status === 'OBSERVED') {
+    const continuum = await pollHttp(
+      fetchImpl,
+      'http://127.0.0.1:5000/api/v1/continuum/activation',
+      attempts,
+      (result) => result.ok && result.body,
+    );
+    floor = continuum.ok ? readContinuumFloor(continuum.body) : { status: 'UNKNOWN', detail: continuum.detail };
+  }
   let startedMirror = false;
   let mirror = 'NOT_EXECUTED';
   if (options.mirrorArtifact === true) {
@@ -227,7 +257,7 @@ export async function runHouse(options) {
     const open = await probe(entry.port);
     ports.push({ name: entry.name, port: entry.port, state: open ? 'LISTEN' : 'CLOSED' });
   }
-  return { ...houseReport(tensor, ports, spine, mirror), startedCompanion, startedSpine, startedMirror };
+  return { ...houseReport(tensor, ports, spine, mirror, floor), startedCompanion, startedSpine, startedMirror };
 }
 
 async function main() {

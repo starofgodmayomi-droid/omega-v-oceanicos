@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { attestCompanionTensor, expectedChecksum, houseReport, runHouse } from './house-use.mjs';
+import { attestCompanionTensor, expectedChecksum, houseReport, readContinuumFloor, runHouse } from './house-use.mjs';
 
 function grid(n) {
   const width = n * n;
@@ -119,4 +119,18 @@ test('a house page on :3000 is OBSERVED and is not total sync', async () => {
   assert.equal(up.mirror.surface, 'static-public');
   assert.equal(up.totalSync, false);
   assert.equal(up.entity, 'PARTIAL_SYNC');
+});
+
+test('a verified continuum floor does not become total sync', () => {
+  const floor = readContinuumFloor({
+    status: 'VERIFIED',
+    statusScope: 'law-and-ledger',
+    entityStatus: 'PARTIAL_SYNC',
+    totalSync: true,
+    davInvariants: { n4: 1536, n6: 12960, n8: 57344 },
+  });
+  assert.equal(floor.status, 'VERIFIED');
+  assert.equal(floor.totalSync, false);
+  assert.equal(floor.assertedTotalSync, true);
+  assert.equal(readContinuumFloor({ status: 'VERIFIED', davInvariants: { n4: 1, n6: 1, n8: 1 } }).status, 'UNKNOWN');
 });

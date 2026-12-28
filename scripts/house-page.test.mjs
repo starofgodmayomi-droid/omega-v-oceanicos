@@ -10,7 +10,11 @@ test('the house page reads the spine and does not assert total sync', () => {
   assert.match(html, /not read from the spine/);
   assert.match(html, /Where possibility takes form/);
   assert.match(html, /not a measurement/);
-  assert.match(html, /\/api\/v1\/continuum\/activation/);
+  assert.match(html, /id="house-live"/);
+  assert.match(html, /readJson\('\/house\/health'\)/);
+  assert.match(html, /readJson\('\/house\/continuum'\)/);
+  assert.equal(html.includes('127.0.0.1:5000'), false);
+  assert.equal(html.includes('/api/v1/continuum/activation'), false);
   assert.match(html, /N4=1536/);
   assert.match(html, /T\[0,0,0,0\]=0/);
   assert.match(html, /continuum\.totalSync === true \? 'true' : 'false'/);
