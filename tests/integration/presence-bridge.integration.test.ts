@@ -107,11 +107,16 @@ test('Presence AI routes expose 5-port state, voice fallback synthesis, bounded 
     });
     assert.equal(davRes.statusCode, 200);
     const davBody = davRes.json();
-    assert.equal(davBody.status, 'VERIFIED');
-    assert.equal(davBody.verified, true);
+    assert.equal(davBody.status, 'UNKNOWN');
+    assert.equal(davBody.verified, false);
+    assert.equal(davBody.ledgerMutation, false);
+    assert.equal(davBody.evidence_hash, null);
+    assert.equal(davBody.contractId, null);
     assert.equal(davBody.organ.frequencyHz, 528);
     assert.match(davBody.hash, /^[0-9a-f]{64}$/);
     assert.ok(davBody.output.includes('57344'));
+    const memoryAfterDav = await app.inject({ method: 'GET', url: '/api/kai/memory' });
+    assert.equal(memoryAfterDav.json().total, 0);
 
     // 6. Reality Browser handoff validates safe HTTPS URL & rejects blocked metadata IP
     const handoffOk = await app.inject({
@@ -124,7 +129,7 @@ test('Presence AI routes expose 5-port state, voice fallback synthesis, bounded 
       },
     });
     assert.equal(handoffOk.statusCode, 200);
-    assert.equal(handoffOk.json().status, 'VERIFIED');
+    assert.equal(handoffOk.json().status, 'UNKNOWN');
     assert.equal(handoffOk.json().browserHandoffUrl, 'https://example.com/');
 
     const handoffBad = await app.inject({
@@ -148,6 +153,9 @@ test('Presence AI routes expose 5-port state, voice fallback synthesis, bounded 
     assert.equal(continuumRes.statusCode, 200);
     const continuumBody = continuumRes.json();
     assert.equal(continuumBody.status, 'VERIFIED');
+    assert.equal(continuumBody.verified, false);
+    assert.equal(continuumBody.ledgerMutation, false);
+    assert.equal(continuumBody.evidence_hash, null);
     assert.equal(continuumBody.phases.length, 5);
     assert.match(continuumBody.runDigest, /^[0-9a-f]{64}$/);
     assert.ok(emittedEvents.includes('VOICE_SYNTH'));
@@ -166,7 +174,7 @@ test('Presence AI routes expose 5-port state, voice fallback synthesis, bounded 
     });
     assert.equal(creativeRes.statusCode, 200);
     const creativeBody = creativeRes.json();
-    assert.equal(creativeBody.status, 'VERIFIED');
+    assert.equal(creativeBody.status, 'UNKNOWN');
     assert.equal(creativeBody.actionId, 'creative-house-expression');
     assert.equal(creativeBody.organ.frequencyHz, 639);
     assert.ok(creativeBody.output.includes('Where possibility takes form'));
@@ -266,7 +274,7 @@ test('Presence AI routes expose 5-port state, voice fallback synthesis, bounded 
     assert.equal(syncRes.statusCode, 200);
     const syncBody = syncRes.json();
     assert.equal(syncBody.actionId, 'single-house-body');
-    assert.equal(syncBody.status, 'VERIFIED');
+    assert.equal(syncBody.status, 'UNKNOWN');
     assert.equal(syncBody.houseBody.ledgerMutation, false);
     assert.equal(syncBody.houseBody.entityCount, 1);
     assert.ok(syncBody.output.includes('entityCount=1'));
@@ -312,8 +320,8 @@ test('Presence AI routes expose 5-port state, voice fallback synthesis, bounded 
     assert.equal(waterBridgeRes.statusCode, 200);
     const waterBridgeBody = waterBridgeRes.json();
     assert.equal(waterBridgeBody.actionId, 'brain-mind-soul-water-sync');
-    assert.equal(waterBridgeBody.status, 'VERIFIED');
-    assert.equal(waterBridgeBody.reason, null);
+    assert.equal(waterBridgeBody.status, 'UNKNOWN');
+    assert.equal(waterBridgeBody.reason, 'Local presence sentence is not an independent observation.');
     assert.equal(waterBridgeBody.waterSync.water.stagesCount, 8);
     assert.equal(waterBridgeBody.waterSync.ledgerMutation, false);
   } finally {
@@ -376,6 +384,10 @@ test('Companion tensor async check fails closed to UNKNOWN when :8088 offline an
     });
     assert.equal(continuumRun.statusCode, 200);
     assert.equal(continuumRun.json().status, 'VERIFIED');
+    assert.equal(continuumRun.json().verified, false);
+    assert.equal(continuumRun.json().ledgerMutation, false);
+    const memoryAfterContinuum = await app.inject({ method: 'GET', url: '/api/kai/memory' });
+    assert.equal(memoryAfterContinuum.json().total, 0);
     assert.equal(
       continuumRun.json().phases.find((p: any) => p.name === 'VOICE_BRIDGE_SYNC')?.status,
       'UNKNOWN',
