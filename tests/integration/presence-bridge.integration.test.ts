@@ -147,7 +147,8 @@ test('Presence AI routes expose 5-port state, voice fallback synthesis, bounded 
     });
     assert.equal(continuumRes.statusCode, 200);
     const continuumBody = continuumRes.json();
-    assert.equal(continuumBody.status, 'VERIFIED');
+    assert.equal(continuumBody.status, 'UNKNOWN');
+    assert.equal(continuumBody.verified, false);
     assert.equal(continuumBody.phases.length, 5);
     assert.match(continuumBody.runDigest, /^[0-9a-f]{64}$/);
     assert.ok(emittedEvents.includes('VOICE_SYNTH'));
@@ -375,7 +376,8 @@ test('Companion tensor async check fails closed to UNKNOWN when :8088 offline an
       payload: { organ: 'Human Root', intent: 'Check organ identity' },
     });
     assert.equal(continuumRun.statusCode, 200);
-    assert.equal(continuumRun.json().status, 'VERIFIED');
+    assert.equal(continuumRun.json().status, 'UNKNOWN');
+    assert.equal(continuumRun.json().verified, false);
     assert.equal(
       continuumRun.json().phases.find((p: any) => p.name === 'VOICE_BRIDGE_SYNC')?.status,
       'UNKNOWN',
