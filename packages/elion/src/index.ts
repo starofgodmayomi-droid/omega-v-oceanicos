@@ -15,7 +15,9 @@ export type ElionResult = {
 
 const DEFAULT_MODEL_BASE_URL = 'https://api.openai.com/v1';
 const DEFAULT_MODEL = 'gpt-4o-mini';
-const MODEL_TIMEOUT_MS = 20_000;
+// CPU inference is the local default: qwen2.5:3b generates at ~6 tokens/s on
+// four cores, so the budget has to cover a few hundred tokens, not one.
+const MODEL_TIMEOUT_MS = 120_000;
 
 /**
  * ELION's local composer. Used when no model credential is configured, and
