@@ -4226,6 +4226,20 @@
       "tests_passed": true,
       "evidence_hash": "4cf099543164a3603286367acb59e6913b0665bdcab79ec2e7b7e64bb76df93f",
       "next_delta": "A human may compile the expert in MetaTrader. This pass did not attach a broker or merge to main."
+    },
+    {
+      "timestamp": "2026-12-28T23:30:00Z",
+      "agent_id": "grok",
+      "branch": "agent/grok/presence-ports-unknown",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/presence-bridge-route.ts",
+        "tests/integration/presence-bridge.integration.test.ts",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "648add50b4099d37c2c65b20cb95d8c4f5d1d63323a5323b6ce2386343a0ffdf",
+      "next_delta": "Human-review this presence headline. GET /v1/presence/state is VERIFIED only when DAV, the ledger, and every port are verified. An offline port stays UNKNOWN. A continuum run can still say VERIFIED while its voice phase is UNKNOWN; that is PR #890, not this slice. Full pnpm test and pnpm lint were not run. Do not merge from this node."
     }
   ]
 }
