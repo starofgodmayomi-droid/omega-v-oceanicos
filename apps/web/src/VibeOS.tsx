@@ -67,6 +67,34 @@ function continuumObservation(rawStatus: unknown, layerSummary: string): Continu
     rawStatus === 'VERIFIED' || rawStatus === 'DIVERGENT' ? rawStatus : 'UNKNOWN';
   return { status, detail: `${status} · ${layerSummary}` };
 }
+
+type EvalsPillState = { status: 'VERIFIED' | 'DIVERGENT' | 'OBSERVED' | 'UNKNOWN'; detail: string };
+
+function evalsFlywheelObservation(ok: boolean, httpStatus: number, payload: any): EvalsPillState {
+  if (!ok || !payload?.success || typeof payload?.evals !== 'object' || payload.evals === null) {
+    return {
+      status: 'UNKNOWN',
+      detail: `GET /v1/evals/status · HTTP ${httpStatus}. No live test run. No ledger write.`,
+    };
+  }
+  const evals = payload.evals;
+  const liveRun = evals.evalRunObserved === true;
+  const raw = payload.status;
+  const status: EvalsPillState['status'] =
+    raw === 'VERIFIED' && liveRun
+      ? 'VERIFIED'
+      : raw === 'DIVERGENT'
+        ? 'DIVERGENT'
+        : raw === 'OBSERVED' || raw === 'VERIFIED'
+          ? 'OBSERVED'
+          : 'UNKNOWN';
+  const domTests = typeof evals.domTests === 'number' ? evals.domTests : 0;
+  const domSuites = typeof evals.domSuites === 'number' ? evals.domSuites : 0;
+  return {
+    status,
+    detail: `${status} · ${domTests} DOM tests / ${domSuites} suites · ${liveRun ? 'live run observed' : 'no live test run'}. Counts are not a passing run. No ledger write.`,
+  };
+}
 type ProbeActivity = {
   phase: 'IDLE' | 'CHECKING' | 'RESPONDED' | 'FAILED';
   lastResponseAt: string | null;
@@ -1015,6 +1043,10 @@ export function VibeOS({
     status: 'UNKNOWN',
     detail: '5-Layer continuum unprobed.',
   });
+  const [evalsPill, setEvalsPill] = useState<EvalsPillState>({
+    status: 'UNKNOWN',
+    detail: 'GET /v1/evals/status unprobed. No live test run.',
+  });
   const [kaiMemoryState, setKaiMemoryState] = useState<HealthObservation>({
     status: 'UNKNOWN',
     detail: 'KAI memory unprobed.',
@@ -1298,6 +1330,25 @@ export function VibeOS({
             }
           } catch {
             // Continuum probe gracefully fails closed; ledgerCount retains last known value
+          }
+        })(),
+        (async () => {
+          try {
+            const evalsRes = await fetch(apiUrl('/v1/evals/status'), {
+              headers: { accept: 'application/json' },
+              signal: current.signal,
+            });
+            const evalsData = await evalsRes.json().catch(() => null);
+            if (canCommit()) {
+              setEvalsPill(evalsFlywheelObservation(evalsRes.ok, evalsRes.status, evalsData));
+            }
+          } catch {
+            if (canCommit()) {
+              setEvalsPill({
+                status: 'UNKNOWN',
+                detail: 'GET /v1/evals/status unreachable. No live test run. No ledger write.',
+              });
+            }
           }
         })(),
         syncKaiMemoryAndWater(current.signal, canCommit, true, true),
@@ -5079,8 +5130,8 @@ export function VibeOS({
             />
             <StatusPill
               label="Evals Flywheel"
-              status="VERIFIED"
-              detail="Layer 9: Continuous benchmark evals flywheel active."
+              status={evalsPill.status}
+              detail={evalsPill.detail}
             />
             <StatusPill
               label="Edge & FinOps"
