@@ -64,3 +64,22 @@ test('local embedding memory rejects vectors above the configured dimension boun
   await assert.rejects(memory.append('bounded input'), /OLLAMA_EMBED_INVALID_VECTOR/);
   assert.equal(memory.all().length, 0);
 });
+
+test('local embedding memory rejects responses declaring an oversized content length', async () => {
+  const mockFetch = (async () => new Response('{}', {
+    status: 200,
+    headers: { 'content-length': String(256 * 1024 + 1) },
+  })) as typeof fetch;
+  const memory = new LocalEmbeddingMemory(':memory:', { fetchImpl: mockFetch });
+  await assert.rejects(memory.append('bounded input'), /OLLAMA_EMBED_RESPONSE_TOO_LARGE/);
+  assert.equal(memory.all().length, 0);
+});
+
+test('local embedding memory rejects ambiguous multiple-vector provider responses', async () => {
+  const mockFetch = (async () => new Response(JSON.stringify({
+    embeddings: [[1, 0], [0, 1]],
+  }), { status: 200 })) as typeof fetch;
+  const memory = new LocalEmbeddingMemory(':memory:', { fetchImpl: mockFetch });
+  await assert.rejects(memory.append('bounded input'), /OLLAMA_EMBED_INVALID_RESPONSE/);
+  assert.equal(memory.all().length, 0);
+});
