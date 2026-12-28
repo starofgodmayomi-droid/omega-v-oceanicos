@@ -290,7 +290,7 @@
 
 .ioc-composer {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
   align-items: stretch;
   gap: 8px;
 }
@@ -352,6 +352,34 @@
 .ioc-submit:disabled {
   cursor: not-allowed;
   opacity: 0.55;
+}
+
+.ioc-delta-gate {
+  margin-top: 10px;
+  padding: 9px 11px;
+  border: 1px solid rgba(111, 190, 163, 0.24);
+  border-radius: 4px;
+  background: rgba(5, 17, 13, 0.48);
+  font: 10px/1.6 'DM Mono', monospace;
+  color: #91aaa0;
+}
+
+.ioc-delta-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  letter-spacing: 0.04em;
+}
+
+.ioc-delta-reason {
+  margin: 4px 0 6px;
+  color: #c5d6cd;
+}
+
+.ioc-delta-step {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
 }
 
 .ioc-witness-note,

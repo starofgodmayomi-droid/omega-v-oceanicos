@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { theme } from './oceanicosTheme';
+import { computeKaiHash } from './kai-hash';
 import './InvisibleComputer.css';
 
 /*
@@ -57,6 +58,23 @@ type MemoryRecord = {
   intent: string;
   evidence_hash: string;
   status: string;
+};
+
+type DeltaStep = {
+  step: string;
+  passed: boolean;
+  detail: string;
+};
+
+type DeltaResult = {
+  status: Verdict;
+  halt: boolean;
+  reason: string;
+  steps: DeltaStep[];
+  evidenceHash: string | null;
+  execution: 'EXECUTED' | 'NOT_EXECUTED';
+  remembered: boolean;
+  ledgerMutation: boolean;
 };
 
 type LocalActionId = 'repo-status' | 'web-build' | 'web-tests';
@@ -119,6 +137,9 @@ export function OmegaConsole() {
   const [visibleSteps, setVisibleSteps] = useState<ExecutionStep[]>([]);
   const [memoryTotal, setMemoryTotal] = useState<number | null>(null);
   const [memoryRecords, setMemoryRecords] = useState<MemoryRecord[]>([]);
+  const [deltaResult, setDeltaResult] = useState<DeltaResult | null>(null);
+  const [deltaRunning, setDeltaRunning] = useState(false);
+  const [deltaError, setDeltaError] = useState<string | null>(null);
   const [localActionsEnabled, setLocalActionsEnabled] = useState<boolean | null>(null);
   const [localActionRuns, setLocalActionRuns] = useState<LocalActionRun[]>([]);
   const [activeLocalAction, setActiveLocalAction] = useState<LocalActionId | null>(null);
@@ -231,6 +252,39 @@ export function OmegaConsole() {
     }
   };
 
+  const runDeltaGate = async () => {
+    const trimmed = intent.trim();
+    if (!trimmed || deltaRunning || running) return;
+    setDeltaRunning(true);
+    setDeltaError(null);
+    setDeltaResult(null);
+    try {
+      const content = {
+        intent: trimmed,
+        observation: result?.response?.trim() || trimmed,
+        consent: true,
+        dignitySafe: true,
+        authority: 'HUMAN',
+      };
+      const kaiHash = await computeKaiHash(content);
+      const response = await fetch(`${API_BASE_URL}/v1/oceanicos/delta`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ...content, kaiHash }),
+      });
+      const text = await response.text();
+      const payload = text ? JSON.parse(text) : null;
+      if (!payload || typeof payload.status !== 'string') {
+        throw new Error(payload?.error || `Delta gate failed (${response.status})`);
+      }
+      setDeltaResult(payload as DeltaResult);
+    } catch (err) {
+      setDeltaError(err instanceof Error ? err.message : 'Delta gate failed');
+    } finally {
+      setDeltaRunning(false);
+    }
+  };
+
   const witness = () => {
     if (!result || running) return;
     setWitnessSnapshot({
@@ -280,7 +334,13 @@ export function OmegaConsole() {
       verdict,
       localActions: localActionsEnabled === true ? 'enabled' : localActionsEnabled === false ? 'disabled' : 'unknown',
     },
-    'Δ': { intent: intent || null, activeLocalAction },
+    'Δ': {
+      intent: intent || null,
+      activeLocalAction,
+      gate: deltaResult
+        ? { status: deltaResult.status, evidenceHash: deltaResult.evidenceHash }
+        : null,
+    },
     Evidence: {
       responseHash: result?.evidence_hash ?? null,
       latestLocalAction: localActionRuns[0]
@@ -437,6 +497,15 @@ export function OmegaConsole() {
         </button>
         <button
           type="button"
+          className="ioc-witness"
+          onClick={() => void runDeltaGate()}
+          disabled={!intent.trim() || running || deltaRunning}
+          title="Run the ΔVRØ HOUSE delta gate over the current intent and latest observed response. Answers a verdict only; nothing is executed or persisted."
+        >
+          {deltaRunning ? '[Gating…]' : '[Delta Gate]'}
+        </button>
+        <button
+          type="button"
           className="ioc-submit"
           onClick={() => void execute()}
           disabled={running || !intent.trim()}
@@ -448,6 +517,35 @@ export function OmegaConsole() {
         Witness captures the latest API response for inspection. It is not a signed attestation or
         independent verification.
       </p>
+
+      {(deltaResult || deltaError) && (
+        <section className="ioc-delta-gate" aria-label="Delta gate result" role="status">
+          {deltaError && <p role="alert" className="ioc-action-error">{deltaError}</p>}
+          {deltaResult && (
+            <>
+              <div className="ioc-delta-head">
+                <span style={{ color: STATUS_TONE[deltaResult.status], fontWeight: 700 }}>
+                  ΔVRØ HOUSE DELTA GATE · {deltaResult.status}
+                </span>
+                <span>EXECUTION · {deltaResult.execution}</span>
+                <span>REMEMBERED · {deltaResult.remembered ? 'yes' : 'no'}</span>
+                <span>LEDGER · {deltaResult.ledgerMutation ? 'MUTATED' : 'UNCHANGED'}</span>
+                <span>EVIDENCE · {shortHash(deltaResult.evidenceHash)}</span>
+              </div>
+              <p className="ioc-delta-reason">{deltaResult.reason}</p>
+              {deltaResult.steps.map((step, index) => (
+                <div key={`${step.step}-${index}`} className="ioc-delta-step">
+                  <span>{step.step}</span>
+                  <span style={{ color: step.passed ? STATUS_TONE.VERIFIED : STATUS_TONE.DIVERGENT }}>
+                    {step.passed ? 'PASS' : 'HALT'}
+                  </span>
+                  <span>{step.detail}</span>
+                </div>
+              ))}
+            </>
+          )}
+        </section>
+      )}
       <label
         className="ioc-model-toggle"
       >

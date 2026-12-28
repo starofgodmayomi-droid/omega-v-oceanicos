@@ -147,4 +147,48 @@ describe('Invisible Computer external-model consent', () => {
     expect(screen.getByText(/"attestation": "NOT_REQUESTED"/)).toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/attest'))).toBe(false);
   });
+
+  it('runs the delta gate from the console and renders the fail-closed verdict', async () => {
+    const fetchMock = installFetch({
+      '/api/v1/oceanicos/delta': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          halt: false,
+          reason: 'Observe → Verify → Authorize → Execute → Remember completed',
+          steps: [{ step: 'OBSERVE', passed: true, detail: 'intent and observation observed' }],
+          evidenceHash: 'b'.repeat(64),
+          execution: 'NOT_EXECUTED',
+          remembered: false,
+          ledgerMutation: false,
+        }),
+    });
+    const user = userEvent.setup();
+    render(<OmegaConsole />);
+
+    const gate = screen.getByRole('button', { name: '[Delta Gate]' });
+    expect(gate).toBeDisabled();
+    await user.type(
+      screen.getByRole('textbox', { name: 'What shall we make real?' }),
+      'Observe the water flow'
+    );
+    await waitFor(() => expect(gate).toBeEnabled());
+    await user.click(gate);
+
+    expect(await screen.findByText(/ΔVRØ HOUSE DELTA GATE · VERIFIED/)).toBeInTheDocument();
+    expect(screen.getByText(/EXECUTION · NOT_EXECUTED/)).toBeInTheDocument();
+    expect(screen.getByText(/LEDGER · UNCHANGED/)).toBeInTheDocument();
+
+    const deltaCall = fetchMock.mock.calls.find(([url]) => String(url) === '/api/v1/oceanicos/delta');
+    expect(deltaCall).toBeTruthy();
+    const body = JSON.parse(String((deltaCall as unknown as [string, RequestInit])[1]?.body));
+    expect(body).toMatchObject({
+      intent: 'Observe the water flow',
+      observation: 'Observe the water flow',
+      consent: true,
+      dignitySafe: true,
+      authority: 'HUMAN',
+    });
+    expect(body.kaiHash).toMatch(/^[0-9a-f]{64}$/);
+  });
 });
