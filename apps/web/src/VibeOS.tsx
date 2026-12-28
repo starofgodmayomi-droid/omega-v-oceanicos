@@ -2219,7 +2219,7 @@ export function VibeOS({
         const digest = parsed.info.digest ? ` · digest ${parsed.info.digest.slice(0, 8)}` : '';
         result = {
           role: 'ai',
-          content: `Ecosystem Equation observed: ${parsed.info.law} (${parsed.info.reality}). Status: ${parsed.info.compressionStatus}${digest}. Equation: "${parsed.info.equation}". Source: ${parsed.info.source}.`,
+          content: `Ecosystem Equation observed: ${parsed.info.law} (${parsed.info.reality}). Status: ${parsed.info.compressionStatus}${digest}. Equation: "${parsed.info.equation}". Source: ${parsed.info.source} · ΔVRØ taproot ${payload.taproot?.status ?? 'UNKNOWN'}${payload.taproot?.halt ? ` (halt ${payload.taproot.halt})` : ''}.`,
           verified: false,
           status: 'OBSERVED',
           detail: 'GET /v1/ecosystem/equation · in-process law constant only; not a deployment claim.',

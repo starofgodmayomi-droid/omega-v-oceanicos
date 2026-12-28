@@ -265,3 +265,13 @@ The complete root `pnpm test` gate passed with exit code 0: the focused Web DOM 
 - **Setup note:** the sandbox `setup` service builds only the API's dependency tree, so integration tests that import `packages/worker/dist` (for example `ete-house`) fail with `ERR_MODULE_NOT_FOUND` until a full `pnpm build` runs once in the container. That is a sandbox build gap, not a repository defect.
 - **Boundary:** the kernel attests the read, not the house's condition. `belville`, `voice`, and `ollama` remain `UNKNOWN` limbs in this sandbox (those services are not part of the compose stack), and no external dispatch, deployment, or ledger append was performed.
 - **Ledger append withheld:** the platform branch is `sync-antigravity-agent`, not `agent/<platform>/<task>`, so a truthful receipt would fail `validate:swarm`'s branch rule. The receipt stays in the pull request body instead.
+
+
+## 2026-12-28 — Ecosystem equation taproot attestation wave
+
+- **Wave:** the House's law read now carries a record verdict. `attestEcosystemEquationThroughTaproot()` in `packages/mini/src/ecosystem-equation.ts` runs the equation fold through the same five steps, and both `GET` and `POST /v1/ecosystem/equation` return it as their `taproot` block.
+- **Evidence class travels inside the record:** the observation detail names `IN_PROCESS_CONSTANT` on the GET law constant and `CALLER_SUPPLIED` on the POST, and the class is part of the anchor digest — a caller-supplied fold can never be read as an independent observation of the repository.
+- **Live read:** `GET /v1/ecosystem/equation` → taproot `VERIFIED`, `execution: NOT_EXECUTED`, `ledgerMutation: false`, 64-hex `anchorDigest`, observation naming `COMPRESSED over 1 surface(s) as IN_PROCESS_CONSTANT`. `POST` with one caller surface → `VERIFIED` over `CALLER_SUPPLIED`.
+- **Surfaces:** the VibeOS Ecosystem Equation response now ends with `ΔVRØ taproot <status>`; `docs/TAPROOT-KERNEL.md` documents the new sync and `AGENTS.md` lists the surface.
+- **Verification:** focused `taproot-kernel` + `ecosystem-body-equation` + `presence-bridge` integration tests 28/28 pass; VibeOS DOM suite 127/127 pass; `pnpm typecheck` exit 0; live preview shows `ΔVRØ taproot VERIFIED` with no console errors.
+- **Boundary:** the kernel attests the read, not the law's truth in the world and not a deployment. No upgrade was selected or executed, and no ledger append was performed.

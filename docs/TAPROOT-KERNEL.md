@@ -147,6 +147,27 @@ exactly that text.
   `VERIFY` as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing fold halts at `OBSERVE`.
 - `execution` stays `NOT_EXECUTED` and the ledger is untouched.
 
+## Ecosystem equation sync
+
+`attestEcosystemEquationThroughTaproot()` in
+`packages/mini/src/ecosystem-equation.ts` runs the equation fold through the same
+five steps, and both `GET` and `POST /v1/ecosystem/equation` return the result as
+their `taproot` block. The attested projection is the fold's own report —
+compression status, evidence class, the surface ids with their role and
+authority/required pair, the halt, and the compression `digest` — and the digest
+is recomputed over exactly that text.
+
+- `VERIFIED` means the fold's projection recomputes to the digest carried with
+  it. It is not a claim that the law holds in the world, that `ECOSYSTEM_BODY.md`
+  was read from disk, or that anything was upgraded.
+- The evidence class travels inside the record. `GET` attests
+  `IN_PROCESS_CONSTANT`; `POST` attests `CALLER_SUPPLIED`, and that class appears
+  in the observation detail and in the anchor digest, so a caller-supplied fold
+  can never be read as an independent observation of the repository.
+- A fold without a known compression status or a 64-hex digest halts at `VERIFY`
+  as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing fold halts at `OBSERVE`.
+- `execution` stays `NOT_EXECUTED` and the ledger is untouched.
+
 ## Proof boundary
 
 `VERIFIED` from this kernel means the payload is internally consistent. It is not
