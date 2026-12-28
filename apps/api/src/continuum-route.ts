@@ -40,6 +40,8 @@ function normalizeDrop(raw: RawDrop, index: number): ContinuumDrop<string> {
   const label = `drops[${index}]`;
   if (typeof raw.delta !== 'string' || raw.delta.length < 1 || raw.delta.length > MAX_REFERENCE)
     throw new Error(`${label}.delta must be a non-empty string no longer than ${MAX_REFERENCE} characters`);
+  if (raw.expected === undefined)
+    throw new Error(`${label}.expected is required: a drop with no expectation cannot be verified`);
   if (!Array.isArray(raw.evidence) || raw.evidence.length > MAX_EVIDENCE || raw.evidence.some((entry) => typeof entry !== 'string' || entry.length > MAX_REFERENCE))
     throw new Error(`${label}.evidence must be an array of at most ${MAX_EVIDENCE} strings`);
   const authority = Number(raw.authority);
@@ -50,7 +52,7 @@ function normalizeDrop(raw: RawDrop, index: number): ContinuumDrop<string> {
     throw new Error(`${label}.scam must be a boolean when supplied`);
   return {
     delta: raw.delta,
-    expected: raw.expected ?? null,
+    expected: raw.expected,
     ...(raw.observed === undefined ? {} : { observed: raw.observed }),
     evidence: raw.evidence as string[],
     authority,

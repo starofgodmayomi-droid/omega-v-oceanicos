@@ -61,8 +61,14 @@ describe('directory READMEs describe real contents', () => {
 describe('packages document themselves', () => {
   const packagesDir = join(process.cwd(), 'packages');
 
-  const packages = readdirSync(packagesDir).filter((entry) =>
-    statSync(join(packagesDir, entry)).isDirectory()
+  // A package is a directory with a manifest. A stray build output or scratch
+  // checkout under packages/ (a leftover dist/, an ignored experiment) is not
+  // one, and requiring a README of it would describe the checkout rather than
+  // the repository — the same distinction the apps block below makes.
+  const packages = readdirSync(packagesDir).filter(
+    (entry) =>
+      statSync(join(packagesDir, entry)).isDirectory() &&
+      existsSync(join(packagesDir, entry, 'package.json'))
   );
 
   const index = readFileSync(join(packagesDir, 'README.md'), 'utf8');

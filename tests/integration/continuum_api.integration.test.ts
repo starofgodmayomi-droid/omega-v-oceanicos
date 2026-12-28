@@ -156,6 +156,17 @@ test('rejects a malformed drop set without evaluating anything', async () => {
     assert.equal(badAuthority.statusCode, 400);
     assert.equal(badAuthority.json().error, 'CONTINUUM_DROP_INVALID');
 
+    // A drop with no expectation cannot be verified: defaulting the missing
+    // value to null would compare null to null and admit it as VERIFIED.
+    const missingExpected = await app.inject({
+      method: 'POST',
+      url: '/v1/omega/continuum',
+      payload: { drops: [{ delta: 'S1', observed: null, evidence: ['ev:1'], ...authorized }] },
+    });
+    assert.equal(missingExpected.statusCode, 400);
+    assert.equal(missingExpected.json().error, 'CONTINUUM_DROP_INVALID');
+    assert.match(missingExpected.json().detail, /expected is required/);
+
     const badMemory = await app.inject({
       method: 'POST',
       url: '/v1/omega/continuum',
