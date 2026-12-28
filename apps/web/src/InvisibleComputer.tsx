@@ -164,7 +164,9 @@ export function OmegaConsole() {
       const payload = await response.json();
       setLocalActionsEnabled(payload?.enabled === true);
       setLocalActionAccessError(
-        payload?.enabled === true ? null : 'Enable the local runner with required API auth to use these actions.'
+        payload?.enabled === true
+          ? null
+          : 'Enable the local runner with OMEGA_LOCAL_ACTIONS=on and a bearer token to use these actions.'
       );
     } catch (err) {
       setLocalActionsEnabled(null);
