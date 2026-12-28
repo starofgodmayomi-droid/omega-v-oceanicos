@@ -48,14 +48,19 @@ export function runTaprootCycle(input: unknown, options: TaprootCycleOptions = {
   const intent = text(envelope.intent);
   const observation = text(envelope.observation);
 
-  const halt = (status: DeltaStatus, reason: string, evidenceHash: string | null = null): TaprootResult => ({
+  const halt = (
+    status: DeltaStatus,
+    reason: string,
+    evidenceHash: string | null = null,
+    execution: 'EXECUTED' | 'NOT_EXECUTED' = 'NOT_EXECUTED'
+  ): TaprootResult => ({
     version: TAPROOT_KERNEL_VERSION,
     status,
     halt: true,
     reason,
     steps,
     evidenceHash,
-    execution: 'NOT_EXECUTED',
+    execution,
     remembered: false,
     ledgerMutation: false,
   });
@@ -136,7 +141,7 @@ export function runTaprootCycle(input: unknown, options: TaprootCycleOptions = {
       steps.push({ step: 'REMEMBER', passed: true, detail: 'VERIFIED cycle appended' });
     } catch (error) {
       steps.push({ step: 'REMEMBER', passed: false, detail: 'memory hook failed' });
-      return halt('UNKNOWN', `REMEMBER: ${(error as Error).message}`, observed);
+      return halt('UNKNOWN', `REMEMBER: ${(error as Error).message}`, observed, execution);
     }
   } else {
     steps.push({ step: 'REMEMBER', passed: true, detail: 'no memory hook configured; not persisted' });
