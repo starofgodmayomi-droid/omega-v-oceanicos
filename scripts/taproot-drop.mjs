@@ -52,10 +52,10 @@ const report = {
 };
 
 if (commit) {
-  const path = resolve(process.cwd(), 'kai-ledger.jsonl');
-  appendFileSync(path, `${JSON.stringify(report)}\n`, 'utf8');
+  const ledgerPath = resolve(process.cwd(), 'kai-ledger.jsonl');
   report.committed = true;
-  report.ledgerPath = path;
+  report.ledgerPath = ledgerPath;
+  appendFileSync(ledgerPath, `${JSON.stringify(report)}\n`, 'utf8');
 }
 
 console.log(JSON.stringify(report, null, 2));
