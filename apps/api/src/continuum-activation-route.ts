@@ -86,53 +86,58 @@ async function probeLocalEndpoint(url: string): Promise<boolean> {
   }
 }
 
-async function readCompanionTensor(companionUrl: string): Promise<{
+const COMPANION_SIZES = [
+  { key: 'n4', n: 4, checksum: 1536 },
+  { key: 'n6', n: 6, checksum: 12960 },
+  { key: 'n8', n: 8, checksum: 57344 },
+] as const;
+
+type CompanionTensor = {
+  n: 4 | 6 | 8;
   status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN';
   checksum: number | null;
   origin: number | null;
   detail: string;
-}> {
+};
+
+async function readCompanionTensor(companionUrl: string, n: 4 | 6 | 8, checksum: number): Promise<CompanionTensor> {
+  const width = n * n;
+  const unknown = (detail: string): CompanionTensor => ({ n, status: 'UNKNOWN', checksum: null, origin: null, detail });
   try {
-    const response = await fetch(`${companionUrl}/tensor/4`, {
+    const response = await fetch(`${companionUrl}/tensor/${n}`, {
       headers: { accept: 'application/json' },
-      signal: AbortSignal.timeout(800),
+      signal: AbortSignal.timeout(2000),
     });
-    if (!response.ok) {
-      return { status: 'UNKNOWN', checksum: null, origin: null, detail: `HTTP_${response.status}` };
-    }
+    if (!response.ok) return unknown(`HTTP_${response.status}`);
     const body = await response.json() as { values?: unknown };
     const values = body.values;
-    if (!Array.isArray(values) || values.length !== 16) {
-      return { status: 'DIVERGENT', checksum: null, origin: null, detail: 'shape' };
+    if (!Array.isArray(values) || values.length !== width) {
+      return { n, status: 'DIVERGENT', checksum: null, origin: null, detail: 'shape' };
     }
     let sum = 0;
-    for (let row = 0; row < 16; row += 1) {
+    for (let row = 0; row < width; row += 1) {
       const line = values[row];
-      if (!Array.isArray(line) || line.length !== 16) {
-        return { status: 'DIVERGENT', checksum: null, origin: null, detail: 'shape' };
+      if (!Array.isArray(line) || line.length !== width) {
+        return { n, status: 'DIVERGENT', checksum: null, origin: null, detail: 'shape' };
       }
-      const i = Math.floor(row / 4);
-      const j = row % 4;
-      for (let column = 0; column < 16; column += 1) {
+      const i = Math.floor(row / n);
+      const j = row % n;
+      for (let column = 0; column < width; column += 1) {
         const cell = line[column];
-        const expected = i + j + Math.floor(column / 4) + (column % 4);
+        const expected = i + j + Math.floor(column / n) + (column % n);
         if (cell !== expected) {
-          return { status: 'DIVERGENT', checksum: null, origin: null, detail: `cell ${row},${column}` };
+          return { n, status: 'DIVERGENT', checksum: null, origin: null, detail: `cell ${row},${column}` };
         }
         sum += cell;
       }
     }
-    if (sum !== 1536 || values[0][0] !== 0) {
-      return { status: 'DIVERGENT', checksum: sum, origin: Number(values[0][0]), detail: 'checksum' };
+    const origin = Number(values[0]?.[0]);
+    if (sum !== checksum || origin !== 0) {
+      return { n, status: 'DIVERGENT', checksum: sum, origin, detail: 'checksum' };
     }
-    return { status: 'VERIFIED', checksum: 1536, origin: 0, detail: 'GET /tensor/4 matched i+j+k+l' };
+    return { n, status: 'VERIFIED', checksum, origin: 0, detail: `GET /tensor/${n} matched i+j+k+l` };
   } catch (error) {
-    return {
-      status: 'UNKNOWN',
-      checksum: null,
-      origin: null,
-      detail: error instanceof Error ? error.message : 'unreachable',
-    };
+    return unknown(error instanceof Error ? error.message : 'unreachable');
   }
 }
 
@@ -153,11 +158,12 @@ export function registerContinuumActivationRoutes(fastify: FastifyInstance): voi
     const companionUrl = (process.env.OMEGA_COMPANION_URL || 'http://127.0.0.1:8088').replace(/\/$/, '');
     const llmBaseUrl = (process.env.OMEGA_LLM_BASE_URL || 'http://127.0.0.1:11434/v1').replace(/\/v1\/?$/, '');
 
-    const [voiceOnline, ollamaOnline, companionTensor] = await Promise.all([
+    const [voiceOnline, ollamaOnline, n4, n6, n8] = await Promise.all([
       probeLocalEndpoint(`${companionUrl}/voice`),
       probeLocalEndpoint(`${llmBaseUrl}/api/tags`),
-      readCompanionTensor(companionUrl),
+      ...COMPANION_SIZES.map((size) => readCompanionTensor(companionUrl, size.n, size.checksum)),
     ]);
+    const companionTensors = { n4, n6, n8 };
 
     const layers: LayerObservation[] = [
       {
@@ -186,7 +192,7 @@ export function registerContinuumActivationRoutes(fastify: FastifyInstance): voi
         symbol: 'Ψ',
         name: 'The Brain & Muscle (Local Compute)',
         status: 'UNKNOWN',
-        detail: `Ollama :11434 ${ollamaOnline ? 'HTTP_UP' : 'DOWN'} · generation NOT_EXECUTED. Companion /voice ${voiceOnline ? 'HTTP_UP' : 'DOWN'}. Companion tensor ${companionTensor.status}. HTTP up is not a tensor attestation.`,
+        detail: `Ollama :11434 ${ollamaOnline ? 'HTTP_UP' : 'DOWN'} · generation NOT_EXECUTED. Companion /voice ${voiceOnline ? 'HTTP_UP' : 'DOWN'}. Companion tensor ${n4.status}/${n6.status}/${n8.status}. HTTP up is not a tensor attestation.`,
       },
       {
         layer: 5,
@@ -219,7 +225,8 @@ export function registerContinuumActivationRoutes(fastify: FastifyInstance): voi
       statusScope: 'law-and-ledger',
       drop: 'Where possibility takes form. Where reality meets creativity. One house. Infinite expressions.',
       dropScope: 'name',
-      companionTensor,
+      companionTensor: n4,
+      companionTensors,
     };
 
     const activationDigest = createHash('sha256')

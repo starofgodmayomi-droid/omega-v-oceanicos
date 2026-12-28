@@ -183,6 +183,8 @@ test('continuum activation endpoint reports live 5-layer SAOS telemetry and DAV 
     assert.equal(body.dropScope, 'name');
     assert.equal(body.companionTensor.status, 'UNKNOWN');
     assert.equal(body.companionTensor.checksum, null);
+    assert.equal(body.companionTensors.n6.status, 'UNKNOWN');
+    assert.equal(body.companionTensors.n8.checksum, null);
     assert.notEqual(body.layers.find((layer: { symbol: string }) => layer.symbol === 'Θ')?.status, 'VERIFIED');
     assert.notEqual(body.layers.find((layer: { symbol: string }) => layer.symbol === 'Ψ')?.status, 'VERIFIED');
     assert.notEqual(body.layers.find((layer: { symbol: string }) => layer.symbol === 'Ω')?.status, 'VERIFIED');

@@ -64,6 +64,17 @@
 - Live `GET /api/v1/continuum/activation`: `companionTensor` `VERIFIED`, checksum `1536`, origin `0`, detail `GET /tensor/4 matched i+j+k+l`. Local DAV `1536/12960/57344`. `status VERIFIED` only for `law-and-ledger`. Ψ stays `UNKNOWN`. `dropScope name`. `totalSync false`.
 - Next unblocked priority: Ollama generation stays `NOT_EXECUTED` until the binary exists and a real completion is attested. Do not promote Ψ because N=4 matched.
 
+## 2026-12-28T22:45:00Z — grok
+
+- Branch: `agent/grok/entity-upgrade`
+- Files: `apps/api/src/continuum-activation-route.ts`, `public/index.html`, `scripts/house-page.test.mjs`, `tests/integration/api-route-contract.integration.test.ts`
+- Claim: only N=4 was read from the companion. N=6 and N=8 were local recomputations.
+- Ran: `pnpm --filter api... build`. Page test 1/1. Contract test 8/8 with the companion forced closed: N=6 `UNKNOWN`, N=8 checksum `null`.
+- Direct cell check of `GET /tensor/4`, `/tensor/6`, and `/tensor/8`: checksums `1536`, `12960`, `57344`; mismatches `0`; origin `0`.
+- Live spine `companionTensors`: N4/N6/N8 all `VERIFIED` with those checksums. Ψ stays `UNKNOWN`. `dropScope` stays `name`. `totalSync false`. Ollama is not installed.
+- Next unblocked priority: Ollama generation stays `NOT_EXECUTED` until the binary exists and a real completion is attested. Do not promote Ψ because the three grids matched.
+
+
 
 
 
