@@ -6,14 +6,14 @@
 **Active Branch (Continuum Sync):** converged `main` + `agent/grok/entity-upgrade` (`e112bdd3` synced cleanly with `main`)
 **Identity:** `AVRO HOUSE × OCEANICOS × Ω∞v` | `GLOBER FULL STACK OS — MAX SPACE` | `PROJECT BELVILLE v6.0`
 
-![AVRØ HOUSE × OCEANICOS — GLOBER FULL STACK OS](public/Glober/hero.jpg)
+![AVRØ HOUSE × OCEANICOS — GLOBER FULL STACK OS](apps/web/public/Glober/hero.jpg)
 
 > *"Each step contains all steps. Every end is new beginning. Every becoming is returning."*
 
 ## 1. Visual-to-Architecture Compression (Top `Δ` → Water `Ω` → Flesh + Belville Synthesis)
 
 1. **Perceptual Boundary Origin (`PROJECT BELVILLE v6.0`, seed `6`):** Maps synthetic-world boundary discipline (instancing invariants, occlusion awareness, fail-closed world-edge resets, and free-will boundaries) into explicit read/mutating software contracts.
-2. **Visual OS Architecture ([`public/Glober/hero.jpg`](public/Glober/hero.jpg)):**
+2. **Visual OS Architecture ([`apps/web/public/Glober/hero.jpg`](apps/web/public/Glober/hero.jpg)):**
 
 | Visual Element | Role Symbol | Grounded Surface in Checkout | Truth & Safety Boundary |
 |---|---|---|---|
@@ -22,7 +22,7 @@
 | **Spinal conduit** | `Θ` Spine (`:5000`) | [`src/theta/spine.ts`](src/theta/spine.ts), [`apps/api/src/index.ts`](apps/api/src/index.ts), [`apps/api/src/continuum-audit-route.ts`](apps/api/src/continuum-audit-route.ts) | `getSpineStatus()` reports `{ port: 5000, mode: 'STUB_OPTIONAL', toolCount: 0 }` unless `COMPOSIO_API_KEY` is configured (`OPTIONAL / STUB`). |
 | **Cognition & culture** | `Ψ` Brain & Pidgin | [`src/psi/brain.ts`](src/psi/brain.ts), [`src/psi/pidgin.ts`](src/psi/pidgin.ts), [`companion/python/main.py`](companion/python/main.py) | `checkBrainWitness()` probes `http://127.0.0.1:8088/tensor/4` and degrades cleanly to `:11434` / `NUMPY_DETERMINISTIC`; `:8088` & `:11434` are `OPTIONAL / UNVERIFIED` unless live-probed. |
 | **Water reflection & spiral** | `Ω` Mirror & Water (`:3000`) | [`src/omega/water.ts`](src/omega/water.ts), [`src/omega/mirror.ts`](src/omega/mirror.ts), [`apps/web/src/VibeOS.tsx`](apps/web/src/VibeOS.tsx) | `syncReflectionState()` enforces `readOnly: true` (`SPIRAL_LAW`); Meta-OS Continuum panel mirrors observed `/v1/continuum/audit` state. |
-| **Silhouette on water** | Flesh / Human Value | [`public/index.html`](public/index.html), [`public/Glober/index.html`](public/Glober/index.html), [`public/Glober/hero.jpg`](public/Glober/hero.jpg), [`public/final-sync.jpg`](public/final-sync.jpg), [`public/Belville/garage.jpg`](public/Belville/garage.jpg), [`src/FULL_STACK_SELF.ts`](src/FULL_STACK_SELF.ts), [`ONE_FILE_OS.js`](ONE_FILE_OS.js) | Human dignity stays outside automated self-modification; `ONE_FILE_OS.js` & `ONE_FILE_OS.test.js` (`5/5`) are locked and verified on disk; Composio `6000`-tool mesh (`:5000`) & `8K` renderer remain explicitly labeled `STUB`. |
+| **Silhouette on water** | Flesh / Human Value | [`public/index.html`](public/index.html), [`public/Glober/index.html`](public/Glober/index.html), [`apps/web/public/Glober/hero.jpg`](apps/web/public/Glober/hero.jpg), [`apps/web/public/Belville/garage.jpg`](apps/web/public/Belville/garage.jpg), [`src/FULL_STACK_SELF.ts`](src/FULL_STACK_SELF.ts), [`ONE_FILE_OS.js`](ONE_FILE_OS.js) | Human dignity stays outside automated self-modification; `ONE_FILE_OS.js` & `ONE_FILE_OS.test.js` (`5/5`) are locked and verified on disk; Composio `6000`-tool mesh (`:5000`) & `8K` renderer remain explicitly labeled `STUB`. |
 
 ## 2. Anti-Wishful-Thinking Law & Human Root Continuity (`MY OWN FROM ALL → Ω∞v`)
 

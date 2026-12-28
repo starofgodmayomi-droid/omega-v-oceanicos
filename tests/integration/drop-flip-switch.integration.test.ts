@@ -116,10 +116,7 @@ test('Θ Ψ Ω stubs, Belville tensor bridge, schema file, and Glober hero asset
     'HANDOFF_PROMPT.md',
     'kai_ledger.schema.json',
     'companion/python/main.py',
-    'public/hero.jpg',
-    'public/Glober/hero.jpg',
     'public/Glober/index.html',
-    'apps/web/public/hero.jpg',
     'apps/web/public/Glober/hero.jpg',
     'apps/web/public/Glober/index.html',
   ]) {

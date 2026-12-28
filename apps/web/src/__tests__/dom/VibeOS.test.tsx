@@ -52,15 +52,14 @@ describe('Vibe OS surface', () => {
     expect(screen.getByRole('button', { name: 'New chat' })).toBeVisible();
   });
 
-  it('keeps the AVRØ HOUSE master poster linked in canonical docs and byte-identical in public assets', () => {
+  it('keeps the AVRØ HOUSE master poster in canonical docs linked to the public asset', () => {
     const brandDocument = readFileSync(new URL('../../../../../docs/BRAND.md', import.meta.url), 'utf8');
-    const docsPoster = readFileSync(new URL('../../../../../docs/assets/avro-house-master-poster.jpg', import.meta.url));
-    const publicPoster = readFileSync(
-      new URL('../../../../../apps/web/public/avro-house-master-poster.jpg', import.meta.url)
-    );
+    const posterPath = '../apps/web/public/avro-house-master-poster.jpg';
+    const poster = readFileSync(new URL(`../../../../../docs/${posterPath}`, import.meta.url));
 
-    expect(brandDocument).toContain('./assets/avro-house-master-poster.jpg');
-    expect(publicPoster.equals(docsPoster)).toBe(true);
+    expect(brandDocument).toContain(`](${posterPath})`);
+    // JPEG start-of-image marker: the linked file is a real picture.
+    expect([poster[0], poster[1]]).toEqual([0xff, 0xd8]);
   });
 
   it('opens on one calm conversation instead of the instrument panel', async () => {

@@ -320,8 +320,8 @@ test('continuum activation endpoint reports live 5-layer SAOS telemetry and DAV 
     assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.belvilleTerminalHref, '/?terminal=belville');
     assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.globerEntryHref, '/Glober/index.html');
     assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.observedSurfaces.allPresent, true);
-    assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.observedSurfaces.presentCount, 37);
-    assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.observedSurfaces.totalCount, 37);
+    assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.observedSurfaces.presentCount, 30);
+    assert.equal(auditBody.wholeConversationSynthesis.unifiedMeaning.observedSurfaces.totalCount, 30);
     assert.ok(auditBody.wholeConversationSynthesis.unifiedMeaning.belvilleSummary);
     assert.equal(
       auditBody.wholeConversationSynthesis.integratedOrgans.some((o: any) => o.id === 'belville-simulant'),

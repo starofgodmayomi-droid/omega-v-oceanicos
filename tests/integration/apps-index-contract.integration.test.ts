@@ -41,7 +41,14 @@ test('applications index describes the actual app packages and canonical guides'
 test('Glober public and Web mirrors expose read-only live evidence probes', () => {
   const rootGlober = read('public/Glober/index.html');
   const webGlober = read('apps/web/public/Glober/index.html');
-  assert.equal(rootGlober, webGlober);
+  // Pictures live only in apps/web/public, so the unserved root page reaches across to them.
+  assert.match(rootGlober, /<img src="\.\.\/\.\.\/apps\/web\/public\/Glober\/hero\.jpg"/);
+  assert.equal(
+    rootGlober
+      .replaceAll('../../apps/web/public/Glober/', './')
+      .replaceAll('../../apps/web/public/', '../'),
+    webGlober
+  );
   assert.match(rootGlober, /Live House Evidence/);
   assert.match(rootGlober, /Refresh local evidence/);
   assert.match(rootGlober, /\/api\$\{path\}/);

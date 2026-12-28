@@ -86,7 +86,7 @@ INFINITE FORMS.
 
 ## 6. Symbol
 
-![ΔVRØ HOUSE × Ω∞v OCEANICOS Master Poster](./assets/avro-house-master-poster.jpg)
+![ΔVRØ HOUSE × Ω∞v OCEANICOS Master Poster](../apps/web/public/avro-house-master-poster.jpg)
 
 ### (Δ + Ø) = ΔVRØ HOUSE
 
