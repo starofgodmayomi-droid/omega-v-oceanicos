@@ -1148,12 +1148,11 @@ export function registerPresenceBridgeRoutes(
       },
     ];
 
-    const overallStatus =
-      !snapshot.davInvariants.verified
-        ? 'DIVERGENT'
-        : useExternalModel && modelStatus === 'UNKNOWN'
-          ? 'UNKNOWN'
-          : snapshot.status;
+    const overallStatus = phases.some((phase) => phase.status === 'DIVERGENT')
+      ? 'DIVERGENT'
+      : phases.every((phase) => phase.status === 'VERIFIED')
+        ? 'VERIFIED'
+        : 'UNKNOWN';
 
     const runPayload = {
       intent,

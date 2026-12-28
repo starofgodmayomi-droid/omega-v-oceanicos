@@ -4226,6 +4226,20 @@
       "tests_passed": true,
       "evidence_hash": "4cf099543164a3603286367acb59e6913b0665bdcab79ec2e7b7e64bb76df93f",
       "next_delta": "A human may compile the expert in MetaTrader. This pass did not attach a broker or merge to main."
+    },
+    {
+      "timestamp": "2026-12-28T22:32:41Z",
+      "agent_id": "grok",
+      "branch": "agent/grok/continuum-unknown",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/presence-bridge-route.ts",
+        "tests/integration/presence-bridge.integration.test.ts",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "2b58ec2843ee9d496a764051104c889a6b1f97094dc1bc21f88dab1d7eb7d03a",
+      "next_delta": "Human-review that a continuum run stays UNKNOWN unless every phase is VERIFIED. An offline port or an unobserved voice is not remembered. Full pnpm test and pnpm dev:house were not run. Do not merge from this node."
     }
   ]
 }

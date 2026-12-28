@@ -140,6 +140,7 @@ test('Presence AI routes expose 5-port state, voice fallback synthesis, bounded 
     assert.equal(handoffBad.json().status, 'DIVERGENT');
 
     // 7. Finite 5-phase Continuum Run + live SSE stream event emission
+    const memoryBeforeContinuum = await app.inject({ method: 'GET', url: '/api/kai/memory' });
     const continuumRes = await app.inject({
       method: 'POST',
       url: '/v1/presence/continuum-run',
@@ -147,9 +148,14 @@ test('Presence AI routes expose 5-port state, voice fallback synthesis, bounded 
     });
     assert.equal(continuumRes.statusCode, 200);
     const continuumBody = continuumRes.json();
-    assert.equal(continuumBody.status, 'VERIFIED');
+    assert.equal(continuumBody.status, 'UNKNOWN');
+    assert.equal(continuumBody.verified, false);
+    assert.equal(continuumBody.phases.find((phase: { name: string }) => phase.name === 'FIVE_PORT_PULSE')?.status, 'UNKNOWN');
+    assert.equal(continuumBody.phases.find((phase: { name: string }) => phase.name === 'VOICE_BRIDGE_SYNC')?.status, 'UNKNOWN');
     assert.equal(continuumBody.phases.length, 5);
     assert.match(continuumBody.runDigest, /^[0-9a-f]{64}$/);
+    const memoryAfterContinuum = await app.inject({ method: 'GET', url: '/api/kai/memory' });
+    assert.equal(memoryAfterContinuum.json().total, memoryBeforeContinuum.json().total);
     assert.ok(emittedEvents.includes('VOICE_SYNTH'));
     assert.ok(emittedEvents.includes('PRESENCE_ACTION'));
     assert.ok(emittedEvents.includes('CONTINUUM_RUN'));
@@ -375,7 +381,8 @@ test('Companion tensor async check fails closed to UNKNOWN when :8088 offline an
       payload: { organ: 'Human Root', intent: 'Check organ identity' },
     });
     assert.equal(continuumRun.statusCode, 200);
-    assert.equal(continuumRun.json().status, 'VERIFIED');
+    assert.equal(continuumRun.json().status, 'UNKNOWN');
+    assert.equal(continuumRun.json().verified, false);
     assert.equal(
       continuumRun.json().phases.find((p: any) => p.name === 'VOICE_BRIDGE_SYNC')?.status,
       'UNKNOWN',
