@@ -4248,6 +4248,23 @@
       "tests_passed": true,
       "evidence_hash": "ea8c4f2f62788285496683af034f7928585b7dbd5d5d6eb76593731b4fa254af",
       "next_delta": "Open or update PR for Order 160 after human review; live_gated execution remains NOT_EXECUTED."
+    },
+    {
+      "timestamp": "2026-12-28T23:04:37.530Z",
+      "agent_id": "antigravity",
+      "branch": "agent/antigravity/house-pc-install-rag-taproot-wave",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/package.json",
+        "apps/web/src/TaprootKernelPanel.css",
+        "apps/web/src/TaprootKernelPanel.tsx",
+        "apps/web/src/__tests__/dom/TaprootKernelPanel.test.tsx",
+        "ΩVØØS/ASSIGNMENTS/161-beta-taproot-water-oil-panel-sync.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "2f70858f9c81936e497fbfa32e0362ced4c801426acfdd1337f1c8e15829de6e",
+      "next_delta": "Human-review Orders 160 and 161 on agent/antigravity/house-pc-install-rag-taproot-wave; reconcile open PRs #876-#892 before authorizing push or merge."
     }
   ]
 }
