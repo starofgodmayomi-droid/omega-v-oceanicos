@@ -87,11 +87,19 @@ describe('runtime health / persistence evidence panel', () => {
             },
             taproot: {
               status: 'VERIFIED',
+              steps: [
+                { step: 'OBSERVE', layer: 'mind', anchor: 'Ọríṣẹ́ Tó', status: 'VERIFIED', detail: 'the fold reports VERIFIED' },
+                { step: 'VERIFY', layer: 'spine', anchor: 'Omi', status: 'VERIFIED', detail: 'digest recomputed' },
+                { step: 'AUTHORIZE', layer: 'soul', anchor: 'Ìwà', status: 'VERIFIED', detail: 'READ_ONLY granted' },
+                { step: 'EXECUTE', layer: 'voice', anchor: 'Garri-in-Rice', status: 'NOT_EXECUTED', detail: 'recorded, not performed' },
+                { step: 'REMEMBER', layer: 'hands', anchor: 'Ọríṣẹ́ Tó', status: 'VERIFIED', detail: 'anchor recorded' },
+              ],
               halt: null,
               reason: null,
               execution: 'NOT_EXECUTED',
               ledgerMutation: false,
               anchorDigest: 'a'.repeat(64),
+              boundary: 'VERIFIED attests this payload only — not a signature, a deployment, or a human outcome.',
             },
           });
         }
@@ -124,6 +132,41 @@ describe('runtime health / persistence evidence panel', () => {
     expect(houseCard).toHaveTextContent(
       /ΔVRØ taproot: VERIFIED · execution: NOT_EXECUTED · ledgerMutation: false/i
     );
+    const steps = await screen.findByLabelText('ΔVRØ taproot steps over the house body');
+    expect(steps).toHaveTextContent(/OBSERVE.*VERIFIED/);
+    expect(steps).toHaveTextContent(/EXECUTE.*NOT_EXECUTED/);
+    expect(houseCard).toHaveTextContent(/anchor: aaaaaaaaaaaa…/);
+    expect(houseCard).toHaveTextContent(/VERIFIED attests this payload only/i);
+  });
+
+  it('states the house body is unattested when the read carries no taproot record', async () => {
+    fetchDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'fetch');
+    Object.defineProperty(globalThis, 'fetch', {
+      configurable: true,
+      writable: true,
+      value: jest.fn(async (input: RequestInfo | URL) => {
+        if (String(input).endsWith('/health')) {
+          return response({ data: { readiness: 'ready', checks: {} } });
+        }
+        if (String(input).endsWith('/v1/house/body')) {
+          return response({
+            success: true,
+            status: 'VERIFIED',
+            entityCount: 1,
+            ledgerMutation: false,
+            synchronization: { verifiedLimbs: ['web'], unknownLimbs: [], aligned: true },
+            limbs: [{ id: 'web', status: 'VERIFIED' }],
+          });
+        }
+        return response({ error: 'service unavailable' }, 503);
+      }),
+    });
+
+    render(<SystemHealthPanel />);
+
+    const houseCard = await screen.findByLabelText('House Body Telemetry');
+    expect(houseCard).toHaveTextContent(/ΔVRØ taproot: UNKNOWN/i);
+    expect(houseCard).toHaveTextContent(/No taproot record in this read — the house body is unattested \(UNKNOWN\)\./);
   });
 
   it('keeps absent readiness and persistence evidence UNKNOWN', async () => {

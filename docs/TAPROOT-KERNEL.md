@@ -111,6 +111,13 @@ claims — and the digest is recomputed over exactly that text.
   as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing fold halts at `OBSERVE`.
 - `execution` stays `NOT_EXECUTED` and the ledger is untouched.
 
+The surface mirrors that record: the House Body telemetry block in
+`apps/web/src/SystemHealthPanel.tsx` draws the same five steps, the halt and
+reason, `execution`, `ledgerMutation`, the anchor digest and the boundary, and
+states the house body is unattested when a read arrives without a `taproot`
+block. The panel renders the API's verdict; it does not compute one, and it
+keeps no anchor history of its own.
+
 ## Ecosystem body sync
 
 `attestEcosystemBodyThroughTaproot()` in `packages/mini/src/single-body.ts` runs

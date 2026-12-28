@@ -66,11 +66,13 @@ interface HouseBodyResponse {
   };
   taproot?: {
     status?: string;
+    steps?: { step: string; layer: string; anchor: string; status: string; detail: string }[];
     halt?: string | null;
     reason?: string | null;
     execution?: string;
     ledgerMutation?: boolean;
     anchorDigest?: string | null;
+    boundary?: string;
   };
 }
 
@@ -780,6 +782,37 @@ export function SystemHealthPanel() {
                   {houseBody.taproot?.execution ?? 'NOT_EXECUTED'} · ledgerMutation:{' '}
                   {typeof houseBody.taproot?.ledgerMutation === 'boolean' ? String(houseBody.taproot.ledgerMutation) : 'UNKNOWN'}
                 </span>
+                {houseBody.taproot?.steps && houseBody.taproot.steps.length > 0 && (
+                  <ol
+                    aria-label="ΔVRØ taproot steps over the house body"
+                    style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '2px' }}
+                  >
+                    {houseBody.taproot.steps.map((step) => (
+                      <li key={step.step} style={{ display: 'flex', gap: '8px', fontSize: '10px' }}>
+                        <span style={{ color: statusColor(step.status), fontWeight: 700, minWidth: '76px' }}>{step.step}</span>
+                        <span style={{ color: statusColor(step.status), fontWeight: 600, minWidth: '104px' }}>{step.status}</span>
+                        <span style={{ color: theme.textDim }}>
+                          {step.layer} · {step.anchor} · {step.detail}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+                {houseBody.taproot ? (
+                  <>
+                    <span>
+                      anchor: {houseBody.taproot.anchorDigest ? `${houseBody.taproot.anchorDigest.slice(0, 12)}…` : 'none'}
+                      {houseBody.taproot.reason ? ` · reason: ${houseBody.taproot.reason}` : ''}
+                    </span>
+                    {houseBody.taproot.boundary && (
+                      <small style={{ fontSize: '10px', color: theme.unknown }}>{houseBody.taproot.boundary}</small>
+                    )}
+                  </>
+                ) : (
+                  <span style={{ fontSize: '10px', color: theme.unknown }}>
+                    No taproot record in this read — the house body is unattested (UNKNOWN).
+                  </span>
+                )}
               </div>
             ) : (
               <div style={{ fontSize: '11px', color: theme.unknown }}>
