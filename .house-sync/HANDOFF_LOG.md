@@ -271,5 +271,15 @@ The complete root `pnpm test` gate passed with exit code 0: the focused Web DOM 
 - `GET /v1/house/async` now returns a `taproot` block over the sweep's own report: status, mode, task settlements, port count, the async/body/water/presence/ETE digests, Sanctuary enforcement, Okun status, and the sweep's `ledgerMutation` / `execution` claims.
 - A `UNKNOWN` or `DIVERGENT` sweep is attested faithfully as `VERIFIED` over its own projection; a sweep without a known status or 64-hex `asyncDigest` halts at `VERIFY` as `UNKNOWN` (`EVIDENCE_REQUIRED`). `execution` stays `NOT_EXECUTED`; the ledger is untouched.
 - CLI `house --async` prints the sweep's taproot verdict alongside the task list.
+
+## 2026-12-28 — Whole-house water taproot sync (wave 3)
+
+- Added `attestWholeHouseWaterSyncThroughTaproot()` in `packages/mini/src/house-water-sync.ts` and exported it from `@oceanicos/mini`.
+- `GET /v1/house/water-sync` now returns a `taproot` block over the Brain–Mind–Soul–Water fold's own report: status, mode, intent, aligned flag, organ statuses, the water flow's stage names and symbolic provenance, the water/body/presence digests, DAV invariants, 4×4×4×4 filled/capacity and round trip, verified/unknown limbs, and the fold's `ledgerMutation` / `execution` claims.
+- An `UNKNOWN` or `DIVERGENT` fold is attested faithfully as `VERIFIED` over its own projection; a fold without a known status or 64-hex `waterSyncDigest` halts at `VERIFY` as `UNKNOWN` (`EVIDENCE_REQUIRED`). `execution` stays `NOT_EXECUTED`; the ledger is untouched.
+- The water stages keep `provenance.verified = false`: symbolic flow sits beside the record and never raises a verdict.
+- CLI `house --water` prints the fold's taproot verdict alongside the organ lines.
+- Tests: `taproot-kernel.integration.test.ts` covers the water attestation (VERIFIED, faithful DIVERGENT, missing-evidence UNKNOWN); `presence-bridge.integration.test.ts` asserts the route's `taproot` block; the House CLI test asserts the payload carries it.
+- No ledger entry, execution, external call, deployment, or physical action was performed by the kernel.
 - Tests: `taproot-kernel.integration.test.ts` covers the async attestation (VERIFIED, faithful DIVERGENT, missing-evidence UNKNOWN); `presence-bridge.integration.test.ts` asserts the route's `taproot` block for UNKNOWN, DIVERGENT and VERIFIED sweeps; the House CLI test asserts the payload carries it.
 - No ledger entry, execution, external call, deployment, or physical action was performed by the kernel.

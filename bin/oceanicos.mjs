@@ -742,6 +742,9 @@ async function handleHouse(argsAfterCommand) {
         console.log(`  [${o.status}] ${o.id.toUpperCase()}: ${o.detail}`);
       }
       console.log(`  [WATER]  : ${w.water?.law} · ${w.water?.stagesCount} stages (incompressibility=${w.water?.properties?.incompressibility})`);
+      if (w.taproot) {
+        console.log(`  Taproot  : ${w.taproot.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${w.taproot.status}${ANSI.reset} · halt=${w.taproot.halt ?? 'none'} · digest=${ANSI.dim}${w.taproot.anchorDigest ?? 'null'}${ANSI.reset}`);
+      }
       printProjection360(w.projection360);
     } else if (payload.mode === 'llm') {
       const l = payload.llmHealth;

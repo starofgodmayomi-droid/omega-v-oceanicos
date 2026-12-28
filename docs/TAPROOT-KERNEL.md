@@ -141,6 +141,27 @@ digest is recomputed over exactly that text.
   `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing sweep halts at `OBSERVE`.
 - `execution` stays `NOT_EXECUTED` and the ledger is untouched.
 
+## Whole-house water sync
+
+`attestWholeHouseWaterSyncThroughTaproot()` in
+`packages/mini/src/house-water-sync.ts` runs the Brain–Mind–Soul–Water fold
+through the same five steps, and `GET /v1/house/water-sync` returns the result as
+its `taproot` block. The attested projection is the fold's own report — status,
+mode, intent, aligned flag, organ statuses, the water flow's stage names and
+symbolic provenance, the `waterSyncDigest` / body / presence digests, the DAV
+invariants, the 4×4×4×4 filled/capacity and round trip, verified/unknown limbs,
+and the fold's own `ledgerMutation` / `execution` claims — and the digest is
+recomputed over exactly that text.
+
+- `VERIFIED` means the fold's projection recomputes to the digest carried with
+  it. A `UNKNOWN` or `DIVERGENT` fold is reported faithfully: the record attests
+  the read, not the house's condition.
+- The water stages keep `provenance.verified = false`: they are creative meaning
+  beside the record, never evidence, and they never raise a verdict.
+- A fold without a known status or a 64-hex `waterSyncDigest` halts at `VERIFY`
+  as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing fold halts at `OBSERVE`.
+- `execution` stays `NOT_EXECUTED` and the ledger is untouched.
+
 ## Proof boundary
 
 `VERIFIED` from this kernel means the payload is internally consistent. It is not

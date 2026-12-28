@@ -303,6 +303,14 @@ test('Presence AI routes expose 5-port state, voice fallback synthesis, bounded 
     assert.match(waterRouteBody.waterSyncDigest, /^[0-9a-f]{64}$/);
     assert.equal(waterRouteBody.projection360.roundTrip.status, 'VERIFIED');
     assert.equal(waterRouteBody.projection360.records, 8);
+    // ΔVRØ taproot sync: an UNKNOWN water sync is attested faithfully as a record.
+    assert.equal(waterRouteBody.taproot.status, 'VERIFIED');
+    assert.equal(waterRouteBody.taproot.halt, null);
+    assert.equal(waterRouteBody.taproot.execution, 'NOT_EXECUTED');
+    assert.equal(waterRouteBody.taproot.ledgerMutation, false);
+    assert.equal(waterRouteBody.taproot.steps.length, 5);
+    assert.equal(waterRouteBody.taproot.steps.find((step: any) => step.step === 'EXECUTE').status, 'NOT_EXECUTED');
+    assert.match(waterRouteBody.taproot.anchorDigest, /^[0-9a-f]{64}$/);
 
     const waterBridgeRes = await app.inject({
       method: 'POST',

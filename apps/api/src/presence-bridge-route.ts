@@ -9,6 +9,7 @@ import { extractOllamaModelNames, matchesOllamaModel, resolveConfiguredLlm } fro
 import {
   attestSingleHouseBodyThroughTaproot,
   attestWholeHouseAsyncThroughTaproot,
+  attestWholeHouseWaterSyncThroughTaproot,
   OKUN_OS_CONTRACT,
 } from '@oceanicos/mini';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
@@ -862,11 +863,15 @@ export function registerPresenceBridgeRoutes(
     const body = foldSingleHouseBody(snapshot);
     const query = (request?.query ?? {}) as Record<string, unknown>;
     const organ = typeof query.organ === 'string' ? resolveVoiceOrgan(query.organ) : VOICE_BRIDGE_ORGANS[0];
+    const waterSync = foldBrainMindSoulWaterSync(body, {
+      intent: typeof query.intent === 'string' ? query.intent : undefined,
+      organ,
+    });
     return {
-      ...foldBrainMindSoulWaterSync(body, {
-        intent: typeof query.intent === 'string' ? query.intent : undefined,
-        organ,
-      }),
+      ...waterSync,
+      // The same five-step ΔVRØ record verdict the Taproot panel serves, attested
+      // over this water sync fold. It stays NOT_EXECUTED and mutates nothing.
+      taproot: attestWholeHouseWaterSyncThroughTaproot(waterSync),
       observedAt: new Date().toISOString(),
     };
   };

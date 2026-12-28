@@ -4,6 +4,7 @@ import test from 'node:test';
 import { createApp } from '../../apps/api/dist/index.js';
 import { runTaprootKernel, type TaprootSurface } from '../../packages/mini/src/taproot.ts';
 import { attestWholeHouseAsyncThroughTaproot } from '../../packages/mini/dist/house-async.js';
+import { attestWholeHouseWaterSyncThroughTaproot } from '../../packages/mini/dist/house-water-sync.js';
 
 const sha256 = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
 
@@ -220,6 +221,59 @@ test('the whole-house async sweep attests through the taproot kernel', () => {
   assert.equal(divergent.status, 'VERIFIED');
   assert.match(String(divergent.anchorDigest), /^[0-9a-f]{64}$/);
   assert.notEqual(divergent.anchorDigest, verdict.anchorDigest);
+});
+
+test('the whole-house water sync attests through the taproot kernel', () => {
+  const waterSync = {
+    status: 'UNKNOWN',
+    mode: 'BRAIN_MIND_SOUL_WATER_FORMLESS_SYNC',
+    intent: 'Synchronize brain mind soul water',
+    aligned: false,
+    waterSyncDigest: 'a'.repeat(64),
+    bodyDigest: 'b'.repeat(64),
+    presenceDigest: 'c'.repeat(64),
+    organs: [
+      { id: 'brain', status: 'UNKNOWN' },
+      { id: 'mind', status: 'VERIFIED' },
+      { id: 'soul', status: 'UNKNOWN' },
+    ],
+    water: {
+      stagesCount: 8,
+      flow: [
+        { stage: 'REALITY', sequence: 0, provenance: { verified: false } },
+        { stage: 'SURFACE', sequence: 1, provenance: { verified: false } },
+      ],
+      properties: { incompressibility: 'PRESERVES_UNKNOWN' },
+    },
+    davInvariants: { verified: true, n4: 1536, n6: 12288, n8: 57344 },
+    projection360: { filled: 8, capacity: 256, roundTrip: { status: 'VERIFIED' } },
+    verifiedLimbs: ['dav', 'api'],
+    unknownLimbs: ['ollama', 'voice'],
+    ledgerMutation: false,
+    execution: 'NOT_EXECUTED',
+  };
+
+  const verdict = attestWholeHouseWaterSyncThroughTaproot(waterSync);
+  assert.equal(verdict.status, 'VERIFIED');
+  assert.equal(verdict.halt, null);
+  assert.equal(verdict.execution, 'NOT_EXECUTED');
+  assert.equal(verdict.ledgerMutation, false);
+  assert.equal(verdict.steps.length, 5);
+  assert.equal(verdict.steps.find((step) => step.step === 'EXECUTE')?.status, 'NOT_EXECUTED');
+  assert.match(String(verdict.anchorDigest), /^[0-9a-f]{64}$/);
+
+  // A DIVERGENT fold is reported faithfully: the record attests the read, not the health.
+  const divergent = attestWholeHouseWaterSyncThroughTaproot({ ...waterSync, status: 'DIVERGENT' });
+  assert.equal(divergent.status, 'VERIFIED');
+  assert.match(String(divergent.anchorDigest), /^[0-9a-f]{64}$/);
+  assert.notEqual(divergent.anchorDigest, verdict.anchorDigest);
+
+  // A fold without a status or digest stays UNKNOWN at VERIFY.
+  const incomplete = attestWholeHouseWaterSyncThroughTaproot({});
+  assert.equal(incomplete.status, 'UNKNOWN');
+  assert.equal(incomplete.halt, 'VERIFY');
+  assert.equal(incomplete.reason, 'EVIDENCE_REQUIRED');
+  assert.equal(incomplete.anchorDigest, null);
 });
 
 test('a sweep without a status or digest stays UNKNOWN at VERIFY', () => {

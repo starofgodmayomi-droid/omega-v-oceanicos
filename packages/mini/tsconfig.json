@@ -30,6 +30,7 @@
     "src/total-compress.ts",
     "src/single-body.ts",
     "src/house-async.ts",
+    "src/house-water-sync.ts",
     "src/taproot.ts",
     "src/local-senderbox.ts",
     "src/okun-os.ts"
