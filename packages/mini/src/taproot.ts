@@ -314,3 +314,78 @@ export function runTaprootKernel(surface: TaprootSurface): TaprootVerdict {
 
   return finish('VERIFIED', null, null, anchorDigest);
 }
+
+export type CentFlowAttestation = {
+  fileState: 'OBSERVED' | 'UNKNOWN' | 'DIVERGENT';
+  orderExecution: 'NOT_EXECUTED';
+  mt5Compile: 'NOT_EXECUTED';
+  brokerRuntime: 'UNKNOWN';
+  ledgerMutation: false;
+  execution: 'NOT_EXECUTED';
+  status: TaprootStatus;
+  reason: string | null;
+  fileSha256: string | null;
+  verdict: TaprootVerdict | null;
+};
+
+/**
+ * Attest the DeltaVRO cent-flow source as a taproot record.
+ * VERIFIED means the file digest matches the declared digest and the kernel
+ * sentence recomputes. It does not compile MetaTrader and it does not send an order.
+ */
+export function attestCentFlowRecord(input: {
+  fileText: string | null;
+  declaredSha256: string | null;
+}): CentFlowAttestation {
+  const idle = {
+    orderExecution: 'NOT_EXECUTED' as const,
+    mt5Compile: 'NOT_EXECUTED' as const,
+    brokerRuntime: 'UNKNOWN' as const,
+    ledgerMutation: false as const,
+    execution: 'NOT_EXECUTED' as const,
+  };
+  if (typeof input.fileText !== 'string' || !input.declaredSha256?.trim()) {
+    return {
+      ...idle,
+      fileState: 'UNKNOWN',
+      status: 'UNKNOWN',
+      reason: 'CENT_FLOW_SOURCE_UNOBSERVED',
+      fileSha256: null,
+      verdict: null,
+    };
+  }
+  const fileSha256 = sha256Hex(input.fileText);
+  if (fileSha256 !== input.declaredSha256.trim().toLowerCase()) {
+    return {
+      ...idle,
+      fileState: 'DIVERGENT',
+      status: 'DIVERGENT',
+      reason: 'FILE_DIGEST_MISMATCH',
+      fileSha256,
+      verdict: null,
+    };
+  }
+  const observed = `taproot/DeltaVRO_Cent_Flow.mq5 sha256=${fileSha256} orderExecution=NOT_EXECUTED`;
+  const verdict = runTaprootKernel({
+    claim: 'The DeltaVRO cent-flow expert source is present and no order was sent',
+    observation: {
+      source: 'taproot/DeltaVRO_Cent_Flow.mq5',
+      detail: 'File bytes were read in this process. MetaTrader and the broker were not attached.',
+      epistemic: 'FACT',
+    },
+    expectation: observed,
+    observed,
+    evidence: { kind: 'digest', digest: sha256Hex(observed) },
+    authority: { granted: 'READ_ONLY', required: 'READ_ONLY' },
+    action: { declared: 'record the source; do not send a broker order', performed: false },
+    symbols: ['🌊'],
+  });
+  return {
+    ...idle,
+    fileState: 'OBSERVED',
+    status: verdict.status,
+    reason: verdict.reason,
+    fileSha256,
+    verdict,
+  };
+}

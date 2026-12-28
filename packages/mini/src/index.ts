@@ -25,6 +25,7 @@ export class MiniKernel {
 export const MiniKernelCoordinator = MiniKernel;
 export type MiniKernelCoordinator = MiniKernel;
 export {
+  attestCentFlowRecord,
   runTaprootKernel,
   TAPROOT_ANCHORS,
   TAPROOT_BOUNDARY,
@@ -45,6 +46,7 @@ export type {
   TaprootStepRecord,
   TaprootSurface,
   TaprootVerdict,
+  CentFlowAttestation,
 } from './taproot.js';
 export { observeCandidateChange } from './change.js';
 export { resolveChangeAdmission } from './admission.js';
@@ -144,6 +146,7 @@ export {
   attestEcosystemEquationThroughTaproot,
   attestHouseSyncThroughTaproot,
   attestSingleHouseBodyThroughTaproot,
+  attestWaterSyncThroughTaproot,
   compressSingleBody,
   expandSingleBody,
   verifySingleBodyRoundTrip,
@@ -174,6 +177,7 @@ export type {
   EcosystemEquationAttestationInput,
   HouseSyncAttestationInput,
   SingleHouseBodyAttestationInput,
+  WaterSyncAttestationInput,
 } from './single-body.js';
 export type { TotalCompressionIssueCode, TotalCompressionPackage, TotalCompressionRequest, TotalCompressionScope, TotalCompressionValidationIssue, TotalCompressionValidationResult } from './total-compress.js';
 export {

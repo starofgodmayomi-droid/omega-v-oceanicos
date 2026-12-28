@@ -78,6 +78,13 @@ curl -s -X POST http://localhost:5000/v1/taproot/kernel \
 Aliases: `/api/v1/taproot/kernel` (what the Vite dev server proxies) and
 `/taproot/kernel`.
 
+## Cent flow
+
+`GET /v1/taproot/cent-flow` reads `taproot/DeltaVRO_Cent_Flow.mq5` and attests
+that the file digest matches `taproot/delta-vro-cent-flow.observation.json`.
+`VERIFIED` on that record means the sentence recomputes. `orderExecution` and
+`mt5Compile` stay `NOT_EXECUTED`. The route does not attach a broker.
+
 ## ETE Generational House sync
 
 `attestEteHouseThroughTaproot()` in `packages/mini/src/ete-house.ts` runs one ETE
@@ -109,6 +116,25 @@ claims — and the digest is recomputed over exactly that text.
   not the house's condition.
 - A fold without a known house status or a 64-hex `bodyDigest` halts at `VERIFY`
   as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing fold halts at `OBSERVE`.
+- `execution` stays `NOT_EXECUTED` and the ledger is untouched.
+
+## Whole-house water sync
+
+`attestWaterSyncThroughTaproot()` in `packages/mini/src/single-body.ts` runs the
+whole-house Brain·Mind·Soul·Water sync fold through the same five steps, and
+`GET /v1/house/water-sync` returns the result as its `taproot` block. The
+attested projection is the fold's own report — sync status, `aligned`, the three
+organ verdicts, the bounded water current (stage count, incompressibility, flow
+length and how many stages carry verified provenance), `bodyDigest`,
+`waterSyncDigest`, the verified/unknown limbs, the 4×4×4×4 projection and round
+trip, and the fold's own `ledgerMutation` / `execution` — and the digest is
+recomputed over exactly that text.
+
+- `VERIFIED` means the fold's projection recomputes to the digest carried with
+  it. It is not a claim that an organ is online, and an `UNKNOWN` fold is still
+  attested faithfully: the record attests the read, not the house's condition.
+- A fold without a known sync status or a 64-hex `waterSyncDigest` halts at
+  `VERIFY` as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing fold halts at `OBSERVE`.
 - `execution` stays `NOT_EXECUTED` and the ledger is untouched.
 
 ## Ecosystem body sync

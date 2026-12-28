@@ -1,6 +1,10 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import {
+  attestCentFlowRecord,
   runTaprootKernel,
   TAPROOT_ANCHORS,
   TAPROOT_BOUNDARY,
@@ -26,6 +30,21 @@ import {
  */
 
 const sha256Hex = (value: string): string => createHash('sha256').update(value, 'utf8').digest('hex');
+
+function readCentFlowAttestation() {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+  let fileText: string | null = null;
+  let declaredSha256: string | null = null;
+  try {
+    fileText = readFileSync(path.join(root, 'taproot', 'DeltaVRO_Cent_Flow.mq5'), 'utf8');
+    const observation = JSON.parse(readFileSync(path.join(root, 'taproot', 'delta-vro-cent-flow.observation.json'), 'utf8'));
+    declaredSha256 = typeof observation?.sha256 === 'string' ? observation.sha256 : null;
+  } catch {
+    fileText = null;
+    declaredSha256 = null;
+  }
+  return attestCentFlowRecord({ fileText, declaredSha256 });
+}
 
 const FIXTURE_OBSERVED = 'the gate recomputed the digest and met the declared expectation';
 
@@ -135,8 +154,23 @@ export function registerTaprootRoutes(fastify: FastifyInstance): void {
     return reply.status(200).send({ success: true, ...verdict, observed_at: new Date().toISOString() });
   };
 
-  for (const path of ['/v1/taproot/kernel', '/api/v1/taproot/kernel', '/taproot/kernel']) {
-    fastify.get(path, kernelHandler);
-    fastify.post(path, runHandler);
+  for (const routePath of ['/v1/taproot/kernel', '/api/v1/taproot/kernel', '/taproot/kernel']) {
+    fastify.get(routePath, kernelHandler);
+    fastify.post(routePath, runHandler);
+  }
+
+  const centFlowHandler = async () => {
+    const attestation = readCentFlowAttestation();
+    return {
+      success: attestation.fileState !== 'UNKNOWN',
+      notation: TAPROOT_NOTATION,
+      ...attestation,
+      observed_at: new Date().toISOString(),
+      boundary: 'File presence is not a trade. orderExecution stays NOT_EXECUTED.',
+    };
+  };
+
+  for (const routePath of ['/v1/taproot/cent-flow', '/api/v1/taproot/cent-flow', '/taproot/cent-flow']) {
+    fastify.get(routePath, centFlowHandler);
   }
 }
