@@ -135,6 +135,12 @@ inside the 4×4×4×4 compression panel, and states the compression is unatteste
 when a read arrives without a `taproot` block. The panel renders the API's
 verdict; it does not compute one.
 
+Beneath that record the panel lists the anchor digests it has observed while it
+stayed open — newest first, capped at eight, a repeat of the same anchor
+recorded once. That list is the surface's own memory of successive reads: it is
+not persisted, it is not a chain, and it proves nothing. The API stores no
+anchor history, so a fresh page begins with the single digest it just read.
+
 ## Proof boundary
 
 `VERIFIED` from this kernel means the payload is internally consistent. It is not

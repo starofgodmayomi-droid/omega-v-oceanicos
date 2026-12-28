@@ -96,6 +96,27 @@ describe('single body 4×4×4×4 panel', () => {
     expect(screen.getByText(/anchor dddddddddddd…/)).toBeInTheDocument();
   });
 
+  it('keeps the anchor digests it observed, newest first, without duplicating a repeat read', () => {
+    const { container, rerender } = render(<SingleBodyPanel body={fixture} />);
+    const history = () => Array.from(container.querySelectorAll('.single-body-taproot-history li'));
+
+    expect(history()).toHaveLength(1);
+    expect(history()[0].getAttribute('data-current')).toBe('true');
+
+    // The same anchor read again is the same observation, not a new one.
+    rerender(<SingleBodyPanel body={{ ...fixture, taproot: { ...fixture.taproot, anchorDigest: 'd'.repeat(64) } }} />);
+    expect(history()).toHaveLength(1);
+
+    // A changed anchor is recorded above the previous one.
+    rerender(<SingleBodyPanel body={{ ...fixture, taproot: { ...fixture.taproot, anchorDigest: 'e'.repeat(64) } }} />);
+    expect(history()).toHaveLength(2);
+    expect(history()[0].getAttribute('data-current')).toBe('true');
+    expect(String(history()[0].textContent)).toContain('eeeeeeeeeeee…eeeeee');
+    expect(history()[1].getAttribute('data-current')).toBe('false');
+    expect(String(history()[1].textContent)).toContain('dddddddddddd…dddddd');
+    expect(screen.getByText(/not stored and not proof/)).toBeInTheDocument();
+  });
+
   it('says the compression is unattested when the read carries no taproot record', () => {
     const { compression } = fixture;
     render(<SingleBodyPanel body={{ compression }} />);

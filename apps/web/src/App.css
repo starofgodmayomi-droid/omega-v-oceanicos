@@ -2977,6 +2977,50 @@ body {
   font: 8px var(--font-mono);
   line-height: 1.5;
 }
+.single-body-taproot-history {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(34, 211, 238, 0.12);
+}
+.single-body-taproot-history .single-body-label { margin-bottom: 4px; }
+.single-body-taproot-history ol {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.single-body-taproot-history li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 7px;
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.4);
+}
+.single-body-taproot-history li[data-current="true"] { border-color: rgba(34, 211, 238, 0.34); }
+.single-body-taproot-history b {
+  color: var(--omega-foam-muted);
+  font: 8px var(--font-mono);
+  letter-spacing: 0.05em;
+}
+.single-body-taproot-history span {
+  color: var(--omega-current);
+  font: 8px var(--font-mono);
+  letter-spacing: 0.08em;
+}
+.single-body-taproot-history li[data-current="false"] span { color: var(--omega-unknown); }
+.single-body-taproot-history small {
+  color: var(--omega-unknown);
+  font: 8px var(--font-mono);
+  opacity: 0.8;
+}
+.single-body-taproot-history-note {
+  display: block;
+  margin-top: 5px;
+}
 .single-body-cells {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 
 /**
  * Ω∞v Single Body — visual 4×4×4×4 compression / expansion.
@@ -58,6 +58,9 @@ type TaprootRecord = {
   boundary?: string;
 };
 
+/** One anchor digest this panel observed while mounted — session-only, not stored. */
+type AnchorObservation = { digest: string; status: string; observedAt: string };
+
 type Props = { body: any };
 
 const keyFor = (layer: string, organ: string, form: string, evidence: string) =>
@@ -68,6 +71,7 @@ export function SingleBodyPanel({ body }: Props) {
   const [expansion, setExpansion] = useState<{ status: string; entries: CellEntry[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [anchorHistory, setAnchorHistory] = useState<AnchorObservation[]>([]);
 
   const compression: Compression | undefined = body?.compression;
   const cells = compression?.cells ?? [];
@@ -77,6 +81,20 @@ export function SingleBodyPanel({ body }: Props) {
   const roundTrip = compression?.expansion?.status ?? 'UNKNOWN';
   const taproot: TaprootRecord | null = body?.taproot ?? null;
   const taprootStatus = taproot?.status ?? 'UNKNOWN';
+
+  useEffect(() => {
+    const digest = taproot?.anchorDigest;
+    if (!digest) return;
+    setAnchorHistory((previous) => {
+      if (previous[0]?.digest === digest) return previous;
+      const observed: AnchorObservation = {
+        digest,
+        status: taproot?.status ?? 'UNKNOWN',
+        observedAt: new Date().toISOString(),
+      };
+      return [observed, ...previous].slice(0, 8);
+    });
+  }, [taproot?.anchorDigest, taproot?.status]);
 
   const cellMap = useMemo(() => {
     const map = new Map<string, Cell>();
@@ -217,6 +235,25 @@ export function SingleBodyPanel({ body }: Props) {
               {taproot.anchorDigest ? `${taproot.anchorDigest.slice(0, 12)}…` : 'none'}
             </p>
             <small className="single-body-taproot-boundary">{taproot.boundary}</small>
+            <div className="single-body-taproot-history" aria-label="Anchor digest history observed in this session">
+              <span className="single-body-label">ANCHOR DIGEST HISTORY</span>
+              {anchorHistory.length ? (
+                <ol>
+                  {anchorHistory.map((entry, index) => (
+                    <li key={`${entry.digest}-${entry.observedAt}`} data-current={index === 0 ? 'true' : 'false'}>
+                      <b>{entry.digest.slice(0, 12)}…{entry.digest.slice(-6)}</b>
+                      <span>{entry.status}</span>
+                      <small>{index === 0 ? 'current' : 'earlier'} · {entry.observedAt.slice(11, 19)}Z</small>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <small className="single-body-taproot-note">No anchor digest observed yet.</small>
+              )}
+              <small className="single-body-taproot-history-note">
+                Observed while this panel is open · newest first · not stored and not proof.
+              </small>
+            </div>
           </>
         ) : (
           <p className="single-body-taproot-note">
