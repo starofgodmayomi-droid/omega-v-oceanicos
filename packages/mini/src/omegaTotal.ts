@@ -1,5 +1,5 @@
 import { MiniKernel } from './index.js';
-import { OmegaTotalManifest } from '@omega-v/types';
+import type { OmegaTotalManifest } from '@oceanicos/types';
 
 /**
  * OmegaTotalCompressor: thin composition layer that enforces totality.
@@ -39,7 +39,7 @@ export class OmegaTotalCompressor {
     confidenceReason?: string;
   }): OmegaTotalManifest {
     // Run the full MINI cycle
-    const cycleResult = this.kernel.cycle(input);
+    const cycleResult = this.kernel.cycle({ ...input, metadata: input.metadata ?? {} });
 
     // Gate 1: Verification must pass
     if (!cycleResult.passed) {
@@ -51,7 +51,7 @@ export class OmegaTotalCompressor {
     }
 
     // Gate 2: At least one rule must have been applied
-    if (cycleResult.verification.summary.rulesApplied < 1) {
+    if ((cycleResult.verification.summary.rulesApplied ?? 0) < 1) {
       throw new Error(
         `OmegaTotal: no rules were applied during verification. ` +
           `Totality requires at least one executable rule.`

@@ -1,3 +1,197 @@
+/**
+ * An observation is a claim about the state of the system
+ * It includes metadata that makes it verifiable and traceable
+ */
+export interface Observation {
+  /** Unique identifier for this observation */
+  id: string;
+  /** The claim being made */
+  claim: {
+    statement: string;
+    category: string;
+  };
+  /** Information about where this observation came from */
+  source: {
+    system: string;
+    version: string;
+    environment: string;
+  };
+  /** When was this observed? */
+  timestamp: string;
+  observedBy: string;
+  /** Additional data supporting the observation */
+  metadata: Record<string, unknown>;
+  /** How confident are we in this observation? (0-1) */
+  confidence: number;
+  confidenceReason: string;
+  /** Optional immediate predecessor in the evidence lineage */
+  parentId?: string;
+  /** Optional bounded lineage of predecessor observation identifiers */
+  lineage?: string[];
+  /** Status of the observation */
+  status: 'normalized' | 'verified' | 'failed';
+}
+
+/**
+ * A verification rule defines how to test an observation
+ */
+export interface VerificationRule {
+  /** Unique name of this rule */
+  name: string;
+  /** Version for tracking rule evolution */
+  version: string;
+  /** Which observation categories does this apply to? */
+  appliesTo: string[];
+  /** The rule definition (high-level) */
+  definition: string;
+  /** Compiled bytecode (if applicable) */
+  bytecode?: string;
+  /** Human-readable description */
+  description: string;
+  /** When was this rule created? */
+  createdAt: string;
+  /** Is this rule currently active? */
+  active: boolean;
+}
+
+/**
+ * A single step in the evidence path showing how verification was done
+ */
+export interface EvidenceStep {
+  /** Step number in the verification sequence */
+  step: number;
+  /** Which rule produced this step? */
+  rule: string;
+  /** The condition being tested */
+  condition: string;
+  /** What was the actual value? */
+  value: unknown;
+  /** What was expected? */
+  expected?: unknown;
+  /** Did this step pass? */
+  passed: boolean;
+  /**
+   * Did the engine actually run this rule?
+   *
+   * `passed: false` covers two facts that are not the same: the rule ran
+   * and the claim did not hold, and the rule could not be run at all. Both
+   * must deny an action — an unevaluated rule is never a passing rule —
+   * but a reader acts differently on each. One says the system checked and
+   * found something wrong; the other says the system did not check.
+   *
+   * Optional so evidence recorded before this field existed stays readable.
+   * Absent means unknown, and unknown must not be rendered as evaluated:
+   * treating a missing signal as the favourable one is the defect this
+   * whole field exists to expose.
+   */
+  evaluated?: boolean;
+  /** Human-readable explanation */
+  reasoning: string;
+  /** How severe is a failure? (if failed) */
+  severity?: 'info' | 'warning' | 'critical';
+}
+
+/**
+ * DissentRecord: Explicit disagreement representation (Pillar 21)
+ * Do not manufacture consensus. Do not suppress minority results.
+ */
+export interface DissentRecord {
+  id: string;
+  claimId: string;
+  interpretations: DissentInterpretation[];
+  status: 'OPEN' | 'RESOLVED' | 'ACCEPTED';
+  recordedAt: string;
+}
+
+/**
+ * A memory record is what the MINI kernel 🧠 stores after observe + verify.
+ * It is the smallest durable unit of verified experience.
+ */
+export interface MemoryRecord {
+  /** Unique identifier for this memory */
+  id: string;
+  /** Linked observation id */
+  observationId: string;
+  /** Linked verification id */
+  verificationId: string;
+  /** Did verification pass? */
+  verified: boolean;
+  /** Confidence carried from verification */
+  confidence: number;
+  /** Optional human-readable summary */
+  summary?: string;
+  /** When this memory was formed */
+  rememberedAt: string;
+}
+
+/**
+ * A recorded event in the immutable event log
+ * The system maintains an append-only log of all observations, verifications, and attestations
+ *
+ * In the MINI kernel (Observe → Verify → Remember), memory entries are
+ * OBSERVATION and VERIFICATION only. ATTESTATION is an earned expansion.
+ */
+export interface EventLogEntry {
+  /** Sequential ID in the event log */
+  id: number;
+  /** Type of event */
+  type: 'OBSERVATION' | 'VERIFICATION' | 'ATTESTATION' | 'MEMORY';
+  /** The actual data */
+  data: Observation | VerificationResult | Attestation | MemoryRecord;
+  /** When was this recorded? */
+  recordedAt: string;
+  /** Immutable hash for integrity checking */
+  hash: string;
+  /** Hash of the previous entry (creating a chain) */
+  previousHash: string;
+}
+
+/**
+ * Result of one MINI kernel cycle: Observe → Verify → Remember
+ */
+export interface MiniCycleResult {
+  /** Normalized observation */
+  observation: Observation;
+  /** Verification evidence */
+  verification: VerificationResult;
+  /** Durable memory of the cycle */
+  memory: MemoryRecord;
+  /** Append-only log entries written during this cycle */
+  entries?: EventLogEntry[];
+  /** Did the full cycle pass? */
+  passed: boolean;
+  /** Cycle confidence */
+  confidence: number;
+  /** Timestamp of cycle completion */
+  completedAt: string;
+}
+
+export interface DissentInterpretation {
+  position: string;
+  source: string;
+  evidence: string[];
+  confidence: number;
+}
+
+/**
+ * OmegaTotalManifest: Output of OmegaTotal compression
+ * Proves that a MINI cycle achieved verified totality
+ */
+export interface OmegaTotalManifest {
+  /** State root (always 'Ø' — the empty axiom) */
+  stateRoot: 'Ø';
+  /** The stewardship axiom */
+  stewardshipAxiom: 'TOOLS_FOR_EVOLUTION_NOT_WAR';
+  /** The MINI cycle that was compressed */
+  cycleResult: MiniCycleResult;
+  /** Memory integrity at time of compression */
+  memoryIntegrityValid: boolean;
+  /** Total entries in memory at time of compression */
+  memorySize: number;
+  /** When was totality locked? */
+  lockedAt: string;
+}
+
 export interface IObservation {
   readonly uuid: string;
   readonly timestamp: string;
@@ -48,6 +242,8 @@ export interface LedgerIntegrity {
 export interface VerificationResultSummary {
   readonly passed: boolean;
   readonly confidence: number;
+  /** Confidence the observation asserted about itself; never verification evidence. */
+  readonly claimedConfidence?: number;
   readonly rulesApplied?: number;
   readonly rulesPassed?: number;
   readonly rulesFailed?: number;
@@ -58,8 +254,19 @@ export interface VerificationResult {
   readonly observationId: string;
   readonly timestamp?: string;
   readonly summary: VerificationResultSummary;
+  /** Results from each rule */
+  readonly rules?: ReadonlyArray<{
+    name: string;
+    passed: boolean;
+    confidence: number;
+    details?: string;
+  }>;
+  /** Complete evidence showing the reasoning */
+  readonly evidencePath?: readonly EvidenceStep[];
   readonly ruleVersions?: Record<string, string>;
   readonly status?: 'pending' | 'completed' | 'failed';
+  /** Preserved dissent record if rules disagree */
+  readonly dissent?: DissentRecord;
 }
 
 export interface Attestation {

@@ -1,5 +1,5 @@
 import { MiniKernel } from './index.js';
-import { MiniCycleResult } from '@omega-v/types';
+import type { MiniCycleResult } from '@oceanicos/types';
 
 /** Finite lifecycle for the repository's computer-like control plane. */
 export type OperatingSystemState =
@@ -229,7 +229,7 @@ export class OperatingSystemKernel {
       try {
         const result = this.miniKernel.cycle({
           ...cycleInput,
-          metadata: sanitizedMetadata ?? cycleInput.metadata,
+          metadata: sanitizedMetadata ?? {},
         });
         this.totalCycles++;
         if (result.passed) {
