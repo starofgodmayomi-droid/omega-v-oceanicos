@@ -129,6 +129,25 @@ exactly that text.
   `VERIFY` as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing fold halts at `OBSERVE`.
 - `execution` stays `NOT_EXECUTED` and the ledger is untouched.
 
+## Ecosystem equation sync
+
+`attestEcosystemEquationThroughTaproot()` in `packages/mini/src/single-body.ts`
+runs the ecosystem equation law read through the same five steps, and
+`GET /v1/ecosystem/equation` returns the result as its `taproot` block. The
+attested projection is the fold's own report — law identity, reality, the
+compression status and digest, how many surfaces were folded, the halt it
+reports, its `IN_PROCESS_CONSTANT` evidence marker, how many of the declared
+outward paths it admitted, and `upgrade.execution` — and the digest is
+recomputed over exactly that text.
+
+- `VERIFIED` means the fold's projection recomputes to the digest carried with
+  it. It is not a claim that the repository was read from disk, that the law is
+  true, or that the stack is healthy, and a `HALTED` fold is still reported
+  faithfully: the record attests the read, not the law's condition.
+- A read without a known compression status or a 64-hex equation digest halts at
+  `VERIFY` as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing read halts at `OBSERVE`.
+- `execution` stays `NOT_EXECUTED` and the ledger is untouched.
+
 ## Proof boundary
 
 `VERIFIED` from this kernel means the payload is internally consistent. It is not

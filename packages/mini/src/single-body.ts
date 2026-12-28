@@ -733,3 +733,84 @@ export function attestEcosystemBodyThroughTaproot(body: EcosystemBodyAttestation
 
   return runTaprootKernel(surface);
 }
+
+/**
+ * The ecosystem equation law read (`GET /v1/ecosystem/equation`) as the Taproot
+ * kernel observes it: the fold's own report — law identity, compression status,
+ * digest, the memory it folded, the halt it reports, its evidence marker, and
+ * how much of the declared outward ring it actually admitted. Structural only,
+ * so this module does not depend on the API fold.
+ */
+export type EcosystemEquationAttestationInput =
+  | {
+      law?: string | null;
+      reality?: string | null;
+      evidence?: string | null;
+      compression?: {
+        status?: string | null;
+        digest?: string | null;
+        memory?: readonly unknown[] | null;
+        halt?: { verdict?: string | null; id?: string | null; reason?: string | null } | null;
+      } | null;
+      upgrade?: { execution?: string | null } | null;
+      outward?: readonly { admission?: string | null; verdict?: string | null }[] | null;
+    }
+  | null
+  | undefined;
+
+const EQUATION_STATUSES = new Set(['COMPRESSED', 'HALTED']);
+
+/**
+ * Attest the ecosystem equation law read through the five-step ΔVRØ Taproot
+ * loop. The fold must carry a known compression status and a 64-hex digest
+ * before anything can be recomputed; otherwise the record stays UNKNOWN. A
+ * `HALTED` fold is still reported faithfully: the record attests the read, not
+ * the law's condition. The kernel executes nothing and mutates no ledger.
+ */
+export function attestEcosystemEquationThroughTaproot(equation: EcosystemEquationAttestationInput): TaprootVerdict {
+  const record = equation && typeof equation === 'object' ? equation : null;
+  const compression = record?.compression ?? null;
+  const status = taprootText(compression?.status, 'UNRECORDED').toUpperCase();
+  const digest = taprootText(compression?.digest, '').toLowerCase();
+  const complete = EQUATION_STATUSES.has(status) && TAPROOT_DIGEST_PATTERN.test(digest);
+
+  const memory = Array.isArray(compression?.memory) ? compression.memory.length : null;
+  const outward = Array.isArray(record?.outward) ? record.outward : [];
+  const admitted = outward.filter((surface) => taprootText(surface?.admission, 'NOT_OBSERVED') !== 'NOT_OBSERVED').length;
+  const halt = compression?.halt ?? null;
+  const projection = complete
+    ? {
+        law: taprootText(record?.law, 'UNRECORDED'),
+        reality: taprootText(record?.reality, 'UNRECORDED'),
+        status,
+        digest,
+        memory,
+        halt: halt ? taprootText(halt.verdict, 'UNKNOWN').toUpperCase() : null,
+        haltId: halt ? taprootText(halt.id, 'UNKNOWN') : null,
+        haltReason: halt ? taprootText(halt.reason, 'UNKNOWN') : null,
+        evidence: taprootText(record?.evidence, 'UNRECORDED'),
+        outward: outward.length,
+        admitted,
+        upgradeExecution: taprootText(record?.upgrade?.execution, 'NOT_EXECUTED'),
+      }
+    : null;
+  const observed = projection ? JSON.stringify(projection) : '';
+  const observationDetail = projection
+    ? `ecosystem equation ${projection.law} folds ${projection.memory ?? 0} surface(s) as ${projection.status} with ${projection.admitted}/${projection.outward} outward paths admitted`
+    : 'the law read carries no known compression status or equation digest to recompute';
+
+  const surface: TaprootSurface = {
+    claim: 'The ecosystem equation folds the law into one memory without claiming the repository was read',
+    observation: record
+      ? { source: 'ecosystem-equation-fold', detail: observationDetail, epistemic: 'FACT' }
+      : null,
+    expectation: observed || null,
+    observed: observed || null,
+    evidence: observed ? { kind: 'digest', digest: createHash('sha256').update(observed, 'utf8').digest('hex') } : null,
+    authority: { granted: 'READ_ONLY', required: 'READ_ONLY' },
+    action: { declared: 'read the ecosystem equation law' },
+    symbols: ['omi'],
+  };
+
+  return runTaprootKernel(surface);
+}

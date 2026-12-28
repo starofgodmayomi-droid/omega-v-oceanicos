@@ -141,6 +141,7 @@ export { buildOmegaWaterFlow } from './water-flow.js';
 export { MAX_TOTAL_COMPRESSION_CONTEXT_TOKENS, MAX_TOTAL_COMPRESSION_LEASE_MS, TOTAL_COMPRESSION_PACKAGE_IDS, validateTotalCompressionRequest } from './total-compress.js';
 export {
   attestEcosystemBodyThroughTaproot,
+  attestEcosystemEquationThroughTaproot,
   attestSingleHouseBodyThroughTaproot,
   compressSingleBody,
   expandSingleBody,
@@ -169,6 +170,7 @@ export type {
   SingleBodyRoundTrip,
   SingleBodySpace,
   EcosystemBodyAttestationInput,
+  EcosystemEquationAttestationInput,
   SingleHouseBodyAttestationInput,
 } from './single-body.js';
 export type { TotalCompressionIssueCode, TotalCompressionPackage, TotalCompressionRequest, TotalCompressionScope, TotalCompressionValidationIssue, TotalCompressionValidationResult } from './total-compress.js';

@@ -6,8 +6,9 @@ import { createApp } from '../../apps/api/dist/index.js';
 import { runTaprootKernel, type TaprootSurface } from '../../packages/mini/src/taproot.ts';
 
 const require = createRequire(import.meta.url);
-const { attestEcosystemBodyThroughTaproot } = require('../../packages/mini/dist/index.js') as {
+const { attestEcosystemBodyThroughTaproot, attestEcosystemEquationThroughTaproot } = require('../../packages/mini/dist/index.js') as {
   attestEcosystemBodyThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestEcosystemBodyThroughTaproot;
+  attestEcosystemEquationThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestEcosystemEquationThroughTaproot;
 };
 
 const sha256 = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
@@ -227,6 +228,68 @@ test('an ecosystem body fold with no compression digest halts UNKNOWN and a miss
   const invalid = attestEcosystemBodyThroughTaproot({ status: 'VERIFIED', compression: { status: 'INVALID' } });
   assert.equal(invalid.status, 'UNKNOWN');
   assert.equal(invalid.halt, 'VERIFY');
+});
+
+test('GET /v1/ecosystem/equation carries the same five-step record verdict over its own law read', async () => {
+  const app = createApp(':memory:', false);
+  try {
+    const response = await app.inject({ method: 'GET', url: '/v1/ecosystem/equation' });
+    const body = response.json();
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(body.law, 'omega.ecosystem-body.y.v1');
+    assert.equal(body.compression.status, 'COMPRESSED');
+    assert.equal(body.taproot.status, 'VERIFIED');
+    assert.equal(body.taproot.halt, null);
+    assert.equal(body.taproot.execution, 'NOT_EXECUTED');
+    assert.equal(body.taproot.ledgerMutation, false);
+    assert.equal(body.taproot.steps.length, 5);
+    assert.equal(body.taproot.steps.find((step: any) => step.step === 'EXECUTE').status, 'NOT_EXECUTED');
+    assert.match(body.taproot.anchorDigest, /^[0-9a-f]{64}$/);
+  } finally {
+    await app.close();
+  }
+});
+
+test('an equation read with no digest halts UNKNOWN at VERIFY, a missing read halts at OBSERVE, and a HALTED fold is reported faithfully', () => {
+  const noDigest = attestEcosystemEquationThroughTaproot({
+    law: 'omega.ecosystem-body.y.v1',
+    reality: 'Expected ≡ Observed',
+    evidence: 'IN_PROCESS_CONSTANT',
+    compression: { status: 'COMPRESSED', memory: [] },
+    upgrade: { execution: 'NOT_EXECUTED' },
+    outward: [],
+  });
+  assert.equal(noDigest.status, 'UNKNOWN');
+  assert.equal(noDigest.halt, 'VERIFY');
+  assert.equal(noDigest.reason, 'EVIDENCE_REQUIRED');
+  assert.equal(noDigest.execution, 'NOT_EXECUTED');
+
+  const missing = attestEcosystemEquationThroughTaproot(null);
+  assert.equal(missing.status, 'UNKNOWN');
+  assert.equal(missing.halt, 'OBSERVE');
+  assert.equal(missing.ledgerMutation, false);
+
+  const invalid = attestEcosystemEquationThroughTaproot({ law: 'omega.ecosystem-body.y.v1', compression: { status: 'INVALID' } });
+  assert.equal(invalid.status, 'UNKNOWN');
+  assert.equal(invalid.halt, 'VERIFY');
+
+  const halted = attestEcosystemEquationThroughTaproot({
+    law: 'omega.ecosystem-body.y.v1',
+    reality: 'Expected ≡ Observed',
+    evidence: 'IN_PROCESS_CONSTANT',
+    compression: {
+      status: 'HALTED',
+      digest: sha256('halted-fold'),
+      memory: [],
+      halt: { verdict: 'UNKNOWN', id: 'readme', reason: 'EVIDENCE_REQUIRED' },
+    },
+    upgrade: { execution: 'NOT_EXECUTED' },
+    outward: [{ admission: 'NOT_OBSERVED', verdict: 'UNKNOWN' }],
+  });
+  assert.equal(halted.status, 'VERIFIED');
+  assert.equal(halted.execution, 'NOT_EXECUTED');
+  assert.equal(halted.ledgerMutation, false);
 });
 
 test('the kernel always records all five steps, halting ones marked not reached', () => {

@@ -217,6 +217,8 @@ type EquationObservationInfo = {
   digest: string;
   compressionStatus: string;
   upgradeExecution: string;
+  taprootStatus: string;
+  taprootDigest: string;
   compression: unknown | null;
   outward: EquationOutwardSurface[];
 };
@@ -253,11 +255,12 @@ function parseEquationObservation(payload: any): {
       }))
     : [];
   const upgradeExecution = String(payload.upgrade?.execution ?? 'NOT_EXECUTED');
+  const taprootStatus = String(payload.taproot?.status ?? 'UNKNOWN');
   const law = String(payload.law);
   return {
     observation: {
       status: 'OBSERVED',
-      detail: `${law} · ${outward.length} outward paths${digest ? ` · ${digest.slice(0, 8)}` : ''} · ${upgradeExecution}`,
+      detail: `${law} · ${outward.length} outward paths${digest ? ` · ${digest.slice(0, 8)}` : ''} · ${upgradeExecution} · ΔVRØ ${taprootStatus}`,
     },
     info: {
       law,
@@ -267,6 +270,8 @@ function parseEquationObservation(payload: any): {
       digest,
       compressionStatus: String(payload.compression?.status ?? 'UNKNOWN'),
       upgradeExecution,
+      taprootStatus,
+      taprootDigest: typeof payload.taproot?.anchorDigest === 'string' ? payload.taproot.anchorDigest : '',
       compression: payload.compression ?? null,
       outward,
     },
@@ -5364,7 +5369,9 @@ export function VibeOS({
                 </span>
                 <div className="vibe-equation-actions">
                   <span className="vibe-current-note">
-                    {equationInfo?.reality ?? 'Expected ≡ Observed'} · upgrade.execution: {equationInfo?.upgradeExecution ?? 'NOT_EXECUTED'}
+                    {equationInfo?.reality ?? 'Expected ≡ Observed'} · upgrade.execution: {equationInfo?.upgradeExecution ?? 'NOT_EXECUTED'} · ΔVRØ taproot:{' '}
+                    {equationInfo?.taprootStatus ?? 'UNKNOWN'}
+                    {equationInfo?.taprootDigest ? ` (${equationInfo.taprootDigest.slice(0, 8)})` : ''}
                   </span>
                   <button
                     type="button"
