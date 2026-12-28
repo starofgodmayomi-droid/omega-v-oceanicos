@@ -141,6 +141,7 @@ export { buildOmegaWaterFlow } from './water-flow.js';
 export { MAX_TOTAL_COMPRESSION_CONTEXT_TOKENS, MAX_TOTAL_COMPRESSION_LEASE_MS, TOTAL_COMPRESSION_PACKAGE_IDS, validateTotalCompressionRequest } from './total-compress.js';
 export {
   attestEcosystemBodyThroughTaproot,
+  attestHouseSyncThroughTaproot,
   attestSingleHouseBodyThroughTaproot,
   attestWholeHouseFoldThroughTaproot,
   compressSingleBody,
@@ -170,6 +171,7 @@ export type {
   SingleBodyRoundTrip,
   SingleBodySpace,
   EcosystemBodyAttestationInput,
+  HouseSyncAttestationInput,
   SingleHouseBodyAttestationInput,
   WholeHouseFoldAttestationInput,
 } from './single-body.js';

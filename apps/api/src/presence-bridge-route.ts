@@ -6,7 +6,7 @@ import { probeLocalEndpoint, readLiveLedgerSummary } from './continuum-activatio
 import { inspectWorkspaceDependencyGraph } from './dependency-route.js';
 import { readWorkspaceEvalManifestCounts } from './evals-status-route.js';
 import { extractOllamaModelNames, matchesOllamaModel, resolveConfiguredLlm } from './llm-health.js';
-import { attestSingleHouseBodyThroughTaproot, OKUN_OS_CONTRACT } from '@oceanicos/mini';
+import { attestHouseSyncThroughTaproot, attestSingleHouseBodyThroughTaproot, OKUN_OS_CONTRACT } from '@oceanicos/mini';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
 import type { KaiMemoryStore } from './kai-memory.js';
 import {
@@ -840,12 +840,16 @@ export function registerPresenceBridgeRoutes(
     const snapshot = await collectHousePresenceSnapshot(probeFn);
     const body = foldSingleHouseBody(snapshot);
     const query = (request?.query ?? {}) as Record<string, unknown>;
+    const sync = formatOceanicosSyncBlock(body, {
+      intent: typeof query.intent === 'string' ? query.intent : undefined,
+      nextStrike: typeof query.strike === 'string' ? query.strike : undefined,
+      ledgerCount: snapshot.ledger.count,
+    });
     return {
-      ...formatOceanicosSyncBlock(body, {
-        intent: typeof query.intent === 'string' ? query.intent : undefined,
-        nextStrike: typeof query.strike === 'string' ? query.strike : undefined,
-        ledgerCount: snapshot.ledger.count,
-      }),
+      ...sync,
+      // The same five-step ΔVRØ record verdict the Taproot panel serves, attested
+      // over this lossless sync block. It stays NOT_EXECUTED and mutates nothing.
+      taproot: attestHouseSyncThroughTaproot(sync),
       observedAt: new Date().toISOString(),
     };
   };

@@ -111,6 +111,23 @@ claims — and the digest is recomputed over exactly that text.
   as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing fold halts at `OBSERVE`.
 - `execution` stays `NOT_EXECUTED` and the ledger is untouched.
 
+## House sync block
+
+`attestHouseSyncThroughTaproot()` in `packages/mini/src/single-body.ts` runs the
+lossless `GET /v1/house/sync` block through the same five steps, and the route
+returns the result as its `taproot` block. The attested projection is the
+block's own report — house status, phase, target, the declared 1% strike, the
+`syncDigest` and `bodyDigest`, the verified/unknown limbs, the 4×4×4×4
+filled/capacity and reverse round trip, and the block's own `ledgerMutation` /
+`execution` — and the digest is recomputed over exactly that text.
+
+- `VERIFIED` means the sync block's projection recomputes to the digest carried
+  with it. It is not a claim that the house is healthy, deployed, or safe.
+- A block without a known house status or a 64-hex `syncDigest` halts at
+  `VERIFY` as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing block halts at
+  `OBSERVE`.
+- `execution` stays `NOT_EXECUTED` and the ledger is untouched.
+
 ## Whole-house fold
 
 `GET /v1/house/fold` (alias `/api/v1/house/fold`) runs the whole-house async
