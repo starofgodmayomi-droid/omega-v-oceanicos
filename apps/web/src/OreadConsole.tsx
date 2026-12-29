@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { initialOreadSubmissionIdentity, prepareOreadSubmission } from './oreade-submission';
+import { fetchProbeJson, isAbortError } from './probe-response';
 
 const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
 
@@ -31,18 +32,6 @@ interface DropResult {
   executed?: boolean;
 }
 
-async function requestDrop(path: string, payload: Record<string, unknown>): Promise<DropResult> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  const text = await response.text();
-  const data = text ? JSON.parse(text) : null;
-  if (!response.ok) throw new Error(data?.error || `API request failed (${response.status})`);
-  return data as DropResult;
-}
-
 export function OreadConsole() {
   const [intent, setIntent] = useState('');
   const [requestedBy, setRequestedBy] = useState('dashboard-user');
@@ -53,6 +42,17 @@ export function OreadConsole() {
   const [result, setResult] = useState<DropResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState<'drop' | 'proposal' | 'admit' | null>(null);
+  const mountedRef = useRef(true);
+  const controllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      controllerRef.current?.abort();
+      controllerRef.current = null;
+    };
+  }, []);
 
   const submissionIdentity = useRef(initialOreadSubmissionIdentity());
   const payload = () => {
@@ -69,52 +69,79 @@ export function OreadConsole() {
     return prepared.payload;
   };
 
-  const translate = async () => {
-    setLoading('drop');
+  const submitDrop = async (kind: 'drop' | 'proposal') => {
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    setLoading(kind);
     setError(null);
+    const path = kind === 'drop' ? '/v1/omega/oreade/drop' : '/v1/omega/oreade/proposal';
     try {
-      setResult(await requestDrop('/v1/omega/oreade/drop', payload()));
+      const data = await fetchProbeJson<DropResult>(`${API_BASE_URL}${path}`, {
+        init: {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify(payload()),
+        },
+        formatHttpError: (status) => `API request failed (${status})`,
+      });
+      if (!mountedRef.current || controller.signal.aborted) return;
+      setResult(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Drop translation failed');
+      if (!mountedRef.current || controller.signal.aborted || isAbortError(err)) return;
+      setError(
+        err instanceof Error
+          ? err.message
+          : kind === 'drop'
+            ? 'Drop translation failed'
+            : 'Proposal handoff failed',
+      );
     } finally {
-      setLoading(null);
+      if (mountedRef.current && controllerRef.current === controller) {
+        controllerRef.current = null;
+        setLoading(null);
+      }
     }
   };
 
-  const propose = async () => {
-    setLoading('proposal');
-    setError(null);
-    try {
-      setResult(await requestDrop('/v1/omega/oreade/proposal', payload()));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Proposal handoff failed');
-    } finally {
-      setLoading(null);
-    }
-  };
+  const translate = () => submitDrop('drop');
+  const propose = () => submitDrop('proposal');
 
   const admit = async () => {
     const commandId = result?.command?.commandId;
     if (!commandId) return;
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
     setLoading('admit');
     setError(null);
     try {
-      const response = await fetch(`${API_BASE_URL}/v1/omega/commands/${commandId}/approve`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          operator: 'dashboard-operator',
-          policy: 'oreade-symbolic-boundary.v1',
-        }),
-      });
-      const text = await response.text();
-      const data = text ? JSON.parse(text) : null;
-      if (!response.ok) throw new Error(data?.error || `Approval failed (${response.status})`);
+      const data = await fetchProbeJson<{ command: DropResult['command']; nextAction: string }>(
+        `${API_BASE_URL}/v1/omega/commands/${encodeURIComponent(commandId)}/approve`,
+        {
+          init: {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify({
+              operator: 'dashboard-operator',
+              policy: 'oreade-symbolic-boundary.v1',
+            }),
+          },
+          formatHttpError: (status) => `Approval failed (${status})`,
+        },
+      );
+      if (!mountedRef.current || controller.signal.aborted || !data) return;
       setResult((previous) => previous ? { ...previous, command: data.command, nextAction: data.nextAction, executed: false } : previous);
     } catch (err) {
+      if (!mountedRef.current || controller.signal.aborted || isAbortError(err)) return;
       setError(err instanceof Error ? err.message : 'Proposal approval failed');
     } finally {
-      setLoading(null);
+      if (mountedRef.current && controllerRef.current === controller) {
+        controllerRef.current = null;
+        setLoading(null);
+      }
     }
   };
 
