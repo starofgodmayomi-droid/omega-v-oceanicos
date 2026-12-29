@@ -121,4 +121,35 @@ describe('@omega-v/auth — OceanicosAuthEngine', () => {
       assert.equal(auth.verifyToken(token).valid, true);
     });
   });
+
+  describe('Security & Fail-Closed Boundaries', () => {
+    it('should block overwriting existing DIDs including did:omega:system:root', () => {
+      assert.throws(
+        () => auth.createIdentity('AGENT', ['admin:all'], 'hijack-secret', 'did:omega:system:root'),
+        /cannot be overwritten/i
+      );
+      assert.throws(() => auth.createIdentity('AGENT', ['observe:write'], '   '));
+      assert.throws(() => auth.createIdentity('AGENT', [], 'valid-secret'));
+    });
+
+    it('should reject trailing non-hex signature suffixes, missing/NaN exp claims, and non-finite expiries', () => {
+      const { did, secret } = auth.createIdentity('AGENT', ['observe:write']);
+      const token = auth.issueToken(did, secret, 60_000);
+
+      const suffixForgery = auth.verifyToken(`${token}ZZZ`);
+      assert.equal(suffixForgery.valid, false);
+      assert.equal(suffixForgery.error, 'Invalid token signature');
+
+      const [prefix, payloadB64, sig] = token.split('.');
+      const decoded = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+      const noExpB64 = Buffer.from(JSON.stringify({ ...decoded, exp: undefined })).toString('base64url');
+      assert.equal(auth.verifyToken(`${prefix}.${noExpB64}.${sig}`).valid, false);
+
+      const wrongIssB64 = Buffer.from(JSON.stringify({ ...decoded, iss: 'other-issuer' })).toString('base64url');
+      assert.equal(auth.verifyToken(`${prefix}.${wrongIssB64}.${sig}`).valid, false);
+
+      assert.throws(() => auth.issueToken(did, secret, Number.NaN), /finite/);
+      assert.equal(auth.verifyToken(token, 'invalid:cap' as any).valid, false);
+    });
+  });
 });
