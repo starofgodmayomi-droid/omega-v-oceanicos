@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { isAbortError, readProbeJsonPayload } from './probe-response';
 
 /**
  * Ω∞v Single Body — visual 4×4×4×4 compression / expansion.
@@ -54,6 +55,17 @@ export function SingleBodyPanel({ body }: Props) {
   const [expansion, setExpansion] = useState<{ status: string; entries: CellEntry[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const mountedRef = useRef(true);
+  const controllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      controllerRef.current?.abort();
+      controllerRef.current = null;
+    };
+  }, []);
 
   const compression: Compression | undefined = body?.compression;
   const cells = compression?.cells ?? [];
@@ -75,25 +87,42 @@ export function SingleBodyPanel({ body }: Props) {
 
   const expand = async () => {
     if (!compression) return;
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
     setLoading(true);
     setError(null);
     try {
       const response = await fetch(`${API_BASE_URL}/v1/ecosystem/body/expand`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({ compression }),
       });
-      const payload = await response.json();
-      if (!response.ok || payload?.status !== 'EXPANDED') {
+      const { data: payload, parseError } = await readProbeJsonPayload<{
+        status?: string;
+        entries?: CellEntry[];
+        issues?: Array<{ message?: string }>;
+      }>(response);
+      if (!response.ok) {
         throw new Error(payload?.issues?.[0]?.message || `expansion refused (${response.status})`);
       }
+      if (parseError) throw parseError;
+      if (payload?.status !== 'EXPANDED') {
+        throw new Error(payload?.issues?.[0]?.message || `expansion refused (${response.status})`);
+      }
+      if (!mountedRef.current || controller.signal.aborted) return;
       setExpansion({ status: payload.status, entries: payload.entries ?? [] });
       setView('expanded');
     } catch (err) {
+      if (!mountedRef.current || controller.signal.aborted || isAbortError(err)) return;
       setExpansion(null);
       setError(err instanceof Error ? err.message : 'expansion unavailable');
     } finally {
-      setLoading(false);
+      if (mountedRef.current && controllerRef.current === controller) {
+        controllerRef.current = null;
+        setLoading(false);
+      }
     }
   };
 

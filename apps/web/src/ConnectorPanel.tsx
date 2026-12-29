@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { fetchProbeJson, isAbortError } from './probe-response';
 
 const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
 
@@ -76,18 +77,11 @@ const STATUS_COLOR: Record<Status, string> = {
   NOT_EXECUTED: '#94a3b8',
 };
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, init);
-  const text = await response.text();
-  let payload: any = null;
-  try {
-    payload = text ? JSON.parse(text) : null;
-  } catch {
-    throw new Error(`API returned invalid JSON (${response.status})`);
-  }
-  if (!response.ok) throw new Error(payload?.error || `API request failed (${response.status})`);
-  return payload as T;
-}
+const request = async <T,>(path: string, init?: RequestInit): Promise<T | null> =>
+  fetchProbeJson<T>(`${API_BASE_URL}${path}`, {
+    init,
+    formatHttpError: (status) => `API request failed (${status})`,
+  });
 
 const buttonStyle: React.CSSProperties = {
   background: '#0a1d2e',
@@ -106,29 +100,55 @@ export function ConnectorPanel() {
   const [journalIntegrity, setJournalIntegrity] = useState<JournalResponse['integrity'] | 'UNKNOWN'>('UNKNOWN');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const mountedRef = useRef(true);
+  const controllerRef = useRef<AbortController | null>(null);
 
-  const refreshMemory = useCallback(async () => {
-    const data = await request<JournalResponse>('/v1/omega/connectors/observations');
+  const fetchVerifiedMemory = useCallback(async (signal: AbortSignal) => {
+    const data = await request<JournalResponse>('/v1/omega/connectors/observations', { signal });
     if (
+      !data ||
       data.integrity !== 'verified-local-hash-chain' ||
       !Array.isArray(data.entries) ||
       !data.entries.every(isJournalEntry)
     ) {
       throw new Error('connector journal integrity is not verified');
     }
-    setMemory(data.entries);
-    setJournalIntegrity(data.integrity);
+    return data;
   }, []);
 
   useEffect(() => {
-    refreshMemory().catch((err) => {
-      setMemory([]);
-      setJournalIntegrity('UNKNOWN');
-      setError(err instanceof Error ? err.message : 'memory unavailable');
-    });
-  }, [refreshMemory]);
+    mountedRef.current = true;
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    fetchVerifiedMemory(controller.signal)
+      .then((data) => {
+        if (!mountedRef.current || controller.signal.aborted) return;
+        setMemory(data.entries);
+        setJournalIntegrity(data.integrity);
+      })
+      .catch((err) => {
+        if (!mountedRef.current || controller.signal.aborted || isAbortError(err)) return;
+        setMemory([]);
+        setJournalIntegrity('UNKNOWN');
+        setError(err instanceof Error ? err.message : 'memory unavailable');
+      })
+      .finally(() => {
+        if (controllerRef.current === controller) {
+          controllerRef.current = null;
+        }
+      });
+
+    return () => {
+      mountedRef.current = false;
+      controllerRef.current?.abort();
+      controllerRef.current = null;
+    };
+  }, [fetchVerifiedMemory]);
 
   const observe = async (live: boolean) => {
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
     setLoading(true);
     setError(null);
     try {
@@ -143,16 +163,25 @@ export function ConnectorPanel() {
       const result = await request<Observation>('/v1/omega/connectors/observe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify(payload),
       });
-      setLatest(result);
-      await refreshMemory();
+      if (!mountedRef.current || controller.signal.aborted) return;
+      setLatest(result ?? null);
+      const journal = await fetchVerifiedMemory(controller.signal);
+      if (!mountedRef.current || controller.signal.aborted) return;
+      setMemory(journal.entries);
+      setJournalIntegrity(journal.integrity);
     } catch (err) {
+      if (!mountedRef.current || controller.signal.aborted || isAbortError(err)) return;
       setMemory([]);
       setJournalIntegrity('UNKNOWN');
       setError(err instanceof Error ? err.message : 'observe failed');
     } finally {
-      setLoading(false);
+      if (mountedRef.current && controllerRef.current === controller) {
+        controllerRef.current = null;
+        setLoading(false);
+      }
     }
   };
 

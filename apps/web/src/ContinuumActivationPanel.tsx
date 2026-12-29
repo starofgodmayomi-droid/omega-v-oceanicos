@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { theme, humanStatus } from './oceanicosTheme';
+import { isAbortError, readProbeJsonPayload } from './probe-response';
 
 type ContinuumLayer = {
   layer: number;
@@ -37,10 +38,14 @@ function statusColor(status: string | undefined): string {
   return theme.warning;
 }
 
-async function fetchContinuumActivation(): Promise<ContinuumActivationPayload> {
-  const response = await fetch('/api/v1/continuum/activation');
-  const payload = (await response.json()) as ContinuumActivationPayload;
-  if (!response.ok || !Array.isArray(payload.layers)) {
+async function fetchContinuumActivation(signal?: AbortSignal): Promise<ContinuumActivationPayload> {
+  const response = await fetch('/api/v1/continuum/activation', signal ? { signal } : undefined);
+  const { data: payload, parseError } = await readProbeJsonPayload<ContinuumActivationPayload>(response);
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+  if (parseError) throw parseError;
+  if (!payload || !Array.isArray(payload.layers)) {
     throw new Error(`HTTP ${response.status}`);
   }
   if (payload.status === 'VERIFIED' && payload.ledger?.integrity !== 'verified-receipt-schema') {
@@ -58,38 +63,40 @@ export function ContinuumActivationPanel() {
   const [data, setData] = useState<ContinuumActivationPayload | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const mountedRef = useRef(true);
+  const controllerRef = useRef<AbortController | null>(null);
 
   const refresh = useCallback(async () => {
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
     setLoading(true);
     try {
-      const payload = await fetchContinuumActivation();
+      const payload = await fetchContinuumActivation(controller.signal);
+      if (!mountedRef.current || controller.signal.aborted) return;
       setData(payload);
       setError(null);
     } catch (cause) {
+      if (!mountedRef.current || controller.signal.aborted || isAbortError(cause)) return;
       setData(null);
       setError(cause instanceof Error ? cause.message : 'continuum telemetry unavailable');
     } finally {
-      setLoading(false);
+      if (mountedRef.current && controllerRef.current === controller) {
+        controllerRef.current = null;
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    void fetchContinuumActivation()
-      .then((payload) => {
-        if (cancelled) return;
-        setData(payload);
-        setError(null);
-      })
-      .catch((cause) => {
-        if (cancelled) return;
-        setData(null);
-        setError(cause instanceof Error ? cause.message : 'continuum telemetry unavailable');
-      });
+    mountedRef.current = true;
+    void refresh();
     return () => {
-      cancelled = true;
+      mountedRef.current = false;
+      controllerRef.current?.abort();
+      controllerRef.current = null;
     };
-  }, []);
+  }, [refresh]);
 
   const overallStatus = data?.status ?? data?.overallStatus ?? 'UNKNOWN';
   const badgeColor = statusColor(overallStatus);
