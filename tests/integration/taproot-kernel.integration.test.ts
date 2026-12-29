@@ -9,11 +9,13 @@ const require = createRequire(import.meta.url);
 const {
   attestEcosystemBodyThroughTaproot,
   attestEcosystemEquationThroughTaproot,
+  attestHouseAsyncThroughTaproot,
   attestHouseSyncThroughTaproot,
   attestWaterSyncThroughTaproot,
 } = require('../../packages/mini/dist/index.js') as {
   attestEcosystemBodyThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestEcosystemBodyThroughTaproot;
   attestEcosystemEquationThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestEcosystemEquationThroughTaproot;
+  attestHouseAsyncThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestHouseAsyncThroughTaproot;
   attestHouseSyncThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestHouseSyncThroughTaproot;
   attestWaterSyncThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestWaterSyncThroughTaproot;
 };
@@ -354,6 +356,50 @@ test('a house sync block with no digest halts UNKNOWN at VERIFY, a missing read 
     verifiedLimbs: [],
     unknownLimbs: [],
     projection360: { filled: 8, capacity: 256, roundTrip: { status: 'VERIFIED' } },
+    ledgerMutation: false,
+    execution: 'NOT_EXECUTED',
+  });
+  assert.equal(divergent.status, 'VERIFIED');
+  assert.equal(divergent.execution, 'NOT_EXECUTED');
+  assert.equal(divergent.ledgerMutation, false);
+  assert.equal(divergent.steps.length, 5);
+});
+
+test('a house async sweep with no digest halts UNKNOWN at VERIFY, a missing sweep halts at OBSERVE, and a DIVERGENT sweep is reported faithfully', () => {
+  const noDigest = attestHouseAsyncThroughTaproot({
+    status: 'UNKNOWN',
+    mode: 'WHOLE_HOUSE_ASYNC_CONCURRENT_SWEEP',
+    concurrentTasks: 5,
+    wallClockMs: 12,
+    tasks: [{ id: 'presence', settled: 'fulfilled', status: 'UNKNOWN' }],
+    bodyDigest: sha256('body'),
+    ledgerMutation: false,
+    execution: 'NOT_EXECUTED',
+  });
+  assert.equal(noDigest.status, 'UNKNOWN');
+  assert.equal(noDigest.halt, 'VERIFY');
+  assert.equal(noDigest.reason, 'EVIDENCE_REQUIRED');
+  assert.equal(noDigest.execution, 'NOT_EXECUTED');
+
+  const missing = attestHouseAsyncThroughTaproot(null);
+  assert.equal(missing.status, 'UNKNOWN');
+  assert.equal(missing.halt, 'OBSERVE');
+  assert.equal(missing.ledgerMutation, false);
+
+  const invalid = attestHouseAsyncThroughTaproot({ status: 'SOMETHING', asyncDigest: sha256('x') });
+  assert.equal(invalid.status, 'UNKNOWN');
+  assert.equal(invalid.halt, 'VERIFY');
+
+  const divergent = attestHouseAsyncThroughTaproot({
+    status: 'DIVERGENT',
+    mode: 'WHOLE_HOUSE_ASYNC_CONCURRENT_SWEEP',
+    concurrentTasks: 5,
+    wallClockMs: 12,
+    asyncDigest: sha256('divergent-sweep'),
+    tasks: [
+      { id: 'voiceBridge', settled: 'fulfilled', status: 'DIVERGENT' },
+      { id: 'presence', settled: 'fulfilled', status: 'UNKNOWN' },
+    ],
     ledgerMutation: false,
     execution: 'NOT_EXECUTED',
   });

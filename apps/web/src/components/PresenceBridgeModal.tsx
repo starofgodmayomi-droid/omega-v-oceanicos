@@ -192,6 +192,7 @@ type HouseAsyncSweepReceipt = {
   concurrentTasks: number;
   wallClockMs: number;
   asyncDigest: string | null;
+  taproot?: { status?: string; halt?: string | null; execution?: string } | null;
   tasks: Array<{
     id: string;
     settled: string;
@@ -884,6 +885,7 @@ export function PresenceBridgeModal({
         concurrentTasks: typeof payload.concurrentTasks === 'number' ? payload.concurrentTasks : 0,
         wallClockMs: typeof payload.wallClockMs === 'number' ? payload.wallClockMs : 0,
         asyncDigest: typeof payload.asyncDigest === 'string' ? payload.asyncDigest : null,
+        taproot: payload.taproot ?? null,
         tasks: Array.isArray(payload.tasks) ? payload.tasks : [],
         eteHouse: payload.eteHouse ?? null,
       });
@@ -1628,6 +1630,13 @@ node bin/oceanicos.mjs house --browse https://example.com/ "Summarize safely"`}
                   <span>Digest {asyncSweepReceipt.asyncDigest.slice(0, 12)}…</span>
                 )}
               </div>
+              {asyncSweepReceipt.taproot && (
+                <div className="presence-meta-line" aria-label="Async sweep taproot verdict">
+                  ΔVRØ TAPROOT: {asyncSweepReceipt.taproot.status ?? 'UNKNOWN'}
+                  {asyncSweepReceipt.taproot.halt ? ` · halt ${asyncSweepReceipt.taproot.halt}` : ''} · execution:{' '}
+                  {asyncSweepReceipt.taproot.execution ?? 'NOT_EXECUTED'}
+                </div>
+              )}
               <div className="presence-phases-grid">
                 {asyncSweepReceipt.tasks.map((task) => (
                   <div key={task.id} className="presence-phase-row">

@@ -272,3 +272,11 @@ The complete root `pnpm test` gate passed with exit code 0: the focused Web DOM 
 - `GET /v1/house/sync` (and its `/api/v1/house/sync` alias) now returns the result as its `taproot` block; the presence bridge `/sync` panel prints the verdict under `SYNC_DIGEST`.
 - The fail-closed cases stay explicit: a sync read without a known house status or a 64-hex sync digest halts `UNKNOWN` at `VERIFY`, a missing read halts at `OBSERVE`, and an `UNKNOWN`/`DIVERGENT` fold is still reported faithfully.
 - No ledger append, merge, deployment, external egress, or physical action was performed. `execution` remains `NOT_EXECUTED` and `ledgerMutation` is `false`.
+
+## 2026-12-29 — House async sweep taproot wave
+
+- House check before the change: `api` and `web` healthy; `/health` `ok`, the web app served on `:3000`, `/v1/house/sync` `UNKNOWN` with `taproot` `VERIFIED`, `/v1/house/async` `UNKNOWN` with no `taproot` block, `/v1/ecosystem/body` `VERIFIED`, `/v1/ecosystem/equation` `COMPRESSED`, and `pnpm compress:repo` `COMPRESSED` with `reconciliation: VERIFIED` and no issues.
+- Added `attestHouseAsyncThroughTaproot()` in `packages/mini/src/single-body.ts` and exported it from `@oceanicos/mini`. The attested projection is the sweep's own report — status, mode, the concurrent task census with settled states, the wall clock, the async digest, the body/water-sync/presence digests it folded, and the sweep's own `ledgerMutation` / `execution` — and the digest is recomputed over exactly that text.
+- `GET /v1/house/async` (and its `/api/v1/house/async` alias) now returns the result as its `taproot` block; the presence bridge async sweep receipt prints the verdict under its digest line.
+- The fail-closed cases stay explicit: a sweep without a known status or a 64-hex async digest halts `UNKNOWN` at `VERIFY`, a missing sweep halts at `OBSERVE`, and an `UNKNOWN`/`DIVERGENT` sweep is still reported faithfully.
+- No ledger append, merge, deployment, external egress, or physical action was performed. `execution` remains `NOT_EXECUTED` and `ledgerMutation` is `false`.

@@ -144,6 +144,7 @@ export { MAX_TOTAL_COMPRESSION_CONTEXT_TOKENS, MAX_TOTAL_COMPRESSION_LEASE_MS, T
 export {
   attestEcosystemBodyThroughTaproot,
   attestEcosystemEquationThroughTaproot,
+  attestHouseAsyncThroughTaproot,
   attestHouseSyncThroughTaproot,
   attestSingleHouseBodyThroughTaproot,
   attestWaterSyncThroughTaproot,
@@ -175,6 +176,7 @@ export type {
   SingleBodySpace,
   EcosystemBodyAttestationInput,
   EcosystemEquationAttestationInput,
+  HouseAsyncAttestationInput,
   HouseSyncAttestationInput,
   SingleHouseBodyAttestationInput,
   WaterSyncAttestationInput,

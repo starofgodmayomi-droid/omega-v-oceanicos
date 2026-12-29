@@ -7,6 +7,7 @@ import { inspectWorkspaceDependencyGraph } from './dependency-route.js';
 import { readWorkspaceEvalManifestCounts } from './evals-status-route.js';
 import { extractOllamaModelNames, matchesOllamaModel, resolveConfiguredLlm } from './llm-health.js';
 import {
+  attestHouseAsyncThroughTaproot,
   attestHouseSyncThroughTaproot,
   attestSingleHouseBodyThroughTaproot,
   attestWaterSyncThroughTaproot,
@@ -1035,7 +1036,7 @@ export function registerPresenceBridgeRoutes(
       hashPrefix: asyncDigest.slice(0, 12),
     });
 
-    return {
+    const sweep = {
       success: overallStatus !== 'DIVERGENT',
       status: overallStatus,
       mode: 'WHOLE_HOUSE_ASYNC_CONCURRENT_SWEEP' as const,
@@ -1065,6 +1066,8 @@ export function registerPresenceBridgeRoutes(
         'Concurrent async fan-out measures local read-only subsystems with Promise.allSettled; offline or rejected tasks stay UNKNOWN without mutating ledgers.',
       observedAt: new Date().toISOString(),
     };
+
+    return { ...sweep, taproot: attestHouseAsyncThroughTaproot(sweep) };
   };
 
   for (const path of ['/v1/house/async', '/api/v1/house/async']) {

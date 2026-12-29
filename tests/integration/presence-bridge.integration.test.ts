@@ -374,12 +374,20 @@ test('Companion tensor async check fails closed to UNKNOWN when :8088 offline an
     assert.equal(mismatchAsync.json().status, 'DIVERGENT');
     assert.equal(mismatchAsync.json().voiceBridge.status, 'DIVERGENT');
     assert.match(mismatchAsync.json().voiceBridge.reason, /checksum diverged/i);
+    // The taproot record attests the sweep, not the house's condition.
+    assert.equal(mismatchAsync.json().taproot.status, 'VERIFIED');
+    assert.equal(mismatchAsync.json().taproot.execution, 'NOT_EXECUTED');
+    assert.equal(mismatchAsync.json().taproot.ledgerMutation, false);
+    assert.match(mismatchAsync.json().taproot.anchorDigest, /^[0-9a-f]{64}$/);
 
     mode = 'verified';
     const verifiedAsync = await app.inject({ method: 'GET', url: '/v1/house/async?organ=Truth+Weaver' });
     assert.equal(verifiedAsync.statusCode, 200);
     assert.equal(verifiedAsync.json().voiceBridge.status, 'VERIFIED');
     assert.equal(verifiedAsync.json().voiceBridge.bridgeMode, 'WEB_AUDIO_SYNTH_FALLBACK');
+    assert.equal(verifiedAsync.json().taproot.status, 'VERIFIED');
+    assert.equal(verifiedAsync.json().taproot.steps.length, 5);
+    assert.equal(verifiedAsync.json().taproot.execution, 'NOT_EXECUTED');
 
     const continuumRun = await app.inject({
       method: 'POST',

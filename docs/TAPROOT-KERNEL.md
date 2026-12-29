@@ -193,6 +193,26 @@ text. The presence bridge `/sync` panel prints the verdict under `SYNC_DIGEST`.
   as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing read halts at `OBSERVE`.
 - `execution` stays `NOT_EXECUTED` and the ledger is untouched.
 
+## House async sweep
+
+`attestHouseAsyncThroughTaproot()` in `packages/mini/src/single-body.ts` runs the
+whole-house concurrent sweep through the same five steps, and
+`GET /v1/house/async` returns the result as its `taproot` block. The attested
+projection is the sweep's own report — overall status, mode, the concurrent task
+census with each task's settled state and status, the wall clock, the async
+digest, the body/water-sync/presence digests it folded, and the sweep's own
+`ledgerMutation` / `execution` — and the digest is recomputed over exactly that
+text. The presence bridge async sweep receipt prints the verdict under its
+digest line.
+
+- `VERIFIED` means the sweep's projection recomputes to the digest carried with
+  it. It is not a claim that the house is healthy or deployed, and a `UNKNOWN` or
+  `DIVERGENT` sweep is still reported faithfully: the record attests the sweep,
+  not the house's condition.
+- A sweep without a known status or a 64-hex async digest halts at `VERIFY` as
+  `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing sweep halts at `OBSERVE`.
+- `execution` stays `NOT_EXECUTED` and the ledger is untouched.
+
 ## Proof boundary
 
 `VERIFIED` from this kernel means the payload is internally consistent. It is not

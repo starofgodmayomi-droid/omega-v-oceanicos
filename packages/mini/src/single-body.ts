@@ -940,6 +940,90 @@ export function attestHouseSyncThroughTaproot(sync: HouseSyncAttestationInput): 
 }
 
 /**
+ * The whole-house async sweep (`GET /v1/house/async`) as the Taproot kernel
+ * observes it: the sweep's own report — overall status, the concurrent task
+ * census and their settled states, the wall clock, the async digest, the
+ * digests it folded, and the sweep's own read-only claims. Structural only, so
+ * this module does not depend on the API fold.
+ */
+export type HouseAsyncAttestationInput =
+  | {
+      status?: string | null;
+      mode?: string | null;
+      concurrentTasks?: number | null;
+      wallClockMs?: number | null;
+      asyncDigest?: string | null;
+      tasks?: readonly { id?: string | null; settled?: string | null; status?: string | null }[] | null;
+      bodyDigest?: string | null;
+      waterSyncDigest?: string | null;
+      presenceDigest?: string | null;
+      ledgerMutation?: boolean | null;
+      execution?: string | null;
+    }
+  | null
+  | undefined;
+
+/**
+ * Attest the whole-house async sweep through the five-step ΔVRØ Taproot loop.
+ * The sweep must carry a known status and a 64-hex `asyncDigest` before
+ * anything can be recomputed; otherwise the record stays UNKNOWN. A
+ * `DIVERGENT` or `UNKNOWN` sweep is still reported faithfully: the record
+ * attests the sweep, not the house's condition. The kernel executes nothing
+ * and mutates no ledger.
+ */
+export function attestHouseAsyncThroughTaproot(sweep: HouseAsyncAttestationInput): TaprootVerdict {
+  const record = sweep && typeof sweep === 'object' ? sweep : null;
+  const sweepStatus = taprootText(record?.status, 'UNRECORDED').toUpperCase();
+  const asyncDigest = taprootText(record?.asyncDigest, '').toLowerCase();
+  const complete = TAPROOT_HOUSE_STATUSES.has(sweepStatus) && TAPROOT_DIGEST_PATTERN.test(asyncDigest);
+
+  const tasks = Array.isArray(record?.tasks)
+    ? record.tasks
+        .map((task) => ({
+          id: taprootText(task?.id, 'unknown'),
+          settled: taprootText(task?.settled, 'unknown'),
+          status: taprootText(task?.status, 'UNKNOWN').toUpperCase(),
+        }))
+        .sort((left, right) => left.id.localeCompare(right.id))
+    : [];
+  const projection = complete
+    ? {
+        status: sweepStatus,
+        mode: taprootText(record?.mode, 'UNRECORDED'),
+        concurrentTasks: typeof record?.concurrentTasks === 'number' ? record.concurrentTasks : tasks.length,
+        wallClockMs: typeof record?.wallClockMs === 'number' ? record.wallClockMs : null,
+        asyncDigest,
+        tasks,
+        bodyDigest: typeof record?.bodyDigest === 'string' ? record.bodyDigest : null,
+        waterSyncDigest: typeof record?.waterSyncDigest === 'string' ? record.waterSyncDigest : null,
+        presenceDigest: typeof record?.presenceDigest === 'string' ? record.presenceDigest : null,
+        ledgerMutation: record?.ledgerMutation === true,
+        execution: taprootText(record?.execution, 'UNKNOWN'),
+      }
+    : null;
+  const observed = projection ? JSON.stringify(projection) : '';
+  const settledVerified = tasks.filter((task) => task.status === 'VERIFIED').length;
+  const observationDetail = projection
+    ? `whole-house async sweep ${asyncDigest.slice(0, 12)}… reports ${projection.status} across ${projection.concurrentTasks} concurrent tasks with ${settledVerified}/${tasks.length} verified`
+    : 'the sweep carries no known status or async digest to recompute';
+
+  const surface: TaprootSurface = {
+    claim: 'The whole-house async sweep fans out read-only subsystems concurrently without inventing a settled task',
+    observation: record
+      ? { source: 'whole-house-async-sweep', detail: observationDetail, epistemic: 'FACT' }
+      : null,
+    expectation: observed || null,
+    observed: observed || null,
+    evidence: observed ? { kind: 'digest', digest: createHash('sha256').update(observed, 'utf8').digest('hex') } : null,
+    authority: { granted: 'READ_ONLY', required: 'READ_ONLY' },
+    action: { declared: 'read the ΔVRØ whole-house async sweep' },
+    symbols: ['omi'],
+  };
+
+  return runTaprootKernel(surface);
+}
+
+/**
  * Attest the ecosystem equation law read through the five-step ΔVRØ Taproot
  * loop. The fold must carry a known compression status and a 64-hex digest
  * before anything can be recomputed; otherwise the record stays UNKNOWN. A

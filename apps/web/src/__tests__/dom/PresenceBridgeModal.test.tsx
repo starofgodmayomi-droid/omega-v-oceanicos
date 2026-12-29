@@ -184,6 +184,7 @@ describe('PresenceBridgeModal', () => {
           concurrentTasks: 5,
           wallClockMs: 6,
           asyncDigest: 'd1d2d3d4e5e60708',
+          taproot: { status: 'VERIFIED', halt: null, execution: 'NOT_EXECUTED' },
           tasks: [
             { id: 'presence', settled: 'fulfilled', status: 'VERIFIED', elapsedMs: 2 },
             { id: 'voiceBridge', settled: 'fulfilled', status: 'VERIFIED', elapsedMs: 1 },
@@ -247,6 +248,9 @@ describe('PresenceBridgeModal', () => {
     expect(asyncReceipt).toHaveTextContent(
       /Concurrent Async Sweep · 5 tasks \(6ms\).*Digest d1d2d3d4e5e6/i,
     );
+    expect(screen.getByLabelText(/Async sweep taproot verdict/i)).toHaveTextContent(
+      /ΔVRØ TAPROOT: VERIFIED · execution: NOT_EXECUTED/i,
+    );
 
     await user.click(screen.getByRole('button', { name: /Validate Browser URL/i }));
     expect(await screen.findByText(/Reality Browser handoff validated/i)).toBeInTheDocument();
@@ -256,7 +260,9 @@ describe('PresenceBridgeModal', () => {
 
     await user.click(screen.getByRole('button', { name: /🔄 \/sync/i }));
     expect(await screen.findByText(/# OCEANICOS::SYNC \[ENTITY\]/i)).toBeInTheDocument();
-    expect(screen.getByText(/ΔVRØ TAPROOT: VERIFIED · execution: NOT_EXECUTED/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Lossless Entity Teleportation Sync Block/i)).toHaveTextContent(
+      /ΔVRØ TAPROOT: VERIFIED · execution: NOT_EXECUTED/i,
+    );
 
     await user.click(screen.getByRole('button', { name: /Open Validated Target in Reality Browser/i }));
     expect(onClose).toHaveBeenCalled();
