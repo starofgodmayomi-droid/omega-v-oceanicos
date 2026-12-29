@@ -83,6 +83,50 @@ describe('@omega-v/webhook — OceanicosWebhookEngine', () => {
       };
       expect(() => webhookEngine.verifySignature(payload, 'sha256=short', 'secret')).not.toThrow();
       expect(webhookEngine.verifySignature(payload, 'sha256=short', 'secret')).toBe(false);
+      expect(webhookEngine.verifySignature(payload, webhookEngine.signPayload(payload, 'secret'), '')).toBe(false);
+      expect(() => webhookEngine.signPayload(payload, '   ')).toThrow();
+    });
+  });
+
+  describe('SSRF & Registration Validation', () => {
+    it('should reject unsafe URLs, metadata hosts, empty secrets, and out-of-range maxRetries', () => {
+      expect(() =>
+        webhookEngine.registerSubscription({
+          name: 'Metadata SSRF',
+          url: 'http://169.254.169.254/latest/meta-data/',
+          events: ['ALL'],
+        })
+      ).toThrow();
+      expect(() =>
+        webhookEngine.registerSubscription({
+          name: 'Localhost SSRF',
+          url: 'http://127.0.0.1:5000/v1/okun/execute',
+          events: ['ALL'],
+        })
+      ).toThrow();
+      expect(() =>
+        webhookEngine.registerSubscription({
+          name: 'Bad Scheme',
+          url: 'file:///etc/passwd',
+          events: ['ALL'],
+        })
+      ).toThrow();
+      expect(() =>
+        webhookEngine.registerSubscription({
+          name: 'Zero Retries',
+          url: 'https://hooks.oceanicos.internal/ok',
+          events: ['ALL'],
+          maxRetries: 0,
+        })
+      ).toThrow();
+      expect(() =>
+        webhookEngine.registerSubscription({
+          name: 'Empty Secret',
+          url: 'https://hooks.oceanicos.internal/ok',
+          events: ['ALL'],
+          secret: '   ',
+        })
+      ).toThrow();
     });
   });
 

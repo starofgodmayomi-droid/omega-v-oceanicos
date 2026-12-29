@@ -53,6 +53,70 @@ export interface WebhookStats {
   successRate: number;
 }
 
+const VALID_WEBHOOK_EVENTS = new Set<WebhookEventType>([
+  'ATTESTATION_CREATED',
+  'VERIFICATION_FAILED',
+  'DISSENT_DETECTED',
+  'POLICY_VIOLATED',
+  'ANOMALY_TRIGGERED',
+  'ALL',
+]);
+const WEBHOOK_SIGNATURE_PATTERN = /^sha256=[0-9a-f]{64}$/i;
+const MAX_WEBHOOK_RETRIES = 10;
+const MAX_DELIVERY_HISTORY = 5_000;
+const BLOCKED_WEBHOOK_HOSTS = new Set(['localhost', 'metadata', 'metadata.google.internal']);
+
+function isPrivateOrLinkLocalIp(hostname: string): boolean {
+  const bare = hostname.replace(/^\[(.*)\]$/, '$1').toLowerCase();
+  if (bare === '::' || bare === '::1' || bare.startsWith('fe80:') || bare.startsWith('fc') || bare.startsWith('fd')) {
+    return true;
+  }
+  const v4Match = bare.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!v4Match) return false;
+  const parts = v4Match.slice(1).map(Number);
+  if (parts.some((n) => n < 0 || n > 255)) return true;
+  const [a, b] = parts;
+  return (
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168)
+  );
+}
+
+function validateWebhookUrl(rawUrl: unknown): string {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) {
+    throw new Error('Webhook url must be a non-empty http(s) URL');
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    throw new Error(`Invalid webhook url: ${rawUrl}`);
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new Error(`Unsupported webhook protocol: ${parsed.protocol}`);
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error('Webhook url must not contain embedded credentials');
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (!host || BLOCKED_WEBHOOK_HOSTS.has(host) || host.endsWith('.localhost') || isPrivateOrLinkLocalIp(host)) {
+    throw new Error(`Blocked unsafe or link-local webhook host: ${host || '(empty)'}`);
+  }
+  return parsed.toString();
+}
+
+function normalizeMaxRetries(value: unknown): number {
+  if (value === undefined) return 3;
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > MAX_WEBHOOK_RETRIES) {
+    throw new Error(`maxRetries must be an integer between 1 and ${MAX_WEBHOOK_RETRIES}`);
+  }
+  return value;
+}
+
 /**
  * OceanicosWebhookEngine: Real-Time Verification Event Dispatcher
  *
@@ -133,15 +197,37 @@ export class OceanicosWebhookEngine {
     maxRetries?: number;
     createdAt?: string;
   }): WebhookSubscription {
-    const id = sub.id || `sub-${crypto.randomBytes(4).toString('hex')}`;
+    if (!sub || typeof sub !== 'object') {
+      throw new Error('Subscription payload must be an object');
+    }
+    const name = typeof sub.name === 'string' ? sub.name.trim() : '';
+    if (!name) {
+      throw new Error('Webhook subscription name must be a non-empty string');
+    }
+    const normalizedUrl = validateWebhookUrl(sub.url);
+    if (!Array.isArray(sub.events) || sub.events.length === 0 || sub.events.some((e) => !VALID_WEBHOOK_EVENTS.has(e))) {
+      throw new Error('Webhook subscription events must be a non-empty array of valid WebhookEventType');
+    }
+    if (sub.secret !== undefined && (typeof sub.secret !== 'string' || !sub.secret.trim())) {
+      throw new Error('Explicit webhook secret must be a non-empty string');
+    }
+    const id =
+      sub.id !== undefined
+        ? (() => {
+            if (typeof sub.id !== 'string' || !sub.id.trim()) {
+              throw new Error('Webhook subscription id must be a non-empty string when provided');
+            }
+            return sub.id.trim();
+          })()
+        : `sub-${crypto.randomBytes(4).toString('hex')}`;
     const subscription: WebhookSubscription = {
       id,
-      name: sub.name,
-      url: sub.url,
-      events: sub.events,
-      secret: sub.secret || crypto.randomBytes(16).toString('hex'),
-      active: sub.active !== undefined ? sub.active : true,
-      maxRetries: sub.maxRetries || 3,
+      name,
+      url: normalizedUrl,
+      events: [...new Set(sub.events)],
+      secret: sub.secret ? sub.secret : crypto.randomBytes(32).toString('hex'),
+      active: sub.active !== undefined ? Boolean(sub.active) : true,
+      maxRetries: normalizeMaxRetries(sub.maxRetries),
       createdAt: sub.createdAt || new Date().toISOString(),
     };
     this.subscriptions.set(id, subscription);
@@ -150,6 +236,12 @@ export class OceanicosWebhookEngine {
 
   /** Compute HMAC-SHA256 signature for payload */
   public signPayload(payload: WebhookPayload, secret: string): string {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      throw new Error('Webhook payload must be a non-null object');
+    }
+    if (typeof secret !== 'string' || !secret.trim()) {
+      throw new Error('Webhook signing secret must be a non-empty string');
+    }
     const serialized = JSON.stringify(payload);
     return `sha256=${crypto.createHmac('sha256', secret).update(serialized).digest('hex')}`;
   }
@@ -157,9 +249,11 @@ export class OceanicosWebhookEngine {
   /** Verify incoming webhook signature */
   public verifySignature(payload: WebhookPayload, signature: string, secret: string): boolean {
     try {
-      if (typeof signature !== 'string' || !signature.startsWith('sha256=')) return false;
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return false;
+      if (typeof secret !== 'string' || !secret.trim()) return false;
+      if (typeof signature !== 'string' || !WEBHOOK_SIGNATURE_PATTERN.test(signature)) return false;
       const expected = this.signPayload(payload, secret);
-      const actual = Buffer.from(signature, 'utf8');
+      const actual = Buffer.from(signature.toLowerCase(), 'utf8');
       const expectedBytes = Buffer.from(expected, 'utf8');
       return (
         actual.length === expectedBytes.length && crypto.timingSafeEqual(actual, expectedBytes)
@@ -236,6 +330,9 @@ export class OceanicosWebhookEngine {
         durationMs,
       };
 
+      if (this.deliveryHistory.length >= MAX_DELIVERY_HISTORY) {
+        this.deliveryHistory.shift();
+      }
       this.deliveryHistory.push(attempt);
       attempts.push(attempt);
     }

@@ -60,6 +60,22 @@ export interface GatewayStats {
 
 // ─── Default Tier Limits ──────────────────────────────────────────────────────
 
+const VALID_RATE_LIMIT_TIERS = new Set<RateLimitTier>(['FREE', 'PRO', 'ENTERPRISE', 'SYSTEM']);
+const SIGNATURE_HEX_PATTERN = /^[0-9a-f]{64}$/i;
+const MAX_CLIENT_ID_CHARS = 128;
+const MAX_NONCE_CHARS = 128;
+const MAX_AUDIT_HISTORY = 5_000;
+const MAX_USED_NONCES = 50_000;
+
+function normalizeGatewayIdentifier(value: unknown, maxChars: number): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > maxChars || /[\s:\0]/.test(trimmed)) {
+    return null;
+  }
+  return trimmed;
+}
+
 const DEFAULT_TIER_CONFIGS: Record<RateLimitTier, RateLimitConfig> = {
   FREE: { tier: 'FREE', requestsPerMinute: 30, burstCapacity: 5, cooldownSeconds: 60 },
   PRO: { tier: 'PRO', requestsPerMinute: 120, burstCapacity: 20, cooldownSeconds: 30 },
@@ -97,11 +113,13 @@ export class OceanicosGatewayEngine {
   private totalRequests = 0;
   private allowedRequests = 0;
   private blockedRequests = 0;
+  private totalAnomaliesDetected = 0;
 
   constructor(secretKey?: string) {
-    const configuredSecret = secretKey ?? process.env.OMEGA_GATEWAY_SIGNING_KEY;
-    if (!configuredSecret || configuredSecret.length < 32) {
-      throw new Error('OMEGA_GATEWAY_SIGNING_KEY must be configured with at least 32 characters');
+    const rawSecret = secretKey ?? process.env.OMEGA_GATEWAY_SIGNING_KEY;
+    const configuredSecret = typeof rawSecret === 'string' ? rawSecret.trim() : '';
+    if (configuredSecret.length < 32) {
+      throw new Error('OMEGA_GATEWAY_SIGNING_KEY must be configured with at least 32 non-whitespace characters');
     }
     this.secretKey = configuredSecret;
     // Bootstrap default tier configs
@@ -110,11 +128,51 @@ export class OceanicosGatewayEngine {
     }
   }
 
+  private recordAnomaly(alert: Omit<AnomalyAlert, 'alertId' | 'detectedAt'> & { detectedAt?: string }): void {
+    this.totalAnomaliesDetected++;
+    if (this.anomalies.length >= MAX_AUDIT_HISTORY) {
+      this.anomalies.shift();
+    }
+    this.anomalies.push({
+      alertId: `alert-${crypto.randomBytes(4).toString('hex')}`,
+      clientId: alert.clientId,
+      type: alert.type,
+      severity: alert.severity,
+      description: alert.description,
+      detectedAt: alert.detectedAt ?? new Date().toISOString(),
+    });
+  }
+
+  private recordDecision(decision: GatewayDecision): GatewayDecision {
+    if (this.decisions.length >= MAX_AUDIT_HISTORY) {
+      this.decisions.shift();
+    }
+    this.decisions.push(decision);
+    return decision;
+  }
+
+  private recordNonce(nonceKey: string): void {
+    if (this.usedNonces.size >= MAX_USED_NONCES) {
+      const oldest = this.usedNonces.values().next().value;
+      if (oldest !== undefined) {
+        this.usedNonces.delete(oldest);
+      }
+    }
+    this.usedNonces.add(nonceKey);
+  }
+
   /** Register a client with a specific rate-limit tier */
   public registerClient(clientId: string, tier: RateLimitTier = 'FREE'): RateLimitState {
-    this.clientTiers.set(clientId, tier);
+    const validClientId = normalizeGatewayIdentifier(clientId, MAX_CLIENT_ID_CHARS);
+    if (!validClientId) {
+      throw new Error('clientId must be a non-empty string without whitespace or delimiter characters');
+    }
+    if (!VALID_RATE_LIMIT_TIERS.has(tier)) {
+      throw new Error(`Unsupported rate limit tier: ${String(tier)}`);
+    }
+    this.clientTiers.set(validClientId, tier);
     const state: RateLimitState = {
-      clientId,
+      clientId: validClientId,
       tier,
       windowStart: Date.now(),
       requestCount: 0,
@@ -123,7 +181,7 @@ export class OceanicosGatewayEngine {
       blockedUntil: null,
       lastRequestAt: Date.now(),
     };
-    this.clientStates.set(clientId, state);
+    this.clientStates.set(validClientId, state);
     return state;
   }
 
@@ -132,54 +190,63 @@ export class OceanicosGatewayEngine {
     this.totalRequests++;
     const now = Date.now();
     const timestamp = new Date(now).toISOString();
+    const validClientId = normalizeGatewayIdentifier(clientId, MAX_CLIENT_ID_CHARS);
+
+    if (!validClientId) {
+      this.blockedRequests++;
+      return this.recordDecision({
+        allowed: false,
+        clientId: typeof clientId === 'string' ? clientId.slice(0, MAX_CLIENT_ID_CHARS) : '',
+        tier: 'FREE',
+        remainingRequests: 0,
+        retryAfterMs: null,
+        reason: 'Invalid clientId — non-empty identifier without whitespace or ":" required',
+        timestamp,
+      });
+    }
 
     // Unknown client detection
-    if (!this.clientStates.has(clientId)) {
-      this.anomalies.push({
-        alertId: `alert-${crypto.randomBytes(4).toString('hex')}`,
-        clientId,
+    if (!this.clientStates.has(validClientId)) {
+      this.recordAnomaly({
+        clientId: validClientId,
         type: 'UNKNOWN_CLIENT',
         severity: 'MEDIUM',
-        description: `Unknown client '${clientId}' attempted access. Request denied until registered.`,
+        description: `Unknown client '${validClientId}' attempted access. Request denied until registered.`,
         detectedAt: timestamp,
       });
       this.blockedRequests++;
-      const decision: GatewayDecision = {
+      return this.recordDecision({
         allowed: false,
-        clientId,
+        clientId: validClientId,
         tier: 'FREE',
         remainingRequests: 0,
         retryAfterMs: null,
         reason: 'Unknown client — explicit registration required',
         timestamp,
-      };
-      this.decisions.push(decision);
-      return decision;
+      });
     }
 
-    const state = this.clientStates.get(clientId)!;
-    const tier = this.clientTiers.get(clientId) || 'FREE';
+    const state = this.clientStates.get(validClientId)!;
+    const tier = this.clientTiers.get(validClientId) || 'FREE';
     const config = this.tierConfigs.get(tier) || DEFAULT_TIER_CONFIGS.FREE;
 
     // Check if currently in cooldown
     if (state.blocked && state.blockedUntil && now < state.blockedUntil) {
       this.blockedRequests++;
-      const decision: GatewayDecision = {
+      return this.recordDecision({
         allowed: false,
-        clientId,
+        clientId: validClientId,
         tier,
         remainingRequests: 0,
         retryAfterMs: state.blockedUntil - now,
         reason: `Rate limit exceeded. Cooldown active for ${Math.ceil((state.blockedUntil - now) / 1000)}s`,
         timestamp,
-      };
-      this.decisions.push(decision);
-      return decision;
+      });
     }
 
     // Reset window if expired
     const windowMs = 60_000; // 1 minute sliding window
-    if (now - state.windowStart > windowMs) {
+    if (now - state.windowStart >= windowMs) {
       state.windowStart = now;
       state.requestCount = 0;
       state.burstCount = 0;
@@ -201,12 +268,11 @@ export class OceanicosGatewayEngine {
       state.requestCount > config.requestsPerMinute * 0.8 &&
       state.requestCount <= config.requestsPerMinute
     ) {
-      this.anomalies.push({
-        alertId: `alert-${crypto.randomBytes(4).toString('hex')}`,
-        clientId,
+      this.recordAnomaly({
+        clientId: validClientId,
         type: 'RATE_SPIKE',
         severity: 'LOW',
-        description: `Client '${clientId}' approaching rate limit (${state.requestCount}/${config.requestsPerMinute} rpm)`,
+        description: `Client '${validClientId}' approaching rate limit (${state.requestCount}/${config.requestsPerMinute} rpm)`,
         detectedAt: timestamp,
       });
     }
@@ -217,56 +283,76 @@ export class OceanicosGatewayEngine {
       state.blockedUntil = now + config.cooldownSeconds * 1000;
       this.blockedRequests++;
 
-      this.anomalies.push({
-        alertId: `alert-${crypto.randomBytes(4).toString('hex')}`,
-        clientId,
+      this.recordAnomaly({
+        clientId: validClientId,
         type: 'RATE_SPIKE',
         severity: 'HIGH',
-        description: `Client '${clientId}' exceeded rate limit (${state.requestCount}/${config.requestsPerMinute} rpm). Blocking for ${config.cooldownSeconds}s`,
+        description: `Client '${validClientId}' exceeded rate limit (${state.requestCount}/${config.requestsPerMinute} rpm). Blocking for ${config.cooldownSeconds}s`,
         detectedAt: timestamp,
       });
 
-      const decision: GatewayDecision = {
+      return this.recordDecision({
         allowed: false,
-        clientId,
+        clientId: validClientId,
         tier,
         remainingRequests: 0,
         retryAfterMs: config.cooldownSeconds * 1000,
         reason: `Rate limit exceeded (${config.requestsPerMinute} rpm). Blocked for ${config.cooldownSeconds}s`,
         timestamp,
-      };
-      this.decisions.push(decision);
-      return decision;
+      });
     }
 
     // Allow
     this.allowedRequests++;
     const remaining = config.requestsPerMinute - state.requestCount;
-    const decision: GatewayDecision = {
+    return this.recordDecision({
       allowed: true,
-      clientId,
+      clientId: validClientId,
       tier,
       remainingRequests: remaining,
       retryAfterMs: null,
       reason: 'Request allowed',
       timestamp,
-    };
-    this.decisions.push(decision);
-    return decision;
+    });
   }
 
   /** Sign a request payload with HMAC-SHA256 for verification */
   public signRequest(clientId: string, payload?: string): SignedRequest {
+    const validClientId = normalizeGatewayIdentifier(clientId, MAX_CLIENT_ID_CHARS);
+    if (!validClientId) {
+      throw new Error('clientId must be a non-empty string without whitespace or delimiter characters');
+    }
+    if (payload !== undefined && typeof payload !== 'string') {
+      throw new Error('payload must be a string when provided');
+    }
     const timestamp = new Date().toISOString();
     const nonce = crypto.randomBytes(8).toString('hex');
-    const data = `${clientId}:${timestamp}:${nonce}:${payload || ''}`;
+    const data = `${validClientId}:${timestamp}:${nonce}:${payload || ''}`;
     const signature = crypto.createHmac('sha256', this.secretKey).update(data).digest('hex');
 
-    return { clientId, timestamp, nonce, signature, payload };
+    return { clientId: validClientId, timestamp, nonce, signature, payload };
   }
 
   /** Verify a signed request — detects replay attacks and signature mismatches */
   public verifySignedRequest(signed: SignedRequest): { valid: boolean; reason: string } {
+    if (!signed || typeof signed !== 'object') {
+      return { valid: false, reason: 'Invalid signed request payload' };
+    }
+    const validClientId = normalizeGatewayIdentifier(signed.clientId, MAX_CLIENT_ID_CHARS);
+    if (!validClientId) {
+      return { valid: false, reason: 'Invalid clientId in signed request' };
+    }
+    const validNonce = normalizeGatewayIdentifier(signed.nonce, MAX_NONCE_CHARS);
+    if (!validNonce) {
+      return { valid: false, reason: 'Invalid or missing request nonce' };
+    }
+    if (signed.payload !== undefined && typeof signed.payload !== 'string') {
+      return { valid: false, reason: 'Invalid signed request payload type' };
+    }
+    if (typeof signed.timestamp !== 'string') {
+      return { valid: false, reason: 'Invalid request timestamp' };
+    }
+
     const now = Date.now();
     const requestTime = new Date(signed.timestamp).getTime();
 
@@ -281,51 +367,56 @@ export class OceanicosGatewayEngine {
       return { valid: false, reason: 'Request timestamp is too far in the future' };
     }
 
-    if (!this.clientStates.has(signed.clientId)) {
-      this.anomalies.push({
-        alertId: `alert-${crypto.randomBytes(4).toString('hex')}`,
-        clientId: signed.clientId,
+    if (!this.clientStates.has(validClientId)) {
+      this.recordAnomaly({
+        clientId: validClientId,
         type: 'UNKNOWN_CLIENT',
         severity: 'MEDIUM',
-        description: `Unknown client '${signed.clientId}' presented a signed request. Registration is required.`,
-        detectedAt: new Date().toISOString(),
+        description: `Unknown client '${validClientId}' presented a signed request. Registration is required.`,
       });
       return { valid: false, reason: 'Unknown client — explicit registration required' };
     }
 
-    // Replay attack detection via nonce
-    if (this.usedNonces.has(signed.nonce)) {
-      this.anomalies.push({
-        alertId: `alert-${crypto.randomBytes(4).toString('hex')}`,
-        clientId: signed.clientId,
+    // Scope replay defense per client so one client cannot exhaust/poison another's nonces.
+    const nonceKey = `${validClientId}\0${validNonce}`;
+    if (this.usedNonces.has(nonceKey)) {
+      this.recordAnomaly({
+        clientId: validClientId,
         type: 'REPLAY_ATTACK',
         severity: 'CRITICAL',
-        description: `Replay attack detected — nonce '${signed.nonce}' already used by client '${signed.clientId}'`,
-        detectedAt: new Date().toISOString(),
+        description: `Replay attack detected — nonce '${validNonce}' already used by client '${validClientId}'`,
       });
       return { valid: false, reason: 'Replay attack — nonce already used' };
     }
 
+    // Require canonical 64-char hex before Buffer.from(..., 'hex') to prevent trailing-garbage truncation.
+    if (typeof signed.signature !== 'string' || !SIGNATURE_HEX_PATTERN.test(signed.signature)) {
+      this.recordAnomaly({
+        clientId: validClientId,
+        type: 'SIGNATURE_MISMATCH',
+        severity: 'HIGH',
+        description: `Malformed or truncated signature on request from '${validClientId}'`,
+      });
+      return { valid: false, reason: 'Signature mismatch' };
+    }
+
     // Verify HMAC signature
-    const data = `${signed.clientId}:${signed.timestamp}:${signed.nonce}:${signed.payload || ''}`;
+    const data = `${validClientId}:${signed.timestamp}:${validNonce}:${signed.payload || ''}`;
     const expectedSig = crypto.createHmac('sha256', this.secretKey).update(data).digest('hex');
 
     const actual = Buffer.from(signed.signature, 'hex');
     const expected = Buffer.from(expectedSig, 'hex');
     if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) {
-      this.anomalies.push({
-        alertId: `alert-${crypto.randomBytes(4).toString('hex')}`,
-        clientId: signed.clientId,
+      this.recordAnomaly({
+        clientId: validClientId,
         type: 'SIGNATURE_MISMATCH',
         severity: 'HIGH',
-        description: `Signature mismatch on request from '${signed.clientId}'`,
-        detectedAt: new Date().toISOString(),
+        description: `Signature mismatch on request from '${validClientId}'`,
       });
       return { valid: false, reason: 'Signature mismatch' };
     }
 
-    // Mark nonce as used
-    this.usedNonces.add(signed.nonce);
+    this.recordNonce(nonceKey);
     return { valid: true, reason: 'Signature verified' };
   }
 
@@ -340,7 +431,7 @@ export class OceanicosGatewayEngine {
       totalRequests: this.totalRequests,
       allowedRequests: this.allowedRequests,
       blockedRequests: this.blockedRequests,
-      anomaliesDetected: this.anomalies.length,
+      anomaliesDetected: this.totalAnomaliesDetected,
       activeClients: this.clientStates.size,
       avgRequestsPerMinute:
         this.totalRequests > 0
