@@ -84,8 +84,10 @@ export const activationEvidenceFromExecution = (
 
 
 
-const requireAdmission = (admission: ActivationAdmission): void => {
+const requireAdmission = (admission: ActivationAdmission | undefined | null): void => {
   if (
+    !admission ||
+    typeof admission !== 'object' ||
     admission.decision !== 'ALLOW' ||
     admission.authorized !== true ||
     admission.registryMatched !== true ||
@@ -114,6 +116,9 @@ const requireText = (value: unknown, field: string): string => {
 export async function activateWorkersAndBuilders(
   request: WorkerBuilderActivationRequest,
 ): Promise<WorkerBuilderActivationResult> {
+  if (!request || typeof request !== 'object') {
+    throw new Error('worker/builder activation request must be an object');
+  }
   if (request.authorization?.approved !== true) {
     throw new Error('worker/builder activation requires explicit human approval');
   }
@@ -125,9 +130,9 @@ export async function activateWorkersAndBuilders(
     throw new Error('at least one worker or builder task is required');
   }
 
-  const roles = [...new Set(request.tasks.map((task) => task.role))];
   const executor = new ParallelExecutor(request.executor);
   const execution = await executor.execute(request.tasks);
+  const roles = [...new Set(request.tasks.map((task) => task.role))];
 
   return {
     kind: 'worker-builder-activation',
@@ -153,14 +158,19 @@ export async function activateWorkersAndBuilders(
  */
 export const activationAdmissionFromOmegaBridge = (
   result: OmegaAdmissionBridgeResultLike,
-): ActivationAdmission => ({
-  decision: result.change.decision,
-  authorized: result.change.authorized,
-  registryMatched: result.registryMatched,
-  policyReferencesSatisfied: result.policyReferencesSatisfied,
-  evidenceRequirementsSatisfied: result.evidenceRequirementsSatisfied,
-  approvalRequirementSatisfied: result.approvalRequirementSatisfied,
-});
+): ActivationAdmission => {
+  if (!result || typeof result !== 'object' || !result.change || typeof result.change !== 'object') {
+    throw new Error('ΩIR admission bridge result is required');
+  }
+  return {
+    decision: result.change.decision,
+    authorized: result.change.authorized === true,
+    registryMatched: result.registryMatched === true,
+    policyReferencesSatisfied: result.policyReferencesSatisfied === true,
+    evidenceRequirementsSatisfied: result.evidenceRequirementsSatisfied === true,
+    approvalRequirementSatisfied: result.approvalRequirementSatisfied === true,
+  };
+};
 
 /**
  * Activation entry point for callers that already passed the Ω∞v admission gate.
@@ -169,6 +179,9 @@ export const activationAdmissionFromOmegaBridge = (
 export async function activateAdmittedWorkersAndBuilders(
   request: AdmittedWorkerBuilderActivationRequest,
 ): Promise<WorkerBuilderActivationResult> {
+  if (!request || typeof request !== 'object') {
+    throw new Error('admitted worker/builder activation request must be an object');
+  }
   requireAdmission(request.admission);
   return activateWorkersAndBuilders(request);
 }
