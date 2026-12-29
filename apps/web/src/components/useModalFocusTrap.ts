@@ -1,4 +1,4 @@
-import { useLayoutEffect, type RefObject } from 'react';
+import { useLayoutEffect, useRef, type RefObject } from 'react';
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -28,7 +28,13 @@ function canReceiveFocus(element: HTMLElement): boolean {
   return style.display !== 'none' && style.visibility !== 'hidden';
 }
 
-export function useModalFocusTrap(dialogRef: RefObject<HTMLElement | null>): void {
+export function useModalFocusTrap(
+  dialogRef: RefObject<HTMLElement | null>,
+  onEscape?: () => void,
+): void {
+  const onEscapeRef = useRef(onEscape);
+  onEscapeRef.current = onEscape;
+
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
@@ -58,10 +64,20 @@ export function useModalFocusTrap(dialogRef: RefObject<HTMLElement | null>): voi
       }
     };
 
+    const handleWindowKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.key !== 'Escape' || !onEscapeRef.current) return;
+      event.preventDefault();
+      onEscapeRef.current();
+    };
+
     dialog.addEventListener('keydown', handleKeyDown);
+    if (onEscapeRef.current) {
+      window.addEventListener('keydown', handleWindowKeyDown);
+    }
 
     return () => {
       dialog.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keydown', handleWindowKeyDown);
       const focusIsInsideDialog = document.activeElement === document.body || dialog.contains(document.activeElement);
       if (!focusIsInsideDialog) return;
 

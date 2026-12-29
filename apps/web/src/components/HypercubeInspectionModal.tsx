@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
+import { useRef } from 'react';
 import { TensorDavVisualizer } from './TensorDavVisualizer';
+import { useModalFocusTrap } from './useModalFocusTrap';
 import './HypercubeInspectionModal.css';
 
 export interface HypercubeInspectionModalProps {
@@ -7,20 +8,18 @@ export interface HypercubeInspectionModalProps {
 }
 
 export function HypercubeInspectionModal({ onClose }: HypercubeInspectionModalProps) {
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useModalFocusTrap(dialogRef, onClose);
 
   return (
     <div
+      ref={dialogRef}
       className="hypercube-modal-overlay"
       role="dialog"
       aria-modal="true"
       aria-labelledby="hypercube-modal-title"
+      tabIndex={-1}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
