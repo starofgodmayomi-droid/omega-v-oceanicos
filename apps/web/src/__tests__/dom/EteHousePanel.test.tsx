@@ -1,5 +1,5 @@
-import { describe, expect, it } from '@jest/globals';
-import { render, screen, within } from '@testing-library/react';
+import { describe, expect, it, jest } from '@jest/globals';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { EteHousePanel } from '../../EteHousePanel';
 import { installFetch, json } from './harness';
@@ -514,5 +514,33 @@ describe('💧 ∆VRØ House panel', () => {
     expect(within(bridgeList).getByText(/transport=NONE · externalNetworkSent=false/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Reconcile Observed' }));
     expect(within(bridgeList).getByText('OBSERVED_RECONCILED')).toBeInTheDocument();
+  });
+
+  it('preserves UNKNOWN cleanly on non-JSON 502 overview errors and aborts on unmount', async () => {
+    (globalThis as unknown as { fetch: unknown }).fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 502,
+      text: async () => '<html><body>502 Bad Gateway</body></html>',
+    });
+
+    const user = userEvent.setup();
+    render(<EteHousePanel onClose={() => {}} />);
+
+    await user.click(screen.getByRole('button', { name: /Probe Live ETE House/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/HTTP_502.*HTTP 502.*UNKNOWN/i);
+
+    let seenSignal: AbortSignal | undefined;
+    (globalThis as unknown as { fetch: unknown }).fetch = jest.fn(
+      (_url: RequestInfo | URL, init?: RequestInit) => {
+        if (!seenSignal && init?.signal) seenSignal = init.signal;
+        return new Promise(() => {});
+      },
+    );
+    const second = render(<EteHousePanel onClose={() => {}} />);
+    const buttons = screen.getAllByRole('button', { name: /Probe Live ETE House/i });
+    await user.click(buttons.at(-1)!);
+    await waitFor(() => expect(seenSignal).toBeDefined());
+    second.unmount();
+    expect(seenSignal?.aborted).toBe(true);
   });
 });

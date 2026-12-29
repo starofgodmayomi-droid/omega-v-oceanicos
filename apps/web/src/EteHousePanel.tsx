@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { EteHouseWorkbench, type EteWorkbenchTab } from './components/EteHouseWorkbench';
 import { requestEteJson, type EteHouseOverviewPayload, type EteOrganId } from './ete-house-client';
 
@@ -110,14 +110,31 @@ export function EteHousePanel({ onClose }: Props) {
   const [probing, setProbing] = useState(false);
   const [probeFeedback, setProbeFeedback] = useState<{ role: 'status' | 'alert'; message: string } | null>(null);
   const [liveState, setLiveState] = useState<LiveEteState>(UNKNOWN_LIVE_STATE);
+  const mountedRef = useRef(true);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      abortRef.current?.abort();
+    };
+  }, []);
 
   const probeLiveEteHouse = async () => {
     if (probing) return;
+    abortRef.current?.abort();
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    abortRef.current = controller;
     setProbing(true);
     setProbeFeedback({ role: 'status', message: 'Checking live ETE House overview…' });
     try {
-      const result = await requestEteJson<EteHouseOverviewPayload>('/v1/house/ete');
+      const result = await requestEteJson<EteHouseOverviewPayload>('/v1/house/ete', {
+        signal: controller?.signal,
+      });
+      if (controller?.signal.aborted || !mountedRef.current) return;
       if (!result.ok) {
+        if (result.error === 'ABORTED') return;
         setLiveState(UNKNOWN_LIVE_STATE);
         const responseStatus = result.status > 0 ? ` (HTTP ${result.status})` : '';
         setProbeFeedback({
@@ -170,7 +187,7 @@ export function EteHousePanel({ onClose }: Props) {
         message: 'ETE overview response received; summary reflects this response only.',
       });
     } finally {
-      setProbing(false);
+      if (mountedRef.current) setProbing(false);
     }
   };
 

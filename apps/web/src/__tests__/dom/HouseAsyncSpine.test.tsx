@@ -5,6 +5,8 @@ import {
   parseWaterSyncSummary,
   useHouseAsyncSnapshot,
 } from '../../lib/house-async-spine';
+import { requestEteJson } from '../../ete-house-client';
+import { submitIntent } from '../../vibe-os-api';
 
 function AsyncSpineProbeHarness(props: { autoFetch?: boolean; autoStream?: boolean; organ?: string }) {
   const { snapshot, refreshing, error, refresh } = useHouseAsyncSnapshot({
@@ -182,5 +184,42 @@ describe('house-async-spine', () => {
     expect(seenSignal?.aborted).toBe(true);
     resolvePending({ ok: false, status: 503, text: async () => '' });
     await Promise.resolve();
+  });
+
+  it('keeps submitIntent and requestEteJson fail-closed on non-JSON 502 proxy errors and AbortError', async () => {
+    (globalThis as unknown as { fetch: unknown }).fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 502,
+      text: async () => '<html><body>502 Bad Gateway</body></html>',
+    });
+
+    const intentReceipt = await submitIntent('Check health');
+    expect(intentReceipt).toMatchObject({
+      status: 'UNKNOWN',
+      verified: false,
+      output: null,
+      hash: null,
+    });
+    expect(intentReceipt.reason).toContain('HTTP 502 · unreadable response');
+
+    const eteResult = await requestEteJson('/v1/house/ete');
+    expect(eteResult).toEqual({
+      ok: false,
+      status: 502,
+      error: 'HTTP_502',
+      detail: 'HTTP 502',
+      data: null,
+    });
+
+    const abortErr = new Error('Aborted');
+    abortErr.name = 'AbortError';
+    (globalThis as unknown as { fetch: unknown }).fetch = jest.fn().mockRejectedValue(abortErr);
+
+    const abortedIntent = await submitIntent('Check abort');
+    expect(abortedIntent.status).toBe('UNKNOWN');
+    expect(abortedIntent.reason).toContain('request aborted');
+
+    const abortedEte = await requestEteJson('/v1/house/ete');
+    expect(abortedEte).toMatchObject({ ok: false, status: 0, error: 'ABORTED' });
   });
 });

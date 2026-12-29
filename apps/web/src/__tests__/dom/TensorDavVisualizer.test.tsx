@@ -57,4 +57,26 @@ describe('TensorDavVisualizer', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('UNKNOWN');
     expect(screen.queryByLabelText('SHA-256 verified')).not.toBeInTheDocument();
   });
+
+  it('handles non-JSON 502 HTML responses cleanly and aborts pending fetches on unmount', async () => {
+    (globalThis as unknown as { fetch: unknown }).fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 502,
+      text: async () => '<html><body>502 Bad Gateway</body></html>',
+    });
+    render(<TensorDavVisualizer />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('UNKNOWNHTTP 502');
+
+    let seenSignal: AbortSignal | undefined;
+    (globalThis as unknown as { fetch: unknown }).fetch = jest.fn(
+      (_url: RequestInfo | URL, init?: RequestInit) => {
+        if (!seenSignal && init?.signal) seenSignal = init.signal;
+        return new Promise(() => {});
+      },
+    );
+    const { unmount } = render(<TensorDavVisualizer />);
+    await waitFor(() => expect(seenSignal).toBeDefined());
+    unmount();
+    expect(seenSignal?.aborted).toBe(true);
+  });
 });

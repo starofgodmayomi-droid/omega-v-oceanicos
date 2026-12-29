@@ -3,6 +3,7 @@
  * The default /api prefix is handled by the Vite proxy; VITE_API_URL can point
  * directly at the API origin.
  */
+import { isAbortError, readProbeJsonPayload } from './probe-response';
 
 export type Verdict = 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN' | 'NOT_EXECUTED';
 export type ResponseProvenance = 'LOCAL_DETERMINISTIC' | 'LOCAL_OLLAMA' | 'EXTERNAL_MODEL';
@@ -81,13 +82,12 @@ export async function submitIntent(intent: string, signal?: AbortSignal, useExte
       signal,
     });
   } catch (err) {
+    if (isAbortError(err)) return offlineReceipt('request aborted');
     return offlineReceipt(err instanceof Error ? err.message : 'request failed');
   }
 
-  let payload: any = null;
-  try {
-    payload = await response.json();
-  } catch {
+  const { data: payload, parseError } = await readProbeJsonPayload<any>(response);
+  if (parseError) {
     return offlineReceipt(`HTTP ${response.status} · unreadable response`);
   }
   if (!response.ok) return failureReceipt(payload, response.status);
