@@ -4543,6 +4543,21 @@
       "tests_passed": true,
       "evidence_hash": "1118dbdf9be63443c0ec82206d21d7651abf5952bd48580ceb284180a81bf6dd",
       "next_delta": "Human-review Orders 160-175 on agent/antigravity/house-pc-install-rag-taproot-wave and inspect http://127.0.0.1:3000/?frontier=1 before authorizing push or merge."
+    },
+    {
+      "timestamp": "2026-12-29T12:59:58.790Z",
+      "agent_id": "antigravity",
+      "branch": "agent/antigravity/house-pc-install-rag-taproot-wave",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/okun-os-route.ts",
+        "apps/api/src/__tests__/okun-idempotency-gate.test.mts",
+        "ΩVØØS/ASSIGNMENTS/176-alpha-okun-idempotency-approval-gate-binding.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "ee10298a0748c70c845b3c760f966e3c264ca7b80796eb4466d017e2600209c5",
+      "next_delta": "Human-review Order 176 (and Orders 160-175) PR against main on agent/antigravity/house-pc-install-rag-taproot-wave before authorizing merge."
     }
   ]
 }
