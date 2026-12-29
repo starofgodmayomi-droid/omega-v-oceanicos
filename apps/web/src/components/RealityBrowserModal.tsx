@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { summarizeHouseStreamEvent } from '../lib/stream-events';
+import { extractProbeErrorMessage, isAbortError, readProbeJsonPayload } from '../probe-response';
 import { useModalFocusTrap } from './useModalFocusTrap';
 import './RealityBrowserModal.css';
 
@@ -162,7 +163,11 @@ export function RealityBrowserModal({
   const [streamEvents, setStreamEvents] = useState<string[]>([]);
   const [streamConnected, setStreamConnected] = useState(false);
 
-  useModalFocusTrap(dialogRef);
+  const mountedRef = useRef(true);
+  const browseControllerRef = useRef<AbortController | null>(null);
+  const intentControllerRef = useRef<AbortController | null>(null);
+
+  useModalFocusTrap(dialogRef, onClose);
 
   const activeUrl = history[historyIndex] ?? urlInput;
   const historyIndexRef = useRef(historyIndex);
@@ -195,6 +200,9 @@ export function RealityBrowserModal({
   const navigate = useCallback(async (targetUrl: string, pushHistory = true) => {
     const trimmed = targetUrl.trim();
     if (!trimmed) return;
+    browseControllerRef.current?.abort();
+    const controller = new AbortController();
+    browseControllerRef.current = controller;
     setUrlInput(trimmed);
     setBrowsing(true);
     setBrowseError(null);
@@ -213,12 +221,37 @@ export function RealityBrowserModal({
       const response = await fetch(apiUrl('/v1/reality/browser/browse'), {
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({ url: trimmed }),
       });
-      const payload = await response.json().catch(() => null);
-      if (!response.ok || !payload?.success || !payload?.entry) {
+      const { data: payload, parseError } = await readProbeJsonPayload<{
+        success?: boolean;
+        message?: string;
+        error?: string;
+        title?: string;
+        excerpt?: string;
+        links?: BrowseLink[];
+        truncated?: boolean;
+        entry?: {
+          url: string;
+          scope: 'LOCAL_ECOSYSTEM' | 'PUBLIC_WEB';
+          httpStatus: number;
+          contentType: string;
+          title?: string;
+          bytes?: number;
+          contentHash?: string;
+          elapsedMs?: number;
+        };
+      }>(response);
+      if (!mountedRef.current || controller.signal.aborted) return;
+      if (!response.ok || parseError || !payload?.success || !payload?.entry) {
         setPageData(null);
-        setBrowseError(payload?.message || payload?.error || `HTTP ${response.status} while browsing ${trimmed}`);
+        setBrowseError(
+          payload?.message ||
+            extractProbeErrorMessage(payload) ||
+            (parseError ? `Invalid response while browsing ${trimmed} (HTTP ${response.status})` : null) ||
+            `HTTP ${response.status} while browsing ${trimmed}`,
+        );
       } else {
         setPageData({
           url: payload.entry.url,
@@ -235,19 +268,34 @@ export function RealityBrowserModal({
         });
       }
     } catch (error) {
+      if (!mountedRef.current || controller.signal.aborted || isAbortError(error)) return;
       setPageData(null);
       setBrowseError(error instanceof Error ? error.message : 'Browser request failed');
     } finally {
-      setBrowsing(false);
+      if (mountedRef.current && browseControllerRef.current === controller) {
+        browseControllerRef.current = null;
+        setBrowsing(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    let active = true;
-    fetch(apiUrl('/v1/reality/browser/presets'), { headers: { accept: 'application/json' } })
-      .then((res) => (res.ok ? res.json() : null))
+    mountedRef.current = true;
+    const presetsController = new AbortController();
+    fetch(apiUrl('/v1/reality/browser/presets'), {
+      headers: { accept: 'application/json' },
+      signal: presetsController.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const { data } = await readProbeJsonPayload<{
+          success?: boolean;
+          presets?: RealityBrowserPreset[];
+        }>(res);
+        return data;
+      })
       .then((data) => {
-        if (active && data?.success && Array.isArray(data.presets) && data.presets.length > 0) {
+        if (mountedRef.current && !presetsController.signal.aborted && data?.success && Array.isArray(data.presets) && data.presets.length > 0) {
           setPresets(data.presets);
         }
       })
@@ -257,9 +305,14 @@ export function RealityBrowserModal({
 
     void navigate(initialUrl, false);
     return () => {
-      active = false;
+      mountedRef.current = false;
+      presetsController.abort();
+      browseControllerRef.current?.abort();
+      browseControllerRef.current = null;
+      intentControllerRef.current?.abort();
+      intentControllerRef.current = null;
     };
-  }, [initialUrl]);
+  }, [initialUrl, navigate]);
 
   useEffect(() => {
     if (typeof EventSource === 'undefined') return;
@@ -297,6 +350,9 @@ export function RealityBrowserModal({
     event.preventDefault();
     const intent = intentDraft.trim();
     if (!intent || executingIntent) return;
+    intentControllerRef.current?.abort();
+    const controller = new AbortController();
+    intentControllerRef.current = controller;
     setExecutingIntent(true);
     setIntentError(null);
 
@@ -304,6 +360,7 @@ export function RealityBrowserModal({
       const response = await fetch(apiUrl('/v1/reality/browser/intent'), {
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           intent,
           url: pageData?.url || activeUrl,
@@ -315,9 +372,27 @@ export function RealityBrowserModal({
           useExternalModel,
         }),
       });
-      const payload = await response.json().catch(() => null);
-      if (!response.ok || !payload?.success) {
-        setIntentError(payload?.message || payload?.error || `HTTP ${response.status}`);
+      const { data: payload, parseError } = await readProbeJsonPayload<{
+        success?: boolean;
+        message?: string;
+        error?: string;
+        status?: RealityIntentResult['status'];
+        verified?: boolean;
+        engine?: string;
+        provenance?: string;
+        output?: string;
+        evidenceHash?: string | null;
+        contractId?: string | null;
+        steps?: RealityIntentStep[];
+      }>(response);
+      if (!mountedRef.current || controller.signal.aborted) return;
+      if (!response.ok || parseError || !payload?.success) {
+        setIntentError(
+          payload?.message ||
+            extractProbeErrorMessage(payload) ||
+            (parseError ? `Invalid response (${response.status})` : null) ||
+            `HTTP ${response.status}`,
+        );
       } else {
         setIntentResult({
           status: payload.status ?? 'UNKNOWN',
@@ -331,9 +406,13 @@ export function RealityBrowserModal({
         });
       }
     } catch (error) {
+      if (!mountedRef.current || controller.signal.aborted || isAbortError(error)) return;
       setIntentError(error instanceof Error ? error.message : 'Intent execution failed');
     } finally {
-      setExecutingIntent(false);
+      if (mountedRef.current && intentControllerRef.current === controller) {
+        intentControllerRef.current = null;
+        setExecutingIntent(false);
+      }
     }
   };
 
