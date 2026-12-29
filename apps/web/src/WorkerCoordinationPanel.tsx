@@ -1,8 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { theme, humanStatus } from './oceanicosTheme';
+import {
+  extractProbeErrorMessage,
+  isAbortError,
+  readProbeJsonPayload,
+} from './probe-response';
 
 type Worker = { workerId: string; role?: string; capabilities?: string[]; status?: string; lease?: { leaseId?: string; expiresAt?: string } | null };
-type WorkersPayload = { success?: boolean; activeWorkers?: Worker[] };
+type WorkersPayload = { success?: boolean; error?: string; message?: string; activeWorkers?: Worker[] };
 type ObservationState = 'OBSERVED' | 'UNKNOWN' | 'DIVERGENT';
 
 export function WorkerCoordinationPanel() {
@@ -13,25 +18,39 @@ export function WorkerCoordinationPanel() {
 
   useEffect(() => {
     let cancelled = false;
+    let activeController: AbortController | null = null;
     const refresh = async () => {
+      activeController?.abort();
+      const controller = new AbortController();
+      activeController = controller;
       try {
-        const response = await fetch('/api/v1/omega/workers');
-        const payload = (await response.json()) as WorkersPayload;
-        if (!response.ok || payload.success === false) throw new Error('HTTP ' + response.status);
+        const response = await fetch('/api/v1/omega/workers', { signal: controller.signal });
+        const { data: payload, parseError } = await readProbeJsonPayload<WorkersPayload>(response);
+        if (!response.ok) {
+          throw new Error(extractProbeErrorMessage(payload) || 'HTTP ' + response.status);
+        }
+        if (parseError) throw parseError;
+        if (payload?.success === false) {
+          throw new Error(extractProbeErrorMessage(payload) || 'HTTP ' + response.status);
+        }
         if (cancelled) return;
-        setWorkers(Array.isArray(payload.activeWorkers) ? payload.activeWorkers : []);
+        setWorkers(Array.isArray(payload?.activeWorkers) ? payload.activeWorkers : []);
         setState('OBSERVED');
         setObservedAt(new Date().toISOString());
         setError(null);
       } catch (cause) {
-        if (cancelled) return;
+        if (cancelled || isAbortError(cause)) return;
         setState('UNKNOWN');
         setError(cause instanceof Error ? cause.message : 'worker observation unavailable');
       }
     };
     void refresh();
     const interval = window.setInterval(refresh, 10000);
-    return () => { cancelled = true; window.clearInterval(interval); };
+    return () => {
+      cancelled = true;
+      activeController?.abort();
+      window.clearInterval(interval);
+    };
   }, []);
 
   const activeLeases = workers.filter((worker) => worker.lease?.leaseId).length;

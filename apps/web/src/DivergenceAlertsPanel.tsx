@@ -1,4 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  extractProbeErrorMessage,
+  isAbortError,
+  readProbeJsonPayload,
+} from './probe-response';
 
 const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
 const REFRESH_MS = 15_000;
@@ -17,6 +22,12 @@ type CommandSummary = {
   } | null;
 };
 
+type DivergencesPayload = {
+  error?: string;
+  message?: string;
+  alerts?: CommandSummary[];
+};
+
 function isDivergent(command: CommandSummary): boolean {
   return command.status === 'DIVERGENT' || command.reality?.classification === 'DIVERGENT';
 }
@@ -27,28 +38,48 @@ export function DivergenceAlertsPanel() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastChecked, setLastChecked] = useState<string | null>(null);
+  const mountedRef = useRef(true);
+  const controllerRef = useRef<AbortController | null>(null);
 
   const fetchCommands = useCallback(async () => {
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
     setLoading(true);
     try {
-      const response = await fetch(`${API_BASE_URL}/v1/omega/divergences?limit=50`);
-      const text = await response.text();
-      const data = text ? JSON.parse(text) : null;
-      if (!response.ok) throw new Error(data?.error || `Alert check failed (${response.status})`);
+      const response = await fetch(`${API_BASE_URL}/v1/omega/divergences?limit=50`, {
+        signal: controller.signal,
+      });
+      const { data, parseError } = await readProbeJsonPayload<DivergencesPayload>(response);
+      if (!response.ok) {
+        throw new Error(extractProbeErrorMessage(data) || `Alert check failed (${response.status})`);
+      }
+      if (parseError) throw parseError;
+      if (!mountedRef.current || controller.signal.aborted) return;
       setCommands(Array.isArray(data?.alerts) ? data.alerts : []);
       setLastChecked(new Date().toISOString());
       setError(null);
     } catch (err) {
+      if (!mountedRef.current || controller.signal.aborted || isAbortError(err)) return;
       setError(err instanceof Error ? err.message : 'Divergence alert check failed');
     } finally {
-      setLoading(false);
+      if (mountedRef.current && controllerRef.current === controller) {
+        controllerRef.current = null;
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    fetchCommands();
+    mountedRef.current = true;
+    void fetchCommands();
     const timer = window.setInterval(fetchCommands, REFRESH_MS);
-    return () => window.clearInterval(timer);
+    return () => {
+      mountedRef.current = false;
+      controllerRef.current?.abort();
+      controllerRef.current = null;
+      window.clearInterval(timer);
+    };
   }, [fetchCommands]);
 
   const divergent = useMemo(() => commands.filter(isDivergent), [commands]);
