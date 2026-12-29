@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { isAbortError, readProbeJsonPayload } from '../probe-response';
+import { isAbortError, requestProbeEnvelope } from '../probe-response';
 import { useModalFocusTrap } from './useModalFocusTrap';
 import './StudioSettingsModal.css';
 
@@ -115,7 +115,7 @@ export function StudioSettingsModal({
     const controller = new AbortController();
     actionControllersRef.current.add(controller);
     try {
-      const response = await fetch(apiUrl(path), {
+      return await requestProbeEnvelope<T>(apiUrl(path), {
         ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),
         headers: {
           accept: 'application/json',
@@ -123,8 +123,6 @@ export function StudioSettingsModal({
         },
         signal: controller.signal,
       });
-      const { data, parseError } = await readProbeJsonPayload<T>(response);
-      return { ok: response.ok, status: response.status, data, parseError };
     } finally {
       actionControllersRef.current.delete(controller);
     }
@@ -472,21 +470,23 @@ export function StudioSettingsModal({
     const controller = new AbortController();
     const probePorts = async () => {
       try {
-        const [presenceRes, capRes] = await Promise.all([
-          fetch(apiUrl('/v1/presence/state'), {
+        const [presenceEnv, capEnv] = await Promise.all([
+          requestProbeEnvelope<{
+            ports?: Array<{ id?: string; port?: number; label?: string; online?: boolean; status?: string }>;
+          }>(apiUrl('/v1/presence/state'), {
             headers: { accept: 'application/json' },
             signal: controller.signal,
           }),
-          fetch(apiUrl('/v1/studio/capabilities'), {
+          requestProbeEnvelope<{
+            studio?: { settings?: { authMode?: string } };
+          }>(apiUrl('/v1/studio/capabilities'), {
             headers: { accept: 'application/json' },
             signal: controller.signal,
           }).catch(() => null),
         ]);
-        if (presenceRes.ok) {
-          const { data, parseError } = await readProbeJsonPayload<{
-            ports?: Array<{ id?: string; port?: number; label?: string; online?: boolean; status?: string }>;
-          }>(presenceRes);
-          if (!controller.signal.aborted && mountedRef.current && !parseError && Array.isArray(data?.ports)) {
+        if (presenceEnv.ok && !presenceEnv.parseError) {
+          const { data } = presenceEnv;
+          if (!controller.signal.aborted && mountedRef.current && Array.isArray(data?.ports)) {
             setPortTopology((prev) =>
               prev.map((item) => {
                 const matched = data.ports?.find((p) => p.port === item.port || p.id === item.id);
@@ -499,11 +499,8 @@ export function StudioSettingsModal({
             );
           }
         }
-        if (capRes && capRes.ok) {
-          const { data: cap, parseError } = await readProbeJsonPayload<{
-            studio?: { settings?: { authMode?: string } };
-          }>(capRes);
-          const mode = !parseError ? cap?.studio?.settings?.authMode : undefined;
+        if (capEnv && capEnv.ok && !capEnv.parseError) {
+          const mode = capEnv.data?.studio?.settings?.authMode;
           if (!controller.signal.aborted && mountedRef.current && typeof mode === 'string' && mode.trim()) {
             setAuthModeDisplay(`${mode.trim()} (Observed from /v1/studio/capabilities)`);
           }

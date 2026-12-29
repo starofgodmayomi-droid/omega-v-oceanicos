@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { theme, humanStatus } from './oceanicosTheme';
-import { isAbortError, readProbeJsonPayload } from './probe-response';
+import { fetchProbeJson, isAbortError } from './probe-response';
 
 type ContinuumLayer = {
   layer: number;
@@ -39,14 +39,11 @@ function statusColor(status: string | undefined): string {
 }
 
 async function fetchContinuumActivation(signal?: AbortSignal): Promise<ContinuumActivationPayload> {
-  const response = await fetch('/api/v1/continuum/activation', signal ? { signal } : undefined);
-  const { data: payload, parseError } = await readProbeJsonPayload<ContinuumActivationPayload>(response);
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`);
-  }
-  if (parseError) throw parseError;
+  const payload = await fetchProbeJson<ContinuumActivationPayload>('/api/v1/continuum/activation', {
+    init: signal ? { signal } : undefined,
+  });
   if (!payload || !Array.isArray(payload.layers)) {
-    throw new Error(`HTTP ${response.status}`);
+    throw new Error('Continuum telemetry missing layer summary');
   }
   if (payload.status === 'VERIFIED' && payload.ledger?.integrity !== 'verified-receipt-schema') {
     throw new Error('VERIFIED continuum telemetry lacks verified ledger integrity');

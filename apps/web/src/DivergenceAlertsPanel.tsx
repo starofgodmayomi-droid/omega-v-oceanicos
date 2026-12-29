@@ -1,9 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  extractProbeErrorMessage,
-  isAbortError,
-  readProbeJsonPayload,
-} from './probe-response';
+import { fetchProbeJson, isAbortError } from './probe-response';
 
 const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
 const REFRESH_MS = 15_000;
@@ -47,14 +43,13 @@ export function DivergenceAlertsPanel() {
     controllerRef.current = controller;
     setLoading(true);
     try {
-      const response = await fetch(`${API_BASE_URL}/v1/omega/divergences?limit=50`, {
-        signal: controller.signal,
-      });
-      const { data, parseError } = await readProbeJsonPayload<DivergencesPayload>(response);
-      if (!response.ok) {
-        throw new Error(extractProbeErrorMessage(data) || `Alert check failed (${response.status})`);
-      }
-      if (parseError) throw parseError;
+      const data = await fetchProbeJson<DivergencesPayload>(
+        `${API_BASE_URL}/v1/omega/divergences?limit=50`,
+        {
+          init: { signal: controller.signal },
+          formatHttpError: (status) => `Alert check failed (${status})`,
+        },
+      );
       if (!mountedRef.current || controller.signal.aborted) return;
       setCommands(Array.isArray(data?.alerts) ? data.alerts : []);
       setLastChecked(new Date().toISOString());

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { isAbortError, readProbeJsonPayload } from './probe-response';
+import { isAbortError, requestProbeEnvelope } from './probe-response';
 
 /**
  * Ω∞v Single Body — visual 4×4×4×4 compression / expansion.
@@ -93,23 +93,22 @@ export function SingleBodyPanel({ body }: Props) {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(`${API_BASE_URL}/v1/ecosystem/body/expand`, {
+      const { ok, status, data: payload, parseError } = await requestProbeEnvelope<{
+        status?: string;
+        entries?: CellEntry[];
+        issues?: Array<{ message?: string }>;
+      }>(`${API_BASE_URL}/v1/ecosystem/body/expand`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         signal: controller.signal,
         body: JSON.stringify({ compression }),
       });
-      const { data: payload, parseError } = await readProbeJsonPayload<{
-        status?: string;
-        entries?: CellEntry[];
-        issues?: Array<{ message?: string }>;
-      }>(response);
-      if (!response.ok) {
-        throw new Error(payload?.issues?.[0]?.message || `expansion refused (${response.status})`);
+      if (!ok) {
+        throw new Error(payload?.issues?.[0]?.message || `expansion refused (${status})`);
       }
       if (parseError) throw parseError;
       if (payload?.status !== 'EXPANDED') {
-        throw new Error(payload?.issues?.[0]?.message || `expansion refused (${response.status})`);
+        throw new Error(payload?.issues?.[0]?.message || `expansion refused (${status})`);
       }
       if (!mountedRef.current || controller.signal.aborted) return;
       setExpansion({ status: payload.status, entries: payload.entries ?? [] });

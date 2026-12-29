@@ -2,8 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { theme, humanStatus } from './oceanicosTheme';
 import {
   extractProbeErrorMessage,
+  fetchProbeJson,
   isAbortError,
-  readProbeJsonPayload,
 } from './probe-response';
 
 type Worker = { workerId: string; role?: string; capabilities?: string[]; status?: string; lease?: { leaseId?: string; expiresAt?: string } | null };
@@ -24,14 +24,11 @@ export function WorkerCoordinationPanel() {
       const controller = new AbortController();
       activeController = controller;
       try {
-        const response = await fetch('/api/v1/omega/workers', { signal: controller.signal });
-        const { data: payload, parseError } = await readProbeJsonPayload<WorkersPayload>(response);
-        if (!response.ok) {
-          throw new Error(extractProbeErrorMessage(payload) || 'HTTP ' + response.status);
-        }
-        if (parseError) throw parseError;
+        const payload = await fetchProbeJson<WorkersPayload>('/api/v1/omega/workers', {
+          init: { signal: controller.signal },
+        });
         if (payload?.success === false) {
-          throw new Error(extractProbeErrorMessage(payload) || 'HTTP ' + response.status);
+          throw new Error(extractProbeErrorMessage(payload) || 'worker observation unavailable');
         }
         if (cancelled) return;
         setWorkers(Array.isArray(payload?.activeWorkers) ? payload.activeWorkers : []);
