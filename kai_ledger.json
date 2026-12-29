@@ -4577,6 +4577,23 @@
       "tests_passed": true,
       "evidence_hash": "331f6165216361e5ca6f3959fa1e3d7293dc11becd0b1d25d5a332655ed89ed9",
       "next_delta": "Human-review PR #897 (Orders 160-177 on agent/antigravity/house-pc-install-rag-taproot-wave) before authorizing merge into main."
+    },
+    {
+      "timestamp": "2026-12-29T13:37:51.539Z",
+      "agent_id": "antigravity",
+      "branch": "agent/antigravity/house-pc-install-rag-taproot-wave",
+      "status": "VERIFIED",
+      "files_touched": [
+        "packages/auth/src/index.ts",
+        "packages/auth/src/__tests__/auth.test.ts",
+        "apps/api/src/studio-route.ts",
+        "apps/api/src/__tests__/studio-route-bounds.test.mts",
+        "ΩVØØS/ASSIGNMENTS/178-alpha-did-auth-and-studio-body-bounds.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "725f41cb5758d10e7e4e8560ffb7b03c356b04ec37ebefb30e7eb5cc1ce63a3f",
+      "next_delta": "Human-review PR #897 (Orders 160-178 on agent/antigravity/house-pc-install-rag-taproot-wave) before authorizing merge into main."
     }
   ]
 }
