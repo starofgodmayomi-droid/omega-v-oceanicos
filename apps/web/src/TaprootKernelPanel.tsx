@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { fetchProbeJson, isAbortError, postProbeJson } from './probe-response';
 import './TaprootKernelPanel.css';
 
 /**
@@ -106,6 +107,7 @@ export function TaprootKernelPanel() {
   const mountedRef = useRef(true);
   const probeSeqRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
+  const attestAbortRef = useRef<AbortController | null>(null);
 
   const refreshProbes = useCallback(async () => {
     const seq = ++probeSeqRef.current;
@@ -117,15 +119,19 @@ export function TaprootKernelPanel() {
 
     setProbing(true);
     const [kernelRes, centRes, okunRes] = await Promise.allSettled([
-      fetch(`${API_BASE_URL}/v1/taproot/kernel`, init).then(async (response) => {
-        const payload = await response.json();
-        if (!response.ok || !payload?.order) throw new Error(payload?.error || `kernel law unavailable (${response.status})`);
-        return payload as KernelLaw;
+      fetchProbeJson<KernelLaw>(`${API_BASE_URL}/v1/taproot/kernel`, {
+        init,
+        formatHttpError: (status) => `kernel law unavailable (${status})`,
+      }).then((payload) => {
+        if (!payload?.order) throw new Error('kernel law unavailable');
+        return payload;
       }),
-      fetch(`${API_BASE_URL}/v1/taproot/cent-flow`, init).then(async (response) => {
-        const payload = await response.json();
-        if (!response.ok || typeof payload?.status !== 'string') {
-          throw new Error(payload?.reason || `cent-flow unavailable (${response.status})`);
+      fetchProbeJson<Record<string, unknown>>(`${API_BASE_URL}/v1/taproot/cent-flow`, {
+        init,
+        formatHttpError: (status) => `cent-flow unavailable (${status})`,
+      }).then((payload) => {
+        if (!payload || typeof payload.status !== 'string') {
+          throw new Error('cent-flow unavailable');
         }
         return {
           status: asVerdict(payload.status),
@@ -136,23 +142,31 @@ export function TaprootKernelPanel() {
           reason: typeof payload.reason === 'string' ? payload.reason : null,
         } satisfies CentFlowSurface;
       }),
-      fetch(`${API_BASE_URL}/v1/okun/compress`, init).then(async (response) => {
-        const payload = await response.json();
-        if (!response.ok || typeof payload?.status !== 'string' || !payload?.water || !payload?.oil) {
-          throw new Error(payload?.error || `water/oil compression unavailable (${response.status})`);
+      fetchProbeJson<Record<string, unknown>>(`${API_BASE_URL}/v1/okun/compress`, {
+        init,
+        formatHttpError: (status) => `water/oil compression unavailable (${status})`,
+      }).then((payload) => {
+        const water = payload?.water as Record<string, unknown> | undefined;
+        const oil = payload?.oil as Record<string, unknown> | undefined;
+        const security = payload?.security as Record<string, unknown> | undefined;
+        const projection360 = payload?.projection360 as Record<string, unknown> | undefined;
+        const roundTrip = projection360?.roundTrip as Record<string, unknown> | undefined;
+        const taproot = payload?.taproot as Record<string, unknown> | undefined;
+        if (!payload || typeof payload.status !== 'string' || !water || !oil) {
+          throw new Error('water/oil compression unavailable');
         }
         return {
           status: asVerdict(payload.status),
-          waterStatus: typeof payload.water?.status === 'string' ? payload.water.status : 'UNKNOWN',
-          oilStatus: typeof payload.oil?.status === 'string' ? payload.oil.status : 'UNKNOWN',
+          waterStatus: typeof water.status === 'string' ? water.status : 'UNKNOWN',
+          oilStatus: typeof oil.status === 'string' ? oil.status : 'UNKNOWN',
           davChecksumN4: typeof payload.davChecksumN4 === 'number' ? payload.davChecksumN4 : null,
-          syncWuRedactionVerified: payload.security?.syncWuRedactionVerified === true,
-          liveGatedFailClosed: payload.security?.liveGatedFailClosed === true,
-          filled: typeof payload.projection360?.filled === 'number' ? payload.projection360.filled : 0,
-          capacity: typeof payload.projection360?.capacity === 'number' ? payload.projection360.capacity : 256,
-          lossless: payload.projection360?.roundTrip?.lossless === true,
+          syncWuRedactionVerified: security?.syncWuRedactionVerified === true,
+          liveGatedFailClosed: security?.liveGatedFailClosed === true,
+          filled: typeof projection360?.filled === 'number' ? projection360.filled : 0,
+          capacity: typeof projection360?.capacity === 'number' ? projection360.capacity : 256,
+          lossless: roundTrip?.lossless === true,
           compressionDigest: typeof payload.compressionDigest === 'string' ? payload.compressionDigest : null,
-          taprootStatus: asVerdict(payload.taproot?.status),
+          taprootStatus: asVerdict(taproot?.status),
           execution: typeof payload.execution === 'string' ? payload.execution : 'NOT_EXECUTED',
           ledgerMutation: payload.ledgerMutation === true,
           reason: null,
@@ -212,10 +226,14 @@ export function TaprootKernelPanel() {
     return () => {
       mountedRef.current = false;
       abortRef.current?.abort();
+      attestAbortRef.current?.abort();
     };
   }, [refreshProbes]);
 
   const attest = async () => {
+    attestAbortRef.current?.abort();
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    attestAbortRef.current = controller;
     setRunning(true);
     setRecordError(null);
     try {
@@ -228,19 +246,17 @@ export function TaprootKernelPanel() {
         action: { declared: 'attest this record' },
         symbols: symbol.trim() ? [symbol.trim()] : [],
       };
-      const response = await fetch(`${API_BASE_URL}/v1/taproot/kernel`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(payload),
+      const verdict = await postProbeJson<RecordVerdict>(`${API_BASE_URL}/v1/taproot/kernel`, payload, {
+        signal: controller?.signal,
+        formatHttpError: (status) => `kernel refused (${status})`,
       });
-      const verdict = await response.json();
       if (!mountedRef.current) return;
-      if (!response.ok || !verdict?.status) {
-        throw new Error(verdict?.error || `kernel refused (${response.status})`);
+      if (!verdict?.status) {
+        throw new Error('kernel refused (empty response)');
       }
-      setRecord(verdict as RecordVerdict);
+      setRecord(verdict);
     } catch (error) {
-      if (!mountedRef.current) return;
+      if (isAbortError(error) || !mountedRef.current) return;
       setRecord(null);
       setRecordError(error instanceof Error ? error.message : 'kernel unavailable');
     } finally {

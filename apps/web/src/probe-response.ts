@@ -3,6 +3,11 @@ export interface ProbeJsonResult<T = Record<string, unknown>> {
   parseError: Error | null;
 }
 
+export interface ProbeEnvelope<T = Record<string, unknown>> extends ProbeJsonResult<T> {
+  ok: boolean;
+  status: number;
+}
+
 type ProbeResponseLike = {
   ok: boolean;
   status: number;
@@ -63,6 +68,19 @@ export async function readProbeJsonPayload<T = Record<string, unknown>>(
 }
 
 /**
+ * Executes a fetch request and reads its JSON payload safely without crashing on
+ * non-JSON gateway/proxy responses, returning `{ ok, status, data, parseError }`.
+ */
+export async function requestProbeEnvelope<T = Record<string, unknown>>(
+  url: string,
+  init?: RequestInit,
+): Promise<ProbeEnvelope<T>> {
+  const response = await fetch(url, init);
+  const { data, parseError } = await readProbeJsonPayload<T>(response);
+  return { ok: response.ok, status: response.status, data, parseError };
+}
+
+/**
  * Fetches JSON from a panel probe endpoint while extracting structured error messages
  * before JSON parsing crashes on non-JSON gateway/proxy responses.
  */
@@ -73,14 +91,37 @@ export async function fetchProbeJson<T = Record<string, unknown>>(
     formatHttpError?: (status: number) => string;
   } = {},
 ): Promise<T | null> {
-  const response = await fetch(url, options.init);
-  const { data, parseError } = await readProbeJsonPayload<T>(response);
-  if (!response.ok) {
+  const { ok, status, data, parseError } = await requestProbeEnvelope<T>(url, options.init);
+  if (!ok) {
     const message =
       extractProbeErrorMessage(data) ||
-      (options.formatHttpError ? options.formatHttpError(response.status) : `HTTP ${response.status}`);
+      (options.formatHttpError ? options.formatHttpError(status) : `HTTP ${status}`);
     throw new Error(message);
   }
   if (parseError) throw parseError;
   return data;
+}
+
+/**
+ * Posts a JSON body through the shared probe envelope, refusing HTML/plain-text
+ * gateway responses and extracting structured API errors cleanly.
+ */
+export async function postProbeJson<T = Record<string, unknown>>(
+  url: string,
+  body: unknown,
+  options: {
+    signal?: AbortSignal;
+    headers?: Record<string, string>;
+    formatHttpError?: (status: number) => string;
+  } = {},
+): Promise<T | null> {
+  return fetchProbeJson<T>(url, {
+    init: {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...options.headers },
+      body: JSON.stringify(body),
+      ...(options.signal ? { signal: options.signal } : {}),
+    },
+    formatHttpError: options.formatHttpError,
+  });
 }

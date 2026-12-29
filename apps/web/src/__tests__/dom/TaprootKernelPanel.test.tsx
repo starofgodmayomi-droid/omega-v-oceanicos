@@ -187,4 +187,32 @@ describe('TaprootKernelPanel', () => {
     resolvePending({ ok: true, status: 200, json: async () => KERNEL_FIXTURE });
     await Promise.resolve();
   });
+
+  it('handles non-JSON 502 HTML proxy responses fail-closed on refresh and attest', async () => {
+    const html502 = async () => ({
+      ok: false,
+      status: 502,
+      text: async () => '<html><body>502 Bad Gateway</body></html>',
+    });
+    const fetchMock = jest.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/v1/taproot/kernel') && init?.method === 'POST') return html502();
+      if (url.endsWith('/v1/okun/compress')) return html502();
+      if (url.endsWith('/v1/taproot/kernel')) return { ok: true, status: 200, json: async () => KERNEL_FIXTURE };
+      if (url.endsWith('/v1/taproot/cent-flow')) return { ok: true, status: 200, json: async () => CENT_FLOW_FIXTURE };
+      return html502();
+    });
+    (globalThis as unknown as { fetch: unknown }).fetch = fetchMock;
+
+    const user = userEvent.setup();
+    render(<TaprootKernelPanel />);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Water and oil compression summary')).toHaveTextContent(
+        'water/oil compression unavailable (502)',
+      );
+    });
+
+    await user.click(screen.getByRole('button', { name: 'ATTEST RECORD' }));
+    expect(await screen.findByText(/Record refused · kernel refused \(502\)/)).toBeInTheDocument();
+  });
 });

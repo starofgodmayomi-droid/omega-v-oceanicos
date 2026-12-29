@@ -1,5 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { summarizeHouseStreamEvent } from '../lib/stream-events';
+import {
+  extractProbeErrorMessage,
+  fetchProbeJson,
+  isAbortError,
+  requestProbeEnvelope,
+} from '../probe-response';
+import {
+  parseWaterSyncSummary,
+  subscribeHouseStream,
+  type WaterSyncSummary,
+} from '../lib/house-async-spine';
 import { BelvilleCorkboard, type CorkboardClue, type CorkboardEdge } from './BelvilleCorkboard';
 import { FreeWillTracker, type AnomalyFeedItem, type SubjectTelemetryView } from './FreeWillTracker';
 import { BelvilleInventoryModal, type BelvilleArtifactView } from './BelvilleInventoryModals';
@@ -41,41 +51,6 @@ interface ContinuumSummary {
   ollamaOnline: boolean;
 }
 
-interface WaterSyncSummary {
-  status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN';
-  organs: Array<{ id: string; status: string }>;
-  stagesCount: number;
-  waterSyncDigest: string | null;
-  projection360?: {
-    filled: number;
-    capacity: number;
-    roundTripStatus: string;
-  } | null;
-}
-
-function parseWaterSyncSummary(payload: any): WaterSyncSummary | null {
-  if (typeof payload?.water?.stagesCount !== 'number' || !Array.isArray(payload?.organs)) {
-    return null;
-  }
-  const p = payload?.projection360;
-  return {
-    status: payload.status === 'VERIFIED' || payload.status === 'DIVERGENT' ? payload.status : 'UNKNOWN',
-    organs: payload.organs
-      .filter((o: any) => typeof o?.id === 'string' && typeof o?.status === 'string')
-      .map((o: any) => ({ id: o.id as string, status: o.status as string })),
-    stagesCount: payload.water.stagesCount,
-    waterSyncDigest: typeof payload.waterSyncDigest === 'string' ? payload.waterSyncDigest : null,
-    projection360:
-      p && typeof p.filled === 'number' && typeof p.capacity === 'number'
-        ? {
-            filled: p.filled,
-            capacity: p.capacity,
-            roundTripStatus: typeof p.roundTrip?.status === 'string' ? p.roundTrip.status : 'UNKNOWN',
-          }
-        : null,
-  };
-}
-
 interface KaiAttestationReceipt {
   status: string;
   evidenceHash: string | null;
@@ -105,6 +80,45 @@ export function ProjectBelvilleTerminal({ onExit }: ProjectBelvilleTerminalProps
   const [glitchBurst, setGlitchBurst] = useState(false);
   const [ghostCursor, setGhostCursor] = useState<{ x: number; y: number } | null>(null);
   const audioRef = useRef<BelvilleAudioEngine | null>(null);
+  const mountedRef = useRef(true);
+  const controllersRef = useRef<Set<AbortController>>(new Set());
+
+  const withManagedController = async <T,>(
+    run: (signal?: AbortSignal) => Promise<T>,
+  ): Promise<T> => {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    if (controller) controllersRef.current.add(controller);
+    try {
+      return await run(controller?.signal);
+    } finally {
+      if (controller) controllersRef.current.delete(controller);
+    }
+  };
+
+  const postBelvilleState = async (
+    path: string,
+    body: Record<string, unknown>,
+    onSuccess?: () => void,
+  ): Promise<void> => {
+    try {
+      const payload = await withManagedController((signal) =>
+        fetchProbeJson<BelvilleStatePayload>(`${API_BASE}${path}`, {
+          init: {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+            ...(signal ? { signal } : {}),
+          },
+        }),
+      );
+      if (mountedRef.current && payload) {
+        setState(payload);
+        onSuccess?.();
+      }
+    } catch {
+      // Preserve UI cleanly on transient disconnect or abort
+    }
+  };
 
   const triggerGlitchPulse = (freq = 760) => {
     audioRef.current?.playGlitchBurst(freq, 0.08);
@@ -122,67 +136,79 @@ export function ProjectBelvilleTerminal({ onExit }: ProjectBelvilleTerminalProps
   }, []);
 
   useEffect(() => {
+    mountedRef.current = true;
+    const controllers = controllersRef.current;
     let active = true;
-    const load = async () => {
+    const refreshBelvilleWaterSync = async (signal?: AbortSignal) => {
       try {
-        const res = await fetch(`${API_BASE}/v1/belville/state`);
-        if (!res.ok) throw new Error(`Belville server returned HTTP ${res.status}`);
-        const payload = (await res.json()) as BelvilleStatePayload;
-        if (active) {
-          setState(payload);
-          setError(null);
-          setLoading(false);
-        }
-      } catch (err) {
-        if (active) {
-          setError(err instanceof Error ? err.message : 'Unable to reach Belville Local Server.');
-          setLoading(false);
-        }
-      }
-
-      try {
-        const auditRes = await fetch(`${API_BASE}/v1/continuum/audit`);
-        if (auditRes.ok) {
-          const audit = await auditRes.json();
-          const um = audit?.wholeConversationSynthesis?.unifiedMeaning;
-          if (active && audit?.status && um) {
-            setContinuum({
-              status: String(audit.status),
-              surfacesPresent: Number(um.observedSurfaces?.presentCount ?? 0),
-              surfacesTotal: Number(um.observedSurfaces?.totalCount ?? 0),
-              organsCount: Array.isArray(audit.wholeConversationSynthesis?.integratedOrgans)
-                ? audit.wholeConversationSynthesis.integratedOrgans.length
-                : 0,
-              companionOnline: Boolean(um.runtimeGates?.companionOnline),
-              ollamaOnline: Boolean(um.runtimeGates?.ollamaOnline),
-            });
-          }
-        }
-      } catch {
-        // Optional continuum probe; Belville terminal operates standalone
-      }
-
-      await refreshBelvilleWaterSync();
-    };
-    const refreshBelvilleWaterSync = async () => {
-      try {
-        const waterRes = await fetch(`${API_BASE}/v1/house/water-sync`);
-        if (!waterRes.ok) {
-          if (active) setWaterSync(null);
-          return;
-        }
-        const parsedSync = parseWaterSyncSummary(await waterRes.json());
-        if (active && parsedSync) {
+        const payload = await fetchProbeJson(`${API_BASE}/v1/house/water-sync`, {
+          init: signal ? { signal } : undefined,
+        });
+        const parsedSync = parseWaterSyncSummary(payload);
+        if (active && mountedRef.current) {
           setWaterSync(parsedSync);
         }
-      } catch {
-        // Offline / unmocked stays fail-closed
+      } catch (err) {
+        if (!isAbortError(err) && active && mountedRef.current) {
+          setWaterSync(null);
+        }
+      }
+    };
+    const load = async () => {
+      const loadController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      if (loadController) controllers.add(loadController);
+      const signal = loadController?.signal;
+      try {
+        await Promise.allSettled([
+          fetchProbeJson<BelvilleStatePayload>(`${API_BASE}/v1/belville/state`, {
+            init: signal ? { signal } : undefined,
+            formatHttpError: (status) => `Belville server returned HTTP ${status}`,
+          }).then(
+            (payload) => {
+              if (active && mountedRef.current && payload) {
+                setState(payload);
+                setError(null);
+                setLoading(false);
+              }
+            },
+            (err) => {
+              if (!isAbortError(err) && active && mountedRef.current) {
+                setError(err instanceof Error ? err.message : 'Unable to reach Belville Local Server.');
+                setLoading(false);
+              }
+            },
+          ),
+          fetchProbeJson<any>(`${API_BASE}/v1/continuum/audit`, {
+            init: signal ? { signal } : undefined,
+          }).then(
+            (audit) => {
+              const um = audit?.wholeConversationSynthesis?.unifiedMeaning;
+              if (active && mountedRef.current && audit?.status && um) {
+                setContinuum({
+                  status: String(audit.status),
+                  surfacesPresent: Number(um.observedSurfaces?.presentCount ?? 0),
+                  surfacesTotal: Number(um.observedSurfaces?.totalCount ?? 0),
+                  organsCount: Array.isArray(audit.wholeConversationSynthesis?.integratedOrgans)
+                    ? audit.wholeConversationSynthesis.integratedOrgans.length
+                    : 0,
+                  companionOnline: Boolean(um.runtimeGates?.companionOnline),
+                  ollamaOnline: Boolean(um.runtimeGates?.ollamaOnline),
+                });
+              }
+            },
+            () => {
+              // Optional continuum probe; Belville terminal operates standalone
+            },
+          ),
+          refreshBelvilleWaterSync(signal),
+        ]);
+      } finally {
+        if (loadController) controllers.delete(loadController);
       }
     };
     void load();
 
     let source: EventSource | null = null;
-    let houseSource: EventSource | null = null;
     if (typeof window !== 'undefined' && typeof window.EventSource === 'function') {
       source = new window.EventSource(`${API_BASE}/v1/belville/stream`);
       source.onopen = () => {
@@ -211,21 +237,30 @@ export function ProjectBelvilleTerminal({ onExit }: ProjectBelvilleTerminalProps
       source.onerror = () => {
         if (active) setStreamStatus('DEGRADED');
       };
-      houseSource = new window.EventSource(`${API_BASE}/v1/stream`);
-      houseSource.onmessage = (evt) => {
-        const frame = summarizeHouseStreamEvent(evt.data);
-        if (active && frame?.liveRefreshWorthy) {
-          void refreshBelvilleWaterSync();
-        }
-      };
     } else {
       setStreamStatus('DEGRADED');
     }
 
+    const unsubscribeHouseStream =
+      typeof window !== 'undefined' && typeof window.EventSource === 'function'
+        ? subscribeHouseStream({
+            onRefresh: () => {
+              if (active && mountedRef.current) {
+                void withManagedController((signal) => refreshBelvilleWaterSync(signal));
+              }
+            },
+          })
+        : () => {};
+
     return () => {
       active = false;
+      mountedRef.current = false;
+      for (const controller of controllers) {
+        controller.abort();
+      }
+      controllers.clear();
       source?.close();
-      houseSource?.close();
+      unsubscribeHouseStream();
     };
   }, []);
 
@@ -234,126 +269,109 @@ export function ProjectBelvilleTerminal({ onExit }: ProjectBelvilleTerminalProps
     setAudioOn(next);
   };
 
-  const handleMoveClue = async (id: string, posX: number, posY: number, pinned?: boolean) => {
-    try {
-      const res = await fetch(`${API_BASE}/v1/belville/clues/${encodeURIComponent(id)}/position`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ posX, posY, pinned }),
-      });
-      if (res.ok) {
-        setState(await res.json());
-      }
-    } catch {
-      // Preserve UI cleanly on transient disconnect
-    }
-  };
+  const handleMoveClue = async (id: string, posX: number, posY: number, pinned?: boolean) =>
+    postBelvilleState(`/v1/belville/clues/${encodeURIComponent(id)}/position`, { posX, posY, pinned });
 
-  const handleDecryptClue = async (id: string) => {
-    try {
-      const res = await fetch(`${API_BASE}/v1/belville/clues/${encodeURIComponent(id)}/decrypt`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({}),
-      });
-      if (res.ok) {
-        setState(await res.json());
-        triggerGlitchPulse(840);
-      }
-    } catch {
-      // Safe no-op
-    }
-  };
+  const handleDecryptClue = async (id: string) =>
+    postBelvilleState(`/v1/belville/clues/${encodeURIComponent(id)}/decrypt`, {}, () =>
+      triggerGlitchPulse(840),
+    );
 
-  const handleCreateEdge = async (fromClueId: string, toClueId: string) => {
-    try {
-      const res = await fetch(`${API_BASE}/v1/belville/edges`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fromClueId, toClueId, label: 'SIM_LINK' }),
-      });
-      if (res.ok) {
-        setState(await res.json());
-        triggerGlitchPulse(580);
-      }
-    } catch {
-      // Safe no-op
-    }
-  };
+  const handleCreateEdge = async (fromClueId: string, toClueId: string) =>
+    postBelvilleState('/v1/belville/edges', { fromClueId, toClueId, label: 'SIM_LINK' }, () =>
+      triggerGlitchPulse(580),
+    );
 
   const handleInspectArtifact = async (slug: string, action: 'inspect' | 'decrypt' = 'inspect') => {
     setActiveArtifactSlug(slug);
-    try {
-      const res = await fetch(`${API_BASE}/v1/belville/artifacts/${encodeURIComponent(slug)}/inspect`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action }),
-      });
-      if (res.ok) {
-        setState(await res.json());
-        triggerGlitchPulse(1020);
-      }
-    } catch {
-      // Safe no-op
-    }
+    await postBelvilleState(`/v1/belville/artifacts/${encodeURIComponent(slug)}/inspect`, { action }, () =>
+      triggerGlitchPulse(1020),
+    );
   };
 
   const handleDecodeSix = async (frequency: string) => {
-    const res = await fetch(`${API_BASE}/v1/belville/decode-six`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ frequency }),
-    });
-    const payload = await res.json();
-    if (res.ok && payload.session) {
-      setState(payload);
-      if (payload.accepted) {
-        audioRef.current?.playFreq6Chime();
-        triggerGlitchPulse(1536);
+    try {
+      const { ok, status, data, parseError } = await withManagedController((signal) =>
+        requestProbeEnvelope<BelvilleStatePayload & { accepted?: boolean; message?: string }>(
+          `${API_BASE}/v1/belville/decode-six`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ frequency }),
+            ...(signal ? { signal } : {}),
+          },
+        ),
+      );
+      if (parseError || !data) {
+        return { accepted: false, message: `Decode failed (HTTP ${status}).` };
       }
+      if (mountedRef.current && ok && data.session) {
+        setState(data);
+        if (data.accepted) {
+          audioRef.current?.playFreq6Chime();
+          triggerGlitchPulse(1536);
+        }
+      }
+      return {
+        accepted: Boolean(data.accepted),
+        message: String(data.message ?? extractProbeErrorMessage(data) ?? 'Checked.'),
+      };
+    } catch (err) {
+      if (isAbortError(err)) {
+        return { accepted: false, message: 'Cancelled.' };
+      }
+      return { accepted: false, message: 'Unable to reach decode endpoint.' };
     }
-    return { accepted: Boolean(payload.accepted), message: String(payload.message ?? 'Checked.') };
   };
 
-  const handleOceanReset = async () => {
-    const res = await fetch(`${API_BASE}/v1/belville/reset`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({}),
-    });
-    if (res.ok) {
-      setState(await res.json());
-      audioRef.current?.playGlitchBurst(220, 0.14);
-    }
-  };
+  const handleOceanReset = async () =>
+    postBelvilleState('/v1/belville/reset', {}, () => audioRef.current?.playGlitchBurst(220, 0.14));
 
   const handleWaterSync = async () => {
     setSyncingWater(true);
     try {
-      const res = await fetch(`${API_BASE}/v1/presence/bridge`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          intent: 'Sync ΔVRØ HOUSE Brain, Mind, Soul, and Water Formless Intelligence',
-          actionId: 'brain-mind-soul-water-sync',
-          authorityLevel: 'READ_ONLY',
+      const { ok, status, data, parseError } = await withManagedController((signal) =>
+        requestProbeEnvelope<any>(`${API_BASE}/v1/presence/bridge`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            intent: 'Sync ΔVRØ HOUSE Brain, Mind, Soul, and Water Formless Intelligence',
+            actionId: 'brain-mind-soul-water-sync',
+            authorityLevel: 'READ_ONLY',
+          }),
+          ...(signal ? { signal } : {}),
         }),
-      });
-      const payload = await res.json();
-      const parsedSync = parseWaterSyncSummary(payload?.waterSync);
+      );
+      if (!mountedRef.current) return;
+      if (!ok || parseError || !data) {
+        setWaterSync(null);
+        setKaiReceipt({
+          status: 'UNKNOWN',
+          evidenceHash: null,
+          detail:
+            extractProbeErrorMessage(data) ??
+            `Water Formless Sync unavailable (HTTP ${status}).`,
+        });
+        return;
+      }
+      const parsedSync = parseWaterSyncSummary(data?.waterSync);
       if (parsedSync) {
         setWaterSync(parsedSync);
       }
-      const rawHash = payload?.hash ?? payload?.evidence_hash;
+      const rawHash = data?.hash ?? data?.evidence_hash;
       setKaiReceipt({
-        status: String(payload?.status ?? (res.ok ? 'VERIFIED' : 'UNKNOWN')),
+        status: String(data?.status ?? 'VERIFIED'),
         evidenceHash: typeof rawHash === 'string' ? rawHash : null,
-        detail: String(payload?.output ?? payload?.reason ?? 'Water Formless Sync completed.'),
+        detail: String(data?.output ?? data?.reason ?? 'Water Formless Sync completed.'),
       });
-    } catch {
-      setWaterSync(null);
+    } catch (err) {
+      if (!isAbortError(err) && mountedRef.current) {
+        setWaterSync(null);
+      }
     } finally {
-      setSyncingWater(false);
+      if (mountedRef.current) {
+        setSyncingWater(false);
+      }
     }
   };
 
@@ -362,26 +380,41 @@ export function ProjectBelvilleTerminal({ onExit }: ProjectBelvilleTerminalProps
     setAttesting(true);
     try {
       const intent = `Record Belville observation: stability ${state.session.stabilityScore}% awakening ${state.session.awakeningPct}% freq6 ${state.frequency6Transmission.locked ? 'LOCKED' : 'DECODED'} digest ${state.evidenceDigest.slice(0, 12)}`;
-      const res = await fetch(`${API_BASE}/execute`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ intent, authorityLevel: 'READ' }),
-      });
-      const payload = await res.json();
-      const rawHash = payload?.evidence_hash ?? payload?.evidenceHash;
+      const { ok, status, data, parseError } = await withManagedController((signal) =>
+        requestProbeEnvelope<any>(`${API_BASE}/execute`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ intent, authorityLevel: 'READ' }),
+          ...(signal ? { signal } : {}),
+        }),
+      );
+      if (!mountedRef.current) return;
+      if (!ok || parseError || !data) {
+        setKaiReceipt({
+          status: 'UNKNOWN',
+          evidenceHash: null,
+          detail: extractProbeErrorMessage(data) ?? `Unable to reach /api/execute KAI Spine (HTTP ${status}).`,
+        });
+        return;
+      }
+      const rawHash = data?.evidence_hash ?? data?.evidenceHash;
       setKaiReceipt({
-        status: String(payload?.status ?? (res.ok ? 'OBSERVED' : 'UNKNOWN')),
+        status: String(data?.status ?? 'OBSERVED'),
         evidenceHash: typeof rawHash === 'string' ? rawHash : null,
-        detail: String(payload?.response ?? payload?.output ?? payload?.reason ?? 'KAI loop completed.'),
+        detail: String(data?.response ?? data?.output ?? data?.reason ?? 'KAI loop completed.'),
       });
-    } catch {
-      setKaiReceipt({
-        status: 'UNKNOWN',
-        evidenceHash: null,
-        detail: 'Unable to reach /api/execute KAI Spine.',
-      });
+    } catch (err) {
+      if (!isAbortError(err) && mountedRef.current) {
+        setKaiReceipt({
+          status: 'UNKNOWN',
+          evidenceHash: null,
+          detail: 'Unable to reach /api/execute KAI Spine.',
+        });
+      }
     } finally {
-      setAttesting(false);
+      if (mountedRef.current) {
+        setAttesting(false);
+      }
     }
   };
 

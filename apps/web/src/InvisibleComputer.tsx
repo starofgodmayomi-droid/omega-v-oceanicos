@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { fetchProbeJson, isAbortError, postProbeJson } from './probe-response';
+import { subscribeHouseStream } from './lib/house-async-spine';
 import { probeLlmHealth, type LlmHealthSummary } from './lib/llm-client';
-import { summarizeHouseStreamEvent } from './lib/stream-events';
 import { theme } from './oceanicosTheme';
 import './InvisibleComputer.css';
 
@@ -136,81 +137,109 @@ export function OmegaConsole() {
   });
   const [error, setError] = useState<string | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const mountedRef = useRef(true);
+  const controllersRef = useRef<Set<AbortController>>(new Set());
+
+  const trackController = useCallback(() => {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    if (controller) controllersRef.current.add(controller);
+    return controller;
+  }, []);
+
+  const releaseController = useCallback((controller: AbortController | null) => {
+    if (controller) controllersRef.current.delete(controller);
+  }, []);
 
   const clearTimers = () => {
     timers.current.forEach((timer) => clearTimeout(timer));
     timers.current = [];
   };
 
-  const loadMemory = useCallback(async () => {
+  const loadMemory = useCallback(async (signal?: AbortSignal) => {
     try {
-      const response = await fetch(`${API_BASE_URL}/kai/memory?limit=5`);
-      if (!response.ok) return;
-      const payload = await response.json();
-      setMemoryTotal(typeof payload?.total === 'number' ? payload.total : null);
-      setMemoryRecords(Array.isArray(payload?.records) ? payload.records : []);
+      const payload = await fetchProbeJson<{ total?: unknown; records?: unknown }>(
+        `${API_BASE_URL}/kai/memory?limit=5`,
+        { init: signal ? { signal } : undefined }
+      );
+      if (signal?.aborted || !mountedRef.current || !payload) return;
+      setMemoryTotal(typeof payload.total === 'number' ? payload.total : null);
+      setMemoryRecords(Array.isArray(payload.records) ? (payload.records as MemoryRecord[]) : []);
     } catch {
-      /* memory is ambient — a read failure must not break the surface */
+      /* memory is ambient — a read failure or abort must not break the surface */
     }
   }, []);
 
-  const loadLocalActions = useCallback(async (readCredential = '') => {
+  const loadLocalActions = useCallback(async (readCredential = '', signal?: AbortSignal) => {
     const headers = readCredential.trim()
       ? { authorization: `Bearer ${readCredential.trim()}` }
       : undefined;
-    try {
-      const response = await fetch(`${API_BASE_URL}/v1/local-actions`, { headers });
-      if (!response.ok) throw new Error(`Local action access failed (${response.status})`);
-      const payload = await response.json();
-      setLocalActionsEnabled(payload?.enabled === true);
+    const init: RequestInit | undefined =
+      headers || signal ? { ...(headers ? { headers } : {}), ...(signal ? { signal } : {}) } : undefined;
+    const [statusResult, runsResult] = await Promise.allSettled([
+      fetchProbeJson<{ enabled?: unknown }>(`${API_BASE_URL}/v1/local-actions`, {
+        init,
+        formatHttpError: (status) => `Local action access failed (${status})`,
+      }),
+      fetchProbeJson<{ runs?: unknown }>(`${API_BASE_URL}/v1/local-actions/runs`, { init }),
+    ]);
+
+    if (signal?.aborted || !mountedRef.current) return;
+
+    if (statusResult.status === 'fulfilled') {
+      const enabled = statusResult.value?.enabled === true;
+      setLocalActionsEnabled(enabled);
       setLocalActionAccessError(
-        payload?.enabled === true ? null : 'Enable the local runner with required API auth to use these actions.'
+        enabled ? null : 'Enable the local runner with required API auth to use these actions.'
       );
-    } catch (err) {
+    } else if (!isAbortError(statusResult.reason)) {
       setLocalActionsEnabled(null);
-      setLocalActionAccessError(err instanceof Error ? err.message : 'Local action access is unknown.');
+      setLocalActionAccessError(
+        statusResult.reason instanceof Error
+          ? statusResult.reason.message
+          : 'Local action access is unknown.'
+      );
     }
 
-    try {
-      const response = await fetch(`${API_BASE_URL}/v1/local-actions/runs`, { headers });
-      if (!response.ok) return;
-      const payload = await response.json();
-      if (Array.isArray(payload?.runs)) setLocalActionRuns(payload.runs);
-    } catch {
-      /* recent local runs are optional evidence */
+    if (runsResult.status === 'fulfilled' && Array.isArray(runsResult.value?.runs)) {
+      setLocalActionRuns(runsResult.value.runs as LocalActionRun[]);
     }
   }, []);
 
   const refreshLlmHealth = useCallback(async (signal?: AbortSignal) => {
     const next = await probeLlmHealth(`${API_BASE_URL}/v1/llm/health`, signal);
-    if (!signal?.aborted) {
+    if (!signal?.aborted && mountedRef.current) {
       setLlmHealth(next);
     }
   }, []);
 
   useEffect(() => {
-    const controller = new AbortController();
-    void loadMemory();
-    void loadLocalActions();
-    void refreshLlmHealth(controller.signal);
+    mountedRef.current = true;
+    const controllers = controllersRef.current;
+    const controller = trackController();
+    void loadMemory(controller?.signal);
+    void loadLocalActions('', controller?.signal);
+    void refreshLlmHealth(controller?.signal);
     return () => {
-      controller.abort();
+      mountedRef.current = false;
+      for (const item of controllers) {
+        item.abort();
+      }
+      controllers.clear();
       clearTimers();
     };
-  }, [loadMemory, loadLocalActions, refreshLlmHealth]);
+  }, [loadMemory, loadLocalActions, refreshLlmHealth, trackController]);
 
   useEffect(() => {
-    if (typeof EventSource === 'undefined') return;
-    const source = new EventSource(`${API_BASE_URL}/v1/stream`);
-    source.onmessage = (evt) => {
-      const frame = summarizeHouseStreamEvent(evt.data);
-      if (frame?.liveRefreshWorthy) {
-        void loadMemory();
-        void refreshLlmHealth();
-      }
-    };
-    return () => source.close();
-  }, [loadMemory, refreshLlmHealth]);
+    return subscribeHouseStream({
+      onRefresh: () => {
+        const controller = trackController();
+        void Promise.allSettled([
+          loadMemory(controller?.signal),
+          refreshLlmHealth(controller?.signal),
+        ]).finally(() => releaseController(controller));
+      },
+    });
+  }, [loadMemory, refreshLlmHealth, trackController, releaseController]);
 
   const execute = async () => {
     const trimmed = intent.trim();
@@ -223,24 +252,24 @@ export function OmegaConsole() {
     setVerdict('NOT_EXECUTED');
     setVisibleSteps([]);
 
+    const controller = trackController();
     try {
-      const response = await fetch(`${API_BASE_URL}/execute`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ intent: trimmed, useExternalModel }),
-      });
-      const text = await response.text();
-      const payload = text ? JSON.parse(text) : null;
-      if (!response.ok) {
-        throw new Error(payload?.error || `Execution failed (${response.status})`);
-      }
-      const execution = payload as ExecutionResult;
+      const execution = await postProbeJson<ExecutionResult>(
+        `${API_BASE_URL}/execute`,
+        { intent: trimmed, useExternalModel },
+        {
+          signal: controller?.signal,
+          formatHttpError: (status) => `Execution failed (${status})`,
+        }
+      );
+      if (!mountedRef.current || !execution) return;
       const steps = Array.isArray(execution.steps) ? execution.steps : [];
 
       // Reveal the recorded steps in order so the terminal reads as execution.
       steps.forEach((step, index) => {
         timers.current.push(
           setTimeout(() => {
+            if (!mountedRef.current) return;
             setVisibleSteps((previous) => [...previous, step]);
             if (index === steps.length - 1) {
               setResult(execution);
@@ -260,8 +289,12 @@ export function OmegaConsole() {
       if (execution.status === 'VERIFIED') void loadMemory();
       void refreshLlmHealth();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Execution failed');
-      setRunning(false);
+      if (!isAbortError(err) && mountedRef.current) {
+        setError(err instanceof Error ? err.message : 'Execution failed');
+        setRunning(false);
+      }
+    } finally {
+      releaseController(controller);
     }
   };
 
@@ -285,25 +318,32 @@ export function OmegaConsole() {
     setActiveLocalAction(actionId);
     setLocalActionError(null);
     try {
-      const response = await fetch(
+      const payload = await fetchProbeJson<{ run?: LocalActionRun }>(
         `${API_BASE_URL}/v1/local-actions/${encodeURIComponent(actionId)}/run`,
         {
-          method: 'POST',
-          headers: { authorization: `Bearer ${adminToken.trim()}` },
+          init: {
+            method: 'POST',
+            headers: { authorization: `Bearer ${adminToken.trim()}` },
+          },
+          formatHttpError: (status) => `Action failed (${status})`,
         }
       );
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload?.error || `Action failed (${response.status})`);
+      if (!mountedRef.current) return;
       if (payload?.run) {
+        const nextRun = payload.run;
         setLocalActionRuns((previous) => [
-          payload.run,
-          ...previous.filter((run) => run.id !== payload.run.id),
+          nextRun,
+          ...previous.filter((run) => run.id !== nextRun.id),
         ].slice(0, 20));
       }
     } catch (err) {
-      setLocalActionError(err instanceof Error ? err.message : 'Local action failed');
+      if (!isAbortError(err) && mountedRef.current) {
+        setLocalActionError(err instanceof Error ? err.message : 'Local action failed');
+      }
     } finally {
-      setActiveLocalAction(null);
+      if (mountedRef.current) {
+        setActiveLocalAction(null);
+      }
     }
   };
 
@@ -405,7 +445,10 @@ export function OmegaConsole() {
           type="button"
           className="ioc-connect"
           disabled={!readToken.trim()}
-          onClick={() => void loadLocalActions(readToken)}
+          onClick={() => {
+            const controller = trackController();
+            void loadLocalActions(readToken, controller?.signal).finally(() => releaseController(controller));
+          }}
         >
           Connect
         </button>
