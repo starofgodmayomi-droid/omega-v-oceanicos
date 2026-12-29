@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { theme } from './oceanicosTheme';
+import { fetchProbeJson, isAbortError } from './probe-response';
 
 /*
  * DependencyMapPanel — visualizes the workspace package dependency graph.
@@ -69,25 +70,40 @@ export function DependencyMapPanel() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | Classification>('all');
+  const mountedRef = useRef(true);
+  const controllerRef = useRef<AbortController | null>(null);
 
   const fetchData = useCallback(async () => {
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${API_BASE_URL}/v1/dependencies`);
-      const text = await res.text();
-      const json = text ? JSON.parse(text) : null;
-      if (!res.ok) throw new Error(json?.error || `HTTP ${res.status}`);
+      const json = await fetchProbeJson<DependencyMapData>(`${API_BASE_URL}/v1/dependencies`, {
+        init: { signal: controller.signal },
+      });
+      if (!mountedRef.current || controller.signal.aborted) return;
       setData(json);
     } catch (err) {
+      if (!mountedRef.current || controller.signal.aborted || isAbortError(err)) return;
       setError(err instanceof Error ? err.message : 'dependency map unavailable');
     } finally {
-      setLoading(false);
+      if (mountedRef.current && controllerRef.current === controller) {
+        controllerRef.current = null;
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    fetchData();
+    mountedRef.current = true;
+    void fetchData();
+    return () => {
+      mountedRef.current = false;
+      controllerRef.current?.abort();
+      controllerRef.current = null;
+    };
   }, [fetchData]);
 
   const filteredNodes = data

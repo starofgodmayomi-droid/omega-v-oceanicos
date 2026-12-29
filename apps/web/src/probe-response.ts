@@ -61,3 +61,26 @@ export async function readProbeJsonPayload<T = Record<string, unknown>>(
 
   return { data: null, parseError: null };
 }
+
+/**
+ * Fetches JSON from a panel probe endpoint while extracting structured error messages
+ * before JSON parsing crashes on non-JSON gateway/proxy responses.
+ */
+export async function fetchProbeJson<T = Record<string, unknown>>(
+  url: string,
+  options: {
+    init?: RequestInit;
+    formatHttpError?: (status: number) => string;
+  } = {},
+): Promise<T | null> {
+  const response = await fetch(url, options.init);
+  const { data, parseError } = await readProbeJsonPayload<T>(response);
+  if (!response.ok) {
+    const message =
+      extractProbeErrorMessage(data) ||
+      (options.formatHttpError ? options.formatHttpError(response.status) : `HTTP ${response.status}`);
+    throw new Error(message);
+  }
+  if (parseError) throw parseError;
+  return data;
+}
