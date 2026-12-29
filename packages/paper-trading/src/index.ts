@@ -1,8 +1,21 @@
-import { createHash } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 
 export const PAPER_TRADING_MODE = 'PAPER_ONLY' as const;
 export const PAPER_TRADING_RULE_VERSION = 'paper-trading.v1' as const;
 const ZERO_HASH = '0'.repeat(64);
+const SHA256_HEX_PATTERN = /^[0-9a-f]{64}$/;
+const RECEIPT_FIELDS = new Set([
+  'sequence',
+  'ruleVersion',
+  'mode',
+  'decision',
+  'reason',
+  'orderId',
+  'tickId',
+  'timestamp',
+  'previousHash',
+  'hash',
+]);
 
 export type PaperSide = 'BUY' | 'SELL';
 export type PaperDecision = 'EXECUTED' | 'REJECTED';
@@ -71,8 +84,22 @@ export interface PaperCycleResult {
   readonly receipt: PaperReceipt;
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function timingSafeStringEqual(left: string, right: string): boolean {
+  const a = Buffer.from(left, 'utf8');
+  const b = Buffer.from(right, 'utf8');
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 function assertFinitePositive(name: string, value: number): void {
-  if (!Number.isFinite(value) || value <= 0) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
     throw new Error(`${name} must be a finite positive number`);
   }
 }
@@ -82,6 +109,9 @@ function hashReceipt(payload: Omit<PaperReceipt, 'hash'>): string {
 }
 
 function validateConfig(config: PaperTradingConfig): void {
+  if (!isPlainObject(config)) {
+    throw new Error('paper trading config must be an object');
+  }
   assertFinitePositive('initialCash', config.initialCash);
   assertFinitePositive('maxPositionUnits', config.maxPositionUnits);
   assertFinitePositive('maxDailyLoss', config.maxDailyLoss);
@@ -91,14 +121,18 @@ function validateConfig(config: PaperTradingConfig): void {
   }
 }
 
-function validateTick(tick: PaperTick): void {
-  if (!tick.id.trim() || !tick.symbol.trim() || !tick.provenanceId.trim()) {
+function validateTick(tick: PaperTick): number {
+  if (!isPlainObject(tick)) {
+    throw new Error('paper tick must be an object');
+  }
+  if (!isNonEmptyString(tick.id) || !isNonEmptyString(tick.symbol) || !isNonEmptyString(tick.provenanceId)) {
     throw new Error('tick id, symbol, and provenanceId are required');
   }
   if (!['fixture', 'local-simulation'].includes(tick.source)) {
     throw new Error('tick source must be fixture or local-simulation');
   }
-  if (Number.isNaN(Date.parse(tick.timestamp))) {
+  const tickMs = typeof tick.timestamp === 'string' ? Date.parse(tick.timestamp) : Number.NaN;
+  if (!Number.isFinite(tickMs)) {
     throw new Error('tick timestamp must be ISO-parseable');
   }
   assertFinitePositive('tick.bid', tick.bid);
@@ -106,30 +140,65 @@ function validateTick(tick: PaperTick): void {
   if (tick.ask < tick.bid) {
     throw new Error('tick ask must be greater than or equal to bid');
   }
+  return tickMs;
 }
 
 function validateIntent(intent: PaperOrderIntent): void {
-  if (!intent.id.trim() || !intent.symbol.trim()) {
+  if (!isPlainObject(intent)) {
+    throw new Error('paper order intent must be an object');
+  }
+  if (!isNonEmptyString(intent.id) || !isNonEmptyString(intent.symbol)) {
     throw new Error('order id and symbol are required');
+  }
+  if (intent.side !== 'BUY' && intent.side !== 'SELL') {
+    throw new Error('order side must be BUY or SELL');
   }
   assertFinitePositive('order quantity', intent.quantity);
   assertFinitePositive('stopLossPrice', intent.stopLossPrice);
 }
 
 export function verifyPaperReceiptChain(receipts: readonly PaperReceipt[]): boolean {
+  if (!Array.isArray(receipts)) return false;
   let previousHash = ZERO_HASH;
   for (let index = 0; index < receipts.length; index += 1) {
     const receipt = receipts[index];
+    if (!isPlainObject(receipt)) return false;
+    const keys = Object.keys(receipt);
+    if (keys.length !== RECEIPT_FIELDS.size || keys.some((key) => !RECEIPT_FIELDS.has(key))) {
+      return false;
+    }
     if (
       receipt.sequence !== index ||
-      receipt.previousHash !== previousHash ||
       receipt.mode !== PAPER_TRADING_MODE ||
-      receipt.ruleVersion !== PAPER_TRADING_RULE_VERSION
+      receipt.ruleVersion !== PAPER_TRADING_RULE_VERSION ||
+      (receipt.decision !== 'EXECUTED' && receipt.decision !== 'REJECTED') ||
+      !isNonEmptyString(receipt.reason) ||
+      !isNonEmptyString(receipt.orderId) ||
+      !isNonEmptyString(receipt.tickId) ||
+      typeof receipt.timestamp !== 'string' ||
+      !Number.isFinite(Date.parse(receipt.timestamp)) ||
+      typeof receipt.previousHash !== 'string' ||
+      typeof receipt.hash !== 'string' ||
+      !SHA256_HEX_PATTERN.test(receipt.previousHash) ||
+      !SHA256_HEX_PATTERN.test(receipt.hash)
     ) {
       return false;
     }
-    const { hash, ...payload } = receipt;
-    if (hashReceipt(payload) !== hash) return false;
+    if (!timingSafeStringEqual(receipt.previousHash, previousHash)) {
+      return false;
+    }
+    const payload: Omit<PaperReceipt, 'hash'> = {
+      sequence: receipt.sequence,
+      ruleVersion: receipt.ruleVersion,
+      mode: receipt.mode,
+      decision: receipt.decision,
+      reason: receipt.reason,
+      orderId: receipt.orderId,
+      tickId: receipt.tickId,
+      timestamp: receipt.timestamp,
+      previousHash: receipt.previousHash,
+    };
+    if (!timingSafeStringEqual(hashReceipt(payload), receipt.hash)) return false;
     previousHash = receipt.hash;
   }
   return true;
@@ -139,6 +208,8 @@ export class PaperTradingEngine {
   private readonly config: PaperTradingConfig;
   private state: PaperTradingState;
   private receipts: PaperReceipt[] = [];
+  private readonly seenOrderIds = new Set<string>();
+  private lastTickMs: number | null = null;
 
   public constructor(config: PaperTradingConfig) {
     validateConfig(config);
@@ -161,9 +232,24 @@ export class PaperTradingEngine {
   }
 
   public process(tick: PaperTick, intent: PaperOrderIntent): PaperCycleResult {
-    validateTick(tick);
+    const tickMs = validateTick(tick);
     validateIntent(intent);
+    if (this.lastTickMs !== null && tickMs < this.lastTickMs) {
+      throw new Error('tick timestamp must not move backwards');
+    }
+    const normalizedOrderId = intent.id.trim();
+    if (this.seenOrderIds.has(normalizedOrderId)) {
+      throw new Error('duplicate paper order id');
+    }
+
     const fillPrice = intent.side === 'BUY' ? tick.ask : tick.bid;
+    const notional = fillPrice * intent.quantity;
+    if (!Number.isFinite(notional)) {
+      throw new Error('order notional must be finite');
+    }
+    this.lastTickMs = tickMs;
+    this.seenOrderIds.add(normalizedOrderId);
+
     let rejection: string | null = null;
 
     if (tick.symbol !== intent.symbol) rejection = 'SYMBOL_MISMATCH';
@@ -173,7 +259,7 @@ export class PaperTradingEngine {
     if (!rejection && intent.side === 'BUY' && this.state.positionUnits + intent.quantity > this.config.maxPositionUnits) {
       rejection = 'MAX_POSITION_LIMIT_REACHED';
     }
-    if (!rejection && intent.side === 'BUY' && intent.quantity * fillPrice > this.state.cash) {
+    if (!rejection && intent.side === 'BUY' && notional > this.state.cash) {
       rejection = 'INSUFFICIENT_PAPER_CASH';
     }
     if (!rejection && intent.side === 'SELL' && intent.quantity > this.state.positionUnits) {
@@ -191,30 +277,35 @@ export class PaperTradingEngine {
         intent.side === 'SELL'
           ? this.state.realizedPnl + (fillPrice - this.state.averageEntryPrice) * intent.quantity
           : this.state.realizedPnl;
-      if (nextRealizedPnl < -this.config.maxDailyLoss) rejection = 'DAILY_LOSS_LIMIT_WOULD_BE_BREACHED';
+      if (!Number.isFinite(nextRealizedPnl) || nextRealizedPnl < -this.config.maxDailyLoss) {
+        rejection = 'DAILY_LOSS_LIMIT_WOULD_BE_BREACHED';
+      }
     }
 
     let execution: PaperExecution | undefined;
     if (!rejection) {
       if (intent.side === 'BUY') {
         const nextUnits = this.state.positionUnits + intent.quantity;
+        const nextCash = this.state.cash - notional;
         const nextAverage =
-          (this.state.averageEntryPrice * this.state.positionUnits + fillPrice * intent.quantity) / nextUnits;
+          (this.state.averageEntryPrice * this.state.positionUnits + notional) / nextUnits;
         this.state = {
           ...this.state,
-          cash: this.state.cash - fillPrice * intent.quantity,
+          cash: nextCash,
           positionUnits: nextUnits,
           averageEntryPrice: nextAverage,
         };
-      } else {
+      } else if (intent.side === 'SELL') {
         const nextUnits = this.state.positionUnits - intent.quantity;
         this.state = {
           ...this.state,
-          cash: this.state.cash + fillPrice * intent.quantity,
+          cash: this.state.cash + notional,
           positionUnits: nextUnits,
           averageEntryPrice: nextUnits === 0 ? 0 : this.state.averageEntryPrice,
           realizedPnl: this.state.realizedPnl + (fillPrice - this.state.averageEntryPrice) * intent.quantity,
         };
+      } else {
+        throw new Error('order side must be BUY or SELL');
       }
       execution = {
         orderId: intent.id,
