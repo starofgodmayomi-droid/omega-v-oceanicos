@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { fetchProbeJson, isAbortError, postProbeJson } from './probe-response';
+import {
+  extractProbeErrorMessage,
+  fetchProbeJson,
+  isAbortError,
+  postProbeJson,
+  requestProbeEnvelope,
+} from './probe-response';
 import './TaprootKernelPanel.css';
 
 /**
@@ -142,36 +148,46 @@ export function TaprootKernelPanel() {
           reason: typeof payload.reason === 'string' ? payload.reason : null,
         } satisfies CentFlowSurface;
       }),
-      fetchProbeJson<Record<string, unknown>>(`${API_BASE_URL}/v1/okun/compress`, {
-        init,
-        formatHttpError: (status) => `water/oil compression unavailable (${status})`,
-      }).then((payload) => {
-        const water = payload?.water as Record<string, unknown> | undefined;
-        const oil = payload?.oil as Record<string, unknown> | undefined;
-        const security = payload?.security as Record<string, unknown> | undefined;
-        const projection360 = payload?.projection360 as Record<string, unknown> | undefined;
-        const roundTrip = projection360?.roundTrip as Record<string, unknown> | undefined;
-        const taproot = payload?.taproot as Record<string, unknown> | undefined;
-        if (!payload || typeof payload.status !== 'string' || !water || !oil) {
-          throw new Error('water/oil compression unavailable');
-        }
-        return {
-          status: asVerdict(payload.status),
-          waterStatus: typeof water.status === 'string' ? water.status : 'UNKNOWN',
-          oilStatus: typeof oil.status === 'string' ? oil.status : 'UNKNOWN',
-          davChecksumN4: typeof payload.davChecksumN4 === 'number' ? payload.davChecksumN4 : null,
-          syncWuRedactionVerified: security?.syncWuRedactionVerified === true,
-          liveGatedFailClosed: security?.liveGatedFailClosed === true,
-          filled: typeof projection360?.filled === 'number' ? projection360.filled : 0,
-          capacity: typeof projection360?.capacity === 'number' ? projection360.capacity : 256,
-          lossless: roundTrip?.lossless === true,
-          compressionDigest: typeof payload.compressionDigest === 'string' ? payload.compressionDigest : null,
-          taprootStatus: asVerdict(taproot?.status),
-          execution: typeof payload.execution === 'string' ? payload.execution : 'NOT_EXECUTED',
-          ledgerMutation: payload.ledgerMutation === true,
-          reason: null,
-        } satisfies WaterOilSurface;
-      }),
+      requestProbeEnvelope<Record<string, unknown>>(`${API_BASE_URL}/v1/okun/compress`, init).then(
+        ({ ok, status, data: payload, parseError }) => {
+          const water = payload?.water as Record<string, unknown> | undefined;
+          const oil = payload?.oil as Record<string, unknown> | undefined;
+          const hasCompressionShape = Boolean(
+            payload && typeof payload.status === 'string' && water && oil,
+          );
+          if (!hasCompressionShape) {
+            if (!ok) {
+              const message =
+                extractProbeErrorMessage(payload) || `water/oil compression unavailable (${status})`;
+              throw new Error(message);
+            }
+            if (parseError) throw parseError;
+            throw new Error('water/oil compression unavailable');
+          }
+          const rawVerdict = asVerdict(payload!.status);
+          const resolvedStatus: Verdict = !ok && rawVerdict === 'VERIFIED' ? 'UNKNOWN' : rawVerdict;
+          const security = payload!.security as Record<string, unknown> | undefined;
+          const projection360 = payload!.projection360 as Record<string, unknown> | undefined;
+          const roundTrip = projection360?.roundTrip as Record<string, unknown> | undefined;
+          const taproot = payload!.taproot as Record<string, unknown> | undefined;
+          return {
+            status: resolvedStatus,
+            waterStatus: typeof water!.status === 'string' ? water!.status : 'UNKNOWN',
+            oilStatus: typeof oil!.status === 'string' ? oil!.status : 'UNKNOWN',
+            davChecksumN4: typeof payload!.davChecksumN4 === 'number' ? payload!.davChecksumN4 : null,
+            syncWuRedactionVerified: security?.syncWuRedactionVerified === true,
+            liveGatedFailClosed: security?.liveGatedFailClosed === true,
+            filled: typeof projection360?.filled === 'number' ? projection360.filled : 0,
+            capacity: typeof projection360?.capacity === 'number' ? projection360.capacity : 256,
+            lossless: roundTrip?.lossless === true,
+            compressionDigest: typeof payload!.compressionDigest === 'string' ? payload!.compressionDigest : null,
+            taprootStatus: asVerdict(taproot?.status),
+            execution: typeof payload!.execution === 'string' ? payload!.execution : 'NOT_EXECUTED',
+            ledgerMutation: payload!.ledgerMutation === true,
+            reason: typeof payload!.reason === 'string' ? payload!.reason : null,
+          } satisfies WaterOilSurface;
+        },
+      ),
     ]);
 
     if (!canCommit()) return;

@@ -215,4 +215,39 @@ describe('TaprootKernelPanel', () => {
     await user.click(screen.getByRole('button', { name: 'ATTEST RECORD' }));
     expect(await screen.findByText(/Record refused · kernel refused \(502\)/)).toBeInTheDocument();
   });
+
+  it('preserves structured DIVERGENT status when /v1/okun/compress responds HTTP 503', async () => {
+    const fetchMock = jest.fn(async (url: string) => {
+      if (url.endsWith('/v1/taproot/kernel')) {
+        return { ok: true, status: 200, json: async () => KERNEL_FIXTURE };
+      }
+      if (url.endsWith('/v1/taproot/cent-flow')) {
+        return { ok: true, status: 200, json: async () => CENT_FLOW_FIXTURE };
+      }
+      if (url.endsWith('/v1/okun/compress')) {
+        return {
+          ok: false,
+          status: 503,
+          text: async () =>
+            JSON.stringify({
+              ...WATER_OIL_FIXTURE,
+              status: 'DIVERGENT',
+              water: { status: 'DIVERGENT' },
+              oil: { status: 'DIVERGENT' },
+              davChecksumN4: 999,
+            }),
+        };
+      }
+      return { ok: false, status: 404, json: async () => ({ error: 'NOT_FOUND' }) };
+    });
+    (globalThis as unknown as { fetch: unknown }).fetch = fetchMock;
+
+    render(<TaprootKernelPanel />);
+
+    await waitFor(() => {
+      const summary = screen.getByLabelText('Water and oil compression summary');
+      expect(summary).toHaveTextContent('DIVERGENT');
+      expect(summary).toHaveTextContent('water=DIVERGENT · oil=DIVERGENT · DAV N=4=999');
+    });
+  });
 });
