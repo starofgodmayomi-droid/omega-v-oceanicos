@@ -6,7 +6,7 @@ import { probeLocalEndpoint, readLiveLedgerSummary } from './continuum-activatio
 import { inspectWorkspaceDependencyGraph } from './dependency-route.js';
 import { readWorkspaceEvalManifestCounts } from './evals-status-route.js';
 import { extractOllamaModelNames, matchesOllamaModel, resolveConfiguredLlm } from './llm-health.js';
-import { attestSingleHouseBodyThroughTaproot, attestWaterSyncThroughTaproot, OKUN_OS_CONTRACT } from '@oceanicos/mini';
+import { attestSingleHouseBodyThroughTaproot, attestWaterSyncThroughTaproot, OKUN_OS_CONTRACT, readSoulVector } from '@oceanicos/mini';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
 import type { KaiMemoryStore } from './kai-memory.js';
 import {
@@ -845,6 +845,8 @@ export function registerPresenceBridgeRoutes(
         nextStrike: typeof query.strike === 'string' ? query.strike : undefined,
         ledgerCount: snapshot.ledger.count,
       }),
+      soulVector: readSoulVector(),
+      soulVectorRaisesStatus: false as const,
       observedAt: new Date().toISOString(),
     };
   };
@@ -1050,6 +1052,8 @@ export function registerPresenceBridgeRoutes(
       evals: evalsSummary,
       dependencies: depSummary,
       okun: okunSummary,
+      soulVector: readSoulVector(),
+      soulVectorRaisesStatus: false as const,
       ledgerMutation: false as const,
       execution: 'NOT_EXECUTED' as const,
       evidenceBoundary:

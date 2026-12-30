@@ -199,6 +199,10 @@ GET  /v1/house/soul/vector
 POST /v1/house/soul/vector
 ```
 
+`GET /v1/house/sync` and `GET /v1/house/async` carry that same soul-vector mirror.
+The mirror stays `UNKNOWN`, held by a human. It does not raise the sweep status.
+Agents keep the instruction they were born with. Nothing is executed.
+
 `POST /v1/therapeutic/transition` records a bounded local transition; it does
 not perform a remote action or independently verify reality. Its optional
 `idempotencyKey` binds the intent, requester, expected outcome, context, and
