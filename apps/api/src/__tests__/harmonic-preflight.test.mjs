@@ -54,10 +54,10 @@ test('SOUL harmonic gate exposes strict admission states without execution', () 
   assert.deepEqual(
     soulHarmonicGate(allowed),
     {
-      status: 'VERIFIED',
+      status: 'UNKNOWN',
       execution: 'NOT_EXECUTED',
       ledgerMutation: false,
-      reasons: [],
+      reasons: ['CALLER_DECLARED_NOT_SOUL_EVIDENCE'],
     },
   );
 
