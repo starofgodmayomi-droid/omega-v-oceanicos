@@ -1,6 +1,6 @@
 # Ω∞v Oceanicos — Current State
 
-**Updated:** 2026-12-28
+**Updated:** 2026-12-30
 
 This is the one current-state record. It replaces four overlapping documents that
 were moved, with their history intact, to [`docs/archive/state/`](./archive/state/)
@@ -8,7 +8,7 @@ on 2026-12-28: `WORKING_STATE.md`, `CONVERSATION_STATE.md`,
 `CONTINUATION_HANDOFF.md` and `CONVERSATION_MAX_COMPRESSED.md`. Nothing was deleted.
 
 Every claim below names either a section and date of an archived document, or says
-it was observed directly on 2026-12-28. `MEMORY != PROOF`: this file records what
+it was observed directly on the date its section names. `MEMORY != PROOF`: this file records what
 was observed. It is not a deployment, a merge, a custody proof, or permission to
 execute anything.
 
@@ -45,6 +45,22 @@ Recorded in the Base44 development sandbox on this checkout:
 
 The local brain is local inference. Its answers are not evidence and never a
 verified upgrade.
+
+## House compressed into itself — 2026-12-30
+
+Re-observed in the Base44 sandbox on this checkout. Both compressions are the House
+reading its own surfaces into one body; neither is a deploy, a merge, or permission
+to upgrade.
+
+| Compression                    | Command                     | Result                                                                                                                                                                                       |
+| ------------------------------ | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Outward ring → one body        | `pnpm compress:repo`        | `status=COMPRESSED`, `ring=36`, 36 surfaces read and non-empty, digest `c949428eb42d1f0f94e5357501caf07899fcf0576a8dfca5c07e6626f6ccb34f`, expansion `reconciliation=VERIFIED`, one `review-verified-repo` upgrade with `execution=NOT_EXECUTED`, `issues=[]` |
+| Layers → single self, 4×4×4×4  | `GET :5000/v1/ecosystem/body` | `status=VERIFIED`, 7 of 256 cells filled, digest `b52fcb6c8b59a88423973a84fae8646f7fde49b396921927617f09d85020fbf0`, `fixpoint=VERIFIED`                                                       |
+
+The outward-ring digest is the same one recorded on 2026-12-28 for commit
+`5eab2adc`, so the House compressed to the same self on the same bytes.
+`COMPRESSED` means every declared path was read and non-empty; it does not mean
+deployed, merged, or authorized.
 
 ## Last recorded full repository gate — 2026-12-27
 
