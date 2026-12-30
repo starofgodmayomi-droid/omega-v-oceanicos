@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import { createApp } from '../../apps/api/dist/index.js';
+import { verifyTaprootHandoffState } from '../../apps/api/src/taproot-route.ts';
 import { runTaprootKernel, type TaprootSurface } from '../../packages/mini/src/taproot.ts';
 
 const require = createRequire(import.meta.url);
@@ -67,32 +71,124 @@ test('GET /v1/taproot/kernel serves the five-step law and a passing self-check',
   }
 });
 
+const handoffDigestOf = (state: any) =>
+  sha256(
+    JSON.stringify({
+      kernel: state.kernel,
+      bus: { mode: state.bus.mode, peer: state.bus.peer },
+      active_vector: state.active_vector,
+      hard_constraints: [...state.hard_constraints],
+      next_finite_action: state.next_finite_action,
+    })
+  );
+
+const readCommittedHandoff = () =>
+  JSON.parse(readFileSync(new URL('../../taproot/state.json', import.meta.url), 'utf8'));
+
 test('Taproot state and cent-flow routes expose the shared handoff without mutation', async () => {
+  const declared = readCommittedHandoff();
   const app = createApp(':memory:', false);
   try {
     const direct = await app.inject({ method: 'GET', url: '/v1/taproot/state' });
     const alias = await app.inject({ method: 'GET', url: '/api/v1/taproot/state' });
+    const bare = await app.inject({ method: 'GET', url: '/taproot/state' });
     assert.equal(direct.statusCode, 200);
     assert.equal(alias.statusCode, 200);
+    assert.equal(bare.statusCode, 200);
     assert.equal(direct.json().status, 'VERIFIED');
+    assert.equal(direct.json().state_hash_verified, true);
+    assert.equal(direct.json().state_hash, handoffDigestOf(declared));
+    assert.equal(direct.json().recomputed_hash, direct.json().state_hash);
     assert.equal(direct.json().kernel, '🌊ΔVRØ_Ω∞v');
     assert.deepEqual(direct.json().bus, { mode: 'SYNC', peer: 'STAROFGODMAYOMI-DROID' });
     assert.equal(direct.json().active_vector, 'omega-v-oceanicos/apps/api/src/taproot-route.ts');
     assert.equal(direct.json().execution, 'NOT_EXECUTED');
     assert.equal(direct.json().ledgerMutation, false);
     assert.equal(alias.json().status, direct.json().status);
+    assert.equal(alias.json().state_hash_verified, true);
+    assert.equal(alias.json().recomputed_hash, direct.json().recomputed_hash);
     assert.equal(alias.json().kernel, direct.json().kernel);
     assert.deepEqual(alias.json().bus, direct.json().bus);
     assert.equal(alias.json().active_vector, direct.json().active_vector);
     assert.equal(alias.json().next_finite_action, direct.json().next_finite_action);
+    assert.equal(bare.json().recomputed_hash, direct.json().recomputed_hash);
 
     const centFlow = await app.inject({ method: 'GET', url: '/v1/taproot/cent-flow' });
     assert.equal(centFlow.statusCode, 200);
     assert.equal(centFlow.json().status, 'VERIFIED');
     assert.equal(centFlow.json().handoff.status, 'VERIFIED');
+    assert.equal(centFlow.json().handoff.observed_hash, handoffDigestOf(declared));
     assert.equal(centFlow.json().handoff.state.next_finite_action, direct.json().next_finite_action);
   } finally {
     await app.close();
+  }
+});
+
+test('a handoff whose declared hash does not match fails closed on both state and cent-flow routes', async () => {
+  const declared = readCommittedHandoff();
+  const tampered = { ...declared, state_hash: 'a'.repeat(64) };
+  const dir = mkdtempSync(join(tmpdir(), 'omega-taproot-handoff-'));
+  const tamperedPath = join(dir, 'state.json');
+  writeFileSync(tamperedPath, JSON.stringify(tampered, null, 2));
+
+  const previous = process.env.OMEGA_TAPROOT_STATE_PATH;
+  process.env.OMEGA_TAPROOT_STATE_PATH = tamperedPath;
+  const app = createApp(':memory:', false);
+  try {
+    const verified = verifyTaprootHandoffState(tampered);
+    assert.equal(verified.status, 'DIVERGENT');
+    assert.equal(verified.reason, 'STATE_HASH_MISMATCH');
+    assert.equal(verified.status === 'DIVERGENT' ? verified.expected_hash : null, 'a'.repeat(64));
+    assert.equal(verified.status === 'DIVERGENT' ? verified.observed_hash : null, handoffDigestOf(declared));
+
+    const response = await app.inject({ method: 'GET', url: '/api/v1/taproot/state' });
+    const body = response.json();
+    assert.equal(response.statusCode, 422);
+    assert.equal(body.status, 'DIVERGENT');
+    assert.equal(body.error, 'STATE_HASH_MISMATCH');
+    assert.equal(body.expected_hash, 'a'.repeat(64));
+    assert.equal(body.observed_hash, handoffDigestOf(declared));
+    assert.equal(body.declared_state.kernel, declared.kernel);
+    assert.equal(body.execution, 'NOT_EXECUTED');
+    assert.equal(body.ledgerMutation, false);
+
+    const centFlow = await app.inject({ method: 'GET', url: '/v1/taproot/cent-flow' });
+    const centFlowBody = centFlow.json();
+    assert.equal(centFlow.statusCode, 422);
+    assert.equal(centFlowBody.success, false);
+    assert.equal(centFlowBody.status, 'DIVERGENT');
+    assert.equal(centFlowBody.error, 'STATE_HASH_MISMATCH');
+    assert.equal(centFlowBody.handoff.status, 'DIVERGENT');
+    assert.equal(centFlowBody.handoff.reason, 'STATE_HASH_MISMATCH');
+    assert.equal(centFlowBody.handoff.expected_hash, 'a'.repeat(64));
+    assert.equal(centFlowBody.handoff.observed_hash, handoffDigestOf(declared));
+    assert.equal(centFlowBody.orderExecution, 'NOT_EXECUTED');
+    assert.equal(centFlowBody.ledgerMutation, false);
+  } finally {
+    await app.close();
+    if (previous === undefined) delete process.env.OMEGA_TAPROOT_STATE_PATH;
+    else process.env.OMEGA_TAPROOT_STATE_PATH = previous;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a missing handoff file answers 503 UNKNOWN instead of a verdict', async () => {
+  const previous = process.env.OMEGA_TAPROOT_STATE_PATH;
+  process.env.OMEGA_TAPROOT_STATE_PATH = join(tmpdir(), 'omega-taproot-handoff-absent', 'state.json');
+  const app = createApp(':memory:', false);
+  try {
+    const response = await app.inject({ method: 'GET', url: '/taproot/state' });
+    const body = response.json();
+    assert.equal(response.statusCode, 503);
+    assert.equal(body.status, 'UNKNOWN');
+    assert.equal(body.error, 'HANDOFF_STATE_UNAVAILABLE');
+    assert.equal(body.reason, 'STATE_FILE_UNREADABLE');
+    assert.equal(body.execution, 'NOT_EXECUTED');
+    assert.equal(body.ledgerMutation, false);
+  } finally {
+    await app.close();
+    if (previous === undefined) delete process.env.OMEGA_TAPROOT_STATE_PATH;
+    else process.env.OMEGA_TAPROOT_STATE_PATH = previous;
   }
 });
 

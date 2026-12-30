@@ -189,6 +189,8 @@ const wait = (milliseconds) => new Promise((resolveWait) => setTimeout(resolveWa
     if (
       taprootState.status !== 200 ||
       taprootState.body.status !== 'VERIFIED' ||
+      taprootState.body.state_hash_verified !== true ||
+      taprootState.body.recomputed_hash !== taprootState.body.state_hash ||
       taprootState.body.kernel !== '🌊ΔVRØ_Ω∞v' ||
       taprootState.body.bus?.mode !== 'SYNC' ||
       taprootState.body.bus?.peer !== 'STAROFGODMAYOMI-DROID' ||
