@@ -1,0 +1,287 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
+import test from 'node:test';
+import { createApp } from '../../apps/api/dist/index.js';
+import { runTaprootKernel, type TaprootSurface } from '../../packages/mini/src/taproot.ts';
+
+const require = createRequire(import.meta.url);
+const { attestEcosystemBodyThroughTaproot, attestWaterSyncThroughTaproot } = require('../../packages/mini/dist/index.js') as {
+  attestEcosystemBodyThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestEcosystemBodyThroughTaproot;
+  attestWaterSyncThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestWaterSyncThroughTaproot;
+};
+
+const sha256 = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
+
+const OBSERVED = 'the gate recomputed the digest and met the declared expectation';
+
+function surface(overrides: Partial<TaprootSurface> = {}): TaprootSurface {
+  return {
+    claim: 'The taproot kernel attests a record',
+    observation: { source: 'integration-test', detail: 'fixture observed in process', epistemic: 'FACT' },
+    observed: OBSERVED,
+    evidence: { kind: 'digest', digest: sha256(OBSERVED) },
+    authority: { granted: 'READ_ONLY', required: 'READ_ONLY' },
+    action: { declared: 'record the fixture' },
+    symbols: ['omi'],
+    ...overrides,
+  };
+}
+
+test('GET /v1/taproot/kernel serves the five-step law and a passing self-check', async () => {
+  const app = createApp(':memory:', false);
+  try {
+    const response = await app.inject({ method: 'GET', url: '/v1/taproot/kernel' });
+    const body = response.json();
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(body.notation, 'ΔVRØ TAPROOT');
+    assert.equal(body.status, 'VERIFIED');
+    assert.deepEqual(
+      body.order.map((entry: any) => entry.step),
+      ['OBSERVE', 'VERIFY', 'AUTHORIZE', 'EXECUTE', 'REMEMBER']
+    );
+    assert.deepEqual(
+      body.anchors.map((anchor: any) => anchor.name),
+      ['Ọríṣẹ́ Tó', 'Omi', 'Ìwà', 'Garri-in-Rice']
+    );
+    assert.deepEqual(
+      body.layers.map((layer: any) => layer.id),
+      ['soul', 'mind', 'voice', 'spine', 'hands']
+    );
+    assert.equal(body.selfCheck.status, 'VERIFIED');
+    assert.deepEqual(
+      body.selfCheck.cases.map((entry: any) => `${entry.id}:${entry.observed}`),
+      [
+        'verified-record:VERIFIED',
+        'digest-mismatch:DIVERGENT',
+        'symbol-as-evidence:DIVERGENT',
+        'authority-absent:NOT_EXECUTED',
+        'no-observation:UNKNOWN',
+      ]
+    );
+    assert.equal(body.execution, 'NOT_EXECUTED');
+    assert.equal(body.ledgerMutation, false);
+  } finally {
+    await app.close();
+  }
+});
+
+test('POST /v1/taproot/kernel runs OBSERVE → VERIFY → AUTHORIZE → EXECUTE → REMEMBER', async () => {
+  const app = createApp(':memory:', false);
+  try {
+    const response = await app.inject({ method: 'POST', url: '/v1/taproot/kernel', payload: surface() });
+    const body = response.json();
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(body.status, 'VERIFIED');
+    assert.equal(body.halt, null);
+    assert.match(body.anchorDigest, /^[0-9a-f]{64}$/);
+    assert.deepEqual(
+      body.steps.map((step: any) => `${step.step}:${step.layer}:${step.status}`),
+      [
+        'OBSERVE:mind:VERIFIED',
+        'VERIFY:spine:VERIFIED',
+        'AUTHORIZE:soul:VERIFIED',
+        'EXECUTE:voice:NOT_EXECUTED',
+        'REMEMBER:hands:VERIFIED',
+      ]
+    );
+    // The kernel records the declared action; it never performs it.
+    assert.equal(body.execution, 'NOT_EXECUTED');
+    assert.equal(body.ledgerMutation, false);
+    assert.deepEqual(body.meaning.symbols, ['omi']);
+    assert.equal(body.meaning.authority, 'CREATIVE_MEANING');
+
+    // The same surface with the same payload keeps the same anchor digest.
+    const again = await app.inject({ method: 'POST', url: '/api/v1/taproot/kernel', payload: surface() });
+    assert.equal(again.json().anchorDigest, body.anchorDigest);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a digest that does not recompute halts DIVERGENT and remembers nothing', async () => {
+  const app = createApp(':memory:', false);
+  try {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/taproot/kernel',
+      payload: surface({ evidence: { kind: 'digest', digest: sha256('a different payload') } }),
+    });
+    const body = response.json();
+
+    assert.equal(body.status, 'DIVERGENT');
+    assert.equal(body.halt, 'VERIFY');
+    assert.equal(body.reason, 'DIGEST_MISMATCH');
+    assert.equal(body.anchorDigest, null);
+    assert.equal(body.steps.at(-1).status, 'NOT_EXECUTED');
+  } finally {
+    await app.close();
+  }
+});
+
+test('a symbol offered as evidence is DIVERGENT: creative meaning is not evidence', async () => {
+  const app = createApp(':memory:', false);
+  try {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/taproot/kernel',
+      payload: surface({ evidence: { kind: 'symbol', digest: sha256(OBSERVED) } }),
+    });
+    const body = response.json();
+
+    assert.equal(body.status, 'DIVERGENT');
+    assert.equal(body.reason, 'SYMBOL_IS_NOT_EVIDENCE');
+    assert.deepEqual(body.meaning.symbols, ['omi']);
+  } finally {
+    await app.close();
+  }
+});
+
+test('authority is never assumed, and a performed action needs AUTONOMOUS', async () => {
+  const app = createApp(':memory:', false);
+  try {
+    const absent = await app.inject({
+      method: 'POST',
+      url: '/v1/taproot/kernel',
+      payload: surface({ authority: null }),
+    });
+    assert.equal(absent.json().status, 'NOT_EXECUTED');
+    assert.equal(absent.json().reason, 'AUTHORITY_REQUIRED');
+
+    const below = await app.inject({
+      method: 'POST',
+      url: '/v1/taproot/kernel',
+      payload: surface({ authority: { granted: 'READ_ONLY' }, action: { declared: 'write', performed: true } }),
+    });
+    assert.equal(below.json().status, 'NOT_EXECUTED');
+    assert.equal(below.json().reason, 'AUTHORITY_INSUFFICIENT');
+    assert.equal(below.json().anchorDigest, null);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a claim without an observation stays UNKNOWN', async () => {
+  const app = createApp(':memory:', false);
+  try {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/taproot/kernel',
+      payload: surface({ observation: null }),
+    });
+    assert.equal(response.json().status, 'UNKNOWN');
+    assert.equal(response.json().reason, 'OBSERVATION_REQUIRED');
+  } finally {
+    await app.close();
+  }
+});
+
+test('POST /v1/taproot/kernel refuses a body that is not a surface', async () => {
+  const app = createApp(':memory:', false);
+  try {
+    const response = await app.inject({ method: 'POST', url: '/v1/taproot/kernel', payload: [] });
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.json().error, 'SURFACE_REQUIRED');
+  } finally {
+    await app.close();
+  }
+});
+
+test('GET /v1/ecosystem/body carries the same five-step record verdict over its own fold', async () => {
+  const app = createApp(':memory:', false);
+  try {
+    const response = await app.inject({ method: 'GET', url: '/v1/ecosystem/body' });
+    const body = response.json();
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(body.taproot.status, 'VERIFIED');
+    assert.equal(body.taproot.halt, null);
+    assert.equal(body.taproot.execution, 'NOT_EXECUTED');
+    assert.equal(body.taproot.ledgerMutation, false);
+    assert.equal(body.taproot.steps.length, 5);
+    assert.equal(body.taproot.steps.find((step: any) => step.step === 'EXECUTE').status, 'NOT_EXECUTED');
+    assert.match(body.taproot.anchorDigest, /^[0-9a-f]{64}$/);
+  } finally {
+    await app.close();
+  }
+});
+
+test('an ecosystem body fold with no compression digest halts UNKNOWN and a missing fold halts at OBSERVE', () => {
+  const noDigest = attestEcosystemBodyThroughTaproot({
+    status: 'VERIFIED',
+    fixpoint: { status: 'VERIFIED', halt: false, reason: 'VERIFIED_APPEND' },
+    compression: { filled: 7, count: 7 },
+    expansion: { appendOnly: true, readOnly: true },
+  });
+  assert.equal(noDigest.status, 'UNKNOWN');
+  assert.equal(noDigest.halt, 'VERIFY');
+  assert.equal(noDigest.reason, 'EVIDENCE_REQUIRED');
+  assert.equal(noDigest.execution, 'NOT_EXECUTED');
+
+  const missing = attestEcosystemBodyThroughTaproot(null);
+  assert.equal(missing.status, 'UNKNOWN');
+  assert.equal(missing.halt, 'OBSERVE');
+  assert.equal(missing.ledgerMutation, false);
+
+  const invalid = attestEcosystemBodyThroughTaproot({ status: 'VERIFIED', compression: { status: 'INVALID' } });
+  assert.equal(invalid.status, 'UNKNOWN');
+  assert.equal(invalid.halt, 'VERIFY');
+});
+
+test('GET /v1/house/water-sync carries the same five-step record verdict over its own fold', async () => {
+  const app = createApp(':memory:', false);
+  try {
+    const response = await app.inject({ method: 'GET', url: '/v1/house/water-sync' });
+    const body = response.json();
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(body.taproot.status, 'VERIFIED');
+    assert.equal(body.taproot.halt, null);
+    assert.equal(body.taproot.execution, 'NOT_EXECUTED');
+    assert.equal(body.taproot.ledgerMutation, false);
+    assert.equal(body.taproot.steps.length, 5);
+    assert.equal(body.taproot.steps.find((step: any) => step.step === 'EXECUTE').status, 'NOT_EXECUTED');
+    assert.match(body.taproot.anchorDigest, /^[0-9a-f]{64}$/);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a water-sync fold with no sync digest halts UNKNOWN and a missing fold halts at OBSERVE', () => {
+  const noDigest = attestWaterSyncThroughTaproot({
+    status: 'VERIFIED',
+    aligned: true,
+    organs: [
+      { id: 'brain', status: 'VERIFIED' },
+      { id: 'mind', status: 'VERIFIED' },
+      { id: 'soul', status: 'VERIFIED' },
+    ],
+    water: { stagesCount: 8 },
+    bodyDigest: sha256('body'),
+  });
+  assert.equal(noDigest.status, 'UNKNOWN');
+  assert.equal(noDigest.halt, 'VERIFY');
+  assert.equal(noDigest.reason, 'EVIDENCE_REQUIRED');
+  assert.equal(noDigest.execution, 'NOT_EXECUTED');
+
+  const missing = attestWaterSyncThroughTaproot(null);
+  assert.equal(missing.status, 'UNKNOWN');
+  assert.equal(missing.halt, 'OBSERVE');
+  assert.equal(missing.ledgerMutation, false);
+
+  const invalid = attestWaterSyncThroughTaproot({ status: 'UNKNOWN', waterSyncDigest: 'not-a-digest' });
+  assert.equal(invalid.status, 'UNKNOWN');
+  assert.equal(invalid.halt, 'VERIFY');
+});
+
+test('the kernel always records all five steps, halting ones marked not reached', () => {
+  const verdict = runTaprootKernel(surface({ observation: null }));
+  assert.equal(verdict.steps.length, 5);
+  assert.equal(verdict.steps[0].status, 'UNKNOWN');
+  assert.deepEqual(
+    verdict.steps.slice(1).map((step) => step.status),
+    ['NOT_EXECUTED', 'NOT_EXECUTED', 'NOT_EXECUTED', 'NOT_EXECUTED']
+  );
+});

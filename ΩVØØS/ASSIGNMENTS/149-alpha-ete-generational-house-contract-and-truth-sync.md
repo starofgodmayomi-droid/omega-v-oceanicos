@@ -1,0 +1,18 @@
+# Order 149 (Alpha) — ETE Generational House Contract, Spec Reconciliation, and Truth Sync
+
+- **Branch:** `agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui`
+- **PR:** `#811`
+- **Domain:** Alpha (`packages/mini`, `apps/api`, `apps/web`, `docs`, `.house-sync`, tests, `kai_ledger.json`)
+
+## Scope
+1. **ETE Generational House Spec & Constitutional Alignment (Reconciled from PR `#855` + PR `#856`):**
+   - Added [`docs/spec/ETE-GENERATIONAL-HOUSE.md`](../../docs/spec/ETE-GENERATIONAL-HOUSE.md) defining Macro (`BODY` / `SPIRIT` / `SOUL`), Micro household organs (`💧 Flow`, `∆ Delta`, `V Vitality`, `R Resonance`, `Ø Origin`), consent/Sanctuary/safety boundaries, and the 14D semantic coordinate bridge (`X`–`E` + civic-family `R`/`Y`/`V`, without a 15th axis) and registered worker 14D ecology map.
+   - Linked ETE specialization in [`docs/architecture/OCEANICOS-CONSTITUTION.md`](../../docs/architecture/OCEANICOS-CONSTITUTION.md) and [`docs/README.md`](../../docs/README.md), and appended the reconciliation entry to [`.house-sync/HANDOFF_LOG.md`](../../.house-sync/HANDOFF_LOG.md).
+   - Updated [`apps/api/src/ecosystem-route.ts`](../../apps/api/src/ecosystem-route.ts) and [`tests/integration/one-body-ecosystem.integration.test.ts`](../../tests/integration/one-body-ecosystem.integration.test.ts) so `oneBody` reports `evidence: 'contract-snapshot'` and `scope: 'repository-contract'`.
+   - Reconciled PR `#856` companion `/health` non-`/voice` wording & tests across [`docs/HOUSE-10-MINUTE-QUICKSTART.md`](../../docs/HOUSE-10-MINUTE-QUICKSTART.md), [`apps/api/src/single-house-body.ts`](../../apps/api/src/single-house-body.ts), and [`tests/integration/api-route-contract.integration.test.ts`](../../tests/integration/api-route-contract.integration.test.ts), plus the `DIVERGENT` limb alignment check in [`apps/api/src/__tests__/single-house-body.test.mjs`](../../apps/api/src/__tests__/single-house-body.test.mjs).
+2. **Slice 1 Bounded Executable ETE Contract (`@oceanicos/mini` & `apps/api`):**
+   - Added [`packages/mini/src/ete-house.ts`](../../packages/mini/src/ete-house.ts) and re-exported it from [`packages/mini/src/index.ts`](../../packages/mini/src/index.ts), exposing `ETE_MACRO_DIMENSIONS`, `ETE_HOUSEHOLD_ORGANS`, `ETE_14D_COORDINATES`, `mapWorkersToEteEcology()`, fail-closed `evaluateEteTransition()` (Sanctuary no-egress gate + emergency exception check, consent opt-in/revocation/expiry, observation divergence/`UNKNOWN` preservation), and `summarizeEteHouseContract()`.
+   - Added `foldEteHouseBody()` in [`apps/api/src/single-house-body.ts`](../../apps/api/src/single-house-body.ts), registered read-only `GET /v1/house/ete` and `GET /api/v1/house/ete` in [`apps/api/src/presence-bridge-route.ts`](../../apps/api/src/presence-bridge-route.ts) and [`apps/api/src/route-contract.ts`](../../apps/api/src/route-contract.ts), and documented the `/v1/house/*` routes in [`apps/api/README.md`](../../apps/api/README.md).
+3. **Web UI & Integration Verification:**
+   - Added on-demand `🏡 ETE House` read-only inspection to [`apps/web/src/components/PresenceBridgeModal.tsx`](../../apps/web/src/components/PresenceBridgeModal.tsx) (keeping `householdTelemetry: UNKNOWN`, `runtimeInstances: UNKNOWN`, `activeLeases: UNKNOWN`) and DOM coverage in [`apps/web/src/__tests__/dom/PresenceBridgeModal.test.tsx`](../../apps/web/src/__tests__/dom/PresenceBridgeModal.test.tsx).
+   - Added [`tests/integration/ete-house.integration.test.ts`](../../tests/integration/ete-house.integration.test.ts) and registered it in root [`package.json`](../../package.json) (`test` and `test:e2e`).

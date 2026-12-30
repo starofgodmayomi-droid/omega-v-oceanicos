@@ -84,7 +84,7 @@ View each step of the MINI kernel and its earned expansions:
 ### Current Console
 
 - Ω∞v current visualization with progressive stages
-- Runtime-aware navigation and explicit unavailable boundaries
+- Runtime-aware navigation (`HouseSurfaceDock` including `💧 ∆VRØ House` workbench across ETE Slices 2–7 & D13 SOUL gate via `EteHousePanel`, `EteHouseWorkbench`, and `ete-house-client`) with explicit unavailable/fail-closed boundaries (`physicalControl: NOT_EXECUTED`, `transport: NONE`, `verifiedFact: false`)
 - Keeps last-observed command evidence visible during API read failures and
   labels retained responses as stale, unavailable feeds separately from
   successful empty results, and action failures with their error details

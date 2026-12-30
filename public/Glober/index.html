@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GLOBER FULL STACK OS — MAX SPACE · AVRO HOUSE × OCEANICOS × Ω∞v</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        background: #040911;
+        color: #e6f4f1;
+        line-height: 1.6;
+      }
+      main {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 2rem 1.25rem 3rem;
+      }
+      img {
+        width: 100%;
+        height: auto;
+        border-radius: 10px;
+        border: 1px solid rgba(140, 232, 200, 0.25);
+        display: block;
+      }
+      .card {
+        border: 1px solid rgba(140, 232, 200, 0.2);
+        background: rgba(11, 29, 26, 0.72);
+        border-radius: 10px;
+        padding: 1rem 1.25rem;
+        margin-top: 1rem;
+      }
+      code {
+        color: #8ce8c8;
+      }
+      a {
+        color: #8ce8c8;
+      }
+      .status-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 0.75rem;
+      }
+      .status-cell {
+        min-height: 92px;
+        border: 1px solid rgba(140, 232, 200, 0.18);
+        border-radius: 8px;
+        padding: 0.75rem;
+        background: rgba(4, 9, 17, 0.58);
+      }
+      .status-cell strong {
+        display: block;
+        margin-bottom: 0.35rem;
+      }
+      .state {
+        color: #b8c7c3;
+      }
+      .state.verified {
+        color: #8ce8c8;
+      }
+      .state.unknown {
+        color: #f2c46d;
+      }
+      button {
+        border: 1px solid rgba(140, 232, 200, 0.32);
+        border-radius: 7px;
+        background: rgba(11, 29, 26, 0.82);
+        color: #e6f4f1;
+        padding: 0.55rem 0.8rem;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.65;
+        cursor: wait;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="./hero.jpg" alt="GLOBER FULL STACK ECOSYSTEM OS ENTITY — TOTAL SYNC" />
+      <h1>GLOBER FULL STACK ECOSYSTEM OS ENTITY</h1>
+      <p>
+        <em>Each step contains all steps. Every end is a new beginning. Every becoming is a returning.</em>
+      </p>
+      <p>
+        <a href="../index.html">← Entity Root Surface</a> ·
+        <a href="/?terminal=belville">Launch Project Belville Terminal</a> ·
+        <a href="/">Open Vibe OS</a> ·
+        <a href="/api/v1/continuum/audit">Continuum Audit</a> ·
+        <code>2·N⁴·(N−1) = 1536 VERIFIED | 12960 | 57344 | T[0,0,0,0] = 0</code>
+      </p>
+      <section class="card">
+        <h2>9-Layer Loop (Top Verifies · Middle Builds · Bottom Discovers)</h2>
+        <p>
+          <code>Δ Human Root feels → Ψ Brain thinks → Θ Spine routes → Σ Kai verifies → Ω Mirror reflects → Oceanicos flows it → Avro House holds it → Belville Garage tests it → NPC discovers wall → Wall proves law → Law verifies entity → Entity returns to Δ</code>
+        </p>
+      </section>
+      <section class="card">
+        <h2>Boundary Guarantees (ATTEST, DON'T ASSERT)</h2>
+        <ul>
+          <li><strong>Δ Human Root (<code>src/Δ/human-root.ts</code>):</strong> <code>FLIP_SWITCH = false</code> (`Δ→flesh human-authorized only`).</li>
+          <li><strong>Σ KAI Shield (<code>src/Σ/kai.ts</code> + <code>ONE_FILE_OS.js</code>):</strong> Law locked (`T[0,0,0,0] = 0`); immutable schema ledger.</li>
+          <li><strong>Θ Spine (<code>src/Θ/spine.ts</code>) &amp; Ω Mirror (<code>src/Ω/mirror.tsx</code>):</strong> Explicitly labeled <code>STUB</code> (no unverified 6000-tool or 8K render claim).</li>
+          <li><strong>Belville Simulation Room (<code>../Belville/garage.jpg</code>):</strong> Water boundary reset = Oceanicos flow (<code>src/Ω/water.ts</code>).</li>
+        </ul>
+      </section>
+      <section class="card" aria-labelledby="glober-live-title">
+        <h2 id="glober-live-title">Live House Evidence</h2>
+        <p id="glober-observed-at" class="state">NOT_PROBED — read-only local observation only</p>
+        <button id="glober-refresh" type="button">Refresh local evidence</button>
+        <div class="status-grid" aria-live="polite" aria-busy="true" id="glober-status-grid">
+          <div class="status-cell"><strong>Spine :5000</strong><span class="state" data-state="spine">UNKNOWN</span></div>
+          <div class="status-cell"><strong>Brain :11434</strong><span class="state" data-state="brain">UNKNOWN</span></div>
+          <div class="status-cell"><strong>Companion :8088</strong><span class="state" data-state="companion">UNKNOWN</span></div>
+          <div class="status-cell"><strong>RAG Memory</strong><span class="state" data-state="rag">UNKNOWN</span></div>
+          <div class="status-cell"><strong>Whole House Async</strong><span class="state" data-state="async">UNKNOWN</span></div>
+          <div class="status-cell"><strong>Continuum</strong><span class="state" data-state="continuum">UNKNOWN</span></div>
+        </div>
+      </section>
+    </main>
+    <script>
+      (() => {
+        const grid = document.getElementById('glober-status-grid');
+        const refresh = document.getElementById('glober-refresh');
+        const observedAt = document.getElementById('glober-observed-at');
+
+        const setState = (key, value, detail = '') => {
+          const element = grid.querySelector(`[data-state="${key}"]`);
+          if (!element) return;
+          const state = String(value).toUpperCase();
+          element.textContent = detail ? `${state} · ${detail}` : state;
+          element.classList.toggle('verified', state === 'VERIFIED');
+          element.classList.toggle('unknown', state !== 'VERIFIED');
+        };
+
+        const probe = async (path) => {
+          const response = await fetch(`/api${path}`, {
+            headers: { accept: 'application/json' },
+            cache: 'no-store',
+          });
+          const payload = await response.json().catch(() => null);
+          return { ok: response.ok, payload };
+        };
+
+        const refreshEvidence = async () => {
+          refresh.disabled = true;
+          grid.setAttribute('aria-busy', 'true');
+          observedAt.textContent = 'OBSERVING — read-only local probe';
+
+          const targets = await Promise.allSettled([
+            probe('/health'),
+            probe('/v1/llm/health'),
+            probe('/v1/companion/tensor/4'),
+            probe('/v1/brain/rag/status'),
+            probe('/v1/house/async'),
+            probe('/v1/continuum/audit'),
+          ]);
+          const names = ['spine', 'brain', 'companion', 'rag', 'async', 'continuum'];
+          targets.forEach((target, index) => {
+            const key = names[index];
+            if (target.status !== 'fulfilled' || !target.value.ok) {
+              setState(key, 'UNKNOWN', 'offline or unavailable');
+              return;
+            }
+            const payload = target.value.payload || {};
+            const state = payload.status === 'VERIFIED' || payload.status === 'ok' || payload.success === true
+              ? 'VERIFIED'
+              : 'UNKNOWN';
+            const detail = payload.model || payload.status || payload.service || '';
+            setState(key, state, detail);
+          });
+
+          observedAt.textContent = `OBSERVED ${new Date().toISOString()} · no execution or ledger mutation`;
+          grid.setAttribute('aria-busy', 'false');
+          refresh.disabled = false;
+        };
+
+        refresh.addEventListener('click', () => void refreshEvidence());
+        void refreshEvidence();
+      })();
+    </script>
+  </body>
+</html>

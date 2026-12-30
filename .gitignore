@@ -46,7 +46,12 @@ docker-compose.override.yml
 # Database
 *.sqlite
 *.sqlite3
+*.sqlite-shm
+*.sqlite-wal
 *.db
+*.db-shm
+*.db-wal
+*.embeddings.jsonl
 
 # Cache
 .eslintcache

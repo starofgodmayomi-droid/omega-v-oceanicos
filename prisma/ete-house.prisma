@@ -1,0 +1,414 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("ETE_HOUSE_DATABASE_URL")
+}
+
+model FlowState {
+  id        String   @id @default(cuid())
+  houseId   String
+  consentId String
+  ciphertext String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([houseId])
+  @@index([consentId])
+}
+
+model ThresholdDream {
+  id                String   @id @default(cuid())
+  houseId           String
+  consentId         String
+  ciphertext        String
+  symbolsCiphertext String
+  capturedAt        DateTime
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([houseId])
+  @@index([consentId])
+  @@index([capturedAt])
+}
+
+model VisionNode {
+  id         String   @id @default(cuid())
+  houseId    String
+  consentId  String
+  ciphertext String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([houseId])
+  @@index([consentId])
+}
+
+model LineageRoot {
+  id         String   @id @default(cuid())
+  houseId    String
+  consentId  String
+  ciphertext String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([houseId])
+  @@index([consentId])
+}
+
+model OriginVault {
+  id                     String             @id @default(cuid())
+  houseId                String
+  consentId              String
+  keyEnvelopeCiphertext  String
+  algorithm              String
+  status                 OriginVaultStatus  @default(ACTIVE)
+  createdAt              DateTime           @default(now())
+  sealedAt               DateTime?
+
+  @@index([houseId])
+  @@index([consentId])
+}
+
+model LineageRecord {
+  id         String             @id @default(cuid())
+  houseId    String
+  consentId  String
+  kind       String
+  ciphertext String
+  state      LineageRecordState @default(PROPOSED)
+  observedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+
+  @@index([houseId])
+  @@index([consentId])
+  @@index([state])
+  @@index([observedAt])
+}
+
+enum LineageRecordState {
+  PROPOSED
+  OBSERVED
+  REVOKED
+}
+
+model EteteLineageRecord {
+  id             String                  @id @default(cuid())
+  houseId        String
+  consentId      String
+  kind           String
+  ciphertext     String
+  state          EteteLineageRecordState @default(UNKNOWN)
+  evidenceDigest String?
+  observedAt     DateTime?
+  verifiedAt     DateTime?
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+
+  @@index([houseId])
+  @@index([consentId])
+  @@index([state])
+  @@index([observedAt])
+  @@index([verifiedAt])
+}
+
+model PresenceSession {
+  id             String                @id @default(cuid())
+  houseId        String
+  consentId      String
+  presenceState  PresenceSessionState  @default(UNKNOWN)
+  attentionFocus String
+  evidenceDigest String?
+  startedAt      DateTime
+  endedAt        DateTime?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+
+  @@index([houseId])
+  @@index([consentId])
+  @@index([presenceState])
+  @@index([startedAt])
+}
+
+enum PresenceSessionState {
+  OBSERVED
+  VERIFIED
+  UNKNOWN
+  DIVERGENT
+}
+
+enum EteteLineageRecordState {
+  PROPOSED
+  OBSERVED
+  VERIFIED
+  UNKNOWN
+  DIVERGENT
+}
+
+enum OriginVaultStatus {
+  ACTIVE
+  SEALED
+}
+
+model Dimension14dRecord {
+  dimension      String   @id
+  axis           String
+  plane          String
+  state          EteteLineageRecordState @default(PROPOSED)
+  evidenceDigest String?
+  updatedAt      DateTime @updatedAt
+}
+
+model EteHouseOutbox {
+  id                String           @id @default(cuid())
+  houseId           String
+  consentId         String
+  scope             EteOutboxScope
+  payloadCiphertext String
+  status            EteOutboxStatus  @default(QUEUED)
+  createdAt         DateTime         @default(now())
+  attemptedAt       DateTime?
+
+  @@index([houseId])
+  @@index([consentId])
+  @@index([status])
+}
+
+model EteHouseholdConsent {
+  id                    String   @id
+  participantId         String
+  role                  String
+  guardianId            String?
+  scope                 String
+  organIds              String
+  purposeNote           String?
+  optIn                 Boolean
+  contributorAttributed Boolean
+  ageSafeMinimal        Boolean
+  retentionDays         Int
+  status                String
+  grantedAt             DateTime
+  expiresAt             DateTime
+  revokedAt             DateTime?
+  deletedAt             DateTime?
+  deletionModel         String?
+  redactionDigest       String?
+  recordDigest          String
+
+  @@index([participantId, grantedAt])
+}
+
+model EteConsentAudit {
+  id            String   @id
+  consentId     String
+  participantId String
+  action        String
+  actorId       String
+  reason        String?
+  occurredAt    DateTime
+  eventDigest   String
+
+  @@index([consentId, occurredAt])
+}
+
+model EteSanctuaryPolicy {
+  id                 String   @id
+  enabled            Boolean
+  updatedAt          DateTime?
+  updatedBy          String?
+  reason             String?
+  emergencyException String?
+  blockedAttempts    Int      @default(0)
+}
+
+model EteSanctuaryAudit {
+  id          String   @id
+  action      String
+  route       String?
+  host        String?
+  actorId     String
+  reason      String?
+  occurredAt  DateTime
+  eventDigest String
+
+  @@index([occurredAt])
+}
+
+model EteResourceObservation {
+  id              String   @id
+  consentId       String
+  participantId   String
+  organId         String
+  resourceKey     String
+  sourceId        String
+  sourceKind      String
+  valueText       String
+  unit            String?
+  uncertainty     String
+  maxAgeSeconds   Int
+  observedAt      DateTime
+  expectedValue   String?
+  status          String
+  freshnessStatus String
+  recordDigest    String
+  recordedAt      DateTime
+
+  @@index([consentId, observedAt])
+}
+
+model EteActionProposal {
+  id                  String   @id
+  consentId           String
+  participantId       String
+  organId             String
+  resourceId          String?
+  deviceId            String
+  capability          String
+  requestedScope      String
+  grantedScope        String
+  hazardClass         String
+  proposedMagnitude   Float
+  minMagnitude        Float
+  maxMagnitude        Float
+  safeFailureBehavior String
+  recoveryPath        String
+  executionMode       String
+  lifecycleStatus     String
+  safetyStatus        String
+  safetyReason        String
+  soulPreflightStatus String
+  proposedBy          String
+  proposedAt          DateTime
+  approvedBy          String?
+  approvedAt          DateTime?
+  approvalNote        String?
+  overriddenBy        String?
+  overriddenAt        DateTime?
+  overrideReason      String?
+  runBy               String?
+  runAt               DateTime?
+  runOutcome          String?
+  runDetail           String?
+  recoveredBy         String?
+  recoveredAt         DateTime?
+  recoveryNote        String?
+  recordDigest        String
+  updatedAt           DateTime
+
+  @@index([consentId, updatedAt])
+}
+
+model EteActionAudit {
+  id            String   @id
+  actionId      String
+  consentId     String
+  participantId String
+  eventType     String
+  fromStatus    String?
+  toStatus      String
+  actorId       String
+  reason        String?
+  detail        String?
+  occurredAt    DateTime
+  eventDigest   String
+
+  @@index([actionId, occurredAt])
+}
+
+model EteGenerationalMemory {
+  id                    String    @id
+  consentId             String
+  participantId         String
+  organId               String
+  kind                  String
+  claimType             String
+  contributorId         String
+  contributorRole       String
+  contextNote           String
+  title                 String
+  contentText           String
+  epistemicStatus       String
+  version               Int
+  supersedesVersion     Int?
+  correctionReason      String?
+  lifecycleStatus       String
+  retentionExpiresAt    DateTime
+  privacyControlsPassed Boolean
+  recordDigest          String
+  createdAt             DateTime
+  updatedAt             DateTime
+  withdrawnAt           DateTime?
+  deletedAt             DateTime?
+
+  @@index([consentId, updatedAt])
+}
+
+model EteMemoryRevision {
+  id            String   @id
+  memoryId      String
+  consentId     String
+  participantId String
+  version       Int
+  action        String
+  actorId       String
+  contributorId String
+  title         String
+  contentText   String
+  contextNote   String
+  reason        String?
+  occurredAt    DateTime
+  revisionDigest String
+
+  @@index([memoryId, version])
+}
+
+model EteCivicBridgeExchange {
+  id                 String    @id
+  consentId          String
+  participantId      String
+  organId            String
+  resourceCategory   String
+  need               String
+  affectedScope      String
+  purpose            String
+  recipient          String
+  retentionDays      Int
+  revocationPath     String
+  minimizedPayload   String
+  dataMinimized      Boolean
+  soulPreflightStatus String
+  sanctuaryStatus    String
+  dispatchStatus     String
+  transport          String
+  expectedOutcome    String?
+  observedOutcome    String?
+  observationSource  String?
+  observedAt         DateTime?
+  disconnectedReason String?
+  disconnectedAt     DateTime?
+  recordDigest       String
+  createdAt          DateTime
+  updatedAt          DateTime
+
+  @@index([consentId, updatedAt])
+  @@index([dispatchStatus])
+}
+
+enum EteOutboxScope {
+  ANONYMIZED_ECOLOGICAL_TELEMETRY
+  ANONYMIZED_RESOURCE_SURPLUS
+  ANONYMIZED_MUTUAL_AID
+}
+
+enum EteOutboxStatus {
+  QUEUED
+  SENT
+  FAILED
+  BLOCKED_UNKNOWN
+  BLOCKED_DIVERGENT
+  NOT_EXECUTED
+}

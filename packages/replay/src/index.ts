@@ -1,4 +1,4 @@
-import { FullLoopResult, OceanicosClient } from '@omega-v/sdk';
+import type { FullLoopResult, OceanicosClient } from '@omega-v/sdk';
 import * as crypto from 'crypto';
 
 // ─── Replay Types ─────────────────────────────────────────────────────────────
@@ -133,31 +133,36 @@ export class VerificationReplayEngine {
     // Mark as replaying
     original.status = 'REPLAYING';
 
-    const start = Date.now();
-    const freshResult = await client.runLoop({
-      claim: original.claim,
-      category: 'replay-verification',
-      observedBy: 'replay-engine',
-      sourceSystem: 'omega-v-replay',
-      metadata: { originalSnapshotId: snapshotId },
-    });
-    const durationMs = Date.now() - start;
+    try {
+      const start = Date.now();
+      const freshResult = await client.runLoop({
+        claim: original.claim,
+        category: 'replay-verification',
+        observedBy: 'replay-engine',
+        sourceSystem: 'omega-v-replay',
+        metadata: { originalSnapshotId: snapshotId },
+      });
+      const durationMs = Date.now() - start;
 
-    // Capture the replayed result as a new snapshot
-    const replayed = this.capture(
-      original.claim,
-      freshResult,
-      `Replay of ${original.label}`,
-      [...original.tags, 'replay'],
-      { replayedFrom: snapshotId }
-    );
-    replayed.status = 'REPLAYED';
-    original.status = 'CAPTURED'; // reset original status
+      // Capture the replayed result as a new snapshot
+      const replayed = this.capture(
+        original.claim,
+        freshResult,
+        `Replay of ${original.label}`,
+        [...original.tags, 'replay'],
+        { replayedFrom: snapshotId }
+      );
+      replayed.status = 'REPLAYED';
+      original.status = 'CAPTURED'; // reset original status
 
-    // Diff the two
-    const diff = this.diff(original.id, replayed.id);
+      // Diff the two
+      const diff = this.diff(original.id, replayed.id);
 
-    return { original, replayed, diff, durationMs };
+      return { original, replayed, diff, durationMs };
+    } catch (error) {
+      original.status = 'FAILED';
+      throw error;
+    }
   }
 
   // ── Diff ──────────────────────────────────────────────────────────────────

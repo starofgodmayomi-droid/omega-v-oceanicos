@@ -1,5 +1,15 @@
 # Oceanicos Python Companion
 
+The HTTP companion is a **stdlib-only, execution-free tensor surface**. It computes the DAV tensor `T[i,j,k,l] = i + j + k + l`, projects it to a 2D matrix, and returns a SHA-256 receipt. Voice, model, shell, credential, and remote-execution endpoints are deliberately absent.
+
+## HTTP contract
+
+- `GET /health` and `GET /api/health` return the local service status and `surface: "tensor-only"`.
+- `GET /tensor/{4|6|8}` and `GET /api/tensor/{4|6|8}` return the verified tensor.
+- All other paths, including `/voice` and `/voice/synthesize`, fail closed with `404 NOT_FOUND`.
+
+For size `N`, the checksum is strictly `2N⁴(N−1)`: `1536`, `12960`, and `57344` for `N=4,6,8`.
+
 This is the first Python companion integration slice for the Omega OS platform. It is a **stdlib-only, execution-free evidence adapter**.
 
 ## Contract

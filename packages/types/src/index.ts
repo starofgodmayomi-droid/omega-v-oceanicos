@@ -186,6 +186,9 @@ export * from './omega-command.js';
 export * from './scene.js';
 export * from './navigator-contract.js';
 export * from './water-flow.js';
+export * from './ete-lineage.js';
+export * from './dimensions-14d.js';
+export * from './glober-opportunity.js';
 
 export type SceneState =
   | 'darkness'
