@@ -69,7 +69,7 @@ export function registerSoulHarmonicRoute(
     if (result.status === 'DIVERGENT') {
       return reply.status(422).send({ success: false, ...result });
     }
-    if (result.status === 'UNKNOWN') {
+    if (result.status === 'UNKNOWN' && !result.reasons.includes('CALLER_DECLARED_NOT_SOUL_EVIDENCE')) {
       return reply.status(503).send({ success: false, ...result });
     }
     if (result.status === 'NOT_EXECUTED') {
