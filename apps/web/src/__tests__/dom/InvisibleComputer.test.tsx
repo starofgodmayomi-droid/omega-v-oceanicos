@@ -215,6 +215,8 @@ describe('Invisible Computer external-model consent', () => {
     });
     expect(await screen.findByText('DIVERGENT')).toBeInTheDocument();
     expect(screen.getByText(/does not hash to the remembered digest/)).toBeInTheDocument();
+  });
+
   it('displays Brain telemetry, model_error notes, and refreshes KAI memory on EXECUTE_CYCLE stream frames', async () => {
     let streamSource: { onmessage: ((evt: MessageEvent) => void) | null } | null = null;
     class MockEventSource {

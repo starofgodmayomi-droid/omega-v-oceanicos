@@ -35,7 +35,6 @@ import { registerMeshValidationRoute } from './mesh-route.js';
 import { KaiMemoryStore } from './kai-memory.js';
 import { registerExecuteRoute } from './execute-route.js';
 import { registerTensorDavRoutes } from './tensor-dav-route.js';
-import { registerLocalActionsStatusRoutes } from './local-actions-status-route.js';
 import { registerEvalsStatusRoutes } from './evals-status-route.js';
 import { registerEdgeFinopsRoutes } from './edge-finops-route.js';
 import { registerSoulHarmonicRoute } from './soul-harmonic-route.js';
@@ -362,7 +361,6 @@ export function createApp(
       principal: isReadRequest ? 'read-bearer' : 'admin-bearer',
     };
   });
-  registerLocalActionsStatusRoutes(fastify);
   registerEvalsStatusRoutes(fastify, { ledgerPath: options.saosOptions?.ledgerPath });
   registerEdgeFinopsRoutes(fastify);
   registerSoulHarmonicRoute(fastify, eteConsentStore);
