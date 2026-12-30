@@ -61,6 +61,13 @@ import { registerBelvilleRoutes } from './belville-route.js';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
 import { scanIntent } from './invisible-computer.js';
 import {
+  ENTITY_BODY,
+  ENTITY_VISIBILITY_CONTRACT,
+  summarizeEntityVisibility,
+  type EntityVisibility,
+} from './entity-visibility.js';
+import { EntityVisibilityStore } from './entity-visibility-store.js';
+import {
   ENCRYPTION_ALGORITHM,
   appendEvent,
   encryptionEnabled,
@@ -224,6 +231,8 @@ export function createApp(
   const connectorObservationStore = new FileConnectorObservationStore(connectorObservationPath);
   const kaiMemoryPath = dbPath === ':memory:' ? ':memory:' : `${dbPath}.kai.db`;
   const kaiMemory = new KaiMemoryStore(kaiMemoryPath);
+  const entityVisibilityPath = dbPath === ':memory:' ? ':memory:' : `${dbPath}.entity-visibility.db`;
+  const entityVisibilityStore = new EntityVisibilityStore(entityVisibilityPath);
   const embeddingMemoryPath =
     options.embeddingMemoryPath?.trim()
     || process.env.OMEGA_EMBEDDING_MEMORY_PATH?.trim()
@@ -244,6 +253,7 @@ export function createApp(
     ledgerMemory.close();
     omegaCommands.close();
     kaiMemory.close();
+    entityVisibilityStore.close();
     okunMemory.close();
     eteConsentStore.close();
   });
@@ -324,7 +334,10 @@ export function createApp(
     if (bearer(request.headers.authorization) !== configured) return jsonError(reply, 401, 'JOB_ACCESS_REQUIRED');
   };
 
-  fastify.register(cors, { origin: corsOrigin });
+  fastify.register(cors, {
+    origin: corsOrigin,
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'DELETE'],
+  });
   registerTensorDavRoutes(fastify);
   fastify.register(async (scope) => {
     await scope.register(rateLimit, { global: false });
@@ -746,6 +759,45 @@ export function createApp(
     // The same five-step ΔVRØ record verdict the Taproot panel serves, attested
     // over this fold's own report. It mutates nothing and stays NOT_EXECUTED.
     return { ...bodyReport, taproot: attestEcosystemBodyThroughTaproot(bodyReport) };
+  });
+  const entityVisibilityBody = () => {
+    const overrides = entityVisibilityStore.overrides();
+    const entities = ENTITY_BODY.map((entry) => ({
+      ...entry,
+      declaredVisibility: entry.visibility,
+      visibility: overrides[entry.id] ?? entry.visibility,
+    }));
+    return {
+      success: true,
+      contract: ENTITY_VISIBILITY_CONTRACT,
+      evaluatedAt: new Date().toISOString(),
+      summary: summarizeEntityVisibility(entities),
+      declared: summarizeEntityVisibility(),
+      overrides: Object.keys(overrides).length,
+      entities,
+    };
+  };
+  fastify.get('/v1/ecosystem/entities', async () => entityVisibilityBody());
+  fastify.put('/v1/ecosystem/entities/:id/visibility', { preHandler: requireReadAccess }, async (request: any, reply) => {
+    const id = typeof request.params?.id === 'string' ? request.params.id : '';
+    if (!ENTITY_BODY.some((entry) => entry.id === id)) {
+      return jsonError(reply, 400, 'UNKNOWN_ENTITY_ID', { id });
+    }
+    const body = request.body && typeof request.body === 'object' && !Array.isArray(request.body)
+      ? request.body as Record<string, unknown>
+      : {};
+    const visibility = typeof body.visibility === 'string' ? body.visibility.toUpperCase() : '';
+    if (!['FRONT', 'BACKGROUND', 'HIDDEN'].includes(visibility)) {
+      return jsonError(reply, 400, 'INVALID_VISIBILITY', {
+        allowed: ['FRONT', 'BACKGROUND', 'HIDDEN'],
+      });
+    }
+    entityVisibilityStore.set(id, visibility as EntityVisibility);
+    return entityVisibilityBody();
+  });
+  fastify.delete('/v1/ecosystem/entities/visibility', { preHandler: requireReadAccess }, async () => {
+    entityVisibilityStore.reset();
+    return entityVisibilityBody();
   });
   fastify.post('/v1/ecosystem/body/expand', { preHandler: requireReadAccess }, async (request: any, reply) => {
     const result = expandCompressedSingleBodyPayload(request.body);

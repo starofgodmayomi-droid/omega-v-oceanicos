@@ -58,6 +58,7 @@ export type ChatMessage = {
 
 type LiveState = 'OBSERVED' | 'UNKNOWN' | 'VERIFIED' | 'SUPPORTED';
 type HealthObservation = { status: LiveState; detail: string };
+type ContinuumAuditPill = { status: 'OBSERVED' | 'DIVERGENT' | 'UNKNOWN'; detail: string };
 type WaterSyncState = { status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN'; detail: string };
 type HouseBodySyncState = { status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN'; detail: string };
 type ContinuumObservation = { status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN'; detail: string };
@@ -137,9 +138,10 @@ function parseWaterSyncObservation(ok: boolean, httpStatus: number, waterData: a
   const organSummary = Array.isArray(waterData?.organs)
     ? waterData.organs.map((o: { id?: string; status?: string }) => `${o.id}=${o.status}`).join(' · ')
     : 'organs unprobed';
+  const taprootStatus = typeof waterData?.taproot?.status === 'string' ? waterData.taproot.status : 'UNKNOWN';
   return {
     status,
-    detail: `${status} · ${organSummary} · ${stages}-stage Formless Current. No ledger write.`,
+    detail: `${status} · ΔVRØ taproot ${taprootStatus} · ${organSummary} · ${stages}-stage Formless Current. No ledger write.`,
   };
 }
 
@@ -642,10 +644,11 @@ type ContinuumAuditInfo = {
 };
 
 function parseContinuumAuditObservation(payload: any): {
-  observation: HealthObservation;
+  observation: ContinuumAuditPill;
   info: ContinuumAuditInfo;
 } | null {
-  if (!payload?.success || typeof payload?.continuum !== 'object' || payload.continuum === null) {
+  const divergent = payload?.status === 'DIVERGENT';
+  if ((!payload?.success && !divergent) || typeof payload?.continuum !== 'object' || payload.continuum === null) {
     return null;
   }
   const c = payload.continuum;
@@ -688,9 +691,15 @@ function parseContinuumAuditObservation(payload: any): {
       }))
     : [];
   const topStatus = String(payload.status ?? 'UNKNOWN');
+  const pillStatus: ContinuumAuditPill['status'] =
+    topStatus === 'DIVERGENT'
+      ? 'DIVERGENT'
+      : topStatus === 'VERIFIED' && convergence === 'CONVERGED'
+        ? 'OBSERVED'
+        : 'UNKNOWN';
   return {
     observation: {
-      status: topStatus === 'VERIFIED' && convergence === 'CONVERGED' ? 'OBSERVED' : 'UNKNOWN',
+      status: pillStatus,
       detail: `${activeLayers}/${totalLayers} layers · ${ledgerCount} receipts · ${ledgerStatus}`,
     },
     info: {
@@ -1093,7 +1102,7 @@ export function VibeOS({
   });
   const [capabilityInfo, setCapabilityInfo] = useState<CapabilityCatalogueInfo | null>(null);
   const [capabilityOpen, setCapabilityOpen] = useState<boolean>(false);
-  const [continuumAuditState, setContinuumAuditState] = useState<HealthObservation>({
+  const [continuumAuditState, setContinuumAuditState] = useState<ContinuumAuditPill>({
     status: 'UNKNOWN',
     detail: 'Meta-OS continuum unprobed.',
   });
@@ -3714,7 +3723,23 @@ export function VibeOS({
       } catch {
         payload = null;
       }
-      if (!response.ok || !payload?.success || typeof payload?.continuum !== 'object') {
+      if (response.ok && payload?.status === 'DIVERGENT' && payload.continuum && typeof payload.continuum === 'object') {
+        const parsed = parseContinuumAuditObservation(payload);
+        if (parsed) {
+          setContinuumAuditInfo(parsed.info);
+          setContinuumAuditState(parsed.observation);
+        }
+        const active = parsed?.info.activeLayers ?? payload.continuum.activeLayers ?? '—';
+        const total = parsed?.info.totalLayers ?? payload.continuum.totalLayers ?? '—';
+        const convergence = parsed?.info.convergence ?? payload.continuum.convergence ?? 'DEGRADED';
+        result = {
+          role: 'ai',
+          content: `ΔVRØ House Continuum Audit: DIVERGENT (${active}/${total} layers). Convergence ${convergence}. Not a verified house.`,
+          verified: false,
+          status: 'DIVERGENT',
+          detail: 'GET /v1/continuum/audit · divergent fold. No ledger write.',
+        };
+      } else if (!response.ok || !payload?.success || typeof payload?.continuum !== 'object') {
         result = {
           role: 'ai',
           content: '[UNKNOWN]',
