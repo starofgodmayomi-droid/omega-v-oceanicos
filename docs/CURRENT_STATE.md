@@ -48,9 +48,8 @@ verified upgrade.
 
 ## House compressed into itself — 2026-12-30
 
-Re-observed in the Base44 sandbox on this checkout. Both compressions are the House
-reading its own surfaces into one body; neither is a deploy, a merge, or permission
-to upgrade.
+Re-observed in the Base44 sandbox on this checkout. Each row is the House reading its
+own surfaces into one body; none is a deploy, a merge, or permission to upgrade.
 
 | Compression                    | Command                     | Result                                                                                                                                                                                       |
 | ------------------------------ | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -59,8 +58,27 @@ to upgrade.
 
 The outward-ring digest is the same one recorded on 2026-12-28 for commit
 `5eab2adc`, so the House compressed to the same self on the same bytes.
-`COMPRESSED` means every declared path was read and non-empty; it does not mean
-deployed, merged, or authorized.
+
+The same equation over the **whole tracked House**, not only the declared ring:
+`pnpm compress:house` (`scripts/compress-whole-house.ts`) hashes every readable
+tracked file into a lane of at most 64 surfaces (`MAX_EQUATION_SURFACES`), folds and
+expands each lane, then folds the lane digests into one body. On this checkout it
+read 1 297 of 1 321 tracked paths in 21 lanes, every lane `COMPRESSED` and reconciled
+`VERIFIED`, body `status=COMPRESSED`, digest
+`652ca39ca66f8d04398a20e4b34efd4db84dd7efd93d552f8201257b39f84be7`, 21 lane digests
+remembered, `issues=[]`.
+
+The 24 tracked files above the 256 KB observation ceiling
+(`MAX_OBSERVED_FILE_BYTES`) were not folded; the run names them rather than dropping
+them silently. The largest are `apps/api/kai-ledger.jsonl` (886 KB) and the web image
+assets. A digest names one state, so this record's own commit changes it: re-run the
+command instead of trusting the number.
+
+The upgrade the whole-House compression names asks for exactly one thing: a human
+review of the verified repo memory at evidence hash `652ca39c…4be7`, covering those
+21 lane digests. It does not ask for, and does not authorize, an execution —
+`upgrade.execution` stays `NOT_EXECUTED`. `COMPRESSED` means every folded file was
+read and non-empty; compression is not permission.
 
 ## Last recorded full repository gate — 2026-12-27
 
