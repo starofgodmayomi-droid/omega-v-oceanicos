@@ -83,6 +83,38 @@ keeps them verbatim.
 | governance | authority | verify | boundary | SUPPORTED |
 | interface | system | express | runtime | SUPPORTED |
 
+## House → self (`house.entities.v1`)
+
+`GET /v1/ecosystem/entities` carries the whole house folded into the same
+4×4×4×4 self as a `self` block: all six environments and seven runtime layers
+(13 records), their addresses, a body digest, and the local round trip. The
+`compression` field is the exact shape `POST /v1/ecosystem/body/expand` accepts,
+so the fold can be re-expanded by a caller; a tampered digest returns `400`.
+
+Coordinates are a declared projection of each entity, not inferred truth. The
+evidence axis never claims `VERIFIED` from the declaration: `INTEGRATED` and
+`LOCAL` are `SUPPORTED`, `OPTIONAL` is `UNKNOWN`, `NOT_INTEGRATED` is
+`UNVERIFIED`.
+
+| Entity | layer | organ | form | evidence |
+| --- | --- | --- | --- | --- |
+| environment.web | reality | express | runtime | SUPPORTED |
+| environment.llm | system | sense | intent | UNKNOWN |
+| environment.plan | authority | verify | boundary | SUPPORTED |
+| environment.deploy | reality | express | intent | UNVERIFIED |
+| environment.db | evidence | remember | runtime | SUPPORTED |
+| environment.api | system | express | boundary | UNVERIFIED |
+| runtime-layer.sensory | reality | sense | runtime | SUPPORTED |
+| runtime-layer.verification | evidence | verify | runtime | SUPPORTED |
+| runtime-layer.memory | evidence | remember | runtime | SUPPORTED |
+| runtime-layer.mesh | system | verify | runtime | SUPPORTED |
+| runtime-layer.kernel | authority | express | contract | SUPPORTED |
+| runtime-layer.governance | authority | verify | boundary | SUPPORTED |
+| runtime-layer.interface | system | express | runtime | SUPPORTED |
+
+Visibility overrides change what the app renders, never the fold: the self is
+the body, the settings are the view.
+
 ## Verification
 
 `tests/integration/one-body-ecosystem.integration.test.ts` covers both levels:
@@ -90,6 +122,10 @@ keeps them verbatim.
 - module contract — round trip, multi-record cells and order, capacity refusal,
   invalid coordinates/ids, digest tampering;
 - running API — the compressed body, its expansion endpoint, and digest refusal.
+
+`tests/integration/entity-visibility.integration.test.ts` covers the house → self
+fold on `GET /v1/ecosystem/entities`, its re-expansion through the shared expand
+endpoint, and the tampered-digest refusal.
 
 ## Boundary
 

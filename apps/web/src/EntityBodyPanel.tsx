@@ -25,6 +25,24 @@ export interface EntityBodyEntry {
   visibilityReason: string;
 }
 
+export interface HouseEntitySelf {
+  projection: string;
+  notation: string;
+  capacity: number;
+  records: number;
+  filled: number;
+  empty: number;
+  digest: string | null;
+  roundTrip: {
+    status: 'VERIFIED' | 'INVALID';
+    lossless: boolean;
+    digestMatches: boolean;
+    expanded: number;
+  };
+  evidence: string;
+  boundary: string;
+}
+
 export interface EntityBodyContract {
   success?: boolean;
   contract?: string;
@@ -44,6 +62,48 @@ export interface EntityBodyContract {
   };
   overrides?: number;
   entities?: EntityBodyEntry[];
+  self?: HouseEntitySelf;
+}
+
+/*
+ * The whole house folded into the one 4×4×4×4 self, as the API reports it.
+ * This is a representation claim: the round trip proves the fold, not the
+ * runtime. A missing block renders nothing rather than inventing a fold.
+ */
+export function HouseSelfSummary({ data }: { data: EntityBodyContract | null }) {
+  const self = data?.self;
+  if (!self) return null;
+  const verified = self.roundTrip.status === 'VERIFIED';
+  return (
+    <div
+      aria-label="House compressed into the self"
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        gap: '4px 14px',
+        alignItems: 'baseline',
+        marginTop: '10px',
+        paddingTop: '10px',
+        borderTop: `1px solid ${theme.border}`,
+        fontSize: '10px',
+        color: theme.textMuted,
+      }}
+    >
+      <span style={{ color: theme.accent, letterSpacing: '0.14em', fontWeight: 700 }}>
+        ΔVRØ HOUSE → SELF
+      </span>
+      <span>
+        {self.records} records · {self.filled}/{self.capacity} cells · {self.empty} empty
+      </span>
+      <span style={{ color: verified ? theme.verified : theme.divergent }}>
+        round trip {self.roundTrip.status}
+      </span>
+      <span style={{ color: theme.textDim }}>
+        {self.digest ? `digest ${self.digest.slice(0, 8)}…` : 'no digest'}
+      </span>
+      <span style={{ color: theme.textDim }}>{self.projection}</span>
+    </div>
+  );
 }
 
 const INTEGRATION_LABEL: Record<EntityIntegration, string> = {
@@ -250,6 +310,8 @@ export function EntityBodyPanel({
           </div>
         );
       })}
+
+      <HouseSelfSummary data={data} />
 
       <div style={{ marginTop: '10px', color: theme.textDim, fontSize: '9px' }}>
         {data?.contract ?? 'omega.entity.body.visibility.v1'} · declaration, not observation ·

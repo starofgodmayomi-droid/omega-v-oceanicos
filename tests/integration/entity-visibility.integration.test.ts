@@ -152,3 +152,53 @@ test('GET /v1/ecosystem/entities returns the read-only visibility contract', asy
     await app.close();
   }
 });
+
+test('the whole house compresses into one self and expands losslessly', async () => {
+  const app = createApp(':memory:', false);
+  try {
+    await app.ready();
+    const response = await app.inject({ method: 'GET', url: '/v1/ecosystem/entities' });
+    assert.equal(response.statusCode, 200);
+    const body = response.json();
+
+    assert.equal(body.self.projection, 'house.entities.v1');
+    assert.equal(body.self.notation, '4×4×4×4');
+    assert.equal(body.self.capacity, 256);
+    assert.equal(body.self.records, 13);
+    assert.equal(body.self.roundTrip.status, 'VERIFIED');
+    assert.equal(body.self.roundTrip.lossless, true);
+    assert.equal(body.self.roundTrip.expanded, 13);
+    assert.match(body.self.digest, /^[0-9a-f]{64}$/);
+    assert.equal(body.self.coordinates.length, 13);
+    assert.ok(body.self.coordinates.every((entry: { address: number[] }) => entry.address.length === 4));
+
+    const coordinate = (id: string) =>
+      body.self.coordinates.find((entry: { id: string }) => entry.id === id);
+    assert.equal(coordinate('environment.web').key, 'reality/express/runtime/SUPPORTED');
+    assert.equal(coordinate('environment.llm').key, 'system/sense/intent/UNKNOWN');
+    assert.equal(coordinate('environment.deploy').key, 'reality/express/intent/UNVERIFIED');
+    assert.equal(coordinate('runtime-layer.memory').key, 'evidence/remember/runtime/SUPPORTED');
+
+    const expanded = await app.inject({
+      method: 'POST',
+      url: '/v1/ecosystem/body/expand',
+      payload: { compression: body.self.compression },
+    });
+    assert.equal(expanded.statusCode, 200);
+    assert.deepEqual(
+      expanded.json().entries.map((entry: { id: string }) => entry.id),
+      body.entities.map((entry: { id: string }) => entry.id),
+    );
+
+    const tampered = JSON.parse(JSON.stringify(body.self.compression));
+    tampered.digest = 'deadbeef';
+    const refused = await app.inject({
+      method: 'POST',
+      url: '/v1/ecosystem/body/expand',
+      payload: { compression: tampered },
+    });
+    assert.equal(refused.statusCode, 400);
+  } finally {
+    await app.close();
+  }
+});

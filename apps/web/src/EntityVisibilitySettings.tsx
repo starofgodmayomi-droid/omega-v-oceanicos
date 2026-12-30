@@ -1,9 +1,10 @@
 import React from 'react';
 import { theme } from './oceanicosTheme';
-import type {
-  EntityBodyContract,
-  EntityIntegration,
-  EntityVisibility,
+import {
+  HouseSelfSummary,
+  type EntityBodyContract,
+  type EntityIntegration,
+  type EntityVisibility,
 } from './EntityBodyPanel';
 
 /*
@@ -177,6 +178,8 @@ export function EntityVisibilitySettings({
           )}
         </div>
       </div>
+
+      <HouseSelfSummary data={data} />
 
       {entities.length === 0 ? (
         <p style={{ marginTop: '16px', color: theme.textMuted, fontSize: '12px' }}>

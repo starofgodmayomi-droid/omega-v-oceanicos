@@ -54,7 +54,7 @@ import { registerRealityBrowserRoutes } from './reality-browser-route.js';
 import { registerPresenceBridgeRoutes, type PresenceRouteOptions } from './presence-bridge-route.js';
 import { EteConsentStore, type EteActionExecutor } from './ete-consent-store.js';
 import { registerEteHouseRoutes } from './ete-house-route.js';
-import { expandCompressedSingleBodyPayload, foldEteHouseBody } from './single-house-body.js';
+import { expandCompressedSingleBodyPayload, foldEteHouseBody, projectHouseEntitySelf } from './single-house-body.js';
 import { registerTaprootRoutes } from './taproot-route.js';
 import { registerNotionUnificationRoutes } from './notion-route.js';
 import { registerBelvilleRoutes } from './belville-route.js';
@@ -775,6 +775,10 @@ export function createApp(
       declared: summarizeEntityVisibility(),
       overrides: Object.keys(overrides).length,
       entities,
+      // The whole house — six environments and seven runtime layers — folded
+      // into the one 4×4×4×4 self, with its local round trip. Visibility
+      // choices do not change the fold: it is the body, not the view.
+      self: projectHouseEntitySelf(entities),
     };
   };
   fastify.get('/v1/ecosystem/entities', async () => entityVisibilityBody());

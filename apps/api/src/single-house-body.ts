@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { EntityIntegration, EntityVisibilityEntry } from './entity-visibility.js';
 import {
   attestEteHouseThroughTaproot,
   buildOmegaWaterFlow,
@@ -153,6 +154,153 @@ export function expandCompressedSingleBodyPayload(rawBody: unknown): ExpandedSin
     digest: expanded.bodyDigest,
     digestMatches: expanded.digestMatches,
     evidence: expanded.evidence,
+  };
+}
+
+export const HOUSE_ENTITY_SELF_PROJECTION = 'house.entities.v1' as const;
+
+const HOUSE_ENTITY_COORDINATES: Record<
+  string,
+  { layer: SingleBodyLayer; organ: SingleBodyOrgan; form: SingleBodyForm }
+> = {
+  'environment.web': { layer: 'reality', organ: 'express', form: 'runtime' },
+  'environment.llm': { layer: 'system', organ: 'sense', form: 'intent' },
+  'environment.plan': { layer: 'authority', organ: 'verify', form: 'boundary' },
+  'environment.deploy': { layer: 'reality', organ: 'express', form: 'intent' },
+  'environment.db': { layer: 'evidence', organ: 'remember', form: 'runtime' },
+  'environment.api': { layer: 'system', organ: 'express', form: 'boundary' },
+  'runtime-layer.sensory': { layer: 'reality', organ: 'sense', form: 'runtime' },
+  'runtime-layer.verification': { layer: 'evidence', organ: 'verify', form: 'runtime' },
+  'runtime-layer.memory': { layer: 'evidence', organ: 'remember', form: 'runtime' },
+  'runtime-layer.mesh': { layer: 'system', organ: 'verify', form: 'runtime' },
+  'runtime-layer.kernel': { layer: 'authority', organ: 'express', form: 'contract' },
+  'runtime-layer.governance': { layer: 'authority', organ: 'verify', form: 'boundary' },
+  'runtime-layer.interface': { layer: 'system', organ: 'express', form: 'runtime' },
+};
+
+/**
+ * Integration is a declaration, not an observation, so the evidence axis never
+ * claims VERIFIED here: INTEGRATED and LOCAL are wired but unproven by this
+ * read (SUPPORTED), OPTIONAL may be absent (UNKNOWN), NOT_INTEGRATED has no
+ * bridge to observe (UNVERIFIED).
+ */
+const INTEGRATION_EVIDENCE: Record<EntityIntegration, SingleBodyEvidence> = {
+  INTEGRATED: 'SUPPORTED',
+  LOCAL: 'SUPPORTED',
+  OPTIONAL: 'UNKNOWN',
+  NOT_INTEGRATED: 'UNVERIFIED',
+};
+
+export type HouseEntitySelfCoordinate = {
+  id: string;
+  name: string;
+  integration: EntityIntegration;
+  key: string;
+  address: SingleBodyAddress;
+};
+
+export type HouseEntitySelf = {
+  projection: typeof HOUSE_ENTITY_SELF_PROJECTION;
+  notation: '4×4×4×4';
+  capacity: 256;
+  records: number;
+  filled: number;
+  empty: number;
+  digest: string | null;
+  roundTrip: {
+    status: 'VERIFIED' | 'INVALID';
+    lossless: boolean;
+    digestMatches: boolean;
+    expanded: number;
+  };
+  coordinates: readonly HouseEntitySelfCoordinate[];
+  compression: CompressedSingleBody | null;
+  evidence: 'LOCAL_REPRESENTATION';
+  boundary: string;
+};
+
+const HOUSE_ENTITY_SELF_BOUNDARY =
+  'The whole house is folded into one 4×4×4×4 self as a declared projection of the entity body. A VERIFIED round trip proves this representation only — not deployment, not integration, not runtime health.';
+
+/**
+ * Compress the whole house — all six environments and seven runtime layers of
+ * the entity body — into the one 4×4×4×4 self, then reverse-expand it to prove
+ * the fold is lossless. The returned `compression` is the same shape
+ * `POST /v1/ecosystem/body/expand` already accepts, so the fold can be
+ * re-expanded by a caller and a tampered digest is refused.
+ */
+export function projectHouseEntitySelf(entries: readonly EntityVisibilityEntry[]): HouseEntitySelf {
+  const bodyEntries: SingleBodyEntry[] = entries.map((entry) => {
+    const coords = HOUSE_ENTITY_COORDINATES[entry.id] ?? {
+      layer: 'system',
+      organ: 'verify',
+      form: 'runtime',
+    };
+    return {
+      id: entry.id,
+      name: entry.name,
+      source: entry.source,
+      status: entry.integration,
+      layer: coords.layer,
+      organ: coords.organ,
+      form: coords.form,
+      evidence: INTEGRATION_EVIDENCE[entry.integration],
+    };
+  });
+
+  const compression = compressSingleBody(bodyEntries);
+  if (compression.status !== 'COMPRESSED') {
+    return {
+      projection: HOUSE_ENTITY_SELF_PROJECTION,
+      notation: '4×4×4×4',
+      capacity: 256,
+      records: bodyEntries.length,
+      filled: 0,
+      empty: 256,
+      digest: null,
+      roundTrip: { status: 'INVALID', lossless: false, digestMatches: false, expanded: 0 },
+      coordinates: [],
+      compression: null,
+      evidence: 'LOCAL_REPRESENTATION',
+      boundary: HOUSE_ENTITY_SELF_BOUNDARY,
+    };
+  }
+
+  const expansion = expandSingleBody(compression.body);
+  const expandedOk = expansion.status === 'EXPANDED' && expansion.digestMatches;
+  const coordinates: HouseEntitySelfCoordinate[] = expandedOk
+    ? expansion.entries.map((entry) => ({
+        id: entry.id,
+        name: entry.name,
+        integration: entry.status as EntityIntegration,
+        key: `${entry.layer}/${entry.organ}/${entry.form}/${entry.evidence}`,
+        address: [
+          SINGLE_BODY_AXES.layer.indexOf(entry.layer),
+          SINGLE_BODY_AXES.organ.indexOf(entry.organ),
+          SINGLE_BODY_AXES.form.indexOf(entry.form),
+          SINGLE_BODY_AXES.evidence.indexOf(entry.evidence),
+        ] as SingleBodyAddress,
+      }))
+    : [];
+
+  return {
+    projection: HOUSE_ENTITY_SELF_PROJECTION,
+    notation: '4×4×4×4',
+    capacity: compression.body.space.capacity as 256,
+    records: compression.body.count,
+    filled: compression.body.filled,
+    empty: compression.body.empty,
+    digest: compression.body.digest,
+    roundTrip: {
+      status: expandedOk ? 'VERIFIED' : 'INVALID',
+      lossless: expandedOk,
+      digestMatches: expandedOk,
+      expanded: expandedOk ? expansion.entries.length : 0,
+    },
+    coordinates,
+    compression: compression.body,
+    evidence: 'LOCAL_REPRESENTATION',
+    boundary: HOUSE_ENTITY_SELF_BOUNDARY,
   };
 }
 
