@@ -315,6 +315,7 @@ export {
   verifyOkunApprovalToken,
   compressWaterAndOil,
   compressDeclaredWaterAndOil,
+  askHouseNextCompression,
   evaluateOkunCycle,
 } from './okun-os.js';
 export type {
