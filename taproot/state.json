@@ -10,6 +10,6 @@
     "budget=0_external",
     "target_env=local_in_process"
   ],
-  "state_hash": "ad83bbfb28744bb31075133067d3a8fd51fefb614b500c480c045d963e532b27",
+  "state_hash": "db054495e25fb561cf6d467ffaec104dd65c6bc6c64347bd7f9430b886d3b971",
   "next_finite_action": "node --experimental-strip-types --test tests/taproot-cent-flow-kernel.test.mjs tests/taproot-delta-vro-cent-flow.test.mjs tests/integration/taproot-kernel.integration.test.ts"
 }

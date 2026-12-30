@@ -60,48 +60,70 @@ export type TaprootHandoffState = {
 
 export type TaprootHandoffRead =
   | { status: 'VERIFIED'; state: TaprootHandoffState }
+  | { status: 'DIVERGENT'; state: null; reason: 'STATE_HASH_MISMATCH' }
   | { status: 'UNKNOWN'; state: null; reason: 'STATE_FILE_UNREADABLE' | 'STATE_SCHEMA_INVALID' };
+
+export function canonicalTaprootHandoffDigest(state: {
+  kernel: string;
+  bus: { mode: string; peer: string };
+  active_vector: string;
+  hard_constraints: readonly string[];
+  next_finite_action: string;
+}): string {
+  return sha256Hex(JSON.stringify({
+    kernel: state.kernel,
+    bus: { mode: state.bus.mode, peer: state.bus.peer },
+    active_vector: state.active_vector,
+    hard_constraints: [...state.hard_constraints],
+    next_finite_action: state.next_finite_action,
+  }));
+}
+
+export function assessTaprootHandoff(parsed: unknown): TaprootHandoffRead {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { status: 'UNKNOWN', state: null, reason: 'STATE_SCHEMA_INVALID' };
+  }
+
+  const value = parsed as Record<string, unknown>;
+  const bus = value.bus;
+  if (
+    value.kernel !== '🌊ΔVRØ_Ω∞v' ||
+    !bus ||
+    typeof bus !== 'object' ||
+    Array.isArray(bus) ||
+    !['ASYNC', 'SYNC'].includes((bus as Record<string, unknown>).mode as string) ||
+    typeof (bus as Record<string, unknown>).peer !== 'string' ||
+    typeof value.active_vector !== 'string' ||
+    !Array.isArray(value.hard_constraints) ||
+    !value.hard_constraints.every((entry) => typeof entry === 'string') ||
+    typeof value.state_hash !== 'string' ||
+    !/^[0-9a-f]{64}$/.test(value.state_hash) ||
+    typeof value.next_finite_action !== 'string'
+  ) {
+    return { status: 'UNKNOWN', state: null, reason: 'STATE_SCHEMA_INVALID' };
+  }
+
+  const state: TaprootHandoffState = {
+    kernel: value.kernel,
+    bus: {
+      mode: (bus as Record<string, unknown>).mode as 'ASYNC' | 'SYNC',
+      peer: (bus as Record<string, unknown>).peer as string,
+    },
+    active_vector: value.active_vector,
+    hard_constraints: value.hard_constraints as readonly string[],
+    state_hash: value.state_hash,
+    next_finite_action: value.next_finite_action,
+  };
+  if (state.state_hash !== canonicalTaprootHandoffDigest(state)) {
+    return { status: 'DIVERGENT', state: null, reason: 'STATE_HASH_MISMATCH' };
+  }
+  return { status: 'VERIFIED', state };
+}
 
 export function readTaprootHandoffState(): TaprootHandoffRead {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
   try {
-    const parsed = JSON.parse(readFileSync(path.join(root, 'taproot', 'state.json'), 'utf8')) as unknown;
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return { status: 'UNKNOWN', state: null, reason: 'STATE_SCHEMA_INVALID' };
-    }
-
-    const value = parsed as Record<string, unknown>;
-    const bus = value.bus;
-    if (
-      value.kernel !== '🌊ΔVRØ_Ω∞v' ||
-      !bus ||
-      typeof bus !== 'object' ||
-      Array.isArray(bus) ||
-      !['ASYNC', 'SYNC'].includes((bus as Record<string, unknown>).mode as string) ||
-      typeof (bus as Record<string, unknown>).peer !== 'string' ||
-      typeof value.active_vector !== 'string' ||
-      !Array.isArray(value.hard_constraints) ||
-      !value.hard_constraints.every((entry) => typeof entry === 'string') ||
-      typeof value.state_hash !== 'string' ||
-      typeof value.next_finite_action !== 'string'
-    ) {
-      return { status: 'UNKNOWN', state: null, reason: 'STATE_SCHEMA_INVALID' };
-    }
-
-    return {
-      status: 'VERIFIED',
-      state: {
-        kernel: value.kernel,
-        bus: {
-          mode: (bus as Record<string, unknown>).mode as 'ASYNC' | 'SYNC',
-          peer: (bus as Record<string, unknown>).peer as string,
-        },
-        active_vector: value.active_vector,
-        hard_constraints: value.hard_constraints as readonly string[],
-        state_hash: value.state_hash,
-        next_finite_action: value.next_finite_action,
-      },
-    };
+    return assessTaprootHandoff(JSON.parse(readFileSync(path.join(root, 'taproot', 'state.json'), 'utf8')) as unknown);
   } catch {
     return { status: 'UNKNOWN', state: null, reason: 'STATE_FILE_UNREADABLE' };
   }
@@ -239,6 +261,16 @@ export function registerTaprootRoutes(fastify: FastifyInstance): void {
 
   const handoffStateHandler = async (_request: unknown, reply: any) => {
     const handoff = readTaprootHandoffState();
+    if (handoff.status === 'DIVERGENT') {
+      return reply.status(422).send({
+        success: false,
+        status: 'DIVERGENT',
+        error: 'HANDOFF_STATE_DIVERGENT',
+        reason: handoff.reason,
+        execution: 'NOT_EXECUTED',
+        ledgerMutation: false,
+      });
+    }
     if (handoff.status !== 'VERIFIED') {
       return reply.status(503).send({
         success: false,

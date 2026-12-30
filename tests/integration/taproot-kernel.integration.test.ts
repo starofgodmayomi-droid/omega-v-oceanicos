@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 import { createApp } from '../../apps/api/dist/index.js';
+import { assessTaprootHandoff, canonicalTaprootHandoffDigest } from '../../apps/api/dist/taproot-route.js';
 import { runTaprootKernel, type TaprootSurface } from '../../packages/mini/src/taproot.ts';
 
 const require = createRequire(import.meta.url);
@@ -75,6 +76,11 @@ test('Taproot state and cent-flow routes expose the shared handoff without mutat
     assert.equal(direct.statusCode, 200);
     assert.equal(alias.statusCode, 200);
     assert.equal(direct.json().status, 'VERIFIED');
+    assert.equal(direct.json().state_hash, canonicalTaprootHandoffDigest(direct.json()));
+    assert.equal(
+      assessTaprootHandoff({ ...direct.json(), state_hash: 'a'.repeat(64) }).status,
+      'DIVERGENT',
+    );
     assert.equal(direct.json().kernel, '🌊ΔVRØ_Ω∞v');
     assert.deepEqual(direct.json().bus, { mode: 'SYNC', peer: 'STAROFGODMAYOMI-DROID' });
     assert.equal(direct.json().active_vector, 'omega-v-oceanicos/apps/api/src/taproot-route.ts');
