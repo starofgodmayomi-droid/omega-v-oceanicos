@@ -17,6 +17,7 @@ import { WholeEcosystemDashboard } from './WholeEcosystemDashboard';
 import { SoulsEyesPresence } from './SoulsEyesPresence';
 import { InvisibleComputer } from './InvisibleComputer';
 import { WaterFlowPanel } from './WaterFlowPanel';
+import { HouseUpgradePanel } from './HouseUpgradePanel';
 import type { WaterFlowFrameView } from './water-flow-panel-model';
 import { LifecycleFlow, deriveStageStates, type LifecycleStage } from './LifecycleFlow';
 import { GlobeViewport } from './GlobeViewport';
@@ -636,6 +637,7 @@ export function App() {
               <small>{ecosystemBody.expansion?.moduleInvariant} · read-only · bounded · append-only</small>
             </section>
           )}
+          <HouseUpgradePanel />
           <EcosystemPanel />
         </>
       ),

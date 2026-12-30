@@ -3,10 +3,10 @@ import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { MAX_PROOF_OF_WORK_ATTEMPTS, RememberEngine } from '@oceanicos/remember';
-import { FileConnectorObservationStore, FileValueNavigatorStore, MiniKernel, buildOmegaWaterFlow, compressRepoEquation, compressRepoTowardUpgrade, compressSingleBody, evaluateEcosystemFixpoint, executeAuthorizedTransition, expandRepoEquation, expandSingleBody, ECOSYSTEM_BODY_EQUATION_ID, ECOSYSTEM_BODY_EQUATION_SOURCE, ECOSYSTEM_BODY_REALITY, EQUATION_LAW_OBSERVATION, EQUATION_TEXT, REPO_OUTWARD_RING, resolveChangeAdmission, verifyExecutedReality } from '@oceanicos/mini';
+import { FileConnectorObservationStore, FileValueNavigatorStore, MiniKernel, buildOmegaWaterFlow, compressRepoEquation, compressRepoTowardUpgrade, compressSingleBody, evaluateEcosystemFixpoint, executeAuthorizedTransition, expandRepoEquation, expandSingleBody, observeOutwardFiles, reconcileOutwardExpansion, ECOSYSTEM_BODY_EQUATION_ID, ECOSYSTEM_BODY_EQUATION_SOURCE, ECOSYSTEM_BODY_REALITY, EQUATION_LAW_OBSERVATION, EQUATION_TEXT, REPO_OUTWARD_RING, resolveChangeAdmission, verifyExecutedReality } from '@oceanicos/mini';
 import type { SingleBodyEntry } from '@oceanicos/mini';
 import { AsymmetricValidationGuard, DeclarativeVerificationEngine, MultiRegionMeshConvergence } from '@oceanicos/verification';
 import { ObserverEngine } from '@oceanicos/observer';
@@ -511,6 +511,30 @@ export function createApp(
         halt: null,
         digest: expanded.digest,
       }),
+    };
+  });
+  fastify.get('/v1/ecosystem/equation/house', async () => {
+    const houseRing = REPO_OUTWARD_RING.filter((surface) => surface.id.startsWith('house-'));
+    const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+    const observed = observeOutwardFiles(root, houseRing);
+    const compression = compressRepoEquation(observed.surfaces);
+    const expansion = compression.body ? expandRepoEquation(compression.body) : null;
+    const reconciliation = expansion ? reconcileOutwardExpansion(root, expansion) : null;
+    return {
+      success: compression.status !== 'INVALID',
+      law: ECOSYSTEM_BODY_EQUATION_ID,
+      source: ECOSYSTEM_BODY_EQUATION_SOURCE,
+      evaluatedAt: new Date().toISOString(),
+      evidence: 'FILESYSTEM_OBSERVATION',
+      evidenceBoundary: 'Each house surface was read from disk and hashed. COMPRESSED with reconciliation VERIFIED means a second read matched the stored hash; it is not permission and nothing was upgraded.',
+      status: compression.status,
+      remembered: compression.body?.memory.length ?? 0,
+      digest: compression.body?.digest ?? null,
+      halt: compression.body?.halt ?? null,
+      reconciliation: reconciliation?.status ?? null,
+      surfaces: houseRing.map((surface) => ({ id: surface.id, path: surface.path, role: surface.role })),
+      upgrade: compression.upgrade,
+      issues: compression.issues,
     };
   });
   fastify.get('/v1/mood', async () => {

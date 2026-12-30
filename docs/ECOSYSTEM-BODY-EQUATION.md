@@ -43,6 +43,7 @@ Code removed from a change must still be explainable as a return to this equatio
 | `GET` | `/v1/ecosystem/equation` | Compresses the in-process law constant only. Disk is not read. The outward ring is listed as `NOT_OBSERVED`. |
 | `POST` | `/v1/ecosystem/equation` | Compresses `{ "surfaces": [ ... ] }`. Caller-supplied `expected` / `observed` are not an independent observation. |
 | `POST` | `/v1/ecosystem/equation/expand` | Restores a body. A bad digest is `400`. |
+| `GET` | `/v1/ecosystem/equation/house` | Observes the ∆VRØ HOUSE surfaces from disk, compresses, expands, and reconciles them. Returns the single `NOT_EXECUTED` upgrade candidate; nothing is upgraded. |
 
 The upgrade object on each response stays `NOT_EXECUTED`.
 
