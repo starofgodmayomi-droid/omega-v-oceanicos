@@ -253,3 +253,12 @@ The complete root `pnpm test` gate passed with exit code 0: the focused Web DOM 
 - Vite served `/Glober/index.html` through `:3000`; the browser browse endpoint returned HTTP 200 and content hash `00d58b31c3361123d0f921302e4571acd047d618d1c8e62f1e3af3ca8b5a8b3b`.
 - A local Ollama Brain response was verified with SHA-256 `09aadce5edb61585fa367f3090076c55a85106e681a66a8bfdd2d44008647477`.
 - An exact `toolId: tool-dav-tensor-validator` Reality Browser intent dispatched one tool, completed DAV N=8 checksum `57344`, and returned bundle seal `24f15b68851db7b01abc89b93e1927503d0f1d138bf48ba8b1709ae80daae29d`; it remembered a KAI memory record and retained `upgrade.execution: NOT_EXECUTED`.
+## 2026-12-28 — Ecosystem equation taproot attestation wave
+
+- **Wave:** the House's law read now carries a record verdict. `attestEcosystemEquationThroughTaproot()` in `packages/mini/src/ecosystem-equation.ts` runs the equation fold through the same five steps, and both `GET` and `POST /v1/ecosystem/equation` return it as their `taproot` block.
+- **Evidence class travels inside the record:** the observation detail names `IN_PROCESS_CONSTANT` on the GET law constant and `CALLER_SUPPLIED` on the POST, and the class is part of the anchor digest — a caller-supplied fold can never be read as an independent observation of the repository.
+- **Live read:** `GET /v1/ecosystem/equation` → taproot `VERIFIED`, `execution: NOT_EXECUTED`, `ledgerMutation: false`, 64-hex `anchorDigest`, observation naming `COMPRESSED over 1 surface(s) as IN_PROCESS_CONSTANT`. `POST` with one caller surface → `VERIFIED` over `CALLER_SUPPLIED`.
+- **Surfaces:** the VibeOS Ecosystem Equation response now ends with `ΔVRØ taproot <status>`; `docs/TAPROOT-KERNEL.md` documents the new sync and `AGENTS.md` lists the surface.
+- **Split:** this wave ships as its own pull request off `main`, so the whole-house async sweep PR (#878) stays focused on the async wave.
+- **Verification:** focused `taproot-kernel` + `ecosystem-body-equation` integration tests 21/21 pass; VibeOS DOM suite 127/127 pass; `pnpm typecheck` exit 0; live `GET /v1/ecosystem/equation` returns taproot `VERIFIED` with a 64-hex `anchorDigest`.
+- **Boundary:** the kernel attests the read, not the law's truth in the world and not a deployment. No upgrade was selected or executed, and no ledger append was performed.

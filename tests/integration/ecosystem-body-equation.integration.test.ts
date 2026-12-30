@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { createApp } from '../../apps/api/dist/index.js';
 import {
   ECOSYSTEM_BODY_EQUATION_ID,
   EQUATION_LAW_OBSERVATION,
@@ -217,4 +218,38 @@ test('the execution current is remembered and not run', () => {
   assert.equal(reconciled.compared, EXECUTION_FLOW.length);
   assert.equal(compression.upgrade.execution, 'NOT_EXECUTED');
   assert.equal(compression.upgrade.selected?.kind, 'review-verified-repo');
+});
+
+test('GET and POST /v1/ecosystem/equation carry the ΔVRØ taproot record verdict', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'omega-equation-taproot-'));
+  const app = createApp(join(dir, 'ledger.db'), false, { allowUnsignedCycle: true });
+  try {
+    await app.ready();
+
+    const get = await app.inject({ method: 'GET', url: '/v1/ecosystem/equation' });
+    assert.equal(get.statusCode, 200);
+    const getTaproot = get.json().taproot;
+    assert.equal(getTaproot.status, 'VERIFIED');
+    assert.equal(getTaproot.execution, 'NOT_EXECUTED');
+    assert.equal(getTaproot.ledgerMutation, false);
+    assert.match(getTaproot.anchorDigest, /^[0-9a-f]{64}$/);
+    assert.match(getTaproot.steps[0].detail, /IN_PROCESS_CONSTANT/);
+
+    const post = await app.inject({
+      method: 'POST',
+      url: '/v1/ecosystem/equation',
+      payload: { surfaces: [surface()] },
+    });
+    assert.equal(post.statusCode, 200);
+    const postTaproot = post.json().taproot;
+    assert.equal(postTaproot.status, 'VERIFIED');
+    assert.equal(postTaproot.execution, 'NOT_EXECUTED');
+    assert.equal(postTaproot.ledgerMutation, false);
+    // The record names the evidence class, so a caller-supplied fold is never
+    // read as an independent observation of the repository.
+    assert.match(postTaproot.steps[0].detail, /CALLER_SUPPLIED/);
+  } finally {
+    await app.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
