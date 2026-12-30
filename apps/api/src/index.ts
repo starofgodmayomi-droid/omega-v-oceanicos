@@ -380,6 +380,11 @@ export function createApp(
       { id: 'kernel', name: 'Platform capability boundary', source: 'kernel-capability-snapshot', status: 'READY', layer: 'authority', organ: 'express', form: 'contract', evidence: 'SUPPORTED' },
       { id: 'governance', name: 'Human authorization gate', source: 'kernel-governance', status: capability.humanAuthorizationRequired ? 'HUMAN_GATE_REQUIRED' : 'BOUNDED', layer: 'authority', organ: 'verify', form: 'boundary', evidence: 'SUPPORTED' },
       { id: 'interface', name: 'Public interface', source: 'api-web-cli-sdk', status: 'READY', layer: 'system', organ: 'express', form: 'runtime', evidence: 'SUPPORTED' },
+      { id: 'house-delta', name: '∆VRØ HOUSE delta gate', source: 'oceanicos-delta-route', status: 'FAIL_CLOSED', layer: 'evidence', organ: 'verify', form: 'contract', evidence: 'SUPPORTED' },
+      { id: 'house-taproot', name: 'Taproot kernel cycle', source: 'taproot-kernel', status: 'BOUNDED', layer: 'system', organ: 'remember', form: 'runtime', evidence: 'SUPPORTED' },
+      { id: 'house-outbox', name: 'Async outbox guard', source: 'async-outbox', status: 'PURE_GUARD', layer: 'authority', organ: 'verify', form: 'runtime', evidence: 'SUPPORTED' },
+      { id: 'house-presence', name: 'Presence stillness surface', source: 'souls-eyes-bridge', status: 'OBSERVATIONAL', layer: 'reality', organ: 'sense', form: 'intent', evidence: 'SUPPORTED' },
+      { id: 'house-probe', name: 'Daily Ìwà gate probe', source: 'taproot-drop', status: 'READ_ONLY', layer: 'evidence', organ: 'verify', form: 'boundary', evidence: 'SUPPORTED' },
     ];
     const compression = compressSingleBody(bodyEntries);
     const expansion = compression.status === 'COMPRESSED' ? expandSingleBody(compression.body) : null;
@@ -397,6 +402,7 @@ export function createApp(
         kernel: { status: 'READY', capability },
         governance: { status: capability.humanAuthorizationRequired ? 'HUMAN_GATE_REQUIRED' : 'BOUNDED', failClosed: true },
         interface: { status: 'READY', contract: 'Navigator / Oceanic Mirror / living telemetry surface' },
+        house: { status: 'BOUNDED', contract: '∆VRØ HOUSE surfaces compressed into the single body — delta gate, taproot kernel, outbox guard, presence surface, daily Ìwà probe' },
       },
       expansion: {
         appendOnly: true,

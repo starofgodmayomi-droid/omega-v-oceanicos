@@ -49,9 +49,9 @@ reality.
 {
   "space": { "notation": "4×4×4×4", "rank": 4, "shape": [4, 4, 4, 4], "capacity": 256 },
   "projection": "body.layers.v1",
-  "count": 7,
-  "filled": 7,
-  "empty": 249,
+  "count": 12,
+  "filled": 12,
+  "empty": 244,
   "digest": "…",
   "cells": [{
     "address": [0, 0, 0, 1],
@@ -59,7 +59,7 @@ reality.
     "digest": "…",
     "entries": [{ "index": 0, "id": "sensory", "name": "Sensory runtime", "source": "observer-runtime", "status": "OBSERVED" }]
   }],
-  "expansion": { "status": "VERIFIED", "entries": 7, "digestMatches": true, "lossless": true }
+  "expansion": { "status": "VERIFIED", "entries": 12, "digestMatches": true, "lossless": true }
 }
 ```
 
@@ -82,6 +82,11 @@ keeps them verbatim.
 | kernel | authority | express | contract | SUPPORTED |
 | governance | authority | verify | boundary | SUPPORTED |
 | interface | system | express | runtime | SUPPORTED |
+| house-delta | evidence | verify | contract | SUPPORTED |
+| house-taproot | system | remember | runtime | SUPPORTED |
+| house-outbox | authority | verify | runtime | SUPPORTED |
+| house-presence | reality | sense | intent | SUPPORTED |
+| house-probe | evidence | verify | boundary | SUPPORTED |
 
 ## Verification
 

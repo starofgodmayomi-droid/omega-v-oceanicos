@@ -34,7 +34,7 @@ Code removed from a change must still be explainable as a return to this equatio
 
 ## Outward ring
 
-`REPO_OUTWARD_RING` is the declared expansion: contract, kernel, API, web, CLI, docs, and the verified-upgrade skill. The list is not evidence. `pnpm compress:repo` is the observation.
+`REPO_OUTWARD_RING` is the declared expansion: contract, kernel, API, web, CLI, docs, the verified-upgrade skill, and the ∆VRØ HOUSE surfaces (delta contract, taproot kernel, async outbox guard, delta route, presence surface, presence bridge, daily Ìwà probe). The list is not evidence. `pnpm compress:repo` is the observation.
 
 ## API
 

@@ -56,9 +56,9 @@ test('Single body compresses into a 4×4×4×4 space and expands losslessly', as
     assert.equal(compression.space.rank, 4);
     assert.deepEqual(compression.space.shape, [4, 4, 4, 4]);
     assert.equal(compression.space.capacity, 256);
-    assert.equal(compression.count, 7);
-    assert.equal(compression.filled, 7);
-    assert.equal(compression.empty, 249);
+    assert.equal(compression.count, 12);
+    assert.equal(compression.filled, 12);
+    assert.equal(compression.empty, 244);
     assert.match(compression.digest, /^[a-f0-9]{64}$/);
     assert.equal(compression.expansion.status, 'VERIFIED');
     assert.equal(compression.expansion.lossless, true);
@@ -75,7 +75,10 @@ test('Single body compresses into a 4×4×4×4 space and expands losslessly', as
     assert.equal(expansion.digestMatches, true);
     assert.deepEqual(
       expansion.entries.map((entry: { id: string }) => entry.id),
-      ['sensory', 'verification', 'memory', 'mesh', 'kernel', 'governance', 'interface'],
+      [
+        'sensory', 'verification', 'memory', 'mesh', 'kernel', 'governance', 'interface',
+        'house-delta', 'house-taproot', 'house-outbox', 'house-presence', 'house-probe',
+      ],
     );
     assert.equal(expansion.entries[0].layer, 'reality');
     assert.equal(expansion.entries[5].form, 'boundary');

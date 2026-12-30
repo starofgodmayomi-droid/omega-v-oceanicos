@@ -742,4 +742,11 @@ export const REPO_OUTWARD_RING: readonly OutwardSurface[] = Object.freeze([
   Object.freeze({ id: 'equation-doc', path: 'docs/ECOSYSTEM-BODY-EQUATION.md', role: 'docs' as const }),
   Object.freeze({ id: 'body-doc', path: 'docs/SINGLE-BODY-4X4X4X4.md', role: 'docs' as const }),
   Object.freeze({ id: 'verified-upgrade-skill', path: 'skills/oceanicos-verified-upgrade/SKILL.md', role: 'skill' as const }),
+  Object.freeze({ id: 'house-contract', path: 'packages/types/src/oceanic-os.ts', role: 'contract' as const }),
+  Object.freeze({ id: 'house-kernel', path: 'packages/mini/src/taproot-kernel.ts', role: 'kernel' as const }),
+  Object.freeze({ id: 'house-outbox', path: 'packages/worker/src/async-outbox.ts', role: 'kernel' as const }),
+  Object.freeze({ id: 'house-delta-api', path: 'apps/api/src/oceanicos-delta-route.ts', role: 'api' as const }),
+  Object.freeze({ id: 'house-presence-web', path: 'apps/web/src/SoulsEyesPresence.tsx', role: 'web' as const }),
+  Object.freeze({ id: 'house-presence-bridge', path: 'companion/python/souls_eyes_bridge.py', role: 'cli' as const }),
+  Object.freeze({ id: 'house-probe', path: 'scripts/taproot-drop.mjs', role: 'cli' as const }),
 ]);
