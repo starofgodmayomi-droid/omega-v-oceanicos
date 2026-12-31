@@ -51,3 +51,13 @@ Before staging in Canopy (`transport: 'NONE'`, `status: 'STAGED_ONLY'`), `comput
   - `simulateBoundedOmiWave` models `2 <= nodes <= 64`, `1 <= rounds <= 8` (`verified: false`, `externalPayments: 'NONE'`, `middlemanSkim: 0`).
 - **Storage & HTTP (`apps/api`):** `VroVaultStore` (`.vro-vault.db` SQLite hash chain verifying both `entry_hash` and `sha256(expected) === expected_digest`), `GET /v1/house/vro-vault`, `POST /v1/house/vro-vault/stage`, `POST /v1/house/vro-vault/:id/reconcile`, and `POST /v1/house/omi-wave/simulate` (plus `/api/v1/house/...` aliases).
 - **Web & CLI:** `VRØ Vault & 11:11` tab in `EteHouseWorkbench.tsx`; `node bin/oceanicos.mjs house --vault [intent] [--json]` and `node bin/oceanicos.mjs house --wave [--json]`.
+
+---
+
+## 5. Total Async + Sync Full-Stack Flow (`omega.house-total-flow.v1`)
+
+- **API (`apps/api/src/house-total-flow-route.ts`):** `POST /v1/house/flow` (and `/api/v1/house/flow`) binds `KAI Shield` + `G_Ø` Lock + concurrent `Promise.allSettled` async fan-out (5-port presence, `:11434` Ollama brain health, `:8088` companion tensor, optional SSRF/Sanctuary-gated `executeBoundedBrowse`) + opt-in ELION/OMEGA inference + `VroVaultStore` staging (`STAGED_ONLY`, `NOT_EXECUTED`) + live `/v1/stream` SSE event `HOUSE_TOTAL_FLOW` for Web OS mirroring.
+- **CLI & Dev Orchestrator (`bin/oceanicos.mjs`, `bin/dev-server.mjs`):**
+  - `node bin/oceanicos.mjs house --pc [--json]` reads local PC runtime, GPU (`nvidia-smi`), built assets, and 5-port status without exposing environment secrets.
+  - `node bin/oceanicos.mjs house --flow <intent> [--ollama] [--browse <url>] [--json]` executes `POST /v1/house/flow` live (or fails closed offline via `LOCAL_CHECKOUT`).
+  - `bin/dev-server.mjs` routes runtime SQLite/JSONL state cleanly under `logs/oceanicos.db` and resolves Windows `ollama.exe` cleanly so booting all House services leaves git status clean.

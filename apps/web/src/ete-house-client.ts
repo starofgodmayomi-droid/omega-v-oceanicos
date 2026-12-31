@@ -227,6 +227,35 @@ export type OmiWaveSimulationResponse = {
   simulationBoundary: string;
 };
 
+export type HouseTotalFlowResponse = {
+  success: boolean;
+  version: string;
+  status: string;
+  wallClockMs: number;
+  intent: string;
+  flipSwitch: boolean;
+  execution: string;
+  externalNetworkSent: boolean;
+  ledgerMutation: boolean;
+  asyncLanes?: {
+    presence?: { status?: string; activePortsCount?: number; totalPorts?: number };
+    localBrain?: { status?: string; model?: string; modelPresent?: boolean | null };
+    companion?: { status?: string; verified?: boolean; companionOnline?: boolean };
+    browse?: { status?: string; url?: string; title?: string; httpStatus?: number; code?: string } | null;
+  };
+  g0Prism?: OmiPrismEvaluateResponse;
+  brain?: {
+    status: string;
+    engine: string;
+    provenance: string;
+    output: string | null;
+    evidenceHash: string | null;
+    error?: string | null;
+  };
+  vaultEntry?: VroVaultEntryView | null;
+  canopy?: { status: string; transport: string; externalNetworkSent: boolean };
+};
+
 export type EteActionItem = {
   id: string;
   consentId: string;

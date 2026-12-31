@@ -10,6 +10,7 @@ import {
   type EteResourceObservationItem,
   type EteSanctuaryAuditItem,
   type EteSanctuaryState,
+  type HouseTotalFlowResponse,
   type OmiPrismEvaluateResponse,
   type OmiPrismLawResponse,
   type OmiWaveSimulationResponse,
@@ -152,6 +153,9 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
   const [waveNodes, setWaveNodes] = useState('8');
   const [waveRounds, setWaveRounds] = useState('4');
   const [waveSim, setWaveSim] = useState<OmiWaveSimulationResponse | null>(null);
+  const [flowBrowseUrl, setFlowBrowseUrl] = useState('');
+  const [flowUseOllama, setFlowUseOllama] = useState(false);
+  const [totalFlowResult, setTotalFlowResult] = useState<HouseTotalFlowResponse | null>(null);
 
   const notifyRefreshOverview = async () => {
     await onRefreshOverview?.();
@@ -780,6 +784,44 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
       setFeedback({
         tone: 'ok',
         message: `Omi Wave ${res.data.status} (verified=${String(res.data.verified)}, middlemanSkim=${res.data.middlemanSkim}, externalPayments=${res.data.externalPayments})`,
+      });
+    });
+
+  const handleRunTotalFlow = () =>
+    void runActionWithFeedback(async () => {
+      const res = await requestEteJson<HouseTotalFlowResponse>('/v1/house/flow', {
+        method: 'POST',
+        body: {
+          intent: vroIntent,
+          expected: vroExpected,
+          ...(flowBrowseUrl.trim() ? { browseUrl: flowBrowseUrl.trim() } : {}),
+          useExternalModel: flowUseOllama,
+          channels: {
+            flow: 'lagos-local-mesh',
+            delta: 'total-flow',
+            vector: 'V1..V4',
+            resonance: 'air-gapped-in-taproot',
+            origin: 'air-gapped-in-sanctuary',
+          },
+        },
+      });
+      if (!res.ok) {
+        setFeedback({
+          tone: 'error',
+          message: `Total Flow ${res.error} (HTTP ${res.status}): ${res.detail}`,
+        });
+        return;
+      }
+      setTotalFlowResult(res.data);
+      if (res.data.vaultEntry) {
+        setVroEntries((prev) => [
+          res.data.vaultEntry!,
+          ...prev.filter((item) => item.id !== res.data.vaultEntry!.id),
+        ]);
+      }
+      setFeedback({
+        tone: 'ok',
+        message: `Total Flow ${res.data.status} · brain=${res.data.brain?.engine ?? 'none'} · vectors=${res.data.g0Prism?.vectors?.length ?? 0} · execution=${res.data.execution}`,
       });
     });
 
@@ -1497,12 +1539,42 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
                 <option value="caller">caller</option>
               </select>
             </label>
+            <label>
+              <span>Optional Browse URL (HTTPS / House Port)</span>
+              <input
+                value={flowBrowseUrl}
+                placeholder="http://127.0.0.1:5000/v1/continuum/audit"
+                onChange={(e) => setFlowBrowseUrl(e.target.value)}
+              />
+            </label>
+            <label className="ete-checkbox">
+              <input
+                type="checkbox"
+                checked={flowUseOllama}
+                onChange={(e) => setFlowUseOllama(e.target.checked)}
+              />
+              <span>Opt in local Ollama Brain (:11434)</span>
+            </label>
             <div className="ete-pane-actions">
               <button type="submit" className="ete-btn ete-btn-primary" disabled={busy}>
                 Stage VRØ Delta
               </button>
+              <button type="button" className="ete-btn" disabled={busy} onClick={() => void handleRunTotalFlow()}>
+                Run Total Async+Sync Flow
+              </button>
             </div>
           </form>
+          {totalFlowResult && (
+            <p className="ete-meta-line">
+              Total Flow: <strong>{totalFlowResult.status}</strong> · ports=
+              {totalFlowResult.asyncLanes?.presence?.activePortsCount ?? 0}/
+              {totalFlowResult.asyncLanes?.presence?.totalPorts ?? 5} · brain=
+              <strong>{totalFlowResult.brain?.status ?? 'UNKNOWN'}</strong> (
+              {totalFlowResult.brain?.engine ?? 'none'}) · canopy=
+              <strong>{totalFlowResult.canopy?.status ?? 'STAGED_ONLY'}</strong> · execution=
+              <strong>{totalFlowResult.execution}</strong>
+            </p>
+          )}
           {vroEntries.length > 0 && (
             <ul className="ete-record-list">
               {vroEntries.map((entry) => (

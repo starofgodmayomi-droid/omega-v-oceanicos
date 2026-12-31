@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -403,6 +404,8 @@ async function handleHouse(argsAfterCommand) {
   const omiFlag = argsAfterCommand.includes('--omi');
   const vaultFlag = argsAfterCommand.includes('--vault');
   const waveFlag = argsAfterCommand.includes('--wave');
+  const flowFlag = argsAfterCommand.includes('--flow');
+  const pcFlag = argsAfterCommand.includes('--pc');
   const llmOnly = argsAfterCommand.includes('--llm');
   const ragStatusOnly = argsAfterCommand.includes('--rag-status');
   const ragIndexOnly = argsAfterCommand.includes('--rag-index');
@@ -426,6 +429,8 @@ async function handleHouse(argsAfterCommand) {
       token === '--omi' ||
       token === '--vault' ||
       token === '--wave' ||
+      token === '--flow' ||
+      token === '--pc' ||
       token === '--llm' ||
       token === '--rag-status' ||
       token === '--rag-index' ||
@@ -552,6 +557,105 @@ async function handleHouse(argsAfterCommand) {
         dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
         ragSearch,
       };
+    } else if (pcFlag) {
+      const probeLocal = async (url) => {
+        try {
+          const r = await fetch(url, { signal: AbortSignal.timeout(700) });
+          return { reachable: r.ok, httpStatus: r.status };
+        } catch {
+          return { reachable: false, httpStatus: null };
+        }
+      };
+      const [web3000, belville3001, api5000, companion8088, ollamaTags] = await Promise.all([
+        probeLocal('http://127.0.0.1:3000/'),
+        probeLocal('http://127.0.0.1:3001/'),
+        probeLocal(`${apiBase}/health`),
+        probeLocal('http://127.0.0.1:8088/health'),
+        (async () => {
+          try {
+            const r = await fetch('http://127.0.0.1:11434/api/tags', { signal: AbortSignal.timeout(700) });
+            if (!r.ok) return { reachable: false, models: [] };
+            const body = await r.json();
+            const models = Array.isArray(body?.models) ? body.models.map((m) => m?.name).filter(Boolean) : [];
+            return { reachable: true, models };
+          } catch {
+            return { reachable: false, models: [] };
+          }
+        })(),
+      ]);
+      const gpuName = (() => {
+        try {
+          const out = execFileSync('nvidia-smi', ['--query-gpu=name', '--format=csv,noheader'], {
+            encoding: 'utf8',
+            timeout: 1500,
+            stdio: ['ignore', 'pipe', 'ignore'],
+          }).trim();
+          return out || null;
+        } catch {
+          return null;
+        }
+      })();
+      payload = {
+        mode: 'pc',
+        repoRoot: rootDir,
+        nodeVersion: process.version,
+        platform: process.platform,
+        dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+        execution: 'NOT_EXECUTED',
+        ledgerMutation: false,
+        gpuName,
+        assets: {
+          apiDistBuilt: existsSync(path.join(rootDir, 'apps/api/dist/index.js')),
+          companionScript: existsSync(path.join(rootDir, 'companion/python/main.py')),
+          belvilleBuilt: existsSync(path.join(rootDir, 'project-belville/.next/BUILD_ID')),
+        },
+        ports: {
+          web3000,
+          belville3001,
+          api5000,
+          companion8088,
+          ollama11434: ollamaTags,
+        },
+      };
+    } else if (flowFlag) {
+      const flowIntent = intent || 'Synchronize local PC brain, house async sweep, and Omi prism';
+      try {
+        const flow = await omegaRequest('/v1/house/flow', 'POST', {
+          intent: flowIntent,
+          ...(browseUrl ? { browseUrl } : {}),
+          useExternalModel,
+          channels: {
+            flow: 'pc-terminal',
+            delta: 'cli-total-flow',
+            vector: 'V1..V4',
+            resonance: 'air-gapped',
+            origin: 'air-gapped',
+          },
+        }, useExternalModel ? 35_000 : 20_000);
+        payload = {
+          mode: 'flow',
+          source: 'LIVE_API',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          flow,
+        };
+      } catch (error) {
+        const prism = await evaluateG0OmiPrism({ intent: flowIntent, sanctuaryEnforcement: 'UNKNOWN' });
+        const staged = await stageVroDelta({ intent: flowIntent, sanctuaryEnforcement: 'UNKNOWN' });
+        payload = {
+          mode: 'flow',
+          source: 'LOCAL_CHECKOUT',
+          liveError: error instanceof Error ? error.message : 'HOUSE_API_UNREACHABLE',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          flow: {
+            status: 'UNKNOWN',
+            execution: 'NOT_EXECUTED',
+            flipSwitch: false,
+            ledgerMutation: false,
+            g0Prism: prism,
+            vr0Stage: staged,
+          },
+        };
+      }
     } else if (vaultFlag) {
       try {
         const vroVault = intent
@@ -738,6 +842,18 @@ async function handleHouse(argsAfterCommand) {
         console.log(`  [${s.actor}] ${s.phase}: ${s.status} — ${s.detail}`);
       }
       console.log(`\n${c.response ?? c.reason ?? c.model_error ?? 'NO_OUTPUT'}\n`);
+    } else if (payload.mode === 'pc') {
+      console.log(`  Repo     : ${payload.repoRoot} (${payload.nodeVersion} · ${payload.platform})`);
+      console.log(`  GPU      : ${payload.gpuName ?? 'NONE / UNDETECTED'}`);
+      console.log(`  Ports    : 3000=${payload.ports.web3000.reachable} · 3001=${payload.ports.belville3001.reachable} · 5000=${payload.ports.api5000.reachable} · 8088=${payload.ports.companion8088.reachable} · 11434=${payload.ports.ollama11434.reachable}`);
+      console.log(`  Ollama   : models=${JSON.stringify(payload.ports.ollama11434.models)}`);
+    } else if (payload.mode === 'flow') {
+      const f = payload.flow;
+      console.log(`  Source   : ${payload.source === 'LIVE_API' ? ANSI.green : ANSI.yellow}${payload.source ?? 'UNKNOWN'}${ANSI.reset}`);
+      console.log(`  Flow     : ${f.status ?? 'UNKNOWN'} · brain=${f.brain?.status ?? 'UNKNOWN'} (${f.brain?.engine ?? 'none'}) · execution=${f.execution ?? 'NOT_EXECUTED'} · flipSwitch=${String(f.flipSwitch ?? false)}`);
+      if (f.vaultEntry) {
+        console.log(`  VRØ Vault: ${f.vaultEntry.id} (${f.vaultEntry.outboxState} · transport=${f.vaultEntry.transport})`);
+      }
     } else if (payload.mode === 'vault') {
       const v = payload.vroVault;
       console.log(`  Source   : ${payload.source === 'LIVE_API' ? ANSI.green : ANSI.yellow}${payload.source ?? 'UNKNOWN'}${ANSI.reset}`);
@@ -887,7 +1003,7 @@ ${ANSI.bold}USAGE:${ANSI.reset}
   node bin/oceanicos.mjs <command> [options]
 
 ${ANSI.bold}COMMANDS:${ANSI.reset}
-  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --chat [--ollama], --async, --okun, --body [--expand], --water, --omi, --vault, --wave, --llm, --rag-status, --rag-index TEXT, --rag-search QUERY
+  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --pc, --flow [--ollama] [--browse URL], --chat [--ollama], --async, --okun, --body [--expand], --water, --omi, --vault, --wave, --llm, --rag-status, --rag-index TEXT, --rag-search QUERY
   ${ANSI.green}sync${ANSI.reset}        Emit lossless # OCEANICOS::SYNC [ENTITY] teleportation snapshot (live or offline UNKNOWN)
   ${ANSI.green}dav${ANSI.reset}         Compute & verify local 4D hypercube DAV tensor invariants (N=4, 6, 8) offline
   ${ANSI.green}status${ANSI.reset}      Show system health, telemetry, genesis anchor, and live API status

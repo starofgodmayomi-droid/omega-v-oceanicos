@@ -688,4 +688,41 @@ describe('💧 ∆VRØ House panel', () => {
     await user.click(reconcileButtons[0]);
     expect(within(listAfterStage).getByText('VERIFIED')).toBeInTheDocument();
   });
+
+  it('executes Run Total Async+Sync Flow from the workbench panel', async () => {
+    installFetch({
+      '/api/v1/house/flow': () =>
+        json({
+          success: true,
+          version: 'omega.house-total-flow.v1',
+          status: 'VERIFIED',
+          wallClockMs: 12,
+          intent: 'Stage bounded Version Zero canopy delta locally',
+          flipSwitch: false,
+          execution: 'NOT_EXECUTED',
+          externalNetworkSent: false,
+          ledgerMutation: false,
+          asyncLanes: { presence: { status: 'VERIFIED', activePortsCount: 5, totalPorts: 5 } },
+          g0Prism: { vectors: [{ id: 'VR0-1-V1' }, { id: 'VR0-1-V2' }] },
+          brain: { status: 'VERIFIED', engine: 'local-deterministic', provenance: 'local', output: 'ok', evidenceHash: 'a'.repeat(64) },
+          vaultEntry: {
+            id: 'vr0-flow-1',
+            sequence: 1,
+            expected: 'Local Lagos cistern delta verified',
+            status: 'NOT_EXECUTED',
+            outboxState: 'STAGED_ONLY',
+            transport: 'NONE',
+          },
+          canopy: { status: 'STAGED_ONLY', transport: 'NONE', externalNetworkSent: false },
+        }),
+    });
+
+    const user = userEvent.setup();
+    render(<EteHousePanel onClose={() => {}} />);
+    await user.click(screen.getByRole('tab', { name: 'VRØ Vault & 11:11' }));
+    await user.click(screen.getByRole('button', { name: 'Run Total Async+Sync Flow' }));
+
+    expect(screen.getByText(/ports=5\/5/)).toBeInTheDocument();
+    expect(screen.getByText('vr0-flow-1')).toBeInTheDocument();
+  });
 });

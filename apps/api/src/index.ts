@@ -58,6 +58,7 @@ import { registerEteHouseRoutes } from './ete-house-route.js';
 import { registerOmiNullSpaceRoutes } from './omi-null-space-route.js';
 import { VroVaultStore } from './vro-vault-store.js';
 import { registerVroVaultRoutes } from './vro-vault-route.js';
+import { registerHouseTotalFlowRoutes } from './house-total-flow-route.js';
 import { expandCompressedSingleBodyPayload, foldEteHouseBody } from './single-house-body.js';
 import { registerTaprootRoutes } from './taproot-route.js';
 import { registerNotionUnificationRoutes } from './notion-route.js';
@@ -579,6 +580,11 @@ export function createApp(
   });
   registerOmiNullSpaceRoutes(fastify, eteConsentStore, jsonError);
   registerVroVaultRoutes(fastify, vroVaultStore, eteConsentStore, jsonError, {
+    onEvent: broadcastHouseEvent,
+  });
+  registerHouseTotalFlowRoutes(fastify, vroVaultStore, eteConsentStore, jsonError, {
+    presenceOptions: options.presenceOptions,
+    browserFetch: options.browserFetch,
     onEvent: broadcastHouseEvent,
   });
 

@@ -143,6 +143,8 @@ export const API_ROUTE_INVENTORY = [
   'POST /api/v1/house/vro-vault/:id/reconcile',
   'POST /v1/house/omi-wave/simulate',
   'POST /api/v1/house/omi-wave/simulate',
+  'POST /v1/house/flow',
+  'POST /api/v1/house/flow',
   'GET /v1/notion/unification',
   'POST /v1/notion/schema-sync',
   'GET /v1/belville/state',
