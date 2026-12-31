@@ -279,6 +279,15 @@ The complete root `pnpm test` gate passed with exit code 0: the focused Web DOM 
 - An `UNKNOWN` or `DIVERGENT` fold is attested faithfully as `VERIFIED` over its own projection; a fold without a known status or 64-hex `waterSyncDigest` halts at `VERIFY` as `UNKNOWN` (`EVIDENCE_REQUIRED`). `execution` stays `NOT_EXECUTED`; the ledger is untouched.
 - The water stages keep `provenance.verified = false`: symbolic flow sits beside the record and never raises a verdict.
 - CLI `house --water` prints the fold's taproot verdict alongside the organ lines.
+
+## 2026-12-28 — Ecosystem compress/expand taproot sync (wave 4)
+
+- Added `attestEcosystemBodyCompressionThroughTaproot()` and `attestEcosystemBodyExpansionThroughTaproot()` in `packages/mini/src/ecosystem-body-compression.ts`, exported from `@oceanicos/mini`.
+- `GET /v1/ecosystem/body` now returns a `taproot` block over the compression and its own expand round trip: status, body version, projection, space, record counts, compression digest, the round trip's status/entries/digest-match/lossless claims, and the fixpoint.
+- The round trip is a mechanical check: a body that says `COMPRESSED` but does not expand back to the records it compressed halts `DIVERGENT` at `VERIFY` (`EXPECTATION_MISMATCH`); a compression without a 64-hex digest or a recorded expansion halts `UNKNOWN` (`EVIDENCE_REQUIRED`).
+- `POST /v1/ecosystem/body/expand` returns a `taproot` block over the expansion: a restored body with matching digest is `VERIFIED`, and a refusal (`INVALID`, e.g. a tampered digest) is `DIVERGENT` at `VERIFY`.
+- Tests: `taproot-kernel.integration.test.ts` covers both attestations (VERIFIED, lossy DIVERGENT, missing-evidence UNKNOWN, refused expansion DIVERGENT); `one-body-ecosystem.integration.test.ts` asserts both routes' `taproot` blocks.
+- No ledger entry, execution, external call, deployment, or physical action was performed by the kernel.
 - Tests: `taproot-kernel.integration.test.ts` covers the water attestation (VERIFIED, faithful DIVERGENT, missing-evidence UNKNOWN); `presence-bridge.integration.test.ts` asserts the route's `taproot` block; the House CLI test asserts the payload carries it.
 - No ledger entry, execution, external call, deployment, or physical action was performed by the kernel.
 - Tests: `taproot-kernel.integration.test.ts` covers the async attestation (VERIFIED, faithful DIVERGENT, missing-evidence UNKNOWN); `presence-bridge.integration.test.ts` asserts the route's `taproot` block for UNKNOWN, DIVERGENT and VERIFIED sweeps; the House CLI test asserts the payload carries it.

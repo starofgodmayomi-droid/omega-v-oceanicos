@@ -162,6 +162,27 @@ recomputed over exactly that text.
   as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing fold halts at `OBSERVE`.
 - `execution` stays `NOT_EXECUTED` and the ledger is untouched.
 
+## Ecosystem body compression and expansion
+
+`attestEcosystemBodyCompressionThroughTaproot()` and
+`attestEcosystemBodyExpansionThroughTaproot()` in
+`packages/mini/src/ecosystem-body-compression.ts` run both directions of the
+4×4×4×4 ecosystem body through the same five steps.
+
+- `GET /v1/ecosystem/body` returns a `taproot` block over the compression and its
+  own expand round trip: status, body version, projection, space, record counts,
+  the compression digest, the round trip's status/entries/digest-match/lossless
+  claims, and the fixpoint. A body that says `COMPRESSED` must expand back to the
+  records it compressed; if it does not, the record halts `DIVERGENT` at `VERIFY`
+  (`EXPECTATION_MISMATCH`). Without a 64-hex digest or a recorded expansion it
+  halts `UNKNOWN` (`EVIDENCE_REQUIRED`).
+- `POST /v1/ecosystem/body/expand` returns a `taproot` block over the expansion
+  itself: a restored body with matching digest is `VERIFIED`; a refusal
+  (`INVALID`, e.g. a tampered digest) is `DIVERGENT` at `VERIFY`.
+- `execution` stays `NOT_EXECUTED` and the ledger is untouched in both
+  directions. `VERIFIED` means the compressed body expands back to itself; it is
+  not a claim about the ecosystem's health or deployment.
+
 ## Proof boundary
 
 `VERIFIED` from this kernel means the payload is internally consistent. It is not

@@ -171,6 +171,14 @@ export type {
 } from './single-body.js';
 export { attestWholeHouseAsyncThroughTaproot } from './house-async.js';
 export type { WholeHouseAsyncAttestationInput, WholeHouseAsyncTaskInput } from './house-async.js';
+export {
+  attestEcosystemBodyCompressionThroughTaproot,
+  attestEcosystemBodyExpansionThroughTaproot,
+} from './ecosystem-body-compression.js';
+export type {
+  EcosystemBodyCompressionAttestationInput,
+  EcosystemBodyExpansionAttestationInput,
+} from './ecosystem-body-compression.js';
 export { attestWholeHouseWaterSyncThroughTaproot } from './house-water-sync.js';
 export type {
   WholeHouseWaterSyncAttestationInput,

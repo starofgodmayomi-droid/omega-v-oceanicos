@@ -61,6 +61,10 @@ export function SingleBodyPanel({ body }: Props) {
   const filled = compression?.filled ?? 0;
   const count = compression?.count ?? 0;
   const roundTrip = compression?.expansion?.status ?? 'UNKNOWN';
+  const taproot = body?.taproot as
+    | { status?: string; halt?: string | null; anchorDigest?: string | null }
+    | undefined;
+  const taprootStatus = taproot?.status ?? 'UNKNOWN';
 
   const cellMap = useMemo(() => {
     const map = new Map<string, Cell>();
@@ -106,9 +110,19 @@ export function SingleBodyPanel({ body }: Props) {
           <span className="single-body-kicker">Ω∞v SINGLE BODY · 4 × 4 × 4 × 4</span>
           <h3>One body, 256 addresses</h3>
         </div>
-        <span className={`single-body-badge single-body-badge-${roundTrip.toLowerCase()}`}>
-          ROUND TRIP {roundTrip}
-        </span>
+        <div className="single-body-badges">
+          <span className={`single-body-badge single-body-badge-${roundTrip.toLowerCase()}`}>
+            ROUND TRIP {roundTrip}
+          </span>
+          <span
+            className={`single-body-badge single-body-badge-${taprootStatus.toLowerCase()}`}
+            title={taproot?.halt
+              ? `taproot halted at ${taproot.halt}`
+              : `taproot record ${taproot?.anchorDigest?.slice(0, 16) ?? 'UNKNOWN'}`}
+          >
+            TAPROOT {taprootStatus}
+          </span>
+        </div>
       </header>
 
       <p className="single-body-equation" aria-label="Compression equation">

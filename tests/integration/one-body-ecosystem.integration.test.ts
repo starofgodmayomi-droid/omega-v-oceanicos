@@ -65,6 +65,16 @@ test('Single body compresses into a 4×4×4×4 space and expands losslessly', as
     assert.equal(compression.expansion.status, 'VERIFIED');
     assert.equal(compression.expansion.lossless, true);
 
+    // ΔVRØ taproot sync: the compression and its own expand round trip carry a record verdict.
+    const compressionTaproot = response.json().taproot;
+    assert.equal(compressionTaproot.status, 'VERIFIED');
+    assert.equal(compressionTaproot.halt, null);
+    assert.equal(compressionTaproot.execution, 'NOT_EXECUTED');
+    assert.equal(compressionTaproot.ledgerMutation, false);
+    assert.equal(compressionTaproot.steps.length, 5);
+    assert.equal(compressionTaproot.steps.find((step: any) => step.step === 'EXECUTE').status, 'NOT_EXECUTED');
+    assert.match(compressionTaproot.anchorDigest, /^[0-9a-f]{64}$/);
+
     const expanded = await app.inject({
       method: 'POST',
       url: '/v1/ecosystem/body/expand',
@@ -75,6 +85,8 @@ test('Single body compresses into a 4×4×4×4 space and expands losslessly', as
     assert.equal(expansion.status, 'EXPANDED');
     assert.equal(expansion.digest, compression.digest);
     assert.equal(expansion.digestMatches, true);
+    assert.equal(expansion.taproot.status, 'VERIFIED');
+    assert.equal(expansion.taproot.halt, null);
     assert.deepEqual(
       expansion.entries.map((entry: { id: string }) => entry.id),
       ['sensory', 'verification', 'memory', 'mesh', 'kernel', 'governance', 'interface'],
@@ -102,6 +114,9 @@ test('Single body expansion refuses a compressed body whose digest was tampered 
     const body = expanded.json();
     assert.equal(body.status, 'INVALID');
     assert.equal(body.issues[0].code, 'DIGEST_MISMATCH');
+    // A body that does not restore itself is DIVERGENT: the record contradicts its claim.
+    assert.equal(body.taproot.status, 'DIVERGENT');
+    assert.equal(body.taproot.halt, 'VERIFY');
   } finally {
     await app.close();
   }

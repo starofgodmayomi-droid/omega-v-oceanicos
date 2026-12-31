@@ -5,6 +5,10 @@ import { createApp } from '../../apps/api/dist/index.js';
 import { runTaprootKernel, type TaprootSurface } from '../../packages/mini/src/taproot.ts';
 import { attestWholeHouseAsyncThroughTaproot } from '../../packages/mini/dist/house-async.js';
 import { attestWholeHouseWaterSyncThroughTaproot } from '../../packages/mini/dist/house-water-sync.js';
+import {
+  attestEcosystemBodyCompressionThroughTaproot,
+  attestEcosystemBodyExpansionThroughTaproot,
+} from '../../packages/mini/dist/ecosystem-body-compression.js';
 
 const sha256 = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
 
@@ -274,6 +278,75 @@ test('the whole-house water sync attests through the taproot kernel', () => {
   assert.equal(incomplete.halt, 'VERIFY');
   assert.equal(incomplete.reason, 'EVIDENCE_REQUIRED');
   assert.equal(incomplete.anchorDigest, null);
+});
+
+test('the ecosystem body compression attests its own expand round trip', () => {
+  const body = {
+    status: 'VERIFIED',
+    bodyVersion: 'omega.fullstack.body.v1',
+    fixpoint: { status: 'VERIFIED', reason: 'VERIFIED_APPEND', ledgerMutation: false },
+    compression: {
+      space: { notation: '4×4×4×4', capacity: 256 },
+      projection: 'body.layers.v1',
+      count: 7,
+      filled: 7,
+      empty: 249,
+      digest: 'a'.repeat(64),
+      expansion: { status: 'VERIFIED', entries: 7, digestMatches: true, lossless: true, evidence: 'LOCAL_ROUND_TRIP_ONLY' },
+    },
+  };
+
+  const verdict = attestEcosystemBodyCompressionThroughTaproot(body);
+  assert.equal(verdict.status, 'VERIFIED');
+  assert.equal(verdict.halt, null);
+  assert.equal(verdict.execution, 'NOT_EXECUTED');
+  assert.equal(verdict.ledgerMutation, false);
+  assert.equal(verdict.steps.find((step) => step.step === 'EXECUTE')?.status, 'NOT_EXECUTED');
+  assert.match(String(verdict.anchorDigest), /^[0-9a-f]{64}$/);
+
+  // A body that says COMPRESSED but does not expand back contradicts itself.
+  const lossy = attestEcosystemBodyCompressionThroughTaproot({
+    ...body,
+    compression: {
+      ...body.compression,
+      expansion: { status: 'INVALID', entries: 0, digestMatches: false, lossless: false, evidence: 'LOCAL_ROUND_TRIP_ONLY' },
+    },
+  });
+  assert.equal(lossy.status, 'DIVERGENT');
+  assert.equal(lossy.halt, 'VERIFY');
+  assert.equal(lossy.reason, 'EXPECTATION_MISMATCH');
+  assert.equal(lossy.anchorDigest, null);
+
+  // No digest or no recorded expansion leaves nothing to recompute.
+  const incomplete = attestEcosystemBodyCompressionThroughTaproot({ status: 'VERIFIED', compression: null });
+  assert.equal(incomplete.status, 'UNKNOWN');
+  assert.equal(incomplete.halt, 'VERIFY');
+  assert.equal(incomplete.reason, 'EVIDENCE_REQUIRED');
+});
+
+test('the ecosystem body expansion attests restored records and refuses a lossy one', () => {
+  const restored = attestEcosystemBodyExpansionThroughTaproot({
+    ok: true,
+    status: 'EXPANDED',
+    entries: [{ id: 'sensory' }, { id: 'memory' }],
+    digest: 'b'.repeat(64),
+    digestMatches: true,
+    evidence: 'LOCAL_ROUND_TRIP_ONLY',
+  });
+  assert.equal(restored.status, 'VERIFIED');
+  assert.equal(restored.halt, null);
+  assert.equal(restored.execution, 'NOT_EXECUTED');
+  assert.match(String(restored.anchorDigest), /^[0-9a-f]{64}$/);
+
+  const refused = attestEcosystemBodyExpansionThroughTaproot({
+    ok: false,
+    status: 'INVALID',
+    issues: [{ code: 'DIGEST_MISMATCH' }],
+  });
+  assert.equal(refused.status, 'DIVERGENT');
+  assert.equal(refused.halt, 'VERIFY');
+  assert.equal(refused.reason, 'EXPECTATION_MISMATCH');
+  assert.equal(refused.anchorDigest, null);
 });
 
 test('a sweep without a status or digest stays UNKNOWN at VERIFY', () => {

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { SingleBodyPanel } from '../../SingleBodyPanel';
 
 const fixture = {
+  taproot: { status: 'VERIFIED', halt: null, anchorDigest: 'd'.repeat(64) },
   compression: {
     space: { notation: '4×4×4×4', rank: 4, shape: [4, 4, 4, 4], capacity: 256 },
     projection: 'body.layers.v1',
@@ -35,6 +36,8 @@ describe('single body 4×4×4×4 panel', () => {
 
     expect(screen.getByText(/2 records in 2 cells · 254 empty/)).toBeInTheDocument();
     expect(screen.getByText(/ROUND TRIP VERIFIED/)).toBeInTheDocument();
+    // The ecosystem compression carries the ΔVRØ taproot record verdict beside it.
+    expect(screen.getByText('TAPROOT VERIFIED')).toBeInTheDocument();
     // 4 layers × 4 organs × 4 forms; evidence is the fourth pip in each cell.
     expect(container.querySelectorAll('.single-body-cell')).toHaveLength(64);
     expect(container.querySelectorAll('.single-body-cell.is-filled')).toHaveLength(2);

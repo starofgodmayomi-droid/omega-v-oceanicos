@@ -8,6 +8,10 @@ import { pathToFileURL } from 'node:url';
 import { LocalEmbeddingMemory, MAX_PROOF_OF_WORK_ATTEMPTS, RememberEngine } from '@oceanicos/remember';
 import { FileConnectorObservationStore, FileValueNavigatorStore, LocalSenderbox, MiniKernel, buildOmegaWaterFlow, compressRepoEquation, compressRepoTowardUpgrade, compressSingleBody, evaluateEcosystemFixpoint, executeAuthorizedTransition, expandRepoEquation, expandSingleBody, ECOSYSTEM_BODY_EQUATION_ID, ECOSYSTEM_BODY_EQUATION_SOURCE, ECOSYSTEM_BODY_REALITY, EQUATION_LAW_OBSERVATION, EQUATION_TEXT, REPO_OUTWARD_RING, listOmegaWorkers, resolveChangeAdmission, verifyExecutedReality, trainBPE, mergesToArray, OCEANIC_LIVING_CHARTER_CORE_TEXT } from '@oceanicos/mini';
 import type { SingleBodyEntry } from '@oceanicos/mini';
+import {
+  attestEcosystemBodyCompressionThroughTaproot,
+  attestEcosystemBodyExpansionThroughTaproot,
+} from '@oceanicos/mini';
 import { AsymmetricValidationGuard, DeclarativeVerificationEngine, MultiRegionMeshConvergence } from '@oceanicos/verification';
 import { ObserverEngine } from '@oceanicos/observer';
 import { AttestationService } from '@oceanicos/attestation';
@@ -701,6 +705,26 @@ export function createApp(
     ];
     const compression = compressSingleBody(bodyEntries);
     const expansion = compression.status === 'COMPRESSED' ? expandSingleBody(compression.body) : null;
+    const ecosystemCompression = compression.status === 'COMPRESSED'
+      ? {
+        space: compression.body.space,
+        projection: 'body.layers.v1',
+        projectionBoundary: 'coordinates are a declared projection of each runtime layer, not inferred truth',
+        count: compression.body.count,
+        filled: compression.body.filled,
+        empty: compression.body.empty,
+        digest: compression.body.digest,
+        cells: compression.body.cells.map((cell) => ({
+          address: cell.address,
+          key: cell.key,
+          digest: cell.digest,
+          entries: cell.entries,
+        })),
+        expansion: expansion && expansion.status === 'EXPANDED'
+          ? { status: 'VERIFIED' as const, entries: expansion.entries.length, digestMatches: true, lossless: true, evidence: expansion.evidence }
+          : { status: 'INVALID' as const, entries: 0, digestMatches: false, lossless: false, evidence: 'LOCAL_ROUND_TRIP_ONLY', issues: expansion?.issues ?? [] },
+      }
+      : { status: 'INVALID' as const, issues: compression.issues };
     return {
       success: true,
       bodyVersion: 'omega.fullstack.body.v1',
@@ -722,32 +746,27 @@ export function createApp(
         bounded: true,
         moduleInvariant: 'observe → verify → remember → govern → present',
       },
-      compression: compression.status === 'COMPRESSED'
-        ? {
-          space: compression.body.space,
-          projection: 'body.layers.v1',
-          projectionBoundary: 'coordinates are a declared projection of each runtime layer, not inferred truth',
-          count: compression.body.count,
-          filled: compression.body.filled,
-          empty: compression.body.empty,
-          digest: compression.body.digest,
-          cells: compression.body.cells.map((cell) => ({
-            address: cell.address,
-            key: cell.key,
-            digest: cell.digest,
-            entries: cell.entries,
-          })),
-          expansion: expansion && expansion.status === 'EXPANDED'
-            ? { status: 'VERIFIED', entries: expansion.entries.length, digestMatches: true, lossless: true, evidence: expansion.evidence }
-            : { status: 'INVALID', entries: 0, digestMatches: false, lossless: false, evidence: 'LOCAL_ROUND_TRIP_ONLY', issues: expansion?.issues ?? [] },
-        }
-        : { status: 'INVALID', issues: compression.issues },
+      compression: ecosystemCompression,
+      // The same five-step ΔVRØ record verdict the Taproot panel serves, attested
+      // over this compression and its own expand round trip.
+      taproot: attestEcosystemBodyCompressionThroughTaproot({
+        status: bodyStatus,
+        bodyVersion: 'omega.fullstack.body.v1',
+        fixpoint,
+        compression: ecosystemCompression,
+      }),
     };
   });
   fastify.post('/v1/ecosystem/body/expand', { preHandler: requireReadAccess }, async (request: any, reply) => {
     const result = expandCompressedSingleBodyPayload(request.body);
     if (!result.ok) {
-      return reply.status(400).send({ success: false, status: 'INVALID', issues: result.issues });
+      return reply.status(400).send({
+        success: false,
+        status: 'INVALID',
+        issues: result.issues,
+        // A refused expansion is DIVERGENT: the compressed body does not restore itself.
+        taproot: attestEcosystemBodyExpansionThroughTaproot(result),
+      });
     }
     return {
       success: true,
@@ -756,6 +775,7 @@ export function createApp(
       digest: result.digest,
       digestMatches: result.digestMatches,
       evidence: result.evidence,
+      taproot: attestEcosystemBodyExpansionThroughTaproot(result),
     };
   });
   fastify.get('/v1/ecosystem/equation', async () => {
