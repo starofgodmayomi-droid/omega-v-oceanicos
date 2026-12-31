@@ -195,6 +195,35 @@ exactly that text.
   `VERIFY` as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing fold halts at `OBSERVE`.
 - `execution` stays `NOT_EXECUTED` and the ledger is untouched.
 
+## Repo / ecosystem fold
+
+`GET /v1/repo/fold` (alias `/api/v1/repo/fold`) folds the declared outward ring
+of this checkout into one body, and `attestRepoFoldThroughTaproot()` in
+`packages/mini/src/single-body.ts` runs that fold through the same five steps,
+returning the result as its `taproot` block. Three statements are kept apart:
+
+- **The equation.** `compressRepoEquation()` reads each declared ring path once
+  and remembers its SHA-256. A missing, empty, escaping, or oversized file halts
+  the fold, so the fold reports `UNKNOWN` rather than inventing evidence.
+- **The souls.** The ring is partitioned by role into `brain` (kernel,
+  contract), `mind` (api, cli, test), and `soul` (web, skill, docs). A soul is
+  `VERIFIED` only when every surface in its group was actually read; otherwise it
+  stays `UNKNOWN`.
+- **The projection.** The same ring is projected through the 4×4×4×4 (256-cell)
+  matrix under `body.souls.v1` and reverse-expanded to prove the round trip.
+
+`GET` also reports `reconciliation`, which re-expands the equation's own memory
+and compares it to the bytes on disk (`Expected ≡ Observed`).
+
+- `POST /v1/repo/fold/expand` (alias `/api/v1/repo/fold/expand`) restores the
+  folded entries and refuses a tampered digest with `400 INVALID`.
+- The root is deployment configuration (`OMEGA_REPO_ROOT`, defaulting to the API
+  process's working directory), never a request parameter: a caller cannot point
+  the ring at an arbitrary directory.
+- `VERIFIED` attests this fold's digest, souls, and projection only — not a
+  deploy, a merge, or permission to upgrade. `execution` stays `NOT_EXECUTED` and
+  the ledger is untouched.
+
 ## Proof boundary
 
 `VERIFIED` from this kernel means the payload is internally consistent. It is not
