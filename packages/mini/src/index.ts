@@ -49,6 +49,8 @@ export type {
   CentFlowAttestation,
 } from './taproot.js';
 export { observeCandidateChange } from './change.js';
+export { admitSoulVectorClaim, readSoulVector, SOUL_VECTOR_BOUNDARY } from './soul-vector.js';
+export type { SoulVectorAdmission, SoulVectorAgent, SoulVectorMirror } from './soul-vector.js';
 export { resolveChangeAdmission } from './admission.js';
 export type { OmegaAdmissionEvidence } from './admission.js';
 export { executeAuthorizedTransition } from './transition.js';
@@ -143,8 +145,11 @@ export { buildOmegaWaterFlow } from './water-flow.js';
 export { MAX_TOTAL_COMPRESSION_CONTEXT_TOKENS, MAX_TOTAL_COMPRESSION_LEASE_MS, TOTAL_COMPRESSION_PACKAGE_IDS, validateTotalCompressionRequest } from './total-compress.js';
 export {
   attestEcosystemBodyThroughTaproot,
+  attestHouseSyncThroughTaproot,
+  attestRepoFoldThroughTaproot,
   attestSingleHouseBodyThroughTaproot,
   attestWaterSyncThroughTaproot,
+  attestWholeHouseFoldThroughTaproot,
   compressSingleBody,
   expandSingleBody,
   verifySingleBodyRoundTrip,
@@ -172,8 +177,11 @@ export type {
   SingleBodyRoundTrip,
   SingleBodySpace,
   EcosystemBodyAttestationInput,
+  HouseSyncAttestationInput,
+  RepoFoldAttestationInput,
   SingleHouseBodyAttestationInput,
   WaterSyncAttestationInput,
+  WholeHouseFoldAttestationInput,
 } from './single-body.js';
 export type { TotalCompressionIssueCode, TotalCompressionPackage, TotalCompressionRequest, TotalCompressionScope, TotalCompressionValidationIssue, TotalCompressionValidationResult } from './total-compress.js';
 export {

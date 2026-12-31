@@ -1037,7 +1037,8 @@ test('ETE Slice 4 read-only resource visibility enforces named sources, freshnes
       },
     });
     assert.equal(soulOk.statusCode, 200);
-    assert.equal(soulOk.json().status, 'VERIFIED');
+    assert.equal(soulOk.json().status, 'UNKNOWN');
+    assert.deepEqual(soulOk.json().reasons, ['CALLER_DECLARED_NOT_SOUL_EVIDENCE']);
     assert.equal(soulOk.json().execution, 'NOT_EXECUTED');
 
     // Deleting consent erases linked resource observations and blocks both resources & SOUL preflight.
@@ -1284,7 +1285,7 @@ test('ETE Slice 5 human-approved actions enforce safety bounds, override, safe-f
     const actionId = proposeRes.json().action.id as string;
     assert.equal(proposeRes.json().status, 'PROPOSED');
     assert.equal(proposeRes.json().physicalControl, 'NOT_EXECUTED');
-    assert.equal(proposeRes.json().action.soulPreflightStatus, 'VERIFIED');
+    assert.equal(proposeRes.json().action.soulPreflightStatus, 'UNKNOWN');
 
     // Unapproved run fails closed
     const runUnapproved = await app.inject({

@@ -26,6 +26,8 @@ test('D13 SOUL route fails closed and never executes', async () => {
     payload: safeBody,
   });
   assert.equal(allowed.statusCode, 200);
+  assert.equal(allowed.json().status, 'UNKNOWN');
+  assert.deepEqual(allowed.json().reasons, ['CALLER_DECLARED_NOT_SOUL_EVIDENCE']);
   assert.equal(allowed.json().execution, 'NOT_EXECUTED');
   assert.equal(allowed.json().ledgerMutation, false);
 
