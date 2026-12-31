@@ -53,3 +53,36 @@ test('an 8B name in an inventory is listed, not started', () => {
   assert.match(listed.model8bDetail, /not probed/);
   assert.equal(listed.execution, 'NOT_EXECUTED');
 });
+
+test('the eight-beat flow attests the hash record and returns nothing', () => {
+  const missing = foldOmiWave([
+    { id: 'spirit', path: 'missing.txt', fileState: 'UNKNOWN', sha256: null },
+    { id: 'body', path: 'body.ts', fileState: 'OBSERVED', sha256: 'a'.repeat(64) },
+    { id: 'soul', path: 'soul.ts', fileState: 'OBSERVED', sha256: 'b'.repeat(64) },
+  ]);
+  assert.deepEqual(missing.flow.beats.map((beat) => beat.beat), [...missing.beats]);
+  assert.equal(missing.flow.beats.find((beat) => beat.beat === 'attest').status, 'UNKNOWN');
+  assert.equal(missing.flow.beats.at(-1).status, 'NOT_EXECUTED');
+  assert.equal(missing.flow.raisesWave, false);
+  assert.equal(missing.flow.done, false);
+  assert.equal(missing.status, 'UNKNOWN');
+
+  const root = mkdtempSync(path.join(tmpdir(), 'omi-flow-'));
+  mkdirSync(path.join(root, 'ΩVØØS', '00_SOUL'), { recursive: true });
+  mkdirSync(path.join(root, 'apps', 'api', 'src'), { recursive: true });
+  writeFileSync(path.join(root, 'ΩVØØS', '00_SOUL', 'human_root.txt'), 'spirit source');
+  writeFileSync(path.join(root, 'apps', 'api', 'src', 'single-house-body.ts'), 'body source');
+  writeFileSync(path.join(root, 'apps', 'api', 'src', 'harmonic-preflight.ts'), 'soul source');
+  const present = foldOmiWave(readOmiCanopy(root), ['llama3:8b']);
+  const attest = present.flow.beats.find((beat) => beat.beat === 'attest');
+  assert.equal(present.status, 'OBSERVED');
+  assert.notEqual(present.status, 'VERIFIED');
+  assert.equal(attest.status, 'VERIFIED');
+  assert.match(attest.detail, /not a soul/);
+  assert.match(present.flow.attestDigest, /^[0-9a-f]{64}$/);
+  assert.equal(present.flow.beats.find((beat) => beat.beat === 'spirit').status, 'OBSERVED');
+  assert.equal(present.flow.beats.at(-1).status, 'NOT_EXECUTED');
+  assert.equal(present.flow.raisesWave, false);
+  assert.equal(present.model8b, 'OBSERVED');
+  assert.equal(present.execution, 'NOT_EXECUTED');
+});

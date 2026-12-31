@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 
 type WaveLayer = { id?: string; fileState?: string };
 
+type WaveBeat = { beat?: string; status?: string };
+
 type WaveBody = {
   status?: string;
   model8b?: string;
@@ -9,6 +11,7 @@ type WaveBody = {
   execution?: string;
   product?: string;
   layers?: WaveLayer[];
+  flow?: { raisesWave?: boolean; beats?: WaveBeat[] };
 };
 
 export function OmiWaveRead() {
@@ -31,7 +34,7 @@ export function OmiWaveRead() {
           ? body.layers.map((layer) => `${layer.id ?? 'layer'}=${layer.fileState ?? 'UNKNOWN'}`).join(' · ')
           : 'layers unread';
         setLine(
-          `Spirit ⊗ Body ⊗ Soul · ${body.status === 'OBSERVED' ? 'OBSERVED' : 'UNKNOWN'} · ${layers} · model8b=${body.model8b === 'OBSERVED' ? 'OBSERVED' : 'UNKNOWN'} · ${body.model8bDetail ?? 'inventory unread'} · product=${body.product ?? 'UNKNOWN'} · execution=${body.execution ?? 'NOT_EXECUTED'}`,
+          `Spirit ⊗ Body ⊗ Soul · ${body.status === 'OBSERVED' ? 'OBSERVED' : 'UNKNOWN'} · ${layers} · model8b=${body.model8b === 'OBSERVED' ? 'OBSERVED' : 'UNKNOWN'} · ${body.model8bDetail ?? 'inventory unread'} · product=${body.product ?? 'UNKNOWN'} · flow=${body.flow?.raisesWave === false ? 'does not raise the wave' : 'unread'} · attest=${body.flow?.beats?.find((beat) => beat.beat === 'attest')?.status ?? 'UNKNOWN'} · execution=${body.execution ?? 'NOT_EXECUTED'}`,
         );
       } catch {
         if (!controller.signal.aborted) {

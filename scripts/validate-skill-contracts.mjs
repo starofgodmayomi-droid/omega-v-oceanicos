@@ -26,6 +26,7 @@ const skills = [
   'omega-repository-continuation',
   'oceanicos-unified',
   'full-stack-verified-systems-operator',
+  'omi-flow',
 ];
 const required = [
   'POSSIBLE',

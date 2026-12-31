@@ -40,6 +40,7 @@ export type OmiWave = {
   model8bDetail: string;
   layers: readonly OmiCanopyRead[];
   product: 'STAGED_ONLY' | 'UNKNOWN';
+  flow: OmiFlow;
   execution: 'NOT_EXECUTED';
   ledgerMutation: false;
   evidenceBoundary: string;
@@ -95,6 +96,73 @@ export function readOmiCanopy(root: string): OmiCanopyRead[] {
   });
 }
 
+export type OmiFlowBeat = {
+  beat: (typeof OMI_BEATS)[number];
+  status: 'VERIFIED' | 'OBSERVED' | 'UNKNOWN' | 'NOT_EXECUTED';
+  detail: string;
+};
+
+export type OmiFlow = {
+  order: typeof OMI_BEATS;
+  beats: readonly OmiFlowBeat[];
+  attestDigest: string | null;
+  raisesWave: false;
+  done: false;
+  execution: 'NOT_EXECUTED';
+};
+
+/** Walk the eight beats. Attest verifies the hash record only. Nothing returns. */
+export function flowOmiBeats(layers: readonly OmiCanopyRead[]): OmiFlow {
+  const byId = new Map(layers.map((layer) => [layer.id, layer]));
+  const ordered = OMI_CANOPY.map((layer) => byId.get(layer.id) ?? {
+    id: layer.id,
+    path: layer.path,
+    fileState: 'UNKNOWN' as const,
+    sha256: null,
+  });
+  const complete = ordered.every((layer) => layer.fileState === 'OBSERVED' && layer.sha256);
+  const attestDigest = complete
+    ? sha256Hex(ordered.map((layer) => `${layer.id}:${layer.sha256}`).join('\n'))
+    : null;
+  const layerBeat = (id: OmiCanopyId, label: string): OmiFlowBeat => {
+    const layer = ordered.find((entry) => entry.id === id)!;
+    return {
+      beat: label as OmiFlowBeat['beat'],
+      status: layer.fileState,
+      detail: layer.fileState === 'OBSERVED'
+        ? `${layer.path} was read. The file is not a living ${id}.`
+        : `${layer.path} was not read.`,
+    };
+  };
+  return {
+    order: OMI_BEATS,
+    raisesWave: false,
+    done: false,
+    execution: 'NOT_EXECUTED',
+    attestDigest,
+    beats: [
+      { beat: 'Ø stillness', status: 'NOT_EXECUTED', detail: 'Stillness was not measured.' },
+      { beat: 'intent', status: 'UNKNOWN', detail: 'No intent was supplied. None was inferred.' },
+      {
+        beat: 'mirror',
+        status: complete ? 'OBSERVED' : 'UNKNOWN',
+        detail: 'The mirror repeats the canopy file states and does not raise them.',
+      },
+      layerBeat('spirit', 'spirit'),
+      layerBeat('body', 'body'),
+      layerBeat('soul', 'soul'),
+      {
+        beat: 'attest',
+        status: attestDigest ? 'VERIFIED' : 'UNKNOWN',
+        detail: attestDigest
+          ? `The three file hashes recompute as ${attestDigest.slice(0, 12)}. This is not a soul.`
+          : 'A missing canopy file leaves nothing to attest.',
+      },
+      { beat: 'return', status: 'NOT_EXECUTED', detail: 'The wave records the beats and returns no action.' },
+    ],
+  };
+}
+
 /**
  * Fold the three canopy files into one wave.
  * OBSERVED means those files were read. It does not mean an 8B model ran,
@@ -113,6 +181,7 @@ export function foldOmiWave(
   });
   const complete = ordered.every((layer) => layer.fileState === 'OBSERVED' && layer.sha256);
   const model = readModel8b(modelNames);
+  const flow = flowOmiBeats(ordered);
   return {
     id: OMI_WAVE_ID,
     name: '8B Omi Wave',
@@ -123,9 +192,10 @@ export function foldOmiWave(
     model8bDetail: model.model8bDetail,
     layers: ordered,
     product: complete ? 'STAGED_ONLY' : 'UNKNOWN',
+    flow,
     execution: 'NOT_EXECUTED',
     ledgerMutation: false,
     evidenceBoundary:
-      '8B names this wave. A listed model name is not a running model. A file hash is not a living spirit, a running body, or a verified soul.',
+      '8B names this wave. A listed model name is not a running model. A file hash is not a living spirit, a running body, or a verified soul. The attest beat verifies only that the three hashes recompute.',
   };
 }
