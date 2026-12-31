@@ -46,6 +46,67 @@ function readCentFlowAttestation() {
   return attestCentFlowRecord({ fileText, declaredSha256 });
 }
 
+export type TaprootHandoffState = {
+  kernel: string;
+  bus: {
+    mode: 'ASYNC' | 'SYNC';
+    peer: string;
+  };
+  active_vector: string;
+  hard_constraints: readonly string[];
+  state_hash: string;
+  next_finite_action: string;
+};
+
+export type TaprootHandoffRead =
+  | { status: 'VERIFIED'; state: TaprootHandoffState }
+  | { status: 'UNKNOWN'; state: null; reason: 'STATE_FILE_UNREADABLE' | 'STATE_SCHEMA_INVALID' };
+
+export function readTaprootHandoffState(): TaprootHandoffRead {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+  try {
+    const parsed = JSON.parse(readFileSync(path.join(root, 'taproot', 'state.json'), 'utf8')) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { status: 'UNKNOWN', state: null, reason: 'STATE_SCHEMA_INVALID' };
+    }
+
+    const value = parsed as Record<string, unknown>;
+    const bus = value.bus;
+    if (
+      value.kernel !== '🌊ΔVRØ_Ω∞v' ||
+      !bus ||
+      typeof bus !== 'object' ||
+      Array.isArray(bus) ||
+      !['ASYNC', 'SYNC'].includes((bus as Record<string, unknown>).mode as string) ||
+      typeof (bus as Record<string, unknown>).peer !== 'string' ||
+      typeof value.active_vector !== 'string' ||
+      !Array.isArray(value.hard_constraints) ||
+      !value.hard_constraints.every((entry) => typeof entry === 'string') ||
+      typeof value.state_hash !== 'string' ||
+      typeof value.next_finite_action !== 'string'
+    ) {
+      return { status: 'UNKNOWN', state: null, reason: 'STATE_SCHEMA_INVALID' };
+    }
+
+    return {
+      status: 'VERIFIED',
+      state: {
+        kernel: value.kernel,
+        bus: {
+          mode: (bus as Record<string, unknown>).mode as 'ASYNC' | 'SYNC',
+          peer: (bus as Record<string, unknown>).peer as string,
+        },
+        active_vector: value.active_vector,
+        hard_constraints: value.hard_constraints as readonly string[],
+        state_hash: value.state_hash,
+        next_finite_action: value.next_finite_action,
+      },
+    };
+  } catch {
+    return { status: 'UNKNOWN', state: null, reason: 'STATE_FILE_UNREADABLE' };
+  }
+}
+
 const FIXTURE_OBSERVED = 'the gate recomputed the digest and met the declared expectation';
 
 function verifiedFixture(): TaprootSurface {
@@ -161,10 +222,12 @@ export function registerTaprootRoutes(fastify: FastifyInstance): void {
 
   const centFlowHandler = async () => {
     const attestation = readCentFlowAttestation();
+    const handoff = readTaprootHandoffState();
     return {
       success: attestation.fileState !== 'UNKNOWN',
       notation: TAPROOT_NOTATION,
       ...attestation,
+      handoff,
       observed_at: new Date().toISOString(),
       boundary: 'File presence is not a trade. orderExecution stays NOT_EXECUTED.',
     };
@@ -172,5 +235,32 @@ export function registerTaprootRoutes(fastify: FastifyInstance): void {
 
   for (const routePath of ['/v1/taproot/cent-flow', '/api/v1/taproot/cent-flow', '/taproot/cent-flow']) {
     fastify.get(routePath, centFlowHandler);
+  }
+
+  const handoffStateHandler = async (_request: unknown, reply: any) => {
+    const handoff = readTaprootHandoffState();
+    if (handoff.status !== 'VERIFIED') {
+      return reply.status(503).send({
+        success: false,
+        status: 'UNKNOWN',
+        error: 'HANDOFF_STATE_UNAVAILABLE',
+        reason: handoff.reason,
+        execution: 'NOT_EXECUTED',
+        ledgerMutation: false,
+      });
+    }
+    return {
+      success: true,
+      status: 'VERIFIED',
+      ...handoff.state,
+      execution: 'NOT_EXECUTED',
+      ledgerMutation: false,
+      observed_at: new Date().toISOString(),
+      boundary: 'This handoff is attributed runtime state, not deployment or human authorization.',
+    };
+  };
+
+  for (const routePath of ['/v1/taproot/state', '/api/v1/taproot/state', '/taproot/state']) {
+    fastify.get(routePath, handoffStateHandler);
   }
 }

@@ -1,4 +1,11 @@
-export type HouseSurface = 'conversation' | 'dashboard' | 'presence' | 'belville' | 'browser' | 'ete';
+export type HouseSurface =
+  | 'conversation'
+  | 'dashboard'
+  | 'presence'
+  | 'belville'
+  | 'browser'
+  | 'ete'
+  | 'oneui';
 
 type Props = {
   active: HouseSurface;
@@ -12,6 +19,7 @@ const SURFACES: Array<{ id: HouseSurface; label: string; shortLabel: string }> =
   { id: 'presence', label: 'Presence AI', shortLabel: 'Presence' },
   { id: 'belville', label: 'Belville', shortLabel: 'Belville' },
   { id: 'browser', label: 'Reality browser', shortLabel: 'Browser' },
+  { id: 'oneui', label: 'One UI mirror', shortLabel: 'One UI' },
 ];
 
 export function HouseSurfaceDock({ active, onChange }: Props) {

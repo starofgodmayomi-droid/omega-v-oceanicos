@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { createTensorDav } from '@oceanicos/verification';
 import { createMoodContext, proposeMoodCodex } from '@omega-v/mood';
 import { probeLocalEndpoint, readLiveLedgerSummary } from './continuum-activation-route.js';
@@ -795,20 +795,99 @@ export function registerPresenceBridgeRoutes(
     fastify.post(path, bridgeHandler);
   }
 
-  const houseBodyHandler = async () => {
+  const collectAttestedHouseBody = async () => {
     const snapshot = await collectHousePresenceSnapshot(probeFn);
     const body = foldSingleHouseBody(snapshot);
+    return { body, taproot: attestSingleHouseBodyThroughTaproot(body) };
+  };
+
+  const houseBodyHandler = async () => {
+    const { body, taproot } = await collectAttestedHouseBody();
     return {
       ...body,
       // The same five-step ΔVRØ record verdict the Taproot panel serves, attested
       // over this whole-house fold. It stays NOT_EXECUTED and mutates nothing.
-      taproot: attestSingleHouseBodyThroughTaproot(body),
+      taproot,
       observedAt: new Date().toISOString(),
     };
   };
 
   for (const path of ['/v1/house/body', '/api/v1/house/body']) {
     fastify.get(path, houseBodyHandler);
+  }
+
+  const houseBodyAttestHandler = async (request: FastifyRequest, reply: FastifyReply) => {
+    const payload = request.body;
+    const emptyRequest =
+      payload === undefined ||
+      (payload !== null &&
+        typeof payload === 'object' &&
+        !Array.isArray(payload) &&
+        Object.keys(payload).length === 0);
+    if (!emptyRequest) {
+      return reply.status(400).send({
+        success: false,
+        status: 'INVALID',
+        error: 'ATTESTATION_REQUEST_MUST_BE_EMPTY',
+        execution: 'NOT_EXECUTED',
+        ledgerMutation: false,
+      });
+    }
+
+    const { body, taproot } = await collectAttestedHouseBody();
+    if (body.status === 'DIVERGENT' || taproot.status === 'DIVERGENT') {
+      return reply.status(422).send({
+        success: false,
+        status: 'DIVERGENT',
+        error: 'HOUSE_BODY_ATTESTATION_DIVERGENT',
+        bodyStatus: body.status,
+        taproot,
+        execution: 'NOT_EXECUTED',
+        ledgerMutation: false,
+      });
+    }
+
+    const bodyDigest = body.bodyDigest;
+    const attestationDigest = taproot.anchorDigest;
+    if (
+      body.status !== 'VERIFIED' ||
+      taproot.status !== 'VERIFIED' ||
+      !/^[0-9a-f]{64}$/.test(bodyDigest) ||
+      !attestationDigest ||
+      !/^[0-9a-f]{64}$/.test(attestationDigest)
+    ) {
+      return reply.status(503).send({
+        success: false,
+        status: 'UNKNOWN',
+        error: 'HOUSE_BODY_ATTESTATION_EVIDENCE_UNAVAILABLE',
+        bodyStatus: body.status,
+        taproot,
+        execution: 'NOT_EXECUTED',
+        ledgerMutation: false,
+      });
+    }
+
+    return reply.status(202).send({
+      success: true,
+      status: 'STAGED_ONLY',
+      stage: {
+        id: attestationDigest,
+        kind: 'HOUSE_BODY_TAPROOT_ATTESTATION',
+        bodyDigest,
+        receiptCandidate: { algorithm: 'SHA-256', digest: attestationDigest, committed: false },
+        persistence: 'NOT_PERSISTED',
+        humanGate: 'REVIEW_REQUIRED',
+      },
+      body,
+      taproot,
+      execution: 'NOT_EXECUTED',
+      ledgerMutation: false,
+      observedAt: new Date().toISOString(),
+    });
+  };
+
+  for (const path of ['/v1/house/body/attest', '/api/v1/house/body/attest']) {
+    fastify.post(path, houseBodyAttestHandler);
   }
 
   const houseBodyExpandHandler = async (request: any, reply: any) => {

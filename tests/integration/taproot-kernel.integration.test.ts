@@ -67,6 +67,35 @@ test('GET /v1/taproot/kernel serves the five-step law and a passing self-check',
   }
 });
 
+test('Taproot state and cent-flow routes expose the shared handoff without mutation', async () => {
+  const app = createApp(':memory:', false);
+  try {
+    const direct = await app.inject({ method: 'GET', url: '/v1/taproot/state' });
+    const alias = await app.inject({ method: 'GET', url: '/api/v1/taproot/state' });
+    assert.equal(direct.statusCode, 200);
+    assert.equal(alias.statusCode, 200);
+    assert.equal(direct.json().status, 'VERIFIED');
+    assert.equal(direct.json().kernel, '🌊ΔVRØ_Ω∞v');
+    assert.deepEqual(direct.json().bus, { mode: 'SYNC', peer: 'STAROFGODMAYOMI-DROID' });
+    assert.equal(direct.json().active_vector, 'omega-v-oceanicos/apps/api/src/taproot-route.ts');
+    assert.equal(direct.json().execution, 'NOT_EXECUTED');
+    assert.equal(direct.json().ledgerMutation, false);
+    assert.equal(alias.json().status, direct.json().status);
+    assert.equal(alias.json().kernel, direct.json().kernel);
+    assert.deepEqual(alias.json().bus, direct.json().bus);
+    assert.equal(alias.json().active_vector, direct.json().active_vector);
+    assert.equal(alias.json().next_finite_action, direct.json().next_finite_action);
+
+    const centFlow = await app.inject({ method: 'GET', url: '/v1/taproot/cent-flow' });
+    assert.equal(centFlow.statusCode, 200);
+    assert.equal(centFlow.json().status, 'VERIFIED');
+    assert.equal(centFlow.json().handoff.status, 'VERIFIED');
+    assert.equal(centFlow.json().handoff.state.next_finite_action, direct.json().next_finite_action);
+  } finally {
+    await app.close();
+  }
+});
+
 test('POST /v1/taproot/kernel runs OBSERVE → VERIFY → AUTHORIZE → EXECUTE → REMEMBER', async () => {
   const app = createApp(':memory:', false);
   try {

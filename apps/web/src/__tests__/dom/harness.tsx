@@ -218,6 +218,21 @@ export function installFetch(overrides: RouteOverrides = {}): jest.Mock {
           checks: { memory: { integrity: true } },
         },
       }),
+    '/api/v1/taproot/state': () =>
+      json({
+        success: true,
+        status: 'VERIFIED',
+        kernel: '🌊ΔVRØ_Ω∞v',
+        bus: { mode: 'SYNC', peer: 'STAROFGODMAYOMI-DROID' },
+        active_vector: 'omega-v-oceanicos/apps/api/src/taproot-route.ts',
+        hard_constraints: ['latency_ms=100', 'budget=0_external', 'target_env=local_in_process'],
+        state_hash: 'ad83bbfb28744bb31075133067d3a8fd51fefb614b500c480c045d963e532b27',
+        next_finite_action:
+          'node --experimental-strip-types --test tests/taproot-cent-flow-kernel.test.mjs tests/taproot-delta-vro-cent-flow.test.mjs tests/integration/taproot-kernel.integration.test.ts',
+        execution: 'NOT_EXECUTED',
+        ledgerMutation: false,
+        boundary: 'This handoff is attributed runtime state, not deployment or human authorization.',
+      }),
     'http://localhost:8088/voice': () =>
       json({
         success: true,

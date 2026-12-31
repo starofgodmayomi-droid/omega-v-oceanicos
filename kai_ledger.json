@@ -4242,6 +4242,76 @@
       "tests_passed": true,
       "evidence_hash": "0e6d2df514469a22ebf8ba02a1586fd37218cac0dffb985496388cf9c4e2c04d",
       "next_delta": "Human-review the water|oil compression. A single-basin cycle stays UNKNOWN for the pair. Money is excluded. Full pnpm test and pnpm dev:house were not run. Do not merge from this node."
+    },
+    {
+      "timestamp": "2026-12-29T15:41:47Z",
+      "agent_id": "copilot",
+      "branch": "agent/copilot/ambient-horizon-async-sync-ui",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/package.json",
+        "apps/web/public/Glober/index.html",
+        "public/Glober/index.html",
+        "apps/web/src/__tests__/dom/GloberAmbientHorizon.test.tsx",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "7276e4024293d176b463dbb5f5fc251e049a72e8c38083f0ac13bae64a78b543",
+      "next_delta": "Human review and explicit authorization to publish this worker branch and open a pull request; merge and deployment remain separately gated."
+    },
+    {
+      "timestamp": "2026-12-29T15:43:03Z",
+      "agent_id": "copilot",
+      "branch": "agent/copilot/ambient-horizon-async-sync-ui",
+      "status": "VERIFIED",
+      "files_touched": [
+        "docs/HOUSE-10-MINUTE-QUICKSTART.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "b6d9a358593599d96be0b83762c5fcfc578a38587b16d48a230998bc2b778f98",
+      "next_delta": "Human review and explicit authorization to publish this worker branch and open a pull request; merge and deployment remain separately gated."
+    },
+    {
+      "timestamp": "2026-12-30T01:07:25Z",
+      "agent_id": "copilot",
+      "branch": "agent/copilot/ambient-horizon-async-sync-ui",
+      "status": "UNKNOWN",
+      "files_touched": [
+        "apps/web/package.json",
+        "apps/web/src/App.css",
+        "apps/web/src/App.tsx",
+        "apps/web/src/HouseSurfaceDock.tsx",
+        "apps/web/src/OneUIMirrorPortal.css",
+        "apps/web/src/OneUIMirrorPortal.tsx",
+        "apps/web/src/__tests__/dom/OneUIMirrorPortal.test.tsx",
+        "apps/web/src/__tests__/dom/VibeOS.test.tsx",
+        "packages/mini/src/ecosystem-body-equation.ts",
+        "tests/integration/ecosystem-body-equation.integration.test.ts",
+        "kai_ledger.json"
+      ],
+      "tests_passed": false,
+      "evidence_hash": "ec949975b7ff6245e160e61e19ac9f635cb9d8b0d047b3549b5d6466aaddb6d6",
+      "next_delta": "Complete passing PR build and DOM/integration checks, then request human review; merge remains human-gated."
+    },
+    {
+      "timestamp": "2026-12-30T02:10:00Z",
+      "agent_id": "copilot",
+      "branch": "agent/copilot/ambient-horizon-async-sync-ui",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/src/OneUIMirrorPortal.css",
+        "apps/web/src/OneUIMirrorPortal.tsx",
+        "apps/web/src/__tests__/dom/OneUIMirrorPortal.test.tsx",
+        "apps/web/src/__tests__/dom/harness.tsx",
+        "docs/ECOSYSTEM-BODY-EQUATION.md",
+        "packages/mini/src/ecosystem-body-equation.ts",
+        "tests/integration/ecosystem-body-equation.integration.test.ts",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "86d3408412ea5a993c5c7584bb2e7f3fda8534a9834e2d0d0246b757850c1a2b",
+      "next_delta": "Approve the PR workflow runs, review the resulting checks, then merge PR #898 only through GitHub."
     }
   ]
 }

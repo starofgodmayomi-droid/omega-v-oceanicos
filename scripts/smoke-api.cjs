@@ -185,6 +185,30 @@ const wait = (milliseconds) => new Promise((resolveWait) => setTimeout(resolveWa
     ) {
       throw new Error(`Continuum audit contract failed with HTTP ${continuumAudit.status}`);
     }
+    const taprootState = await request('GET', '/v1/taproot/state');
+    if (
+      taprootState.status !== 200 ||
+      taprootState.body.status !== 'VERIFIED' ||
+      taprootState.body.kernel !== '🌊ΔVRØ_Ω∞v' ||
+      taprootState.body.bus?.mode !== 'SYNC' ||
+      taprootState.body.bus?.peer !== 'STAROFGODMAYOMI-DROID' ||
+      taprootState.body.execution !== 'NOT_EXECUTED' ||
+      taprootState.body.ledgerMutation !== false
+    ) {
+      throw new Error(`Taproot handoff state contract failed with HTTP ${taprootState.status}`);
+    }
+    const taprootCentFlow = await request('GET', '/api/v1/taproot/cent-flow');
+    if (
+      taprootCentFlow.status !== 200 ||
+      taprootCentFlow.body.status !== 'VERIFIED' ||
+      taprootCentFlow.body.fileState !== 'OBSERVED' ||
+      taprootCentFlow.body.handoff?.status !== 'VERIFIED' ||
+      taprootCentFlow.body.execution !== 'NOT_EXECUTED' ||
+      taprootCentFlow.body.ledgerMutation !== false ||
+      taprootCentFlow.body.orderExecution !== 'NOT_EXECUTED'
+    ) {
+      throw new Error(`Taproot cent-flow route contract failed with HTTP ${taprootCentFlow.status}`);
+    }
     const streamEvents = openStream();
     await wait(150);
     const secondCycle = await request('POST', '/v1/cycle', {});
@@ -201,6 +225,13 @@ const wait = (milliseconds) => new Promise((resolveWait) => setTimeout(resolveWa
         status: continuumAudit.body.status,
         surfaces: continuumAudit.body.wholeConversationSynthesis.unifiedMeaning.observedSurfaces,
         runtimeGates: continuumAudit.body.wholeConversationSynthesis.unifiedMeaning.runtimeGates,
+      },
+      taproot: {
+        state: taprootState.body.status,
+        centFlow: taprootCentFlow.body.status,
+        activeVector: taprootState.body.active_vector,
+        execution: taprootState.body.execution,
+        ledgerMutation: taprootState.body.ledgerMutation,
       },
       telemetry: { endpoint: '/v1/stream', events },
       verified: true,
