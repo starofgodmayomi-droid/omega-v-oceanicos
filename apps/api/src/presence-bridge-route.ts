@@ -6,7 +6,13 @@ import { probeLocalEndpoint, readLiveLedgerSummary } from './continuum-activatio
 import { inspectWorkspaceDependencyGraph } from './dependency-route.js';
 import { readWorkspaceEvalManifestCounts } from './evals-status-route.js';
 import { extractOllamaModelNames, matchesOllamaModel, resolveConfiguredLlm } from './llm-health.js';
-import { attestSingleHouseBodyThroughTaproot, attestWaterSyncThroughTaproot, OKUN_OS_CONTRACT } from '@oceanicos/mini';
+import {
+  attestHouseEntitySelfThroughTaproot,
+  attestSingleHouseBodyThroughTaproot,
+  attestWaterSyncThroughTaproot,
+  OKUN_OS_CONTRACT,
+} from '@oceanicos/mini';
+import { ENTITY_BODY } from './entity-visibility.js';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
 import type { KaiMemoryStore } from './kai-memory.js';
 import {
@@ -15,6 +21,7 @@ import {
   foldEteHouseBody,
   foldSingleHouseBody,
   formatOceanicosSyncBlock,
+  projectHouseEntitySelf,
 } from './single-house-body.js';
 import {
   authoritySatisfies,
@@ -794,11 +801,24 @@ export function registerPresenceBridgeRoutes(
     fastify.post(path, bridgeHandler);
   }
 
+  const houseSelfHandler = () => {
+    const self = projectHouseEntitySelf(ENTITY_BODY);
+    return {
+      ...self,
+      // The whole house — six environments plus seven runtime layers — folded
+      // into the one self, attested by the same five-step Taproot loop.
+      taproot: attestHouseEntitySelfThroughTaproot(self),
+    };
+  };
+
   const houseBodyHandler = async () => {
     const snapshot = await collectHousePresenceSnapshot(probeFn);
     const body = foldSingleHouseBody(snapshot);
     return {
       ...body,
+      // The live limbs above and the declared house below fold into the same
+      // 4×4×4×4 self; `POST /v1/house/body/expand` restores either compression.
+      houseSelf: houseSelfHandler(),
       // The same five-step ΔVRØ record verdict the Taproot panel serves, attested
       // over this whole-house fold. It stays NOT_EXECUTED and mutates nothing.
       taproot: attestSingleHouseBodyThroughTaproot(body),
@@ -845,6 +865,8 @@ export function registerPresenceBridgeRoutes(
         nextStrike: typeof query.strike === 'string' ? query.strike : undefined,
         ledgerCount: snapshot.ledger.count,
       }),
+      // A sync handoff carries the whole house as the same one self, not just its limbs.
+      houseSelf: houseSelfHandler(),
       observedAt: new Date().toISOString(),
     };
   };
@@ -1002,6 +1024,8 @@ export function registerPresenceBridgeRoutes(
         : 'UNKNOWN';
 
     const wallClockMs = Math.max(0, Date.now() - startedAt);
+    // The concurrent sweep carries the whole house as one self, not only its limbs.
+    const houseSelf = houseSelfHandler();
     const asyncPayload = {
       mode: 'WHOLE_HOUSE_ASYNC_CONCURRENT_SWEEP' as const,
       status: overallStatus,
@@ -1011,6 +1035,7 @@ export function registerPresenceBridgeRoutes(
       activePortsCount: snapshot.activePortsCount,
       totalPorts: snapshot.totalPorts,
       bodyDigest: singleBody.bodyDigest,
+      houseSelfDigest: houseSelf.digest,
       waterSyncDigest: waterSync.waterSyncDigest,
       presenceDigest: snapshot.presenceDigest,
       eteDigest: eteHouse.eteDigest,
@@ -1045,6 +1070,7 @@ export function registerPresenceBridgeRoutes(
         reason: companionVoice.reason,
       },
       singleBody,
+      houseSelf,
       waterSync,
       eteHouse,
       evals: evalsSummary,

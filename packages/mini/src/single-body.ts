@@ -830,3 +830,85 @@ export function attestEcosystemBodyThroughTaproot(body: EcosystemBodyAttestation
 
   return runTaprootKernel(surface);
 }
+
+/**
+ * The whole house folded into the one self (`house.entities.v1`) as the Taproot
+ * kernel observes it: the declared projection, its record count, its body
+ * digest, and the local round trip that expanded it back. Structural only, so
+ * this module does not depend on the API fold.
+ */
+export type HouseEntitySelfAttestationInput =
+  | {
+      projection?: string | null;
+      records?: number | null;
+      filled?: number | null;
+      capacity?: number | null;
+      digest?: string | null;
+      roundTrip?: {
+        status?: string | null;
+        lossless?: boolean | null;
+        digestMatches?: boolean | null;
+        expanded?: number | null;
+      } | null;
+      ledgerMutation?: boolean | null;
+    }
+  | null
+  | undefined;
+
+/** Mirrors the API's `HOUSE_ENTITY_SELF_PROJECTION`; a fold with another name is not this self. */
+const TAPROOT_HOUSE_SELF_PROJECTION = 'house.entities.v1';
+
+/**
+ * Attest the whole-house self fold (`GET /v1/house/body` → `houseSelf`) through
+ * the five-step ΔVRØ Taproot loop. The fold must carry the declared projection
+ * name, a known round-trip status, and a 64-hex body digest before anything can
+ * be recomputed; otherwise the record stays UNKNOWN. A VERIFIED result attests
+ * this fold's digest and projection only, and the kernel still executes nothing
+ * and mutates no ledger.
+ */
+export function attestHouseEntitySelfThroughTaproot(self: HouseEntitySelfAttestationInput): TaprootVerdict {
+  const record = self && typeof self === 'object' ? self : null;
+  const projectionName = taprootText(record?.projection, '').toLowerCase();
+  const roundTripStatus = taprootText(record?.roundTrip?.status, 'UNRECORDED').toUpperCase();
+  const digest = taprootText(record?.digest, '').toLowerCase();
+  const complete =
+    projectionName === TAPROOT_HOUSE_SELF_PROJECTION &&
+    TAPROOT_HOUSE_STATUSES.has(roundTripStatus) &&
+    TAPROOT_DIGEST_PATTERN.test(digest);
+
+  const records = typeof record?.records === 'number' ? record.records : null;
+  const filled = typeof record?.filled === 'number' ? record.filled : null;
+  const capacity = typeof record?.capacity === 'number' ? record.capacity : null;
+  const projection = complete
+    ? {
+        declared: TAPROOT_HOUSE_SELF_PROJECTION,
+        status: roundTripStatus,
+        records,
+        cells: `${filled ?? 0}/${capacity ?? SINGLE_BODY_CAPACITY}`,
+        digest,
+        expanded: typeof record?.roundTrip?.expanded === 'number' ? record.roundTrip.expanded : null,
+        lossless: record?.roundTrip?.lossless === true,
+        digestMatches: record?.roundTrip?.digestMatches === true,
+        ledgerMutation: record?.ledgerMutation === true,
+      }
+    : null;
+  const observed = projection ? JSON.stringify(projection) : '';
+  const observationDetail = projection
+    ? `house self ${digest.slice(0, 12)}… reports ${projection.status} over ${projection.records ?? 0} records folded into ${projection.cells} cells`
+    : 'the fold carries no declared projection, known round-trip status, or body digest to recompute';
+
+  const surface: TaprootSurface = {
+    claim: 'The whole house folds its environments and runtime layers into one self without inventing an entity',
+    observation: record
+      ? { source: 'house-entity-self-fold', detail: observationDetail, epistemic: 'FACT' }
+      : null,
+    expectation: observed || null,
+    observed: observed || null,
+    evidence: observed ? { kind: 'digest', digest: createHash('sha256').update(observed, 'utf8').digest('hex') } : null,
+    authority: { granted: 'READ_ONLY', required: 'READ_ONLY' },
+    action: { declared: 'read the whole-house self fold' },
+    symbols: ['omi'],
+  };
+
+  return runTaprootKernel(surface);
+}

@@ -202,3 +202,50 @@ test('the whole house compresses into one self and expands losslessly', async ()
     await app.close();
   }
 });
+
+test('the house read, its sync handoff, and the async sweep carry the same whole-house self', async () => {
+  const app = createApp(':memory:', false);
+  try {
+    await app.ready();
+    const entities = (await app.inject({ method: 'GET', url: '/v1/ecosystem/entities' })).json();
+
+    const house = (await app.inject({ method: 'GET', url: '/v1/house/body' })).json();
+    assert.equal(house.houseSelf.projection, 'house.entities.v1');
+    assert.equal(house.houseSelf.records, 13);
+    assert.equal(house.houseSelf.roundTrip.status, 'VERIFIED');
+    // One fold, one digest: the house read and the entity read are the same self.
+    assert.equal(house.houseSelf.digest, entities.self.digest);
+    assert.equal(house.houseSelf.taproot.status, 'VERIFIED');
+    assert.equal(house.houseSelf.taproot.halt, null);
+    assert.equal(house.houseSelf.taproot.execution, 'NOT_EXECUTED');
+    assert.equal(house.houseSelf.taproot.ledgerMutation, false);
+    assert.equal(house.houseSelf.taproot.steps.length, 5);
+    assert.match(house.houseSelf.taproot.anchorDigest, /^[0-9a-f]{64}$/);
+    // The live limbs keep their own fold and verdict beside it.
+    assert.equal(house.projection360.records, 8);
+    assert.equal(house.taproot.status, 'VERIFIED');
+
+    const expanded = await app.inject({
+      method: 'POST',
+      url: '/v1/house/body/expand',
+      payload: { compression: house.houseSelf.compression },
+    });
+    assert.equal(expanded.statusCode, 200);
+    assert.equal(expanded.json().digestMatches, true);
+    assert.deepEqual(
+      expanded.json().entries.map((entry: { id: string }) => entry.id),
+      entities.entities.map((entry: { id: string }) => entry.id),
+    );
+
+    const sync = (await app.inject({ method: 'GET', url: '/v1/house/sync' })).json();
+    assert.equal(sync.houseSelf.digest, entities.self.digest);
+    assert.equal(sync.houseSelf.taproot.status, 'VERIFIED');
+
+    const sweep = (await app.inject({ method: 'GET', url: '/v1/house/async' })).json();
+    assert.equal(sweep.houseSelf.digest, entities.self.digest);
+    assert.equal(sweep.houseSelf.taproot.status, 'VERIFIED');
+    assert.equal(sweep.execution, 'NOT_EXECUTED');
+  } finally {
+    await app.close();
+  }
+});

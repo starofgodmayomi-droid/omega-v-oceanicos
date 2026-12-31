@@ -112,6 +112,18 @@ evidence axis never claims `VERIFIED` from the declaration: `INTEGRATED` and
 | runtime-layer.governance | authority | verify | boundary | SUPPORTED |
 | runtime-layer.interface | system | express | runtime | SUPPORTED |
 
+The same fold is served where the house itself is read, so sync and async
+handoffs carry the whole house rather than only its limbs:
+
+- `GET /v1/house/body` → `houseSelf` (the 13 records, digest, round trip, and
+  the five-step Taproot verdict `attestHouseEntitySelfThroughTaproot`), beside
+  the live-limb `projection360` and its own taproot;
+- `GET /v1/house/sync` → the same `houseSelf` on the lossless sync block;
+- `GET /v1/house/async` → the same `houseSelf`, and its digest enters the
+  sweep's `asyncDigest`;
+- `POST /v1/house/body/expand` restores `houseSelf.compression` exactly like
+  `POST /v1/ecosystem/body/expand`, and refuses a tampered digest with `400`.
+
 Visibility overrides change what the app renders, never the fold: the self is
 the body, the settings are the view.
 
@@ -125,7 +137,8 @@ the body, the settings are the view.
 
 `tests/integration/entity-visibility.integration.test.ts` covers the house → self
 fold on `GET /v1/ecosystem/entities`, its re-expansion through the shared expand
-endpoint, and the tampered-digest refusal.
+endpoint, and the tampered-digest refusal — plus the same fold served by the
+house read, the sync handoff, and the async sweep.
 
 ## Boundary
 
