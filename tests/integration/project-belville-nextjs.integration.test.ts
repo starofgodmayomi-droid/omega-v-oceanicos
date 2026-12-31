@@ -56,5 +56,8 @@ test('House launchers prefer project-belville local Next entrypoint before pnpm 
   assert.match(devServer, /existsSync\(belvilleNextEntry\)/);
   assert.match(devServer, /process\.execPath/);
   assert.match(batLauncher, /project-belville\\node_modules\\next\\dist\\bin\\next/);
-  assert.match(batLauncher, /node node_modules\\next\\dist\\bin\\next start -H 127\.0\.0\.1 -p 3001/);
+  assert.match(devServer, /pnpm --dir project-belville install && pnpm --dir project-belville run build/);
+  assert.doesNotMatch(devServer, /--filter project-belville/);
+  assert.match(batLauncher, /pnpm --dir project-belville install/);
+  assert.doesNotMatch(batLauncher, /--filter project-belville/);
 });

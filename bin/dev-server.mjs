@@ -357,7 +357,7 @@ ${ANSI.cyan}${ANSI.bold}╔═════════════════�
       }
       if (detachMode && typeof pid === 'number') detachedPids.push({ label: 'belville-3001', port: 3001, pid });
     } else {
-      console.log(`${ANSI.yellow}▸ Project Belville :3001 skipped (build with pnpm --filter project-belville build)${ANSI.reset}`);
+      console.log(`${ANSI.yellow}▸ Project Belville :3001 skipped. Not a workspace package; build with: pnpm --dir project-belville install && pnpm --dir project-belville run build${ANSI.reset}`);
     }
 
     const llmBase = (process.env.OMEGA_LLM_BASE_URL || 'http://127.0.0.1:11434/v1').replace(/\/v1\/?$/, '');

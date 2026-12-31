@@ -65,7 +65,7 @@ if %ERRORLEVEL% NEQ 0 (
         )
         timeout /t 2 /nobreak >nul
     ) else (
-        echo Project Belville build missing (.next\BUILD_ID); run pnpm --filter project-belville build.
+        echo Project Belville build missing (.next\BUILD_ID). Not a workspace package. Run: pnpm --dir project-belville install ^&^& pnpm --dir project-belville run build
     )
 ) else (
     echo Project Belville Continuity Terminal on port 3001 is active.
