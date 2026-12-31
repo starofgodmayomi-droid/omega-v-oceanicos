@@ -72,6 +72,17 @@ written as one law: `Y(λf.λx. f(Σ ∪ Hash(x)) | O(E(x)) ≡ VERIFIED)` with 
 - The kernel is pure: it never reads the world, so `VERIFIED` there means "expected equalled
   observed *as supplied*". Do not surface it as an observation.
 
+## OMI SOULS (worker·job·builder kernel)
+`packages/mini/src/omi-souls.ts` (exported from `@oceanicos/mini`) encodes the OMI
+SOULS directive as pure functions: `davTensorCells(n) = 2N⁴(N−1)` with
+`davTensorDeclaration()` giving 4→1536, 6→12960, 8→57344; `boundSoulJob` refuses a
+job without intent, finite scope and stop condition (`VR0` when bound); `judgeSoulFlow`
+routes Proof-of-Flow through `judgeDrop`, so only Expected ≡ Observed is VERIFIED and
+admitted, no evidence is UNKNOWN, and a mismatch is DIVERGENT. A "soul" here is a
+bounded job record plus the hash of its verdict — no consciousness, household or
+external reality is observed, and no authority is granted. Doc: `docs/OMI-SOULS.md`;
+test: `node --experimental-strip-types --test-concurrency=1 --test ./tests/integration/omi-souls.integration.test.ts`.
+
 ## Σ — verified-only memory (durable)
 `apps/api/src/kai-verified-memory.ts` (`FileKaiVerifiedStore`) is the durable form of
 `M(t+1) = M(t) ∪ Δ | V(Δ) = ⊤`. `POST /v1/execute` appends to it **only** when OMEGA's

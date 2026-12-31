@@ -189,6 +189,25 @@ export type {
   RealityMatchMode,
   RealityMemory,
 } from './reality-fixed-point.js';
+export {
+  DAV_TENSOR_ORDERS,
+  OMI_SOULS_LAW,
+  boundSoulJob,
+  davTensorCells,
+  davTensorDeclaration,
+  judgeSoulFlow,
+} from './omi-souls.js';
+export type {
+  DavTensorOrder,
+  DavTensorReading,
+  SoulFlowInput,
+  SoulFlowReceipt,
+  SoulJob,
+  SoulJobBound,
+  SoulJobInput,
+  SoulJobIssue,
+  SoulJobIssueCode,
+} from './omi-souls.js';
 
 export function executeOceanicosMaxExpansion(): CryptographicBlock {
   const kernelChain = new PluralisticHashChain();
