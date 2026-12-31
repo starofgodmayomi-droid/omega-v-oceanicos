@@ -323,8 +323,11 @@ export {
   verifyOkunApprovalToken,
   compressWaterAndOil,
   compressDeclaredWaterAndOil,
+  askHouseNextCompression,
   evaluateOkunCycle,
 } from './okun-os.js';
+export { decideHouseAdmission } from './house-next-compression.js';
+export type { HouseAdmission, HouseCheck } from './house-next-compression.js';
 export type {
   OkunBasin,
   OkunDomain,

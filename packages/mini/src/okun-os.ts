@@ -1,5 +1,8 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createTensorDav } from '@oceanicos/verification';
+import { foldHouseNextCompression, type HouseNextCompression } from './house-next-compression.js';
+
+export type { HouseNextCompression };
 
 export const OKUN_OS_CONTRACT = 'okun.os.v14' as const;
 export const OKUN_ENTITY_NAMES = Object.freeze(['Kai', 'Elion Veral'] as const);
@@ -411,6 +414,12 @@ export function compressWaterAndOil(input?: {
 /** Compress the two declared critical basins. The reads are contract labels, not field probes. */
 export function compressDeclaredWaterAndOil(): WaterOilCompression {
   return compressWaterAndOil(DECLARED_WATER_OIL_READS);
+}
+
+/** Ask the house what to compress next. The answer is the water|oil read, not a new fold. */
+export function askHouseNextCompression(): HouseNextCompression {
+  const pair = compressDeclaredWaterAndOil();
+  return foldHouseNextCompression({ status: pair.status, moneyIncluded: pair.moneyIncluded });
 }
 
 /**
