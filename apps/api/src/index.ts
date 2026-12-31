@@ -54,6 +54,7 @@ import { registerRealityToolsRoutes } from './reality-tools-route.js';
 import { registerRealityBrowserRoutes } from './reality-browser-route.js';
 import { registerPresenceBridgeRoutes, type PresenceRouteOptions } from './presence-bridge-route.js';
 import { registerRepoFoldRoutes } from './repo-fold-route.js';
+import { registerOmiWaveRoutes } from './omi-wave-route.js';
 import { EteConsentStore, type EteActionExecutor } from './ete-consent-store.js';
 import { registerEteHouseRoutes } from './ete-house-route.js';
 import { expandCompressedSingleBodyPayload, foldEteHouseBody } from './single-house-body.js';
@@ -575,6 +576,7 @@ export function createApp(
   // The repo/ecosystem ring folded into one attested, expandable body. Read-only:
   // it observes the declared outward ring of this checkout and executes nothing.
   registerRepoFoldRoutes(fastify);
+  registerOmiWaveRoutes(fastify);
 
   fastify.get('/health', async (_request, reply) => {
     let ledgerIntegrity;

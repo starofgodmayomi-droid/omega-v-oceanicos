@@ -4242,6 +4242,56 @@
       "tests_passed": true,
       "evidence_hash": "0e6d2df514469a22ebf8ba02a1586fd37218cac0dffb985496388cf9c4e2c04d",
       "next_delta": "Human-review the water|oil compression. A single-basin cycle stays UNKNOWN for the pair. Money is excluded. Full pnpm test and pnpm dev:house were not run. Do not merge from this node."
+    },
+    {
+      "timestamp": "2026-12-31T19:29:49Z",
+      "agent_id": "grok",
+      "branch": "agent/grok/omi-wave-8b",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/omi-wave.ts",
+        "apps/api/src/omi-wave-route.ts",
+        "apps/api/src/index.ts",
+        "apps/api/src/route-contract.ts",
+        "tests/omi-wave.test.mjs",
+        "ΩVØØS/ASSIGNMENTS/162-beta-omi-wave-8b.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "06729e5a85d987966669b6761089d7b56daa4c01d8a74e8ca0843f220f870e7e",
+      "next_delta": "Do not treat model8b as present. A later probe may observe an 8B model, but this wave did not start one."
+    },
+    {
+      "timestamp": "2026-12-31T19:31:15Z",
+      "agent_id": "grok",
+      "branch": "agent/grok/omi-wave-8b",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/omi-wave.ts",
+        "apps/api/src/omi-wave-route.ts",
+        "tests/omi-wave.test.mjs",
+        "ΩVØØS/ASSIGNMENTS/162-beta-omi-wave-8b.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "ee8c8d0fbe1834ed5ca66cf76a7a4b47838df4477d347663488db881f35e5c95",
+      "next_delta": "A listed 8B name is not a warm runner. Do not pull a model from this wave. Inference stays NOT_EXECUTED."
+    },
+    {
+      "timestamp": "2026-12-31T19:32:37Z",
+      "agent_id": "grok",
+      "branch": "agent/grok/omi-wave-8b",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/src/components/OmiWaveRead.tsx",
+        "apps/web/src/App.tsx",
+        "tests/omi-wave-read.test.mjs",
+        "ΩVØØS/ASSIGNMENTS/162-beta-omi-wave-8b.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "11d48e009b92abef7bac9abe306fefbdfdfcce0b10e3cabfb238bdcb969c3470",
+      "next_delta": "The web door is source-wired. A browser was not opened and no model was started. Do not make ?omi=1 the default landing page from this pass."
     }
   ]
 }
