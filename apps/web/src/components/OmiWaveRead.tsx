@@ -13,6 +13,7 @@ type WaveBody = {
 
 export function OmiWaveRead() {
   const [line, setLine] = useState('GET /v1/house/omi-wave unprobed. No model was started.');
+  const [kernelLine, setKernelLine] = useState('GET /v1/house/omi-soul-kernel unprobed. The loop was not run.');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -39,6 +40,35 @@ export function OmiWaveRead() {
         }
       }
     })();
+    void (async () => {
+      try {
+        const response = await fetch('/api/v1/house/omi-soul-kernel', {
+          headers: { accept: 'application/json' },
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          setKernelLine(`GET /v1/house/omi-soul-kernel · HTTP ${response.status}. The loop was not run.`);
+          return;
+        }
+        const body = (await response.json()) as {
+          status?: string;
+          execution?: string;
+          steps?: Array<{ id?: string; status?: string }>;
+          nodeReads?: Array<{ id?: string; fileState?: string }>;
+        };
+        const ingest = body.steps?.find((step) => step.id === 'ingest');
+        const nodes = Array.isArray(body.nodeReads)
+          ? body.nodeReads.map((node) => `${node.id ?? 'node'}=${node.fileState ?? 'UNKNOWN'}`).join(' · ')
+          : 'nodes unread';
+        setKernelLine(
+          `Omi soul kernel · ${body.status === 'DIVERGENT' ? 'DIVERGENT' : body.status === 'OBSERVED' ? 'OBSERVED' : 'UNKNOWN'} · ingest=${ingest?.status ?? 'UNKNOWN'} · ${nodes} · execution=${body.execution ?? 'NOT_EXECUTED'}`,
+        );
+      } catch {
+        if (!controller.signal.aborted) {
+          setKernelLine('GET /v1/house/omi-soul-kernel unreachable. The loop was not run.');
+        }
+      }
+    })();
     return () => controller.abort();
   }, []);
 
@@ -46,6 +76,7 @@ export function OmiWaveRead() {
     <section aria-label="8B Omi Wave" style={{ padding: '12px 16px', fontFamily: 'ui-monospace, monospace' }}>
       <strong>8B Omi Wave</strong>
       <p>{line}</p>
+      <p>{kernelLine}</p>
     </section>
   );
 }

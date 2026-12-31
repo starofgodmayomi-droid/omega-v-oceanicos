@@ -9,6 +9,8 @@ test('the Omi wave is a query door and only reads the house route', () => {
   assert.match(app, /get\('omi'\) === '1'/);
   assert.match(app, /omiOpen && <OmiWaveRead \/>/);
   assert.match(read, /\/api\/v1\/house\/omi-wave/);
+  assert.match(read, /\/api\/v1\/house\/omi-soul-kernel/);
   assert.doesNotMatch(read, /\/api\/chat|\/v1\/execute|ollama\/pull/);
   assert.match(read, /No model was started/);
+  assert.match(read, /The loop was not run/);
 });
