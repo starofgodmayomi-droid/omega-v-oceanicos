@@ -1714,7 +1714,7 @@ export function VibeOS({
           digestMatches: true,
           upgradeExecution,
           selectedId,
-          detail: `Expanded ${entriesCount} record(s) · digest matched · upgrade ${upgradeExecution}${selectedId ? ` (${selectedId})` : ''}`,
+          detail: `Expanded ${entriesCount} record(s) · digest matched · ΔVRØ taproot ${payload.taproot?.status ?? 'UNKNOWN'}${payload.taproot?.halt ? ` (halt ${payload.taproot.halt})` : ''} · upgrade ${upgradeExecution}${selectedId ? ` (${selectedId})` : ''}`,
         });
       }
     } catch (error) {
@@ -4154,7 +4154,7 @@ export function VibeOS({
           status: statusRaw,
           hash: typeof payload.asyncDigest === 'string' ? payload.asyncDigest : undefined,
           engine: 'whole-house-async-sweep',
-          detail: `GET /v1/house/async · Promise.allSettled concurrent fan-out (ledgerMutation: false, execution: ${payload.execution ?? 'NOT_EXECUTED'}).`,
+          detail: `GET /v1/house/async · Promise.allSettled concurrent fan-out (ledgerMutation: false, execution: ${payload.execution ?? 'NOT_EXECUTED'}) · ΔVRØ taproot ${payload.taproot?.status ?? 'UNKNOWN'}${payload.taproot?.halt ? ` (halt ${payload.taproot.halt})` : ''}.`,
         };
       }
     } catch (error) {

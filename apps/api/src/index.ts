@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { LocalEmbeddingMemory, MAX_PROOF_OF_WORK_ATTEMPTS, RememberEngine } from '@oceanicos/remember';
-import { attestEcosystemBodyThroughTaproot, attestEcosystemEquationThroughTaproot, FileConnectorObservationStore, FileValueNavigatorStore, LocalSenderbox, MiniKernel, buildOmegaWaterFlow, compressRepoEquation, compressRepoTowardUpgrade, compressSingleBody, evaluateEcosystemFixpoint, executeAuthorizedTransition, expandRepoEquation, expandSingleBody, ECOSYSTEM_BODY_EQUATION_ID, ECOSYSTEM_BODY_EQUATION_SOURCE, ECOSYSTEM_BODY_REALITY, EQUATION_LAW_OBSERVATION, EQUATION_TEXT, REPO_OUTWARD_RING, listOmegaWorkers, resolveChangeAdmission, verifyExecutedReality, trainBPE, mergesToArray, OCEANIC_LIVING_CHARTER_CORE_TEXT } from '@oceanicos/mini';
+import { attestEcosystemBodyExpansionThroughTaproot, attestEcosystemBodyThroughTaproot, attestEcosystemEquationExpansionThroughTaproot, attestEcosystemEquationThroughTaproot, FileConnectorObservationStore, FileValueNavigatorStore, LocalSenderbox, MiniKernel, buildOmegaWaterFlow, compressRepoEquation, compressRepoTowardUpgrade, compressSingleBody, evaluateEcosystemFixpoint, executeAuthorizedTransition, expandRepoEquation, expandSingleBody, ECOSYSTEM_BODY_EQUATION_ID, ECOSYSTEM_BODY_EQUATION_SOURCE, ECOSYSTEM_BODY_REALITY, EQUATION_LAW_OBSERVATION, EQUATION_TEXT, REPO_OUTWARD_RING, listOmegaWorkers, resolveChangeAdmission, verifyExecutedReality, trainBPE, mergesToArray, OCEANIC_LIVING_CHARTER_CORE_TEXT } from '@oceanicos/mini';
 import type { SingleBodyEntry } from '@oceanicos/mini';
 import { AsymmetricValidationGuard, DeclarativeVerificationEngine, MultiRegionMeshConvergence } from '@oceanicos/verification';
 import { ObserverEngine } from '@oceanicos/observer';
@@ -811,6 +811,9 @@ export function createApp(
       digest: result.digest,
       digestMatches: result.digestMatches,
       evidence: result.evidence,
+      // The expand half of the round trip carries its own ΔVRØ record, so a
+      // restored body is attested the same way its compression is.
+      taproot: attestEcosystemBodyExpansionThroughTaproot(result),
     };
   });
   fastify.get('/v1/ecosystem/equation', async () => {
@@ -876,6 +879,8 @@ export function createApp(
       digest: expanded.digest,
       digestMatches: expanded.digestMatches,
       evidence: expanded.evidence,
+      // The expand half of the equation round trip carries its own ΔVRØ record.
+      taproot: attestEcosystemEquationExpansionThroughTaproot(expanded),
       upgrade: compressRepoTowardUpgrade(expanded.halt ? null : {
         law: ECOSYSTEM_BODY_EQUATION_ID,
         source: ECOSYSTEM_BODY_EQUATION_SOURCE,

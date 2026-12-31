@@ -40,6 +40,7 @@ export type EcosystemEquationAttestationInput =
   | undefined;
 
 const EQUATION_STATUSES = new Set(['COMPRESSED', 'HALTED']);
+const EQUATION_EXPANSION_STATUSES = new Set(['EXPANDED']);
 const TAPROOT_DIGEST_PATTERN = /^[0-9a-f]{64}$/;
 
 function taprootText(value: unknown, fallback: string): string {
@@ -100,6 +101,75 @@ export function attestEcosystemEquationThroughTaproot(
     evidence: observed ? { kind: 'digest', digest: createHash('sha256').update(observed, 'utf8').digest('hex') } : null,
     authority: { granted: 'READ_ONLY', required: 'READ_ONLY' },
     action: { declared: 'read the ΔVRØ ecosystem equation fold' },
+    symbols: ['omi'],
+  };
+
+  return runTaprootKernel(surface);
+}
+
+/**
+ * The expansion half of the round trip (`POST /v1/ecosystem/equation/expand`)
+ * as the taproot kernel observes it: what the expansion restored, the digest it
+ * recomputed, and whether that digest matched the one the fold carried.
+ *
+ * A restored round trip attests as VERIFIED; a digest that recomputed to a
+ * different value attests as DIVERGENT (`EXPECTATION_MISMATCH`), so a broken
+ * round trip can never ride a VERIFIED record. The kernel still executes
+ * nothing and mutates no ledger.
+ */
+export type EcosystemEquationExpansionAttestationInput =
+  | {
+      readonly status?: string | null;
+      readonly entries?: readonly unknown[] | null;
+      readonly halt?: { readonly verdict?: string | null; readonly id?: string | null } | null;
+      readonly digest?: string | null;
+      readonly digestMatches?: boolean | null;
+      readonly evidence?: string | null;
+    }
+  | null
+  | undefined;
+
+export function attestEcosystemEquationExpansionThroughTaproot(
+  expansion: EcosystemEquationExpansionAttestationInput,
+): TaprootVerdict {
+  const record = expansion && typeof expansion === 'object' ? expansion : null;
+  const expansionStatus = taprootText(record?.status, 'UNRECORDED').toUpperCase();
+  const digest = taprootText(record?.digest, '').toLowerCase();
+  const complete = EQUATION_EXPANSION_STATUSES.has(expansionStatus) && TAPROOT_DIGEST_PATTERN.test(digest);
+  const evidenceClass = taprootText(record?.evidence, 'UNRECORDED').toUpperCase();
+  const entries = Array.isArray(record?.entries) ? record.entries.length : 0;
+  const digestMatches = record?.digestMatches === true;
+
+  const projection = complete
+    ? {
+        status: expansionStatus,
+        evidence: evidenceClass,
+        entries,
+        halt: record?.halt
+          ? `${taprootText(record.halt.verdict, 'UNKNOWN')}@${taprootText(record.halt.id, 'unknown')}`
+          : null,
+        digest,
+        digestMatches,
+      }
+    : null;
+  const observed = projection ? JSON.stringify(projection) : '';
+  // The declared expectation is a restored round trip. A mismatch is recorded as
+  // observed ≠ expected rather than being folded away into a passing digest.
+  const expected = projection ? JSON.stringify({ ...projection, digestMatches: true }) : null;
+  const observationDetail = projection
+    ? `ecosystem equation expansion ${digest.slice(0, 12)}… reports ${projection.status} over ${entries} record(s) with round trip ${digestMatches ? 'MATCH' : 'MISMATCH'} as ${evidenceClass}`
+    : 'the expansion carries no EXPANDED status or digest to recompute';
+
+  const surface: TaprootSurface = {
+    claim: 'The ecosystem equation expansion restores its compressed records and reports its own round trip without inventing a verdict',
+    observation: record
+      ? { source: 'ecosystem-equation-expansion', detail: observationDetail, epistemic: 'FACT' }
+      : null,
+    expectation: expected,
+    observed: observed || null,
+    evidence: observed ? { kind: 'digest', digest: createHash('sha256').update(observed, 'utf8').digest('hex') } : null,
+    authority: { granted: 'READ_ONLY', required: 'READ_ONLY' },
+    action: { declared: 'expand the ΔVRØ ecosystem equation fold' },
     symbols: ['omi'],
   };
 

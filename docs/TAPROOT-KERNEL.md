@@ -176,6 +176,42 @@ is recomputed over exactly that text.
   as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing fold halts at `OBSERVE`.
 - `execution` stays `NOT_EXECUTED` and the ledger is untouched.
 
+## Expansion round trips
+
+Compressing is only half of a round trip, so both expansion endpoints carry a
+record of their own:
+
+- `attestEcosystemEquationExpansionThroughTaproot()` in
+  `packages/mini/src/ecosystem-equation.ts` attests
+  `POST /v1/ecosystem/equation/expand`. The projection is the restored record
+  count, the expansion status, its evidence class, the halt, the recomputed
+  `digest`, and whether that digest matched the carried one.
+- `attestEcosystemBodyExpansionThroughTaproot()` in
+  `packages/mini/src/single-body.ts` attests `POST /v1/ecosystem/body/expand` and
+  `POST /v1/house/body/expand` the same way.
+
+A restored round trip attests as `VERIFIED`. A digest that recomputed to a
+different value attests as `DIVERGENT` (`EXPECTATION_MISMATCH`), so a broken
+round trip can never ride a `VERIFIED` record. Both routes refuse a tampered body
+with `400` before a record is produced, and a refusal returns no `taproot` block
+— nothing is attested that did not expand.
+
+## Whole-house async sweep
+
+`attestHouseAsyncThroughTaproot()` in `packages/mini/src/single-body.ts` attests
+`GET /v1/house/async`, so the asynchronous half of the house reads carries the
+same record its synchronous counterpart does. The projection is the sweep's own
+report — status, mode, how each concurrent task settled (id, settled, status),
+the task count and rejections, the body/water-sync/presence/ETE digests, the
+sanctuary enforcement, the Òkun verdict, and the fold's own `ledgerMutation` /
+`execution`. Wall-clock timing is deliberately outside the projection: it is a
+property of the machine, not evidence about the house.
+
+- A divergent sweep still attests: the record reports the sweep's own verdict
+  rather than being promoted to `VERIFIED`.
+- A sweep without a known status or a 64-hex `asyncDigest` halts at `VERIFY` as
+  `UNKNOWN` (`EVIDENCE_REQUIRED`).
+
 ## Proof boundary
 
 `VERIFIED` from this kernel means the payload is internally consistent. It is not

@@ -2636,6 +2636,7 @@ describe('Vibe OS surface', () => {
           digest: compressionBody.digest,
           digestMatches: true,
           evidence: 'LOCAL_ROUND_TRIP_ONLY',
+          taproot: { status: 'VERIFIED', halt: null, execution: 'NOT_EXECUTED' },
           upgrade: {
             execution: 'NOT_EXECUTED',
             selected: { id: 'upgrade.57e64fb1294dc847', kind: 'review-verified-repo' },
@@ -2652,7 +2653,7 @@ describe('Vibe OS surface', () => {
     const verifyBtn = await screen.findByRole('button', { name: /Verify Body Equation round-trip expansion/i });
     await user.click(verifyBtn);
 
-    expect(await screen.findByText(/Expanded 1 record\(s\) · digest matched · upgrade NOT_EXECUTED \(upgrade\.57e64fb1294dc847\)/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Expanded 1 record\(s\) · digest matched · ΔVRØ taproot VERIFIED · upgrade NOT_EXECUTED \(upgrade\.57e64fb1294dc847\)/i)).toBeInTheDocument();
   });
 
   it('refuses tampered Body Equation expansion cleanly when /api/v1/ecosystem/equation/expand rejects digest', async () => {

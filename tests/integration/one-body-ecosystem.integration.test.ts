@@ -81,6 +81,9 @@ test('Single body compresses into a 4×4×4×4 space and expands losslessly', as
     );
     assert.equal(expansion.entries[0].layer, 'reality');
     assert.equal(expansion.entries[5].form, 'boundary');
+    assert.equal(expansion.taproot.status, 'VERIFIED');
+    assert.equal(expansion.taproot.execution, 'NOT_EXECUTED');
+    assert.match(expansion.taproot.steps[0].detail, /round trip MATCH/);
   } finally {
     await app.close();
   }

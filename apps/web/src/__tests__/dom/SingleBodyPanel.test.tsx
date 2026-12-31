@@ -53,6 +53,7 @@ describe('single body 4×4×4×4 panel', () => {
           { index: 1, id: 'verification', name: 'Verification receipt', source: 'declarative-verification', status: 'VERIFIED' },
         ],
         digestMatches: true,
+        taproot: { status: 'VERIFIED', execution: 'NOT_EXECUTED' },
       }),
     }));
     (globalThis as unknown as { fetch: unknown }).fetch = fetchMock;
@@ -62,7 +63,7 @@ describe('single body 4×4×4×4 panel', () => {
     await user.click(screen.getByRole('button', { name: 'EXPAND' }));
 
     expect(await screen.findByText('Verification receipt')).toBeInTheDocument();
-    expect(screen.getByText(/restored by API/)).toBeInTheDocument();
+    expect(screen.getByText(/restored by API · ΔVRØ VERIFIED/)).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, { method?: string }];
     expect(url).toContain('/v1/ecosystem/body/expand');

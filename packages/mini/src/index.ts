@@ -141,10 +141,16 @@ export type { KaiDrop, KaiSource, KaiStatus } from './kai.js';
 export { captureMiniKernelCycle } from './kai-cycle.js';
 export { buildOmegaWaterFlow } from './water-flow.js';
 export { MAX_TOTAL_COMPRESSION_CONTEXT_TOKENS, MAX_TOTAL_COMPRESSION_LEASE_MS, TOTAL_COMPRESSION_PACKAGE_IDS, validateTotalCompressionRequest } from './total-compress.js';
-export { attestEcosystemEquationThroughTaproot } from './ecosystem-equation.js';
-export type { EcosystemEquationAttestationInput, EcosystemEquationSurface } from './ecosystem-equation.js';
+export { attestEcosystemEquationThroughTaproot, attestEcosystemEquationExpansionThroughTaproot } from './ecosystem-equation.js';
+export type {
+  EcosystemEquationAttestationInput,
+  EcosystemEquationExpansionAttestationInput,
+  EcosystemEquationSurface,
+} from './ecosystem-equation.js';
 export {
+  attestEcosystemBodyExpansionThroughTaproot,
   attestEcosystemBodyThroughTaproot,
+  attestHouseAsyncThroughTaproot,
   attestSingleHouseBodyThroughTaproot,
   attestWaterSyncThroughTaproot,
   compressSingleBody,
@@ -174,6 +180,8 @@ export type {
   SingleBodyRoundTrip,
   SingleBodySpace,
   EcosystemBodyAttestationInput,
+  EcosystemBodyExpansionAttestationInput,
+  HouseAsyncAttestationInput,
   SingleHouseBodyAttestationInput,
   WaterSyncAttestationInput,
 } from './single-body.js';
