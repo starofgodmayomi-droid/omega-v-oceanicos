@@ -208,6 +208,13 @@ export type VroReconcileResponse = {
   entry: VroVaultEntryView | null;
 };
 
+export type OmiWaveTriadView = {
+  formula: string;
+  spirit: { axis: string; transparentReceipts: number; truthBoundary: string };
+  body: { axis: string; totalConservedFlow: number; middlemanSkim: number; peerToPeerShareRatio: number };
+  soul: { axis: string; soulStart: number; soulEnd: number; deltaSoulNonNegative: boolean; voluntaryOnly: boolean };
+};
+
 export type OmiWaveSimulationResponse = {
   success: boolean;
   version: string;
@@ -223,8 +230,38 @@ export type OmiWaveSimulationResponse = {
   middlemanSkim: number;
   allRoundsConserved: boolean;
   allDerivativesNonNegative: boolean;
+  triad?: OmiWaveTriadView;
   simulationDigest: string;
   simulationBoundary: string;
+};
+
+export type FourBeatOmiWaveResponse = {
+  success: boolean;
+  version: string;
+  contract: string;
+  oneLineTruth: string;
+  status: string;
+  verified: boolean;
+  execution: string;
+  flipSwitch: boolean;
+  transport: string;
+  externalPayments: string;
+  ledgerMutation: boolean;
+  reasonCode: string;
+  reason: string;
+  sparkDigest: string | null;
+  orthogonalityEdges: number;
+  triad: OmiWaveTriadView | null;
+  beats: Array<{
+    beat: number;
+    id: string;
+    symbol: string;
+    title: string;
+    status: string;
+    summary: string;
+  }>;
+  stagedEntry?: VroVaultEntryView | null;
+  globalScaleBoundary: string;
 };
 
 export type HouseTotalFlowResponse = {

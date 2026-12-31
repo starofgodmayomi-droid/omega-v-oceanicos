@@ -134,6 +134,17 @@ export const CONVERSATION_CONTINUUM_WAVES: readonly ContinuumConversationWaveSpe
     form: 'intent',
     defaultEvidence: 'VERIFIED',
   },
+  {
+    id: 'wave-four-beat-omi-triad',
+    wave: 'Wave 6 · 8B Omi Wave Four-Beat Engine (Origin Ø → First Spark ⚡ → Mirror-Water → Spirit ⊗ Body ⊗ Soul)',
+    pillar: 'OMI_SOULS',
+    summary: 'Couples G_Ø Stillness, Seed∥Egg Spark, V₁⊥V₂⊥V₃⊥V₄ Mirror, and bounded Spirit ⊗ Body ⊗ Soul reciprocity (verified=false, skim=0).',
+    surfaces: ['packages/mini/src/vr0-vault.ts', 'apps/api/src/vro-vault-route.ts', 'apps/web/src/components/EteHouseWorkbench.tsx'],
+    layer: 'evidence',
+    organ: 'express',
+    form: 'boundary',
+    defaultEvidence: 'SUPPORTED',
+  },
 ]);
 
 export interface FourPillarNotionSnapshot {

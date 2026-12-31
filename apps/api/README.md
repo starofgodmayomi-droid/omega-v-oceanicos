@@ -203,6 +203,8 @@ GET  /v1/house/vro-vault
 POST /v1/house/vro-vault/stage
 POST /v1/house/vro-vault/:id/reconcile
 POST /v1/house/omi-wave/simulate
+GET  /v1/house/omi-wave/four-beat
+POST /v1/house/omi-wave/four-beat
 POST /v1/house/flow
 GET  /v1/house/flow/history
 GET  /v1/house/pc/browse

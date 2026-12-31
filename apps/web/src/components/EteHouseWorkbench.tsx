@@ -11,6 +11,7 @@ import {
   type EteResourceObservationItem,
   type EteSanctuaryAuditItem,
   type EteSanctuaryState,
+  type FourBeatOmiWaveResponse,
   type FourPillarCompressResponse,
   type FourPillarExpandResponse,
   type HouseFlowHistoryResponse,
@@ -160,6 +161,7 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
   const [waveNodes, setWaveNodes] = useState('8');
   const [waveRounds, setWaveRounds] = useState('4');
   const [waveSim, setWaveSim] = useState<OmiWaveSimulationResponse | null>(null);
+  const [fourBeatWave, setFourBeatWave] = useState<FourBeatOmiWaveResponse | null>(null);
   const [flowBrowseUrl, setFlowBrowseUrl] = useState('');
   const [flowPcPath, setFlowPcPath] = useState('docs');
   const [flowUseOllama, setFlowUseOllama] = useState(false);
@@ -858,6 +860,37 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
       setFeedback({
         tone: 'ok',
         message: `Omi Wave ${res.data.status} (verified=${String(res.data.verified)}, middlemanSkim=${res.data.middlemanSkim}, externalPayments=${res.data.externalPayments})`,
+      });
+    });
+
+  const handleRunFourBeatOmiWave = () =>
+    void runActionWithFeedback(async () => {
+      const res = await requestEteJson<FourBeatOmiWaveResponse>('/v1/house/omi-wave/four-beat', {
+        method: 'POST',
+        body: {
+          intent: vroIntent,
+          context: vroExpected,
+          nodes: Number(waveNodes) || 8,
+          rounds: Number(waveRounds) || 4,
+          unitFlow: 10,
+          supportWeight: 1,
+          channels: {
+            flow: 'canopy-proof-of-flow',
+            delta: 'four-beat',
+            vector: 'V1..V4',
+            resonance: 'air-gapped-in-taproot',
+            origin: 'air-gapped-in-sanctuary',
+          },
+        },
+      });
+      if (!res.ok) {
+        setFeedback({ tone: 'error', message: `Four-Beat Wave ${res.error} (HTTP ${res.status}): ${res.detail}` });
+        return;
+      }
+      setFourBeatWave(res.data);
+      setFeedback({
+        tone: 'ok',
+        message: `Four-Beat Wave ${res.data.status} (${res.data.triad?.formula ?? 'Spirit ⊗ Body ⊗ Soul'} · verified=${String(res.data.verified)} · execution=${res.data.execution})`,
       });
     });
 
@@ -1677,6 +1710,9 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
             <button type="button" className="ete-btn" disabled={busy} onClick={() => void handleSimulateOmiWave()}>
               Simulate Bounded Omi Wave
             </button>
+            <button type="button" className="ete-btn" disabled={busy} onClick={() => void handleRunFourBeatOmiWave()}>
+              Run Four-Beat Omi Wave
+            </button>
           </div>
           {vroSummary && (
             <p className="ete-meta-line">
@@ -1690,7 +1726,30 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
               Wave Simulation: <strong>{waveSim.status}</strong> (verified={String(waveSim.verified)}) · nodes=
               {waveSim.nodeCount} · rounds={waveSim.roundCount} · conservedFlow={waveSim.totalConservedFlow} ·
               middlemanSkim={waveSim.middlemanSkim} · payments={waveSim.externalPayments}
+              {waveSim.triad ? ` · ${waveSim.triad.formula} (∂Soul/∂t>=0=${String(waveSim.triad.soul.deltaSoulNonNegative)})` : ''}
             </p>
+          )}
+          {fourBeatWave && (
+            <div>
+              <p className="ete-meta-line">
+                Four-Beat Wave: <strong>{fourBeatWave.oneLineTruth}</strong> ·{' '}
+                <strong>{fourBeatWave.triad?.formula ?? 'Spirit ⊗ Body ⊗ Soul'}</strong> · status=
+                <strong>{fourBeatWave.status}</strong> (verified={String(fourBeatWave.verified)}, payments=
+                {fourBeatWave.externalPayments}, execution={fourBeatWave.execution})
+              </p>
+              {Array.isArray(fourBeatWave.beats) && fourBeatWave.beats.length > 0 && (
+                <ul className="ete-record-list" aria-label="Four-Beat Engine stages">
+                  {fourBeatWave.beats.map((b) => (
+                    <li key={b.id} className="ete-record-item">
+                      <strong>
+                        Beat {b.beat} {b.symbol} {b.title}
+                      </strong>{' '}
+                      · <span className="ete-badge">{b.status}</span> · {b.summary}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           )}
           <form className="ete-form-grid" onSubmit={handleStageVroDelta}>
             <label>

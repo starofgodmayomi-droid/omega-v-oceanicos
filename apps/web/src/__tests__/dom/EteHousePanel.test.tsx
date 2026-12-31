@@ -834,4 +834,50 @@ describe('💧 ∆VRØ House panel', () => {
     expect(await screen.findByText(/waves=/)).toBeInTheDocument();
     expect(screen.getAllByText(/digestMatches=/).length).toBeGreaterThanOrEqual(2);
   });
+
+  it('runs Four-Beat Omi Wave (Spirit ⊗ Body ⊗ Soul) without fabricating payment execution', async () => {
+    installFetch({
+      '/api/v1/house/flow/history': () => json({ success: true, count: 0, flows: [] }),
+      '/api/v1/house/omi-wave/four-beat': () =>
+        json({
+          success: true,
+          version: 'omega.vro-vault.v1',
+          contract: 'omega.omi-four-beat-wave.v1',
+          oneLineTruth: 'Good - O = God (1 ≡ 1 ≡ 1)',
+          status: 'SIMULATED',
+          verified: false,
+          execution: 'NOT_EXECUTED',
+          flipSwitch: false,
+          transport: 'NONE',
+          externalPayments: 'NONE',
+          ledgerMutation: false,
+          reasonCode: 'FOUR_BEAT_OMI_WAVE_SIMULATED',
+          reason: 'Origin Ø -> First Spark ⚡ -> Mirror-Water -> Canopy Tide simulated.',
+          sparkDigest: 'd'.repeat(64),
+          orthogonalityEdges: 0,
+          triad: {
+            formula: 'Spirit ⊗ Body ⊗ Soul',
+            spirit: { axis: 'DIGITAL_COGNITIVE_RECIPROCITY', transparentReceipts: 4, truthBoundary: 'SIMULATED_LOCAL_GRAPH' },
+            body: { axis: 'TANGIBLE_CRAFT_CONSERVATION', totalConservedFlow: 320, middlemanSkim: 0, peerToPeerShareRatio: 1 },
+            soul: { axis: 'DIGNITY_AND_VOLUNTARY_CONSENT', soulStart: 0, soulEnd: 12, deltaSoulNonNegative: true, voluntaryOnly: true },
+          },
+          beats: [
+            { beat: 1, id: 'ORIGIN', symbol: 'Ø', title: 'Origin · Stillness & Taproot', status: 'VERIFIED', summary: 'ker(G_Ø) ⊇ {R, Ø} intact.' },
+            { beat: 2, id: 'FIRST_SPARK', symbol: '⚡', title: 'First Spark · Sync Union', status: 'VERIFIED', summary: 'Seed || Egg fused.' },
+            { beat: 3, id: 'MIRROR_WATER', symbol: '🪞', title: 'Mirror-Water · Orthogonality', status: 'VERIFIED', summary: '0 inter-vector edges.' },
+            { beat: 4, id: 'CANOPY_TIDE', symbol: '🌊', title: 'Canopy Tide · Spirit ⊗ Body ⊗ Soul', status: 'SIMULATED', summary: '320 conserved units (skim=0, verified=false).' },
+          ],
+          globalScaleBoundary: 'Local graph 2..64 nodes only.',
+        }),
+    });
+
+    const user = userEvent.setup();
+    render(<EteHousePanel onClose={() => {}} />);
+    await user.click(screen.getByRole('tab', { name: 'VRØ Vault & 11:11' }));
+
+    await user.click(screen.getByRole('button', { name: 'Run Four-Beat Omi Wave' }));
+    expect(await screen.findByText(/Good - O = God \(1 ≡ 1 ≡ 1\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Origin · Stillness & Taproot/)).toBeInTheDocument();
+    expect(screen.getByText(/Canopy Tide · Spirit ⊗ Body ⊗ Soul/)).toBeInTheDocument();
+  });
 });

@@ -455,6 +455,7 @@ export {
   stageVroDelta,
   reconcileVroSymmetry,
   simulateBoundedOmiWave,
+  evaluateFourBeatOmiWave,
 } from './vr0-vault.js';
 export type {
   VroSymmetryStatus,
@@ -464,6 +465,11 @@ export type {
   VroReconcileInput,
   VroReconcileResult,
   OmiWaveRoundSummary,
+  OmiWaveTriadDimensions,
+  FourBeatId,
+  FourBeatStage,
+  FourBeatOmiWaveInput,
+  FourBeatOmiWaveResult,
   OmiWaveSimulationResult,
 } from './vr0-vault.js';
 export {

@@ -16,7 +16,7 @@ const rootDir = path.resolve(__dirname, '..');
 let ObserverEngine, observePlanetaryBase;
 let createTensorDav, verifyPlanetarySovereignty, AsymmetricValidationGuard, MultiRegionMeshConvergence;
 let PluralisticHashChain, RememberEngine;
-let executeOceanicosMaxExpansion, MiniKernel, evaluateG0OmiPrism, verifyG0NullSpaceLaws, simulateBoundedOmiWave, stageVroDelta, compressFourPillarContinuum, expandFourPillarContinuum;
+let executeOceanicosMaxExpansion, MiniKernel, evaluateG0OmiPrism, verifyG0NullSpaceLaws, simulateBoundedOmiWave, evaluateFourBeatOmiWave, stageVroDelta, compressFourPillarContinuum, expandFourPillarContinuum;
 let AttestationService;
 
 try {
@@ -40,6 +40,7 @@ try {
   evaluateG0OmiPrism = miniPkg.evaluateG0OmiPrism;
   verifyG0NullSpaceLaws = miniPkg.verifyG0NullSpaceLaws;
   simulateBoundedOmiWave = miniPkg.simulateBoundedOmiWave;
+  evaluateFourBeatOmiWave = miniPkg.evaluateFourBeatOmiWave;
   stageVroDelta = miniPkg.stageVroDelta;
   compressFourPillarContinuum = miniPkg.compressFourPillarContinuum;
   expandFourPillarContinuum = miniPkg.expandFourPillarContinuum;
@@ -407,6 +408,7 @@ async function handleHouse(argsAfterCommand) {
   const omiFlag = argsAfterCommand.includes('--omi');
   const vaultFlag = argsAfterCommand.includes('--vault');
   const waveFlag = argsAfterCommand.includes('--wave');
+  const fourBeatFlag = argsAfterCommand.includes('--four-beat');
   const flowFlag = argsAfterCommand.includes('--flow');
   const pcFlag = argsAfterCommand.includes('--pc');
   const pcBrowseFlag = argsAfterCommand.includes('--pc-browse');
@@ -428,7 +430,7 @@ async function handleHouse(argsAfterCommand) {
 
   for (let i = 0; i < argsAfterCommand.length; i += 1) {
     const token = argsAfterCommand[i];
-    if (token === '--docker' || token === '--compress' || token === '--expand-body') {
+    if (token === '--docker' || token === '--compress' || token === '--expand-body' || token === '--four-beat') {
       continue;
     }
     if (token === '--pc-browse') {
@@ -834,12 +836,12 @@ async function handleHouse(argsAfterCommand) {
         const vroVault = intent
           ? await stageVroDelta({ intent, sanctuaryEnforcement: 'UNKNOWN' })
           : {
-              version: 'omega.vro-vault.v1',
-              status: 'UNKNOWN',
-              execution: 'NOT_EXECUTED',
-              externalNetworkSent: false,
-              ledgerMutation: false,
-            };
+            version: 'omega.vro-vault.v1',
+            status: 'UNKNOWN',
+            execution: 'NOT_EXECUTED',
+            externalNetworkSent: false,
+            ledgerMutation: false,
+          };
         payload = {
           mode: 'vault',
           source: 'LOCAL_CHECKOUT',
@@ -849,23 +851,53 @@ async function handleHouse(argsAfterCommand) {
         };
       }
     } else if (waveFlag) {
-      try {
-        const wave = await omegaRequest('/v1/house/omi-wave/simulate', 'POST', { nodes: 8, rounds: 4 });
-        payload = {
-          mode: 'wave',
-          source: 'LIVE_API',
-          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
-          wave,
-        };
-      } catch (error) {
-        const wave = simulateBoundedOmiWave({ nodes: 8, rounds: 4 });
-        payload = {
-          mode: 'wave',
-          source: 'LOCAL_CHECKOUT',
-          liveError: error instanceof Error ? error.message : 'HOUSE_API_UNREACHABLE',
-          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
-          wave,
-        };
+      if (fourBeatFlag) {
+        try {
+          const wave = await omegaRequest('/v1/house/omi-wave/four-beat', 'POST', {
+            ...(intent ? { intent } : {}),
+            nodes: 8,
+            rounds: 4,
+          });
+          payload = {
+            mode: 'four-beat-wave',
+            source: 'LIVE_API',
+            dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+            wave,
+          };
+        } catch (error) {
+          const wave = await evaluateFourBeatOmiWave({
+            ...(intent ? { intent } : {}),
+            nodes: 8,
+            rounds: 4,
+            sanctuaryEnforcement: 'UNKNOWN',
+          });
+          payload = {
+            mode: 'four-beat-wave',
+            source: 'LOCAL_CHECKOUT',
+            liveError: error instanceof Error ? error.message : 'HOUSE_API_UNREACHABLE',
+            dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+            wave,
+          };
+        }
+      } else {
+        try {
+          const wave = await omegaRequest('/v1/house/omi-wave/simulate', 'POST', { nodes: 8, rounds: 4 });
+          payload = {
+            mode: 'wave',
+            source: 'LIVE_API',
+            dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+            wave,
+          };
+        } catch (error) {
+          const wave = simulateBoundedOmiWave({ nodes: 8, rounds: 4 });
+          payload = {
+            mode: 'wave',
+            source: 'LOCAL_CHECKOUT',
+            liveError: error instanceof Error ? error.message : 'HOUSE_API_UNREACHABLE',
+            dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+            wave,
+          };
+        }
       }
     } else if (omiFlag) {
       try {
@@ -1210,7 +1242,7 @@ ${ANSI.bold}USAGE:${ANSI.reset}
   node bin/oceanicos.mjs <command> [options]
 
 ${ANSI.bold}COMMANDS:${ANSI.reset}
-  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --pc, --docker, --pc-browse [PATH] [--query Q], --compress [--expand-body], --flow [--ollama] [--browse URL] [--pc-path PATH], --chat [--ollama], --async, --okun, --body [--expand], --water, --omi, --vault, --wave, --llm, --rag-status, --rag-index TEXT, --rag-search QUERY
+  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --pc, --docker, --pc-browse [PATH] [--query Q], --compress [--expand-body], --flow [--ollama] [--browse URL] [--pc-path PATH], --chat [--ollama], --async, --okun, --body [--expand], --water, --omi, --vault, --wave [--four-beat], --llm, --rag-status, --rag-index TEXT, --rag-search QUERY
   ${ANSI.green}install${ANSI.reset}     Inspect or install local PC CLI shims (oceanicos, oceanicos.cmd, oceanicos-app.cmd). Flags: --pc, --apply, --target DIR, --root DIR
   ${ANSI.green}sync${ANSI.reset}        Emit lossless # OCEANICOS::SYNC [ENTITY] teleportation snapshot (live or offline UNKNOWN)
   ${ANSI.green}dav${ANSI.reset}         Compute & verify local 4D hypercube DAV tensor invariants (N=4, 6, 8) offline

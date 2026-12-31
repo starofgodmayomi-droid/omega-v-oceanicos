@@ -104,6 +104,78 @@ export type OmiWaveRoundSummary = {
   readonly derivativeNonNegative: boolean;
 };
 
+export type OmiWaveTriadDimensions = {
+  readonly formula: 'Spirit ⊗ Body ⊗ Soul';
+  readonly spirit: {
+    readonly axis: 'DIGITAL_COGNITIVE_RECIPROCITY';
+    readonly transparentReceipts: number;
+    readonly truthBoundary: 'SIMULATED_LOCAL_GRAPH';
+  };
+  readonly body: {
+    readonly axis: 'TANGIBLE_CRAFT_CONSERVATION';
+    readonly totalConservedFlow: number;
+    readonly middlemanSkim: 0;
+    readonly peerToPeerShareRatio: 1;
+  };
+  readonly soul: {
+    readonly axis: 'DIGNITY_AND_VOLUNTARY_CONSENT';
+    readonly soulStart: number;
+    readonly soulEnd: number;
+    readonly deltaSoulNonNegative: boolean;
+    readonly voluntaryOnly: true;
+  };
+};
+
+export type FourBeatId = 'ORIGIN' | 'FIRST_SPARK' | 'MIRROR_WATER' | 'CANOPY_TIDE';
+
+export type FourBeatStage = {
+  readonly beat: 1 | 2 | 3 | 4;
+  readonly id: FourBeatId;
+  readonly symbol: string;
+  readonly title: string;
+  readonly status: 'VERIFIED' | 'SIMULATED' | 'DIVERGENT' | 'HALTED';
+  readonly summary: string;
+};
+
+export type FourBeatOmiWaveInput = {
+  readonly intent?: unknown;
+  readonly context?: unknown;
+  readonly nodes?: unknown;
+  readonly rounds?: unknown;
+  readonly unitFlow?: unknown;
+  readonly supportWeight?: unknown;
+  readonly sanctuaryEnforcement?: string;
+  readonly flipSwitchDispatchRequested?: boolean;
+  readonly channels?: G0NullSpaceChannelsInput | null;
+  readonly surfacePaths?: readonly unknown[];
+  readonly payload?: Record<string, unknown> | null;
+};
+
+export type FourBeatOmiWaveResult = {
+  readonly version: typeof VRO_VAULT_VERSION;
+  readonly contract: 'omega.omi-four-beat-wave.v1';
+  readonly oneLineTruth: 'Good - O = God (1 ≡ 1 ≡ 1)';
+  readonly status: 'SIMULATED' | 'DIVERGENT' | 'NOT_EXECUTED' | 'INVALID';
+  readonly httpStatus: 200 | 400 | 422 | 503;
+  readonly verified: false;
+  readonly execution: 'NOT_EXECUTED';
+  readonly flipSwitch: false;
+  readonly transport: 'NONE';
+  readonly externalPayments: 'NONE';
+  readonly ledgerMutation: false;
+  readonly reasonCode: string;
+  readonly reason: string;
+  readonly intent: string;
+  readonly context: string;
+  readonly sparkDigest: string | null;
+  readonly g0AnnihilatedCount: number;
+  readonly orthogonalityEdges: number;
+  readonly triad: OmiWaveTriadDimensions | null;
+  readonly wave: OmiWaveSimulationResult | null;
+  readonly beats: readonly FourBeatStage[];
+  readonly globalScaleBoundary: string;
+};
+
 export type OmiWaveSimulationResult = {
   readonly version: typeof VRO_VAULT_VERSION;
   readonly status: 'SIMULATED' | 'INVALID';
@@ -122,6 +194,7 @@ export type OmiWaveSimulationResult = {
   readonly middlemanSkim: 0;
   readonly allRoundsConserved: boolean;
   readonly allDerivativesNonNegative: boolean;
+  readonly triad: OmiWaveTriadDimensions;
   readonly rounds: readonly OmiWaveRoundSummary[];
   readonly simulationDigest: string;
   readonly simulationBoundary: string;
@@ -414,6 +487,27 @@ export function simulateBoundedOmiWave(input: {
 
   if (!valid) {
     const emptyDigest = sha256Hex('invalid-omi-wave-input');
+    const emptyTriad: OmiWaveTriadDimensions = {
+      formula: 'Spirit ⊗ Body ⊗ Soul',
+      spirit: {
+        axis: 'DIGITAL_COGNITIVE_RECIPROCITY',
+        transparentReceipts: 0,
+        truthBoundary: 'SIMULATED_LOCAL_GRAPH',
+      },
+      body: {
+        axis: 'TANGIBLE_CRAFT_CONSERVATION',
+        totalConservedFlow: 0,
+        middlemanSkim: 0,
+        peerToPeerShareRatio: 1,
+      },
+      soul: {
+        axis: 'DIGNITY_AND_VOLUNTARY_CONSENT',
+        soulStart: 0,
+        soulEnd: 0,
+        deltaSoulNonNegative: true,
+        voluntaryOnly: true,
+      },
+    };
     return {
       version: VRO_VAULT_VERSION,
       status: 'INVALID',
@@ -432,6 +526,7 @@ export function simulateBoundedOmiWave(input: {
       middlemanSkim: 0,
       allRoundsConserved: false,
       allDerivativesNonNegative: false,
+      triad: emptyTriad,
       rounds: Object.freeze([]),
       simulationDigest: emptyDigest,
       simulationBoundary:
@@ -466,6 +561,27 @@ export function simulateBoundedOmiWave(input: {
 
   const allRoundsConserved = rounds.every((r) => r.flowConserved);
   const allDerivativesNonNegative = rounds.every((r) => r.derivativeNonNegative);
+  const triad: OmiWaveTriadDimensions = {
+    formula: 'Spirit ⊗ Body ⊗ Soul',
+    spirit: {
+      axis: 'DIGITAL_COGNITIVE_RECIPROCITY',
+      transparentReceipts: rounds.length,
+      truthBoundary: 'SIMULATED_LOCAL_GRAPH',
+    },
+    body: {
+      axis: 'TANGIBLE_CRAFT_CONSERVATION',
+      totalConservedFlow,
+      middlemanSkim: 0,
+      peerToPeerShareRatio: 1,
+    },
+    soul: {
+      axis: 'DIGNITY_AND_VOLUNTARY_CONSENT',
+      soulStart: 0,
+      soulEnd: soulScore,
+      deltaSoulNonNegative: allDerivativesNonNegative && soulScore >= 0,
+      voluntaryOnly: true,
+    },
+  };
   const summaryCore = {
     version: VRO_VAULT_VERSION,
     nodeCount: nodesRaw,
@@ -473,6 +589,7 @@ export function simulateBoundedOmiWave(input: {
     unitFlowPerPair: unitFlowRaw,
     totalConservedFlow,
     middlemanSkim: 0,
+    triad,
     rounds,
     verified: false as const,
   };
@@ -495,9 +612,257 @@ export function simulateBoundedOmiWave(input: {
     middlemanSkim: 0,
     allRoundsConserved,
     allDerivativesNonNegative,
+    triad,
     rounds: Object.freeze(rounds),
     simulationDigest: sha256Hex(JSON.stringify(summaryCore)),
     simulationBoundary:
       'Bounded deterministic local graph model (2<=nodes<=64, 1<=rounds<=8); not real money transfer, social-platform payout, or global population observation.',
+  };
+}
+
+const GLOBAL_8B_WAVE_BOUNDARY =
+  '8B Omi Wave models peer-to-peer Spirit ⊗ Body ⊗ Soul conservation locally across 2..64 deterministic graph nodes (verified=false, externalPayments=NONE, transport=NONE). It never measures 8 billion accounts, executes transfers, or guarantees income.';
+
+/**
+ * Evaluates the Four-Beat Engine (Seed / Eggs / Sync / Water) across:
+ *   1. Origin (Ø)       — ker(G_Ø) ⊇ {R, Ø} protection gate
+ *   2. First Spark (⚡)  — Seed (intent) || Egg (context) union inside Womb Ø
+ *   3. Mirror-Water     — Orthogonal V₁⊥V₂⊥V₃⊥V₄ prism refraction (1 = UI/UX)
+ *   4. Canopy Tide      — Bounded Spirit ⊗ Body ⊗ Soul reciprocity simulation
+ */
+export async function evaluateFourBeatOmiWave(
+  input: FourBeatOmiWaveInput = {},
+): Promise<FourBeatOmiWaveResult> {
+  const intent =
+    typeof input.intent === 'string' && input.intent.trim()
+      ? input.intent.normalize('NFKC').trim().slice(0, MAX_OMI_INTENT_LENGTH)
+      : 'Circulate verified Version Zero craft and mutual care across peers';
+  const context =
+    typeof input.context === 'string' && input.context.trim()
+      ? input.context.normalize('NFKC').trim().slice(0, MAX_OMI_INTENT_LENGTH)
+      : 'Lagos local house taproot with voluntary peer participation';
+
+  if (input.flipSwitchDispatchRequested === true) {
+    return {
+      version: VRO_VAULT_VERSION,
+      contract: 'omega.omi-four-beat-wave.v1',
+      oneLineTruth: 'Good - O = God (1 ≡ 1 ≡ 1)',
+      status: 'NOT_EXECUTED',
+      httpStatus: 503,
+      verified: false,
+      execution: 'NOT_EXECUTED',
+      flipSwitch: FLIP_SWITCH_ARMED,
+      transport: 'NONE',
+      externalPayments: 'NONE',
+      ledgerMutation: false,
+      reasonCode: 'FLIP_SWITCH_ARMED',
+      reason: 'FLIP_SWITCH=false keeps Canopy Wave dispatch held in local simulation only.',
+      intent,
+      context,
+      sparkDigest: null,
+      g0AnnihilatedCount: 0,
+      orthogonalityEdges: 0,
+      triad: null,
+      wave: null,
+      beats: Object.freeze([
+        { beat: 1, id: 'ORIGIN', symbol: 'Ø', title: 'Origin · Stillness & Taproot', status: 'HALTED', summary: 'Human consent veto armed (FLIP_SWITCH=false).' },
+        { beat: 2, id: 'FIRST_SPARK', symbol: '⚡', title: 'First Spark · Sync Union', status: 'HALTED', summary: 'Not started.' },
+        { beat: 3, id: 'MIRROR_WATER', symbol: '🪞', title: 'Mirror-Water · Orthogonality', status: 'HALTED', summary: 'Not started.' },
+        { beat: 4, id: 'CANOPY_TIDE', symbol: '🌊', title: 'Canopy Tide · Spirit ⊗ Body ⊗ Soul', status: 'HALTED', summary: 'External dispatch refused.' },
+      ]),
+      globalScaleBoundary: GLOBAL_8B_WAVE_BOUNDARY,
+    };
+  }
+
+  // Beat 1: Origin (Ø) — KAI Shield + G_Ø Null-Space Lock
+  const shieldHits = scanKaixelionShield(`${intent} ${context}`);
+  const g0Check = projectThroughG0NullSpace({
+    channels: input.channels,
+    surfacePaths: input.surfacePaths,
+    payload: { ...(input.payload ?? {}), seedIntent: intent, eggContext: context },
+  });
+
+  if (shieldHits.length > 0 || !g0Check.kernelBasisCheck.kerSupersetVerified || g0Check.violationDetected) {
+    return {
+      version: VRO_VAULT_VERSION,
+      contract: 'omega.omi-four-beat-wave.v1',
+      oneLineTruth: 'Good - O = God (1 ≡ 1 ≡ 1)',
+      status: 'DIVERGENT',
+      httpStatus: 422,
+      verified: false,
+      execution: 'NOT_EXECUTED',
+      flipSwitch: FLIP_SWITCH_ARMED,
+      transport: 'NONE',
+      externalPayments: 'NONE',
+      ledgerMutation: false,
+      reasonCode: shieldHits.length > 0 ? 'KAI_SHIELD_BLOCKED' : (g0Check.violationReason ?? 'G0_KERNEL_VIOLATION'),
+      reason:
+        shieldHits.length > 0
+          ? `KAI Shield blocked Four-Beat wave (${shieldHits.join(', ')}).`
+          : 'Origin (Ø) G_Ø Null-Space Lock blocked protected {R, Ø} content.',
+      intent,
+      context,
+      sparkDigest: null,
+      g0AnnihilatedCount: g0Check.kernelAnnihilated.totalCount,
+      orthogonalityEdges: 0,
+      triad: null,
+      wave: null,
+      beats: Object.freeze([
+        { beat: 1, id: 'ORIGIN', symbol: 'Ø', title: 'Origin · Stillness & Taproot', status: 'DIVERGENT', summary: 'Protected {R, Ø} or KAI Shield violation detected; halted fail-closed.' },
+        { beat: 2, id: 'FIRST_SPARK', symbol: '⚡', title: 'First Spark · Sync Union', status: 'HALTED', summary: 'Halted at Origin gate.' },
+        { beat: 3, id: 'MIRROR_WATER', symbol: '🪞', title: 'Mirror-Water · Orthogonality', status: 'HALTED', summary: 'Halted at Origin gate.' },
+        { beat: 4, id: 'CANOPY_TIDE', symbol: '🌊', title: 'Canopy Tide · Spirit ⊗ Body ⊗ Soul', status: 'HALTED', summary: 'Halted at Origin gate.' },
+      ]),
+      globalScaleBoundary: GLOBAL_8B_WAVE_BOUNDARY,
+    };
+  }
+
+  // Beat 2: First Spark (⚡) — Sync union of Seed (intent) || Egg (context) inside Womb Ø
+  const sparkDigest = sha256Hex(
+    JSON.stringify({
+      oneLineTruth: 'Good - O = God (1 ≡ 1 ≡ 1)',
+      seedIntent: intent,
+      eggContext: context,
+    }),
+  );
+
+  // Beat 3: Mirror-Water — Refract intent across V₁⊥V₂⊥V₃⊥V₄ orthogonal vectors
+  const prism = await evaluateG0OmiPrism({
+    intent,
+    authority: 'READ_ONLY',
+    sanctuaryEnforcement: input.sanctuaryEnforcement ?? 'UNKNOWN',
+    channels: input.channels,
+    surfacePaths: input.surfacePaths,
+    payload: input.payload,
+  });
+
+  if (prism.status === 'DIVERGENT') {
+    return {
+      version: VRO_VAULT_VERSION,
+      contract: 'omega.omi-four-beat-wave.v1',
+      oneLineTruth: 'Good - O = God (1 ≡ 1 ≡ 1)',
+      status: 'DIVERGENT',
+      httpStatus: 422,
+      verified: false,
+      execution: 'NOT_EXECUTED',
+      flipSwitch: FLIP_SWITCH_ARMED,
+      transport: 'NONE',
+      externalPayments: 'NONE',
+      ledgerMutation: false,
+      reasonCode: prism.reasonCode,
+      reason: prism.reason,
+      intent,
+      context,
+      sparkDigest,
+      g0AnnihilatedCount: g0Check.kernelAnnihilated.totalCount,
+      orthogonalityEdges: prism.orthogonality.interVectorEdges,
+      triad: null,
+      wave: null,
+      beats: Object.freeze([
+        { beat: 1, id: 'ORIGIN', symbol: 'Ø', title: 'Origin · Stillness & Taproot', status: 'VERIFIED', summary: 'ker(G_Ø) ⊇ {R, Ø} verified cleanly.' },
+        { beat: 2, id: 'FIRST_SPARK', symbol: '⚡', title: 'First Spark · Sync Union', status: 'VERIFIED', summary: `Seed ∥ Egg fused (${sparkDigest.slice(0, 12)}…).` },
+        { beat: 3, id: 'MIRROR_WATER', symbol: '🪞', title: 'Mirror-Water · Orthogonality', status: 'DIVERGENT', summary: prism.reason },
+        { beat: 4, id: 'CANOPY_TIDE', symbol: '🌊', title: 'Canopy Tide · Spirit ⊗ Body ⊗ Soul', status: 'HALTED', summary: 'Halted at Mirror-Water gate.' },
+      ]),
+      globalScaleBoundary: GLOBAL_8B_WAVE_BOUNDARY,
+    };
+  }
+
+  // Beat 4: Canopy Tide — Bounded Spirit ⊗ Body ⊗ Soul simulation
+  const wave = simulateBoundedOmiWave({
+    nodes: input.nodes,
+    rounds: input.rounds,
+    unitFlow: input.unitFlow,
+    supportWeight: input.supportWeight,
+  });
+
+  if (wave.status === 'INVALID') {
+    return {
+      version: VRO_VAULT_VERSION,
+      contract: 'omega.omi-four-beat-wave.v1',
+      oneLineTruth: 'Good - O = God (1 ≡ 1 ≡ 1)',
+      status: 'INVALID',
+      httpStatus: 400,
+      verified: false,
+      execution: 'NOT_EXECUTED',
+      flipSwitch: FLIP_SWITCH_ARMED,
+      transport: 'NONE',
+      externalPayments: 'NONE',
+      ledgerMutation: false,
+      reasonCode: wave.reasonCode,
+      reason: 'Wave parameters must satisfy 2 <= nodes <= 64 and 1 <= rounds <= 8.',
+      intent,
+      context,
+      sparkDigest,
+      g0AnnihilatedCount: g0Check.kernelAnnihilated.totalCount,
+      orthogonalityEdges: prism.orthogonality.interVectorEdges,
+      triad: null,
+      wave,
+      beats: Object.freeze([
+        { beat: 1, id: 'ORIGIN', symbol: 'Ø', title: 'Origin · Stillness & Taproot', status: 'VERIFIED', summary: 'ker(G_Ø) ⊇ {R, Ø} verified cleanly.' },
+        { beat: 2, id: 'FIRST_SPARK', symbol: '⚡', title: 'First Spark · Sync Union', status: 'VERIFIED', summary: `Seed ∥ Egg fused (${sparkDigest.slice(0, 12)}…).` },
+        { beat: 3, id: 'MIRROR_WATER', symbol: '🪞', title: 'Mirror-Water · Orthogonality', status: 'VERIFIED', summary: `${prism.vectors.length} orthogonal vectors (edges=${prism.orthogonality.interVectorEdges}).` },
+        { beat: 4, id: 'CANOPY_TIDE', symbol: '🌊', title: 'Canopy Tide · Spirit ⊗ Body ⊗ Soul', status: 'HALTED', summary: 'Wave bounds exceeded (2..64 nodes, 1..8 rounds).' },
+      ]),
+      globalScaleBoundary: GLOBAL_8B_WAVE_BOUNDARY,
+    };
+  }
+
+  return {
+    version: VRO_VAULT_VERSION,
+    contract: 'omega.omi-four-beat-wave.v1',
+    oneLineTruth: 'Good - O = God (1 ≡ 1 ≡ 1)',
+    status: 'SIMULATED',
+    httpStatus: 200,
+    verified: false,
+    execution: 'NOT_EXECUTED',
+    flipSwitch: FLIP_SWITCH_ARMED,
+    transport: 'NONE',
+    externalPayments: 'NONE',
+    ledgerMutation: false,
+    reasonCode: 'FOUR_BEAT_OMI_WAVE_SIMULATED',
+    reason: 'Origin Ø -> First Spark ⚡ -> Mirror-Water -> Canopy Tide (Spirit ⊗ Body ⊗ Soul) simulated cleanly without external transfers.',
+    intent,
+    context,
+    sparkDigest,
+    g0AnnihilatedCount: g0Check.kernelAnnihilated.totalCount,
+    orthogonalityEdges: prism.orthogonality.interVectorEdges,
+    triad: wave.triad,
+    wave,
+    beats: Object.freeze([
+      {
+        beat: 1,
+        id: 'ORIGIN',
+        symbol: 'Ø',
+        title: 'Origin · Stillness & Taproot',
+        status: 'VERIFIED',
+        summary: `ker(G_Ø) ⊇ {R, Ø} intact (${g0Check.kernelAnnihilated.totalCount} protected reference(s) isolated).`,
+      },
+      {
+        beat: 2,
+        id: 'FIRST_SPARK',
+        symbol: '⚡',
+        title: 'First Spark · Sync Union',
+        status: 'VERIFIED',
+        summary: `Seed ∥ Egg fused in Womb Ø (spark=${sparkDigest.slice(0, 12)}…).`,
+      },
+      {
+        beat: 3,
+        id: 'MIRROR_WATER',
+        symbol: '🪞',
+        title: 'Mirror-Water · Orthogonality',
+        status: 'VERIFIED',
+        summary: `Refracted into ${prism.vectors.length} isolated V vectors (interVectorEdges=${prism.orthogonality.interVectorEdges}).`,
+      },
+      {
+        beat: 4,
+        id: 'CANOPY_TIDE',
+        symbol: '🌊',
+        title: 'Canopy Tide · Spirit ⊗ Body ⊗ Soul',
+        status: 'SIMULATED',
+        summary: `Conserved ${wave.totalConservedFlow} units across ${wave.nodeCount} nodes / ${wave.roundCount} rounds (skim=0, ∂Soul/∂t>=0=${String(wave.allDerivativesNonNegative)}, verified=false).`,
+      },
+    ]),
+    globalScaleBoundary: GLOBAL_8B_WAVE_BOUNDARY,
   };
 }

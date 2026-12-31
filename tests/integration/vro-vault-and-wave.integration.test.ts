@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import test from 'node:test';
 import {
+  evaluateFourBeatOmiWave,
   reconcileVroSymmetry,
   simulateBoundedOmiWave,
   stageVroDelta,
@@ -97,7 +98,7 @@ test('stageVroDelta and reconcileVroSymmetry enforce 11:11 independent-source di
   assert.equal(aligned.observedDigest, aligned.expectedDigest);
 });
 
-test('simulateBoundedOmiWave is deterministic, conserved, zero-skim, and never verified=true', () => {
+test('simulateBoundedOmiWave is deterministic, conserved, zero-skim, and never verified=true', async () => {
   const sim = simulateBoundedOmiWave({ nodes: 16, rounds: 4, unitFlow: 10, supportWeight: 1 });
   assert.equal(sim.status, 'SIMULATED');
   assert.equal(sim.verified, false);
@@ -113,6 +114,27 @@ test('simulateBoundedOmiWave is deterministic, conserved, zero-skim, and never v
   assert.equal(unbounded.status, 'INVALID');
   assert.equal(unbounded.verified, false);
   assert.equal(unbounded.reasonCode, 'WAVE_BOUNDS_EXCEEDED');
+
+  const fourBeat = await evaluateFourBeatOmiWave({
+    intent: 'Circulate mutual care locally',
+    context: 'Lagos house taproot',
+    nodes: 8,
+    rounds: 4,
+  });
+  assert.equal(fourBeat.status, 'SIMULATED');
+  assert.equal(fourBeat.verified, false);
+  assert.equal(fourBeat.execution, 'NOT_EXECUTED');
+  assert.equal(fourBeat.beats.length, 4);
+  assert.equal(fourBeat.triad?.formula, 'Spirit ⊗ Body ⊗ Soul');
+  assert.equal(fourBeat.triad?.body.middlemanSkim, 0);
+  assert.equal(fourBeat.triad?.soul.deltaSoulNonNegative, true);
+
+  const fourBeatLeaked = await evaluateFourBeatOmiWave({
+    intent: 'Leak secret',
+    surfacePaths: ['taproot/ancestral.txt'],
+  });
+  assert.equal(fourBeatLeaked.status, 'DIVERGENT');
+  assert.equal(fourBeatLeaked.httpStatus, 422);
 });
 
 test('VRØ Vault HTTP surface persists hash chain across restarts and preserves kai_ledger.json', async () => {
@@ -197,6 +219,26 @@ test('VRØ Vault HTTP surface persists hash chain across restarts and preserves 
       assert.equal(waveOk.statusCode, 200);
       assert.equal(waveOk.json().verified, false);
       assert.equal(waveOk.json().middlemanSkim, 0);
+      assert.equal(waveOk.json().triad.formula, 'Spirit ⊗ Body ⊗ Soul');
+
+      const fourBeatRes = await app2.inject({
+        method: 'POST',
+        url: '/v1/house/omi-wave/four-beat',
+        payload: {
+          intent: 'Stage Four-Beat Proof-of-Flow receipt',
+          nodes: 8,
+          rounds: 2,
+          stageProofOfFlow: true,
+        },
+      });
+      assert.equal(fourBeatRes.statusCode, 200);
+      const fourBeatBody = fourBeatRes.json();
+      assert.equal(fourBeatBody.status, 'SIMULATED');
+      assert.equal(fourBeatBody.verified, false);
+      assert.equal(fourBeatBody.execution, 'NOT_EXECUTED');
+      assert.equal(fourBeatBody.beats.length, 4);
+      assert.equal(fourBeatBody.stagedEntry?.outboxState, 'STAGED_ONLY');
+      assert.equal(fourBeatBody.stagedEntry?.transport, 'NONE');
 
       const waveBad = await app2.inject({
         method: 'POST',
@@ -252,4 +294,16 @@ test('oceanicos house --vault and --wave work live and fail closed offline', asy
   assert.equal(offlineWave.wave.status, 'SIMULATED');
   assert.equal(offlineWave.wave.verified, false);
   assert.equal(offlineWave.wave.externalPayments, 'NONE');
+
+  const { stdout: fourBeatCliRaw } = await execFileAsync(
+    process.execPath,
+    [CLI_PATH, 'house', '--wave', '--four-beat', '--json', 'Seed and Egg mutual care'],
+    { env: { ...process.env, OMEGA_API_URL: `http://127.0.0.1:${unusedPort}` } },
+  );
+  const fourBeatCli = JSON.parse(fourBeatCliRaw);
+  assert.equal(fourBeatCli.mode, 'four-beat-wave');
+  assert.equal(fourBeatCli.source, 'LOCAL_CHECKOUT');
+  assert.equal(fourBeatCli.wave.status, 'SIMULATED');
+  assert.equal(fourBeatCli.wave.beats.length, 4);
+  assert.equal(fourBeatCli.wave.triad.formula, 'Spirit ⊗ Body ⊗ Soul');
 });
