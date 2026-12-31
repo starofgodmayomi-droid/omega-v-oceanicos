@@ -1,10 +1,11 @@
 import type { FastifyInstance } from 'fastify';
-import { foldOmiSoulKernel } from './omi-soul-kernel.js';
+import { foldOmiSoulKernel, readOmiSoulNodes } from './omi-soul-kernel.js';
+import { resolveRepoRoot } from './repo-fold-route.js';
 
 export function registerOmiSoulKernelRoutes(fastify: FastifyInstance): void {
   const handler = async () => ({
     success: true,
-    ...foldOmiSoulKernel(),
+    ...foldOmiSoulKernel(null, readOmiSoulNodes(resolveRepoRoot())),
     observedAt: new Date().toISOString(),
   });
 

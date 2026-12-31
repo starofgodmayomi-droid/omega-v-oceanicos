@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
-import { foldOmiSoulKernel } from '../apps/api/src/omi-soul-kernel.ts';
+import { foldOmiSoulKernel, readOmiSoulNodes } from '../apps/api/src/omi-soul-kernel.ts';
 
 test('the universal kernel projects six nodes and five unread steps', () => {
   const kernel = foldOmiSoulKernel();
@@ -52,4 +55,39 @@ test('five observed reads stay observed and still do not execute', () => {
   assert.notEqual(kernel.status, 'VERIFIED');
   assert.equal(kernel.execution, 'NOT_EXECUTED');
   assert.match(kernel.digest, /^[0-9a-f]{64}$/);
+});
+
+test('a missing node source keeps ingest unknown', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'omi-soul-'));
+  mkdirSync(path.join(root, 'packages', 'mini', 'src'), { recursive: true });
+  writeFileSync(path.join(root, 'packages', 'mini', 'src', 'taproot.ts'), 'taproot');
+  const kernel = foldOmiSoulKernel(null, readOmiSoulNodes(root));
+  assert.equal(kernel.nodeReads.find((node) => node.id === 'taproot')?.fileState, 'OBSERVED');
+  assert.equal(kernel.nodeReads.find((node) => node.id === 'ete')?.fileState, 'UNKNOWN');
+  assert.equal(kernel.steps.find((step) => step.id === 'ingest')?.status, 'UNKNOWN');
+  assert.equal(kernel.status, 'UNKNOWN');
+  assert.equal(kernel.execution, 'NOT_EXECUTED');
+});
+
+test('six present node sources observe ingest and do not run the loop', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'omi-soul-full-'));
+  const files = [
+    ['packages/mini/src/taproot.ts', 'taproot'],
+    ['bin/oceanicos.mjs', 'oceanicos'],
+    ['apps/api/src/invisible-computer.ts', 'elion'],
+    ['apps/api/src/kai-memory.ts', 'kai'],
+    ['apps/api/src/harmonic-preflight.ts', 'soul'],
+    ['packages/mini/src/ete-house.ts', 'ete'],
+  ];
+  for (const [file, text] of files) {
+    const full = path.join(root, file);
+    mkdirSync(path.dirname(full), { recursive: true });
+    writeFileSync(full, text);
+  }
+  const kernel = foldOmiSoulKernel(null, readOmiSoulNodes(root));
+  assert.equal(kernel.nodeReads.every((node) => node.fileState === 'OBSERVED' && node.sha256?.length === 64), true);
+  assert.equal(kernel.steps.find((step) => step.id === 'ingest')?.status, 'OBSERVED');
+  assert.equal(kernel.steps.filter((step) => step.status === 'UNKNOWN').length, 4);
+  assert.equal(kernel.status, 'UNKNOWN');
+  assert.equal(kernel.execution, 'NOT_EXECUTED');
 });

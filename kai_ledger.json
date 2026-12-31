@@ -4310,6 +4310,24 @@
       "tests_passed": true,
       "evidence_hash": "43d04458bfa7c961d426de22d6212c7baa403185ec00aa7489ec8c6b91d89d9c",
       "next_delta": "Human-review the Omi soul kernel projection. Unread steps stay UNKNOWN. Five observed reads are still not execution. Full pnpm test and pnpm dev:house were not run. Do not merge from this node."
+    },
+    {
+      "timestamp": "2026-12-31T23:21:55Z",
+      "agent_id": "grok",
+      "branch": "agent/grok/omi-kernel",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/omi-soul-kernel.ts",
+        "apps/api/src/omi-soul-kernel-route.ts",
+        "apps/web/src/components/OmiWaveRead.tsx",
+        "tests/omi-soul-kernel.test.mjs",
+        "tests/omi-wave-read.test.mjs",
+        "tests/integration/omi-soul-kernel.integration.test.ts",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "93921fdbbc7d7f6fabe71e0238632186b73c332c462ef8e44c2c05e4f9ab168f",
+      "next_delta": "Human-review the Omi node ingest. Six present sources mark ingest OBSERVED and leave the other four steps UNKNOWN. Full pnpm test and pnpm dev:house were not run. Do not merge from this node."
     }
   ]
 }
