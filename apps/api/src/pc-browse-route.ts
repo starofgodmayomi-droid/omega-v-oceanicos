@@ -131,11 +131,15 @@ async function isG0OrInternalPath(relPosix: string): Promise<boolean> {
 async function probeCliVersion(command: 'ollama' | 'docker'): Promise<string | null> {
   try {
     const { stdout } = await execFileAsync(command, ['--version'], {
-      timeout: 600,
+      timeout: 1500,
       windowsHide: true,
     });
-    const line = stdout.trim().split(/\r?\n/)[0]?.trim() ?? '';
-    return line || 'installed';
+    const lines = stdout
+      .trim()
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    return lines.find((line) => !/^warning:/i.test(line)) ?? lines[0] ?? 'installed';
   } catch {
     return null;
   }

@@ -15,18 +15,35 @@ function sha256Hex(value) {
   return createHash('sha256').update(value, 'utf8').digest('hex');
 }
 
-function probeBinary(command, args, timeoutMs = 1200) {
+function pickInformativeLine(stdout) {
+  const lines = stdout
+    .trim()
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (lines.length === 0) return null;
+  return lines.find((line) => !/^warning:/i.test(line)) || lines[0];
+}
+
+function probeBinary(command, args, timeoutMs = 2500) {
   try {
     const out = execFileSync(command, args, {
       encoding: 'utf8',
       timeout: timeoutMs,
       stdio: ['ignore', 'pipe', 'ignore'],
       windowsHide: true,
-    }).trim();
-    return out.split(/\r?\n/)[0]?.trim() || 'installed';
+    });
+    return pickInformativeLine(out) || 'installed';
   } catch {
     return null;
   }
+}
+
+function probePnpmVersion() {
+  if (process.platform === 'win32') {
+    return probeBinary(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', 'pnpm', '--version'], 2500);
+  }
+  return probeBinary('pnpm', ['--version'], 2500);
 }
 
 export function resolveDefaultShimDir() {
@@ -116,13 +133,13 @@ export function inspectAndInstallLocalPc(options = {}) {
     arch: process.arch,
     nodeVersion: process.version,
     gitVersion: probeBinary('git', ['--version']),
-    pnpmVersion: probeBinary(process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm', ['--version']),
+    pnpmVersion: probePnpmVersion(),
     pythonVersion: probeBinary('python', ['--version']),
     ollamaVersion: probeBinary('ollama', ['--version']),
     dockerVersion: probeBinary('docker', ['--version']),
     dockerComposeVersion: probeBinary('docker', ['compose', 'version']),
     dockerDesktopInstalled: detectDockerDesktopInstalled(),
-    gpuSummary: probeBinary('nvidia-smi', ['--query-gpu=name,memory.total', '--format=csv,noheader']),
+    gpuSummary: probeBinary('nvidia-smi', ['--query-gpu=name,memory.total', '--format=csv,noheader'], 3500),
   };
 
   const shimSpecs = buildPcShimSpecs(rootDir, targetDir);

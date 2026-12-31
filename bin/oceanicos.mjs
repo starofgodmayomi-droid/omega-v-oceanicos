@@ -612,8 +612,9 @@ async function handleHouse(argsAfterCommand) {
         try {
           const out = execFileSync('nvidia-smi', ['--query-gpu=name', '--format=csv,noheader'], {
             encoding: 'utf8',
-            timeout: 1500,
+            timeout: 3500,
             stdio: ['ignore', 'pipe', 'ignore'],
+            windowsHide: true,
           }).trim();
           return out || null;
         } catch {
@@ -622,16 +623,17 @@ async function handleHouse(argsAfterCommand) {
       })();
       const probeTool = (cmd, cmdArgs) => {
         try {
-          return (
-            execFileSync(cmd, cmdArgs, {
-              encoding: 'utf8',
-              timeout: 1200,
-              stdio: ['ignore', 'pipe', 'ignore'],
-              windowsHide: true,
-            })
-              .trim()
-              .split(/\r?\n/)[0] || null
-          );
+          const lines = execFileSync(cmd, cmdArgs, {
+            encoding: 'utf8',
+            timeout: 2000,
+            stdio: ['ignore', 'pipe', 'ignore'],
+            windowsHide: true,
+          })
+            .trim()
+            .split(/\r?\n/)
+            .map((line) => line.trim())
+            .filter(Boolean);
+          return lines.find((line) => !/^warning:/i.test(line)) || lines[0] || null;
         } catch {
           return null;
         }
