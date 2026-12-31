@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { VibeOS } from './VibeOS';
 import { HouseSurfaceDock, type HouseSurface } from './HouseSurfaceDock';
+import { OmiWaveRead } from './components/OmiWaveRead';
 
 const LazyLegacyDashboard = lazy(() =>
   import('./LegacyDashboard').then(({ LegacyDashboard }) => ({ default: LegacyDashboard }))
@@ -70,6 +71,10 @@ export function App() {
     return new URLSearchParams(window.location.search).get('presence') === '1';
   });
   const [eteOpen, setEteOpen] = useState(false);
+  const [omiOpen] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('omi') === '1';
+  });
   const [browserInitialUrl, setBrowserInitialUrl] = useState<string>(
     'http://127.0.0.1:5000/v1/continuum/audit',
   );
@@ -141,6 +146,7 @@ export function App() {
         hidden={dashboardOpen || belvilleOpen || browserOpen || presenceOpen || eteOpen}
         aria-hidden={dashboardOpen || belvilleOpen || browserOpen || presenceOpen || eteOpen}
       >
+        {omiOpen && <OmiWaveRead />}
         <VibeOS
           active={!dashboardOpen && !belvilleOpen && !browserOpen && !presenceOpen && !eteOpen}
           onOpenDashboard={() => setDashboardOpen(true)}

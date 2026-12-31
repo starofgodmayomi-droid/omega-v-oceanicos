@@ -4276,6 +4276,22 @@
       "tests_passed": true,
       "evidence_hash": "ee8c8d0fbe1834ed5ca66cf76a7a4b47838df4477d347663488db881f35e5c95",
       "next_delta": "A listed 8B name is not a warm runner. Do not pull a model from this wave. Inference stays NOT_EXECUTED."
+    },
+    {
+      "timestamp": "2026-12-31T19:32:37Z",
+      "agent_id": "grok",
+      "branch": "agent/grok/omi-wave-8b",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/src/components/OmiWaveRead.tsx",
+        "apps/web/src/App.tsx",
+        "tests/omi-wave-read.test.mjs",
+        "ΩVØØS/ASSIGNMENTS/162-beta-omi-wave-8b.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "11d48e009b92abef7bac9abe306fefbdfdfcce0b10e3cabfb238bdcb969c3470",
+      "next_delta": "The web door is source-wired. A browser was not opened and no model was started. Do not make ?omi=1 the default landing page from this pass."
     }
   ]
 }
