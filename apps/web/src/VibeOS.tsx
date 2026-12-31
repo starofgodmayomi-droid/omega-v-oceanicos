@@ -27,6 +27,9 @@ const LazyWaterFlowPanel = lazy(() =>
 const LazySingleBodyPanel = lazy(() =>
   import('./SingleBodyPanel').then(({ SingleBodyPanel }) => ({ default: SingleBodyPanel }))
 );
+const LazyRepoRingPanel = lazy(() =>
+  import('./RepoRingPanel').then(({ RepoRingPanel }) => ({ default: RepoRingPanel }))
+);
 const LazyTaprootKernelPanel = lazy(() =>
   import('./TaprootKernelPanel').then(({ TaprootKernelPanel }) => ({ default: TaprootKernelPanel }))
 );
@@ -1049,6 +1052,7 @@ export function VibeOS({
   const [streamEventDetail, setStreamEventDetail] = useState<string | null>(null);
   const [singleBodyPayload, setSingleBodyPayload] = useState<any>(null);
   const [singleBodyOpen, setSingleBodyOpen] = useState<boolean>(false);
+  const [repoRingOpen, setRepoRingOpen] = useState<boolean>(false);
   const [taprootOpen, setTaprootOpen] = useState<boolean>(false);
   const [equationState, setEquationState] = useState<HealthObservation>({
     status: 'UNKNOWN',
@@ -6054,6 +6058,32 @@ export function VibeOS({
               <div id="lucid-single-body-drawer" className="vibe-proof-drawer">
                 <Suspense fallback={<LazyFeatureFallback label="Loading Single Body 4×4×4×4…" />}>
                   <LazySingleBodyPanel body={singleBodyPayload} />
+                </Suspense>
+              </div>
+            )}
+          </section>
+
+          <section className="vibe-proof" aria-label="Whole repository ring drawer">
+            <div className="vibe-proof-trigger-row">
+              <div>
+                <span className="vibe-proof-kicker">WHOLE REPOSITORY RING · ASYNC DISK READ</span>
+                <p>Read the outward ring from disk · compress → expand → reconcile</p>
+              </div>
+              <button
+                type="button"
+                className="vibe-proof-toggle"
+                aria-expanded={repoRingOpen}
+                aria-controls="lucid-repo-ring-drawer"
+                onClick={() => setRepoRingOpen((open) => !open)}
+              >
+                {repoRingOpen ? 'Close Repo Ring' : 'Open Repo Ring'}
+                <span aria-hidden="true">{repoRingOpen ? ' −' : ' +'}</span>
+              </button>
+            </div>
+            {repoRingOpen && (
+              <div id="lucid-repo-ring-drawer" className="vibe-proof-drawer">
+                <Suspense fallback={<LazyFeatureFallback label="Loading whole repository ring…" />}>
+                  <LazyRepoRingPanel />
                 </Suspense>
               </div>
             )}

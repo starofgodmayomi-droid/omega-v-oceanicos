@@ -61,6 +61,11 @@ A skill that also exists under `.claude/skills/` is a published twin. The water 
 containment and size bounds as the synchronous pair so a server event loop is not held
 while the ring is read. `pnpm compress:repo` still runs the synchronous path.
 
+The Vibe OS surface carries the read in `apps/web/src/RepoRingPanel.tsx` (drawer
+`Open Repo Ring`): it shows the observed ring, remembers nothing it did not read, and
+`EXPAND` posts the returned body back to the API so the reconciliation verdict is the
+server's, not the panel's.
+
 The upgrade object on each response stays `NOT_EXECUTED`.
 
 ## Boundary

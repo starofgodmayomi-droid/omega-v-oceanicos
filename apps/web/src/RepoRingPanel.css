@@ -1,0 +1,170 @@
+/* Ω∞v whole-repository ring panel — the outward ring read from disk asynchronously. */
+
+.repo-ring {
+  margin: 0 0 14px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--omega-abyss-edge);
+  border-radius: 14px;
+  background: linear-gradient(150deg, rgba(15, 23, 42, 0.82), rgba(11, 19, 41, 0.72));
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.04);
+}
+
+.repo-ring-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.repo-ring-kicker {
+  display: block;
+  color: var(--omega-current);
+  font: 10px var(--font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.repo-ring h3 {
+  margin: 5px 0 0;
+  color: var(--omega-foam);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.repo-ring-badge {
+  padding: 4px 9px;
+  border: 1px solid var(--omega-abyss-edge);
+  border-radius: 999px;
+  color: var(--omega-unknown);
+  font: 9px var(--font-mono);
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.repo-ring-badge-compressed {
+  border-color: rgba(6, 182, 212, 0.44);
+  color: var(--omega-current);
+}
+
+.repo-ring-badge-halted,
+.repo-ring-badge-invalid {
+  border-color: rgba(239, 68, 68, 0.44);
+  color: var(--omega-dissent);
+}
+
+.repo-ring-equation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 12px 0 0;
+  color: var(--omega-foam-muted);
+  font: 10px var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.repo-ring-equation strong {
+  color: var(--omega-current);
+  font-weight: 600;
+}
+
+.repo-ring-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.repo-ring-controls button {
+  padding: 5px 11px;
+  border: 1px solid var(--omega-abyss-edge);
+  border-radius: 999px;
+  background: rgba(6, 182, 212, 0.08);
+  color: var(--omega-foam);
+  font: 9px var(--font-mono);
+  letter-spacing: 0.12em;
+  cursor: pointer;
+}
+
+.repo-ring-controls button[aria-pressed='true'] {
+  border-color: rgba(6, 182, 212, 0.5);
+  color: var(--omega-current);
+}
+
+.repo-ring-controls button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.repo-ring-digest {
+  color: var(--omega-foam-muted);
+  font: 9px var(--font-mono);
+  letter-spacing: 0.08em;
+}
+
+.repo-ring-restored {
+  margin: 10px 0 0;
+  color: var(--omega-current);
+  font: 9px var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.repo-ring-error {
+  margin: 10px 0 0;
+  color: var(--omega-dissent);
+  font: 10px var(--font-mono);
+}
+
+.repo-ring-records {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.repo-ring-records li {
+  display: grid;
+  gap: 2px;
+  padding: 7px 9px;
+  border: 1px solid rgba(6, 182, 212, 0.14);
+  border-radius: 9px;
+  background: rgba(2, 6, 23, 0.34);
+}
+
+.repo-ring-records b {
+  color: var(--omega-foam);
+  font: 10px var(--font-mono);
+  letter-spacing: 0.04em;
+}
+
+.repo-ring-records span {
+  color: var(--omega-current);
+  font: 8px var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.repo-ring-records small {
+  color: var(--omega-foam-muted);
+  font: 9px var(--font-mono);
+  word-break: break-all;
+}
+
+.repo-ring-empty {
+  color: var(--omega-foam-muted);
+  font: 10px var(--font-mono);
+}
+
+.repo-ring-boundary {
+  display: block;
+  margin-top: 10px;
+  color: var(--omega-foam-muted);
+  font: 9px var(--font-mono);
+  letter-spacing: 0.04em;
+}

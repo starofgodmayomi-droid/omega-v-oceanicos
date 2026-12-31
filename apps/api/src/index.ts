@@ -851,6 +851,9 @@ export function createApp(
       halt: compression.body?.halt ?? null,
       upgrade: compression.upgrade,
       reconciliation: reconciliation?.status ?? null,
+      // The body is returned so the browser can send it back to /repo/expand;
+      // it carries hashes and byte counts, never file contents.
+      compression: compression.body,
       issues: compression.issues,
     };
   });
