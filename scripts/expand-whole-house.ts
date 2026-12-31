@@ -8,8 +8,10 @@
  *
  *   node scripts/expand-whole-house.ts <receipt.json|-> [--mode=sync|async] [--concurrency=N] [--root=<path>]
  *
- * Exit 0 only when every lane digest matches and every folded file reconciles
- * to its checkout bytes. A tampered lane digest is refused, never reconciled.
+ * Exit 0 only when every lane digest matches, every folded file reconciles to its
+ * checkout bytes, and every named above-ceiling file still hashes to the digest
+ * the receipt recorded. A tampered lane or named-set digest is refused, never
+ * reconciled.
  * EXPANDED is a local round trip, not a deploy, a merge, or permission to
  * upgrade: upgrade.execution stays NOT_EXECUTED.
  */
@@ -71,11 +73,12 @@ const main = async (): Promise<void> => {
       (lane) => lane.digestMatches && lane.divergent.length === 0 && lane.issues.length === 0,
     ).length,
     reconciledFiles: expansion.reconciledFiles,
+    outside: expansion.outside,
     laneReports: expansion.lanes,
     issues: expansion.issues,
     reconciled: expansion.reconciled,
     evidenceBoundary:
-      'EXPANDED means every lane body matched the House lane digest and every folded file was re-read from the checkout with the same hash. It is a local round trip, not a deploy, a merge, or permission to upgrade. upgrade.execution stays NOT_EXECUTED.',
+      'EXPANDED means every lane body matched the House lane digest, every folded file was re-read from the checkout with the same hash, and every named above-ceiling file still hashes to the digest the receipt recorded for it. It is a local round trip, not a deploy, a merge, or permission to upgrade. upgrade.execution stays NOT_EXECUTED.',
   };
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
 

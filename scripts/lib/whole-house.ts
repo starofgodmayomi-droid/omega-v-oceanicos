@@ -20,7 +20,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, statSync } from 'node:fs';
+import { closeSync, createReadStream, openSync, readFileSync, readSync, statSync } from 'node:fs';
 import { readFile as readFileAsync, stat as statAsync } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
@@ -49,11 +49,28 @@ export type WholeHouseSurface = {
   readonly observed: string;
 };
 
+/**
+ * A tracked path the fold cannot carry: above the observation ceiling, so it is
+ * named with a streamed digest of its bytes instead of being folded into a lane.
+ */
+export type WholeHouseNamedFile = {
+  readonly path: string;
+  readonly bytes: number;
+  readonly digest: string;
+};
+
+/** The named set as its own digest: the House names the bytes it cannot fold. */
+export type WholeHouseOutside = {
+  readonly ceilingBytes: number;
+  readonly files: WholeHouseNamedFile[];
+  readonly digest: string;
+};
+
 export type WholeHouseObservation = {
   readonly tracked: number;
   readonly surfaces: WholeHouseSurface[];
   readonly unreadable: Array<{ path: string; reason: string }>;
-  readonly overCeiling: Array<{ path: string; bytes: number }>;
+  readonly overCeiling: WholeHouseNamedFile[];
 };
 
 export type LaneReconciliation = 'VERIFIED' | 'DIVERGENT' | 'INVALID';
@@ -74,6 +91,7 @@ export type WholeHouseReceipt = {
   readonly mode: WholeHouseMode;
   readonly body: EquationBody;
   readonly laneBodies: Array<EquationBody | null>;
+  readonly outside: WholeHouseOutside;
 };
 
 export type WholeHouseExpansion = {
@@ -89,6 +107,14 @@ export type WholeHouseExpansion = {
     divergent: string[];
     issues: string[];
   }>;
+  readonly outside: {
+    files: number;
+    reconciled: number;
+    divergent: string[];
+    digest: string | null;
+    digestMatches: boolean;
+    issues: string[];
+  };
   readonly reconciledFiles: number;
   readonly issues: string[];
   readonly reconciled: boolean;
@@ -111,6 +137,43 @@ export const roleFor = (path: string): RepoOutwardRole => {
 };
 
 export const sha256 = (bytes: Buffer): string => createHash('sha256').update(bytes).digest('hex');
+
+/**
+ * Hash a file in chunks. A path above the observation ceiling is never loaded
+ * whole: it is streamed, so the House can name its bytes without folding them.
+ */
+export const sha256FileSync = (path: string): string => {
+  const hash = createHash('sha256');
+  const descriptor = openSync(path, 'r');
+  const chunk = Buffer.allocUnsafe(64 * 1024);
+  try {
+    for (;;) {
+      const read = readSync(descriptor, chunk, 0, chunk.length, null);
+      if (read < 1) break;
+      hash.update(chunk.subarray(0, read));
+    }
+  } finally {
+    closeSync(descriptor);
+  }
+  return hash.digest('hex');
+};
+
+export const sha256FileAsync = async (path: string): Promise<string> => {
+  const hash = createHash('sha256');
+  for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
+  return hash.digest('hex');
+};
+
+/** Digest of the named set: path, size and content hash, one sorted line each. */
+export const namedSetDigest = (files: readonly WholeHouseNamedFile[]): string =>
+  sha256(
+    Buffer.from(
+      [...files]
+        .sort((a, b) => (a.path < b.path ? -1 : 1))
+        .map((file) => `${file.path}\0${file.bytes}\0${file.digest}\n`)
+        .join(''),
+    ),
+  );
 
 export const listTrackedFiles = (root: string): string[] =>
   execFileSync('git', ['-C', root, 'ls-files', '-z'], { maxBuffer: 64 * 1024 * 1024 })
@@ -174,7 +237,15 @@ export function observeSurfaces(root: string): WholeHouseObservation {
       return;
     }
     if (size > MAX_OBSERVED_FILE_BYTES) {
-      observation.overCeiling.push({ path, bytes: size });
+      try {
+        observation.overCeiling.push({
+          path,
+          bytes: size,
+          digest: sha256FileSync(join(root, path)),
+        });
+      } catch {
+        observation.unreadable.push({ path, reason: 'unreadable' });
+      }
       return;
     }
     observation.surfaces.push(surfaceFor(path, ids[index], readFileSync(join(root, path))));
@@ -207,7 +278,11 @@ export async function observeSurfacesAsync(
         continue;
       }
       if (size > MAX_OBSERVED_FILE_BYTES) {
-        overCeiling.push({ path, bytes: size });
+        try {
+          overCeiling.push({ path, bytes: size, digest: await sha256FileAsync(join(root, path)) });
+        } catch {
+          unreadable.push({ path, reason: 'unreadable' });
+        }
         continue;
       }
       slots[index] = surfaceFor(path, ids[index], await readFileAsync(join(root, path)));
@@ -344,6 +419,73 @@ export const laneSurface = (report: LaneReport): WholeHouseSurface => ({
 export const compressHouse = (reports: readonly LaneReport[]) =>
   compressRepoEquation(reports.map(laneSurface));
 
+const EMPTY_OUTSIDE: WholeHouseExpansion['outside'] = {
+  files: 0,
+  reconciled: 0,
+  divergent: [],
+  digest: null,
+  digestMatches: false,
+  issues: [],
+};
+
+/**
+ * Reconcile the named set: the receipt's own digest must recompute from the files
+ * it names, and every named file must still hash to the digest it recorded. The
+ * named bytes are streamed, never folded, so nothing above the ceiling enters a lane.
+ */
+async function reconcileNamedSet(
+  record: unknown,
+  root: string,
+  mode: WholeHouseMode,
+): Promise<WholeHouseExpansion['outside']> {
+  if (!isRecord(record)) {
+    return { ...EMPTY_OUTSIDE, issues: ['receipt.outside is missing the named above-ceiling set'] };
+  }
+  const rawFiles = record.files;
+  if (!Array.isArray(rawFiles)) {
+    return { ...EMPTY_OUTSIDE, issues: ['receipt.outside.files must be an array'] };
+  }
+  const issues: string[] = [];
+  const named: WholeHouseNamedFile[] = [];
+  for (const entry of rawFiles) {
+    if (
+      !isRecord(entry) ||
+      typeof entry.path !== 'string' ||
+      typeof entry.bytes !== 'number' ||
+      typeof entry.digest !== 'string'
+    ) {
+      issues.push('receipt.outside.files contains an entry that is not {path, bytes, digest}');
+      continue;
+    }
+    named.push({ path: entry.path, bytes: entry.bytes, digest: entry.digest });
+  }
+  const digest = namedSetDigest(named);
+  const digestMatches = typeof record.digest === 'string' && record.digest === digest;
+  if (!digestMatches) {
+    issues.push('DIGEST_MISMATCH outside digest does not match the named above-ceiling files');
+  }
+  const checks = await Promise.all(
+    named.map(async (file) => {
+      try {
+        const observed =
+          mode === 'async' ? await sha256FileAsync(join(root, file.path)) : sha256FileSync(join(root, file.path));
+        return { path: file.path, ok: observed === file.digest };
+      } catch {
+        return { path: file.path, ok: false };
+      }
+    }),
+  );
+  const divergent = checks.filter((check) => !check.ok).map((check) => check.path);
+  return {
+    files: named.length,
+    reconciled: named.length - divergent.length,
+    divergent,
+    digest,
+    digestMatches,
+    issues,
+  };
+}
+
 /**
  * Reverse a whole-House receipt: House body → lane digests → lane bodies → file
  * entries, each compared to the bytes currently in the checkout. A receipt whose
@@ -361,6 +503,7 @@ export async function expandHouseReceipt(
     digest: null,
     digestMatches: false,
     lanes: [],
+    outside: { ...EMPTY_OUTSIDE, issues },
     reconciledFiles: 0,
     issues,
     reconciled: false,
@@ -461,10 +604,14 @@ export async function expandHouseReceipt(
         )
       : await Promise.all(house.entries.map((_, index) => expandLane(index)));
 
+  const outside = await reconcileNamedSet(receipt.outside, root, mode);
   const reconciledFiles = lanes.reduce((total, lane) => total + lane.reconciled, 0);
   const reconciled =
     lanes.length === house.entries.length &&
-    lanes.every((lane) => lane.digestMatches && lane.divergent.length === 0 && lane.issues.length === 0);
+    lanes.every((lane) => lane.digestMatches && lane.divergent.length === 0 && lane.issues.length === 0) &&
+    outside.digestMatches &&
+    outside.divergent.length === 0 &&
+    outside.issues.length === 0;
 
   return {
     mode,
@@ -472,8 +619,9 @@ export async function expandHouseReceipt(
     digest: house.digest,
     digestMatches: house.digestMatches,
     lanes,
+    outside,
     reconciledFiles,
-    issues: lanes.flatMap((lane) => lane.issues),
+    issues: [...lanes.flatMap((lane) => lane.issues), ...outside.issues],
     reconciled,
   };
 }

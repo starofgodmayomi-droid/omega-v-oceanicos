@@ -107,6 +107,8 @@ test('the question states the observation ceiling and names only what was not fo
       state.overCeiling.map((candidate) => candidate.path),
       [big],
     );
+    assert.equal(state.overCeiling[0].bytes, MAX_OBSERVED_FILE_BYTES + 1024);
+    assert.match(state.overCeiling[0].digest, /^[0-9a-f]{64}$/);
     const question = buildCompressNextQuestion(state);
     assert.match(question, /1 named but not folded/);
     assert.match(question, /256 KB observation ceiling/);

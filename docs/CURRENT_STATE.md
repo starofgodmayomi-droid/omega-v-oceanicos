@@ -63,10 +63,10 @@ The same equation over the **whole tracked House**, not only the declared ring:
 `pnpm compress:house` (`scripts/compress-whole-house.ts`, lane logic in
 `scripts/lib/whole-house.ts`) hashes every readable
 tracked file into a lane of at most 64 surfaces (`MAX_EQUATION_SURFACES`), folds and
-expands each lane, then folds the lane digests into one body. On this checkout it
-read 1 301 of 1 325 tracked paths in 21 lanes, every lane `COMPRESSED` and reconciled
-`VERIFIED`, body `status=COMPRESSED`, digest
-`f192e677b07c5e75e22fec169fb6c702d66f0c2d39b77e00ce55f94e1e222dc7`, 21 lane digests
+expands each lane, then folds the lane digests into one body. Observed again on
+2026-12-31 it read 1 304 of 1 328 tracked paths in 21 lanes, every lane `COMPRESSED` and
+reconciled `VERIFIED`, body `status=COMPRESSED`, digest
+`d7c24ffd65490d3ff846b294d947bab0a5cd61aa81a482b5c64b4a6d6b26f930`, 21 lane digests
 remembered, `issues=[]`.
 
 The same lanes run in two modes and must agree. `--mode=sync` folds one lane at a
@@ -79,19 +79,33 @@ Expansion is the same module in reverse. `pnpm compress:house --bodies=<path>` w
 a receipt (House body plus lane bodies), and `pnpm expand:house <receipt>
 [--mode=sync|async]` (`scripts/expand-whole-house.ts`) expands the House body to its
 lane digests, each lane body to its file entries, and re-reads every entry from the
-checkout: 21 of 21 lanes digest-matched and 1 301 files reconciled, in both modes. A
+checkout: 21 of 21 lanes digest-matched and 1 304 files reconciled, in both modes. A
 lane digest that does not match its lane body is refused — exit 2 with
 `DIGEST_MISMATCH` — so expansion is a check, not a rubber stamp. The round trip is
-covered by `tests/integration/whole-house-lanes.integration.test.ts`.
+covered by `tests/integration/whole-house-lanes.integration.test.ts` (4 tests: sync and
+async agreeing, expansion reconciling, a tampered lane refused, and the named set
+observed and refused when tampered).
 
 The 24 tracked files above the 256 KB observation ceiling
-(`MAX_OBSERVED_FILE_BYTES`) were not folded; the run names them rather than dropping
-them silently. The largest are `apps/api/kai-ledger.jsonl` (886 KB) and the web image
-assets. A digest names one state, so this record's own commit changes it: re-run the
-command instead of trusting the number.
+(`MAX_OBSERVED_FILE_BYTES`) were not folded. Each is now **named with a streamed digest**
+(`sha256FileSync` / `sha256FileAsync` hash 64 KB at a time, so the bytes are observed
+without being loaded or folded), and the named set carries its own digest over the sorted
+`path, size, hash` lines. On this checkout that named set is 24 files with digest
+`f6a5f5f408f1dfe7fab5f14377e287f3c42ef8d932cb55d97a26c94b1a48bb2c`; the largest are
+`apps/api/kai-ledger.jsonl` (886 KB) and the web image assets.
+
+`pnpm expand:house` reconciles that named set too: it recomputes the set digest from the
+files the receipt names, re-hashes each of them, and reconciles all 24 to the checkout.
+A named-set digest that does not recompute, or a named file whose bytes changed, is
+refused — exit 2 with `DIGEST_MISMATCH` — so the paths the fold cannot carry are checked
+rather than merely listed. Naming is still not folding: nothing above the ceiling enters
+a lane, and `upgrade.execution` stays `NOT_EXECUTED`.
+
+A digest names one state, so this record's own commit changes it: re-run the command
+instead of trusting the number.
 
 The upgrade the whole-House compression names asks for exactly one thing: a human
-review of the verified repo memory at evidence hash `f192e677…5e75`, covering those
+review of the verified repo memory at evidence hash `d7c24ffd…f930`, covering those
 21 lane digests. It does not ask for, and does not authorize, an execution —
 `upgrade.execution` stays `NOT_EXECUTED`. `COMPRESSED` and `EXPANDED` mean every
 folded file was read inside the repo and was non-empty; compression is not permission.
@@ -126,6 +140,13 @@ folding bytes into one body and reconciling them back. An answer is not evidence
 permission — `verified` stays `false`, `permission` stays `NOT_EXECUTED`, and nothing was
 folded, written, or upgraded by asking. The named path stays where it was: above the
 observation ceiling, named, not folded.
+
+Each candidate now carries its byte size and a streamed digest, so the answer points at
+observed bytes rather than a bare name. That image is 823 269 bytes with digest
+`a3282ce9d38e541b12eef7effe7a93806bfafeffda04c10f284087cca9fe3e8c` — the same bytes under
+both `skills/omega-full-stack-max/references/` and `project-belville/public/`, which the
+named-set digest names separately. A digest says which bytes were read; it authorizes
+nothing, and the candidate remains unfolded.
 
 The same fail-closed path is covered by
 `tests/integration/brain-compress-next.integration.test.ts` (4 tests): no brain listening,

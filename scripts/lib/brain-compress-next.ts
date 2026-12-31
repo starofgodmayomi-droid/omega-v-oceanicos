@@ -14,7 +14,7 @@
  */
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
-import { MAX_OBSERVED_FILE_BYTES, listTrackedFiles, roleFor } from './whole-house.ts';
+import { MAX_OBSERVED_FILE_BYTES, listTrackedFiles, roleFor, sha256FileSync } from './whole-house.ts';
 
 export { MAX_OBSERVED_FILE_BYTES };
 
@@ -36,6 +36,8 @@ export type NextCompressionCandidate = {
   readonly path: string;
   readonly bytes: number;
   readonly role: string;
+  /** Streamed sha256 of the named bytes, so an answer points at observed bytes, not a bare name. */
+  readonly digest: string;
 };
 
 export type HouseCompressionState = {
@@ -75,7 +77,11 @@ export function observeHouseCompressionState(root: string): HouseCompressionStat
       continue;
     }
     if (bytes > MAX_OBSERVED_FILE_BYTES) {
-      overCeiling.push({ path, bytes, role: roleFor(path) });
+      try {
+        overCeiling.push({ path, bytes, role: roleFor(path), digest: sha256FileSync(join(root, path)) });
+      } catch {
+        unreadable.push({ path, reason: 'unreadable' });
+      }
     }
   }
   overCeiling.sort((a, b) => b.bytes - a.bytes || (a.path < b.path ? -1 : 1));
@@ -227,7 +233,7 @@ export async function askBrainForNextCompression(
     candidates: house.overCeiling,
     brain,
     boundary:
-      'The brain\'s answer is an opinion, not evidence: verified=false, permission=NOT_EXECUTED. The candidates are what the House\'s own observation names (tracked paths above the observation ceiling, named but not folded). Compression is not permission.',
+      'The brain\'s answer is an opinion, not evidence: verified=false, permission=NOT_EXECUTED. The candidates are what the House\'s own observation names (tracked paths above the observation ceiling, named with a streamed digest, never folded). Compression is not permission.',
     observedAt: new Date().toISOString(),
   };
 }

@@ -25,10 +25,12 @@ import {
   compressHouse,
   foldLanes,
   foldLanesAsync,
+  namedSetDigest,
   observeSurfaces,
   observeSurfacesAsync,
   planLanes,
   type WholeHouseMode,
+  type WholeHouseOutside,
   type WholeHouseReceipt,
 } from './lib/whole-house.ts';
 
@@ -64,6 +66,12 @@ const main = async (): Promise<void> => {
 
   const laneReports = folds.map((fold) => fold.report);
   const house = compressHouse(laneReports);
+  // The named set is observed, never folded: a streamed digest per above-ceiling path.
+  const outside: WholeHouseOutside = {
+    ceilingBytes: MAX_OBSERVED_FILE_BYTES,
+    files: observation.overCeiling,
+    digest: namedSetDigest(observation.overCeiling),
+  };
 
   const report = {
     root,
@@ -76,6 +84,11 @@ const main = async (): Promise<void> => {
     laneCapacity: MAX_EQUATION_SURFACES,
     fileCeilingBytes: MAX_OBSERVED_FILE_BYTES,
     overCeiling: observation.overCeiling,
+    outside: {
+      ceilingBytes: outside.ceilingBytes,
+      files: outside.files.length,
+      digest: outside.digest,
+    },
     unreadable: observation.unreadable,
     laneReports,
     status: house.status,
@@ -86,7 +99,7 @@ const main = async (): Promise<void> => {
     issues: house.issues,
     receiptPath: bodiesPath,
     evidenceBoundary:
-      'COMPRESSED means every folded file was read inside the repo and was non-empty; files above the observation ceiling are named, not folded. It is not a deploy, a merge, or permission to upgrade. upgrade.execution stays NOT_EXECUTED.',
+      'COMPRESSED means every folded file was read inside the repo and was non-empty; files above the observation ceiling are named with a streamed digest of their bytes, never folded. It is not a deploy, a merge, or permission to upgrade. upgrade.execution stays NOT_EXECUTED.',
   };
 
   if (bodiesPath && house.body) {
@@ -94,6 +107,7 @@ const main = async (): Promise<void> => {
       mode,
       body: house.body,
       laneBodies: folds.map((fold) => fold.body),
+      outside,
     };
     writeFileSync(bodiesPath, `${JSON.stringify(receipt, null, 2)}\n`);
   }
