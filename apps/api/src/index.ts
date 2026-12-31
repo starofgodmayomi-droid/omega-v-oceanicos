@@ -35,11 +35,11 @@ import { registerMeshValidationRoute } from './mesh-route.js';
 import { KaiMemoryStore } from './kai-memory.js';
 import { registerExecuteRoute } from './execute-route.js';
 import { registerTensorDavRoutes } from './tensor-dav-route.js';
-import { registerLocalActionsStatusRoutes } from './local-actions-status-route.js';
 import { registerEvalsStatusRoutes } from './evals-status-route.js';
 import { registerEdgeFinopsRoutes } from './edge-finops-route.js';
 import { registerSoulHarmonicRoute } from './soul-harmonic-route.js';
 import { registerSoulVectorRoutes } from './soul-vector-route.js';
+import { registerOmiWaveRoutes } from './omi-wave-route.js';
 import { matchesOllamaModel } from './llm-health.js';
 
 export { EteHouseStore } from './ete-house-store.js';
@@ -61,6 +61,7 @@ import { registerTaprootRoutes } from './taproot-route.js';
 import { registerNotionUnificationRoutes } from './notion-route.js';
 import { registerBelvilleRoutes } from './belville-route.js';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
+import { registerLocalActionRoutes } from './local-actions.js';
 import { scanIntent } from './invisible-computer.js';
 import {
   ENTITY_BODY,
@@ -363,11 +364,11 @@ export function createApp(
       principal: isReadRequest ? 'read-bearer' : 'admin-bearer',
     };
   });
-  registerLocalActionsStatusRoutes(fastify);
   registerEvalsStatusRoutes(fastify, { ledgerPath: options.saosOptions?.ledgerPath });
   registerEdgeFinopsRoutes(fastify);
   registerSoulHarmonicRoute(fastify, eteConsentStore);
   registerSoulVectorRoutes(fastify);
+  registerOmiWaveRoutes(fastify);
   const belvilleStore = registerBelvilleRoutes(fastify, dbPath);
   const continuumOptions = {
     probeRuntime: options.saosOptions?.probeRuntime,
@@ -572,6 +573,7 @@ export function createApp(
     presenceOptions: options.presenceOptions,
     actionExecutor: options.eteActionExecutor,
   });
+  registerLocalActionRoutes(fastify, jsonError);
   // The repo/ecosystem ring folded into one attested, expandable body. Read-only:
   // it observes the declared outward ring of this checkout and executes nothing.
   registerRepoFoldRoutes(fastify);

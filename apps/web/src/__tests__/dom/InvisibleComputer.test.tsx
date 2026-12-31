@@ -148,6 +148,75 @@ describe('Invisible Computer external-model consent', () => {
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/attest'))).toBe(false);
   });
 
+  it('opens a remembered row and renders the verdict the API recomputed', async () => {
+    const record = {
+      id: 'mem-00000001',
+      timestamp: '2026-12-28T20:00:00.000Z',
+      intent: 'Explain a bounded test',
+      evidence_hash: 'a'.repeat(64),
+      status: 'VERIFIED',
+      contract_id: 'con-0001',
+    };
+    const fetchMock = installFetch({
+      '/api/kai/memory?limit=5': () => json({ success: true, total: 1, records: [record] }),
+      '/api/kai/memory/mem-00000001': () =>
+        json({
+          success: true,
+          record,
+          contract: {
+            id: 'con-0001',
+            intent: 'Explain a bounded test',
+            authority_level: 'AUTONOMOUS',
+            expected_outcome: 'A bounded local test response.',
+          },
+        }),
+      '/api/kai/memory/mem-00000001/reconcile': () =>
+        json({
+          success: true,
+          status: 'DIVERGENT',
+          memory_id: 'mem-00000001',
+          evidence_hash: 'a'.repeat(64),
+          contract_id: 'con-0001',
+          checks: [
+            {
+              id: 'PREIMAGE_SUPPLIED',
+              label: 'The observed output was supplied for recomputation',
+              passed: true,
+              detail: '19 characters',
+            },
+            {
+              id: 'DIGEST_MATCHES',
+              label: 'SHA-256 of the output matches the remembered digest',
+              passed: false,
+              detail: 'digest recomputed from the supplied output',
+            },
+          ],
+          reason: 'The supplied output does not hash to the remembered digest.',
+          evaluated_at: '2026-12-28T20:01:00.000Z',
+        }),
+    });
+    const user = userEvent.setup();
+    render(<OmegaConsole />);
+
+    await user.click(await screen.findByRole('button', { name: 'Inspect memory mem-0000' }));
+    expect(await screen.findByRole('region', { name: 'KAI memory inspector' })).toBeInTheDocument();
+    expect(await screen.findByText('AUTONOMOUS · A bounded local test response.')).toBeInTheDocument();
+    expect(screen.getByText(/MEMORY ≠ PROOF/)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Memory preimage'), 'A different answer.');
+    await user.click(screen.getByRole('button', { name: 'Reconcile' }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith('/api/kai/memory/mem-00000001/reconcile', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ output: 'A different answer.' }),
+      });
+    });
+    expect(await screen.findByText('DIVERGENT')).toBeInTheDocument();
+    expect(screen.getByText(/does not hash to the remembered digest/)).toBeInTheDocument();
+  });
+
   it('displays Brain telemetry, model_error notes, and refreshes KAI memory on EXECUTE_CYCLE stream frames', async () => {
     let streamSource: { onmessage: ((evt: MessageEvent) => void) | null } | null = null;
     class MockEventSource {

@@ -227,6 +227,141 @@
   overflow-wrap: anywhere;
 }
 
+.ioc-memory-row {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: #8fa79b;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ioc-memory-row:hover,
+.ioc-memory-row[aria-pressed='true'] {
+  border-color: rgba(111, 190, 163, 0.32);
+  background: rgba(35, 83, 64, 0.28);
+}
+
+.ioc-memory-inspector {
+  margin: 10px 0 4px;
+  padding: 12px;
+  border: 1px solid rgba(111, 190, 163, 0.24);
+  border-radius: 4px;
+  background: rgba(3, 14, 11, 0.6);
+}
+
+.ioc-memory-inspector-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.ioc-memory-inspector-header h3 {
+  margin: 0;
+  color: #cfe3d9;
+  font: 10px 'DM Mono', monospace;
+  letter-spacing: 0.18em;
+}
+
+.ioc-memory-facts {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 10px;
+  color: #8fa79b;
+  font: 10px/1.6 'DM Mono', monospace;
+}
+
+.ioc-memory-facts div {
+  display: flex;
+  gap: 8px;
+}
+
+.ioc-memory-facts dt {
+  flex: 0 0 68px;
+  color: #6f8b80;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.ioc-memory-facts dd {
+  margin: 0;
+  min-width: 0;
+  color: #d7e5dc;
+  overflow-wrap: anywhere;
+}
+
+.ioc-memory-preimage {
+  display: grid;
+  gap: 4px;
+  color: #8fa79b;
+  font: 9px 'DM Mono', monospace;
+}
+
+.ioc-memory-preimage textarea {
+  min-height: 62px;
+  padding: 8px;
+  border: 1px solid rgba(111, 190, 163, 0.24);
+  border-radius: 4px;
+  color: #d7e5dc;
+  background: rgba(3, 14, 11, 0.8);
+  font: 10px/1.5 'DM Mono', monospace;
+  resize: vertical;
+}
+
+.ioc-memory-reconcile {
+  min-height: 30px;
+  margin-top: 8px;
+  padding: 0 10px;
+  border: 1px solid rgba(111, 190, 163, 0.35);
+  border-radius: 4px;
+  color: #c4d9ce;
+  background: rgba(35, 83, 64, 0.35);
+  font: 10px 'DM Mono', monospace;
+  cursor: pointer;
+}
+
+.ioc-memory-reconcile:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.ioc-memory-verdict {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+  color: #8fa79b;
+  font: 10px/1.5 'DM Mono', monospace;
+}
+
+.ioc-memory-checks {
+  display: grid;
+  gap: 3px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ioc-memory-checks li[data-passed='true'] {
+  color: #85d9b8;
+}
+
+.ioc-memory-checks li[data-passed='false'] {
+  color: #e0917f;
+}
+
+.ioc-memory-error,
+.ioc-memory-note {
+  margin: 8px 0 0;
+  color: #b7a16e;
+  font: 9px/1.5 'DM Mono', monospace;
+}
+
 .ioc-action-results {
   display: grid;
   gap: 10px;
