@@ -74,6 +74,38 @@ interface HouseBodyResponse {
   };
 }
 
+interface WholeHouseFoldResponse {
+  success?: boolean;
+  mode?: string;
+  status?: string;
+  entityCount?: number;
+  activePortsCount?: number;
+  totalPorts?: number;
+  ledgerMutation?: boolean;
+  execution?: string;
+  synchronization?: {
+    verifiedLimbs?: string[];
+    unknownLimbs?: string[];
+    divergentLimbs?: string[];
+    observationLimbs?: string[];
+    aligned?: boolean;
+  };
+  limbs?: HouseBodyLimb[];
+  projection360?: {
+    notation?: string;
+    capacity?: number;
+    filled?: number;
+    roundTrip?: { status?: string; lossless?: boolean };
+  };
+  taproot?: {
+    status?: string;
+    halt?: string | null;
+    reason?: string | null;
+    execution?: string;
+    ledgerMutation?: boolean;
+  };
+}
+
 interface HealthResponse {
   status?: string;
   service?: string;
@@ -184,6 +216,8 @@ export function SystemHealthPanel() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [houseBody, setHouseBody] = useState<HouseBodyResponse | null>(null);
   const [houseBodyError, setHouseBodyError] = useState<string | null>(null);
+  const [wholeHouseFold, setWholeHouseFold] = useState<WholeHouseFoldResponse | null>(null);
+  const [wholeHouseFoldError, setWholeHouseFoldError] = useState<string | null>(null);
   const [therapeuticState, setTherapeuticState] = useState<TherapeuticStateResponse | null>(null);
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -271,6 +305,26 @@ export function SystemHealthPanel() {
       if (mountedRef.current) {
         setHouseBody(null);
         setHouseBodyError(errorMessage(err, 'house body unavailable'));
+      }
+    }
+  }, []);
+
+  const fetchWholeHouseFold = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/v1/house/fold`, { headers: { accept: 'application/json' } });
+      const text = await res.text();
+      const data = text ? JSON.parse(text) : null;
+      if (!res.ok || !data || typeof data !== 'object') {
+        throw new Error(data?.error || `HTTP ${res.status}`);
+      }
+      if (mountedRef.current) {
+        setWholeHouseFold(data as WholeHouseFoldResponse);
+        setWholeHouseFoldError(null);
+      }
+    } catch (err: unknown) {
+      if (mountedRef.current) {
+        setWholeHouseFold(null);
+        setWholeHouseFoldError(errorMessage(err, 'whole-house fold unavailable'));
       }
     }
   }, []);
@@ -509,6 +563,7 @@ export function SystemHealthPanel() {
   useEffect(() => {
     fetchHealth();
     fetchHouseBody();
+    fetchWholeHouseFold();
     fetchTherapeuticState();
     fetchOmegaCommands();
     fetchDivergenceAlerts();
@@ -520,7 +575,7 @@ export function SystemHealthPanel() {
       fetchDivergenceAlerts();
     }, 15000);
     return () => clearInterval(interval);
-  }, [fetchDivergenceAlerts, fetchHealth, fetchHouseBody, fetchTherapeuticState, fetchOmegaCommands]);
+  }, [fetchDivergenceAlerts, fetchHealth, fetchHouseBody, fetchWholeHouseFold, fetchTherapeuticState, fetchOmegaCommands]);
 
   useEffect(() => {
     if (selectedCommandId) {
@@ -579,6 +634,7 @@ export function SystemHealthPanel() {
             onClick={() => {
               void fetchHealth();
               void fetchHouseBody();
+              void fetchWholeHouseFold();
             }}
             disabled={loading}
             style={{
@@ -784,6 +840,70 @@ export function SystemHealthPanel() {
             ) : (
               <div style={{ fontSize: '11px', color: theme.unknown }}>
                 {houseBodyError ? `House body unavailable (${houseBodyError}) · UNKNOWN` : 'House body unprobed · UNKNOWN'}
+              </div>
+            )}
+          </div>
+
+          <div
+            aria-label="Whole House Fold Telemetry"
+            style={{
+              padding: '10px 14px',
+              background: theme.surfaceDeep,
+              border: `1px solid ${theme.border}`,
+              borderRadius: theme.radiusSmall,
+              marginBottom: '10px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+              <span style={{ fontSize: '11px', fontWeight: 600, color: theme.textMuted }}>
+                Whole-House Fold (/v1/house/fold)
+              </span>
+              <span
+                style={{
+                  fontSize: '10px',
+                  fontWeight: 700,
+                  color: statusColor(wholeHouseFold?.status ?? 'UNKNOWN'),
+                }}
+              >
+                {wholeHouseFold?.status ?? 'UNKNOWN'}
+              </span>
+            </div>
+            {wholeHouseFold ? (
+              <div style={{ fontSize: '11px', color: theme.textDim, display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span>
+                  mode: {wholeHouseFold.mode ?? 'UNKNOWN'} · entityCount:{' '}
+                  {typeof wholeHouseFold.entityCount === 'number' ? wholeHouseFold.entityCount : 'UNKNOWN'} · ports:{' '}
+                  {typeof wholeHouseFold.activePortsCount === 'number' ? wholeHouseFold.activePortsCount : 'UNKNOWN'}/
+                  {typeof wholeHouseFold.totalPorts === 'number' ? wholeHouseFold.totalPorts : 'UNKNOWN'} · ledgerMutation:{' '}
+                  {typeof wholeHouseFold.ledgerMutation === 'boolean' ? String(wholeHouseFold.ledgerMutation) : 'UNKNOWN'}
+                </span>
+                {wholeHouseFold.projection360 && (
+                  <span>
+                    4×4×4×4 projection: {wholeHouseFold.projection360.filled ?? 0}/
+                    {wholeHouseFold.projection360.capacity ?? 256} · reverse:{' '}
+                    {wholeHouseFold.projection360.roundTrip?.status ?? 'UNKNOWN'}
+                  </span>
+                )}
+                {Array.isArray(wholeHouseFold.limbs) && wholeHouseFold.limbs.length > 0 && (
+                  <span>
+                    limbs ({wholeHouseFold.limbs.length}):{' '}
+                    {wholeHouseFold.limbs.map((limb) => `${limb.id}=${limb.status}`).join(' · ')}
+                  </span>
+                )}
+                <span>
+                  ΔVRØ taproot:{' '}
+                  <span style={{ color: statusColor(wholeHouseFold.taproot?.status ?? 'UNKNOWN'), fontWeight: 700 }}>
+                    {wholeHouseFold.taproot?.status ?? 'UNKNOWN'}
+                  </span>
+                  {wholeHouseFold.taproot?.halt ? ` · halt ${wholeHouseFold.taproot.halt}` : ''} · execution:{' '}
+                  {wholeHouseFold.taproot?.execution ?? 'NOT_EXECUTED'}
+                </span>
+              </div>
+            ) : (
+              <div style={{ fontSize: '11px', color: theme.unknown }}>
+                {wholeHouseFoldError
+                  ? `Whole-house fold unavailable (${wholeHouseFoldError}) · UNKNOWN`
+                  : 'Whole-house fold unprobed · UNKNOWN'}
               </div>
             )}
           </div>
