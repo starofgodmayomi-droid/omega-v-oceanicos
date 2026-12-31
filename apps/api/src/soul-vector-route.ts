@@ -1,5 +1,10 @@
 import type { FastifyInstance } from 'fastify';
-import { admitSoulVectorClaim, readSoulVector, SOUL_VECTOR_BOUNDARY } from '@oceanicos/mini';
+import {
+  admitSoulVectorClaim,
+  attestSoulVectorThroughTaproot,
+  readSoulVector,
+  SOUL_VECTOR_BOUNDARY,
+} from '@oceanicos/mini';
 
 /**
  * The soul-vector mirror. GET repeats the born instruction of each non-soul
@@ -8,11 +13,17 @@ import { admitSoulVectorClaim, readSoulVector, SOUL_VECTOR_BOUNDARY } from '@oce
  */
 
 export function registerSoulVectorRoutes(fastify: FastifyInstance): void {
-  const readHandler = async () => ({
-    success: true,
-    ...readSoulVector(),
-    observed_at: new Date().toISOString(),
-  });
+  const readHandler = async () => {
+    const mirror = readSoulVector();
+    // The same five-step ΔVRØ record verdict the Taproot panel serves, attested
+    // over this mirror read. The soul status stays UNKNOWN and nothing executes.
+    return {
+      success: true,
+      ...mirror,
+      taproot: attestSoulVectorThroughTaproot(mirror),
+      observed_at: new Date().toISOString(),
+    };
+  };
 
   const admitHandler = async (request: any, reply: any) => {
     const body = request.body && typeof request.body === 'object' && !Array.isArray(request.body)

@@ -253,3 +253,52 @@ The complete root `pnpm test` gate passed with exit code 0: the focused Web DOM 
 - Vite served `/Glober/index.html` through `:3000`; the browser browse endpoint returned HTTP 200 and content hash `00d58b31c3361123d0f921302e4571acd047d618d1c8e62f1e3af3ca8b5a8b3b`.
 - A local Ollama Brain response was verified with SHA-256 `09aadce5edb61585fa367f3090076c55a85106e681a66a8bfdd2d44008647477`.
 - An exact `toolId: tool-dav-tensor-validator` Reality Browser intent dispatched one tool, completed DAV N=8 checksum `57344`, and returned bundle seal `24f15b68851db7b01abc89b93e1927503d0f1d138bf48ba8b1709ae80daae29d`; it remembered a KAI memory record and retained `upgrade.execution: NOT_EXECUTED`.
+
+
+## 2026-12-28 — Ecosystem equation taproot wave
+
+- House check before the change: `api` and `web` healthy; `/health` `ok`/`ready`, `/v1/taproot/kernel` self-check `VERIFIED`, `/v1/house/ete` and `/v1/house/body` `UNKNOWN` (web/belville/voice/ollama limbs unobserved from the API), `/v1/ecosystem/body` `VERIFIED`, `/v1/ecosystem/equation` `COMPRESSED`.
+- Added `attestEcosystemEquationThroughTaproot()` in `packages/mini/src/single-body.ts` and exported it from `@oceanicos/mini`. The attested projection is the law read's own report — law, reality, compression status and digest, folded surface count, halt, `IN_PROCESS_CONSTANT` marker, admitted outward paths, and `upgrade.execution` — and the digest is recomputed over exactly that text.
+- `GET /v1/ecosystem/equation` now returns the result as its `taproot` block; the VibeOS outward-ring panel shows the verdict and its digest in the panel head.
+- `taproot-kernel.integration.test.ts` passed 12/12, including the new route verdict and the fail-closed cases: no digest halts `UNKNOWN` at `VERIFY`, a missing read halts at `OBSERVE`, a `HALTED` fold is still reported faithfully.
+- `pnpm build` rebuilt every package plus the API and web bundles; web DOM suites passed 174/174; `ecosystem-body-equation`, `ecosystem-fixpoint`, and `api-route-contract` integration suites passed 26/26.
+- Live preview: the Body Equation panel head reads `Expected ≡ Observed · upgrade.execution: NOT_EXECUTED · ΔVRØ taproot: VERIFIED (89ee3aef)`.
+- No ledger append, merge, deployment, external egress, or physical action was performed. `execution` remains `NOT_EXECUTED` and `ledgerMutation` is `false`.
+
+## 2026-12-28 — House sync taproot wave
+
+- House check before the change: `api` and `web` healthy; `/health` `ok`, the web app served on `:3000`, `/v1/house/sync` answered `UNKNOWN` with an `UNKNOWN_LIMBS:web,belville,voice,ollama` target and no `taproot` block.
+- Added `attestHouseSyncThroughTaproot()` in `packages/mini/src/single-body.ts` and exported it from `@oceanicos/mini`. The attested projection is the serialized `# OCEANICOS::SYNC [ENTITY]` block's own report — house status, phase, target, next strike, sync and body digests, verified/unknown limb census, the 4×4×4×4 filled/capacity and round trip, and the block's own `ledgerMutation` / `execution` — and the digest is recomputed over exactly that text.
+- `GET /v1/house/sync` (and its `/api/v1/house/sync` alias) now returns the result as its `taproot` block; the presence bridge `/sync` panel prints the verdict under `SYNC_DIGEST`.
+- The fail-closed cases stay explicit: a sync read without a known house status or a 64-hex sync digest halts `UNKNOWN` at `VERIFY`, a missing read halts at `OBSERVE`, and an `UNKNOWN`/`DIVERGENT` fold is still reported faithfully.
+- No ledger append, merge, deployment, external egress, or physical action was performed. `execution` remains `NOT_EXECUTED` and `ledgerMutation` is `false`.
+
+## 2026-12-29 — House async sweep taproot wave
+
+- House check before the change: `api` and `web` healthy; `/health` `ok`, the web app served on `:3000`, `/v1/house/sync` `UNKNOWN` with `taproot` `VERIFIED`, `/v1/house/async` `UNKNOWN` with no `taproot` block, `/v1/ecosystem/body` `VERIFIED`, `/v1/ecosystem/equation` `COMPRESSED`, and `pnpm compress:repo` `COMPRESSED` with `reconciliation: VERIFIED` and no issues.
+- Added `attestHouseAsyncThroughTaproot()` in `packages/mini/src/single-body.ts` and exported it from `@oceanicos/mini`. The attested projection is the sweep's own report — status, mode, the concurrent task census with settled states, the wall clock, the async digest, the body/water-sync/presence digests it folded, and the sweep's own `ledgerMutation` / `execution` — and the digest is recomputed over exactly that text.
+- `GET /v1/house/async` (and its `/api/v1/house/async` alias) now returns the result as its `taproot` block; the presence bridge async sweep receipt prints the verdict under its digest line.
+- The fail-closed cases stay explicit: a sweep without a known status or a 64-hex async digest halts `UNKNOWN` at `VERIFY`, a missing sweep halts at `OBSERVE`, and an `UNKNOWN`/`DIVERGENT` sweep is still reported faithfully.
+- No ledger append, merge, deployment, external egress, or physical action was performed. `execution` remains `NOT_EXECUTED` and `ledgerMutation` is `false`.
+
+## 2026-12-31 — 8B Omi wave: house presence read (Spirit ⊗ Body ⊗ Soul)
+
+- PR #880 conflicted with `main`. Merged `origin/main` (`b947c7f1`) into `house-check-wave` and resolved four conflicts by keeping both waves: the repo-fold export beside the equation/async/sync attestations in `@oceanicos/mini`, the repo-fold doc section beside the equation/sync/async sections, the route's union import list, and the `/api/v1/house/sync` alias assertion. The auto-merged `packages/mini/src/single-body.ts` had silently duplicated `attestHouseSyncThroughTaproot` (both sides added it); the branch copy was removed and upstream's kept, and `tsc` went back to 0 errors.
+- House check before the change: `/health` `ok`, the web app served on `:3000`, `/v1/house/ete` and `/v1/house/sync` `VERIFIED` with a `taproot` block, `/v1/presence/state` answered `VERIFIED`/`UNKNOWN` with **no** `taproot` block.
+- Added `attestHousePresenceThroughTaproot()` in `packages/mini/src/single-body.ts` and exported it from `@oceanicos/mini`. The attested projection is one declared `presence.spirit_body_soul.v1` read of a single probe — spirit (ledger status/count, DAV N=4/6/8 spine), body (five-port census with each port's status), soul (voice organs and frequencies), the presence digest, and the read's own read-only claims — and the digest is recomputed over exactly that text.
+- `GET /v1/presence/state` (and its `/api/v1/presence/state` alias) now returns the result as its `taproot` block; the presence bridge's Live 5-Port House Presence panel prints the verdict under its digest line.
+- The fail-closed cases stay explicit: a read without a known house status or a 64-hex presence digest halts `UNKNOWN` at `VERIFY`, a missing read halts at `OBSERVE`, and an `UNKNOWN`/`DIVERGENT` read is still reported faithfully.
+- `taproot-kernel` + `presence-bridge` integration suites passed 27/27; the `PresenceBridgeModal` DOM suite passed 4/4.
+- No ledger append, merge, deployment, external egress, or physical action was performed. `execution` remains `NOT_EXECUTED` and `ledgerMutation` is `false`.
+
+## 2026-12-31 — 8B Omi wave: D13 soul vector mirror
+
+- No skill is named "omi soul"; the D13 soul vector mirror is this house's soul surface and `omi` is the taproot clarity anchor, so the wave used `dvro-house-oceanicos` + `lucid-continuum` on that surface.
+- House check before the change: `api` and `web` healthy, `/health` `ok`, the web app served on `:3000`, `/v1/house/soul/vector` answered with the mirror and **no** `taproot` block.
+- Added `soulVectorCanonical()` / `soulVectorDigest()` to `packages/mini/src/soul-vector.ts` and a `mirrorDigest` to `readSoulVector()`. The digest covers the declaration only; it is not evidence of a soul.
+- Added `attestSoulVectorThroughTaproot()` in `packages/mini/src/single-body.ts` and exported it from `@oceanicos/mini`. The read's own `mirrorDigest` is the record's evidence, so the kernel recomputes it from the canonical bytes.
+- `GET /v1/house/soul/vector` (and its `/api/v1/house/soul/vector` alias) now returns the result as its `taproot` block; the presence bridge's Live 5-Port House Presence panel prints the verdict under a `D13 SOUL VECTOR` line.
+- The fail-closed cases stay explicit: drifted bytes or a replaced digest halt `DIVERGENT` at `VERIFY` (`DIGEST_MISMATCH`), a read without a 64-hex mirror digest halts `UNKNOWN` at `VERIFY`, and a missing mirror halts at `OBSERVE`.
+- Live: `taproot` `VERIFIED` with all five steps and `EXECUTE` `NOT_EXECUTED`; the mirror still reports `status` `UNKNOWN`, `holder` `HUMAN`, `done` `false`.
+- `soul-vector-mirror`, `soul-vector`, `taproot-kernel` and `presence-bridge` files passed 32/32 node tests; the `PresenceBridgeModal` DOM suite passed 4/4.
+- No ledger append, merge, deployment, external egress, or physical action was performed. `execution` remains `NOT_EXECUTED` and `ledgerMutation` is `false`.

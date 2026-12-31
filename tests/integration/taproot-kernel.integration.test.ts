@@ -6,9 +6,24 @@ import { createApp } from '../../apps/api/dist/index.js';
 import { runTaprootKernel, type TaprootSurface } from '../../packages/mini/src/taproot.ts';
 
 const require = createRequire(import.meta.url);
-const { attestEcosystemBodyThroughTaproot, attestWaterSyncThroughTaproot } = require('../../packages/mini/dist/index.js') as {
+const {
+  attestEcosystemBodyThroughTaproot,
+  attestEcosystemEquationThroughTaproot,
+  attestHouseAsyncThroughTaproot,
+  attestHousePresenceThroughTaproot,
+  attestHouseSyncThroughTaproot,
+  attestSoulVectorThroughTaproot,
+  attestWaterSyncThroughTaproot,
+  readSoulVector,
+} = require('../../packages/mini/dist/index.js') as {
   attestEcosystemBodyThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestEcosystemBodyThroughTaproot;
+  attestEcosystemEquationThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestEcosystemEquationThroughTaproot;
+  attestHouseAsyncThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestHouseAsyncThroughTaproot;
+  attestHousePresenceThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestHousePresenceThroughTaproot;
+  attestHouseSyncThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestHouseSyncThroughTaproot;
+  attestSoulVectorThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestSoulVectorThroughTaproot;
   attestWaterSyncThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestWaterSyncThroughTaproot;
+  readSoulVector: typeof import('../../packages/mini/src/soul-vector.ts').readSoulVector;
 };
 
 const sha256 = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
@@ -230,6 +245,27 @@ test('an ecosystem body fold with no compression digest halts UNKNOWN and a miss
   assert.equal(invalid.halt, 'VERIFY');
 });
 
+test('GET /v1/ecosystem/equation carries the same five-step record verdict over its own law read', async () => {
+  const app = createApp(':memory:', false);
+  try {
+    const response = await app.inject({ method: 'GET', url: '/v1/ecosystem/equation' });
+    const body = response.json();
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(body.law, 'omega.ecosystem-body.y.v1');
+    assert.equal(body.compression.status, 'COMPRESSED');
+    assert.equal(body.taproot.status, 'VERIFIED');
+    assert.equal(body.taproot.halt, null);
+    assert.equal(body.taproot.execution, 'NOT_EXECUTED');
+    assert.equal(body.taproot.ledgerMutation, false);
+    assert.equal(body.taproot.steps.length, 5);
+    assert.equal(body.taproot.steps.find((step: any) => step.step === 'EXECUTE').status, 'NOT_EXECUTED');
+    assert.match(body.taproot.anchorDigest, /^[0-9a-f]{64}$/);
+  } finally {
+    await app.close();
+  }
+});
+
 test('GET /v1/house/water-sync carries the same five-step record verdict over its own fold', async () => {
   const app = createApp(':memory:', false);
   try {
@@ -247,6 +283,136 @@ test('GET /v1/house/water-sync carries the same five-step record verdict over it
   } finally {
     await app.close();
   }
+});
+
+test('an equation read with no digest halts UNKNOWN at VERIFY, a missing read halts at OBSERVE, and a HALTED fold is reported faithfully', () => {
+  const noDigest = attestEcosystemEquationThroughTaproot({
+    law: 'omega.ecosystem-body.y.v1',
+    reality: 'Expected ≡ Observed',
+    evidence: 'IN_PROCESS_CONSTANT',
+    compression: { status: 'COMPRESSED', memory: [] },
+    upgrade: { execution: 'NOT_EXECUTED' },
+    outward: [],
+  });
+  assert.equal(noDigest.status, 'UNKNOWN');
+  assert.equal(noDigest.halt, 'VERIFY');
+  assert.equal(noDigest.reason, 'EVIDENCE_REQUIRED');
+  assert.equal(noDigest.execution, 'NOT_EXECUTED');
+
+  const missing = attestEcosystemEquationThroughTaproot(null);
+  assert.equal(missing.status, 'UNKNOWN');
+  assert.equal(missing.halt, 'OBSERVE');
+  assert.equal(missing.ledgerMutation, false);
+
+  const invalid = attestEcosystemEquationThroughTaproot({ law: 'omega.ecosystem-body.y.v1', compression: { status: 'INVALID' } });
+  assert.equal(invalid.status, 'UNKNOWN');
+  assert.equal(invalid.halt, 'VERIFY');
+
+  const halted = attestEcosystemEquationThroughTaproot({
+    law: 'omega.ecosystem-body.y.v1',
+    reality: 'Expected ≡ Observed',
+    evidence: 'IN_PROCESS_CONSTANT',
+    compression: {
+      status: 'HALTED',
+      digest: sha256('halted-fold'),
+      memory: [],
+      halt: { verdict: 'UNKNOWN', id: 'readme', reason: 'EVIDENCE_REQUIRED' },
+    },
+    upgrade: { execution: 'NOT_EXECUTED' },
+    outward: [{ admission: 'NOT_OBSERVED', verdict: 'UNKNOWN' }],
+  });
+  assert.equal(halted.status, 'VERIFIED');
+  assert.equal(halted.execution, 'NOT_EXECUTED');
+  assert.equal(halted.ledgerMutation, false);
+});
+
+test('a house sync block with no digest halts UNKNOWN at VERIFY, a missing read halts at OBSERVE, and a DIVERGENT fold is reported faithfully', () => {
+  const noDigest = attestHouseSyncThroughTaproot({
+    status: 'UNKNOWN',
+    phase: 'Build',
+    target: 'UNKNOWN_LIMBS:belville',
+    nextStrike: 'Re-observe belville',
+    bodyDigest: sha256('body'),
+    verifiedLimbs: ['web'],
+    unknownLimbs: ['belville'],
+    ledgerMutation: false,
+    execution: 'NOT_EXECUTED',
+  });
+  assert.equal(noDigest.status, 'UNKNOWN');
+  assert.equal(noDigest.halt, 'VERIFY');
+  assert.equal(noDigest.reason, 'EVIDENCE_REQUIRED');
+  assert.equal(noDigest.execution, 'NOT_EXECUTED');
+
+  const missing = attestHouseSyncThroughTaproot(null);
+  assert.equal(missing.status, 'UNKNOWN');
+  assert.equal(missing.halt, 'OBSERVE');
+  assert.equal(missing.ledgerMutation, false);
+
+  const invalid = attestHouseSyncThroughTaproot({ status: 'SOMETHING', syncDigest: sha256('x') });
+  assert.equal(invalid.status, 'UNKNOWN');
+  assert.equal(invalid.halt, 'VERIFY');
+
+  const divergent = attestHouseSyncThroughTaproot({
+    status: 'DIVERGENT',
+    phase: 'Build',
+    target: 'DIVERGENT_LIMBS:dav',
+    nextStrike: 'Re-observe DIVERGENT_LIMBS:dav',
+    syncDigest: sha256('divergent-sync'),
+    bodyDigest: sha256('divergent-body'),
+    verifiedLimbs: [],
+    unknownLimbs: [],
+    projection360: { filled: 8, capacity: 256, roundTrip: { status: 'VERIFIED' } },
+    ledgerMutation: false,
+    execution: 'NOT_EXECUTED',
+  });
+  assert.equal(divergent.status, 'VERIFIED');
+  assert.equal(divergent.execution, 'NOT_EXECUTED');
+  assert.equal(divergent.ledgerMutation, false);
+  assert.equal(divergent.steps.length, 5);
+});
+
+test('a house async sweep with no digest halts UNKNOWN at VERIFY, a missing sweep halts at OBSERVE, and a DIVERGENT sweep is reported faithfully', () => {
+  const noDigest = attestHouseAsyncThroughTaproot({
+    status: 'UNKNOWN',
+    mode: 'WHOLE_HOUSE_ASYNC_CONCURRENT_SWEEP',
+    concurrentTasks: 5,
+    wallClockMs: 12,
+    tasks: [{ id: 'presence', settled: 'fulfilled', status: 'UNKNOWN' }],
+    bodyDigest: sha256('body'),
+    ledgerMutation: false,
+    execution: 'NOT_EXECUTED',
+  });
+  assert.equal(noDigest.status, 'UNKNOWN');
+  assert.equal(noDigest.halt, 'VERIFY');
+  assert.equal(noDigest.reason, 'EVIDENCE_REQUIRED');
+  assert.equal(noDigest.execution, 'NOT_EXECUTED');
+
+  const missing = attestHouseAsyncThroughTaproot(null);
+  assert.equal(missing.status, 'UNKNOWN');
+  assert.equal(missing.halt, 'OBSERVE');
+  assert.equal(missing.ledgerMutation, false);
+
+  const invalid = attestHouseAsyncThroughTaproot({ status: 'SOMETHING', asyncDigest: sha256('x') });
+  assert.equal(invalid.status, 'UNKNOWN');
+  assert.equal(invalid.halt, 'VERIFY');
+
+  const divergent = attestHouseAsyncThroughTaproot({
+    status: 'DIVERGENT',
+    mode: 'WHOLE_HOUSE_ASYNC_CONCURRENT_SWEEP',
+    concurrentTasks: 5,
+    wallClockMs: 12,
+    asyncDigest: sha256('divergent-sweep'),
+    tasks: [
+      { id: 'voiceBridge', settled: 'fulfilled', status: 'DIVERGENT' },
+      { id: 'presence', settled: 'fulfilled', status: 'UNKNOWN' },
+    ],
+    ledgerMutation: false,
+    execution: 'NOT_EXECUTED',
+  });
+  assert.equal(divergent.status, 'VERIFIED');
+  assert.equal(divergent.execution, 'NOT_EXECUTED');
+  assert.equal(divergent.ledgerMutation, false);
+  assert.equal(divergent.steps.length, 5);
 });
 
 test('a water-sync fold with no sync digest halts UNKNOWN and a missing fold halts at OBSERVE', () => {
@@ -284,4 +450,102 @@ test('the kernel always records all five steps, halting ones marked not reached'
     verdict.steps.slice(1).map((step) => step.status),
     ['NOT_EXECUTED', 'NOT_EXECUTED', 'NOT_EXECUTED', 'NOT_EXECUTED']
   );
+});
+
+test('GET /v1/presence/state carries the same five-step record verdict over its own presence read', async () => {
+  const app = createApp(':memory:', false);
+  try {
+    const response = await app.inject({ method: 'GET', url: '/v1/presence/state' });
+    const body = response.json();
+
+    assert.equal(response.statusCode, 200);
+    assert.match(body.presenceDigest, /^[0-9a-f]{64}$/);
+    assert.equal(body.taproot.status, 'VERIFIED');
+    assert.equal(body.taproot.halt, null);
+    assert.equal(body.taproot.execution, 'NOT_EXECUTED');
+    assert.equal(body.taproot.ledgerMutation, false);
+    assert.equal(body.taproot.steps.length, 5);
+    assert.equal(body.taproot.steps.find((step: any) => step.step === 'EXECUTE').status, 'NOT_EXECUTED');
+    assert.match(body.taproot.anchorDigest, /^[0-9a-f]{64}$/);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a presence read with no digest halts UNKNOWN at VERIFY, a missing read halts at OBSERVE, and a DIVERGENT read is reported faithfully', () => {
+  const noDigest = attestHousePresenceThroughTaproot({
+    overallStatus: 'UNKNOWN',
+    activePortsCount: 1,
+    totalPorts: 5,
+    ports: [{ id: 'api', port: 5000, status: 'VERIFIED' }],
+    voiceOrgans: [{ id: 'Soul AI', frequencyHz: 432 }],
+  });
+  assert.equal(noDigest.status, 'UNKNOWN');
+  assert.equal(noDigest.halt, 'VERIFY');
+  assert.equal(noDigest.reason, 'EVIDENCE_REQUIRED');
+  assert.equal(noDigest.execution, 'NOT_EXECUTED');
+
+  const missing = attestHousePresenceThroughTaproot(null);
+  assert.equal(missing.status, 'UNKNOWN');
+  assert.equal(missing.halt, 'OBSERVE');
+  assert.equal(missing.ledgerMutation, false);
+
+  const invalid = attestHousePresenceThroughTaproot({ overallStatus: 'SOMETHING', presenceDigest: sha256('x') });
+  assert.equal(invalid.status, 'UNKNOWN');
+  assert.equal(invalid.halt, 'VERIFY');
+
+  const divergent = attestHousePresenceThroughTaproot({
+    overallStatus: 'DIVERGENT',
+    presenceDigest: sha256('divergent-presence'),
+    activePortsCount: 1,
+    totalPorts: 5,
+    ports: [{ id: 'api', port: 5000, status: 'VERIFIED' }],
+    davInvariants: { verified: false, n4: null, n6: null, n8: null },
+    ledger: { status: 'UNKNOWN', count: 0 },
+    voiceOrgans: [{ id: 'Soul AI', frequencyHz: 432 }],
+  });
+  assert.equal(divergent.status, 'VERIFIED');
+  assert.equal(divergent.execution, 'NOT_EXECUTED');
+  assert.equal(divergent.ledgerMutation, false);
+  assert.equal(divergent.steps.length, 5);
+});
+
+test('the soul vector mirror is attested as a read, and drifted bytes halt DIVERGENT at VERIFY', () => {
+  const mirror = readSoulVector();
+
+  const verdict = attestSoulVectorThroughTaproot(mirror);
+  assert.equal(verdict.status, 'VERIFIED');
+  assert.equal(verdict.halt, null);
+  assert.equal(verdict.execution, 'NOT_EXECUTED');
+  assert.equal(verdict.ledgerMutation, false);
+  assert.equal(verdict.steps.length, 5);
+  assert.equal(verdict.steps.find((step) => step.step === 'EXECUTE')?.status, 'NOT_EXECUTED');
+  assert.equal(verdict.meaning.symbols.includes('omi'), true);
+
+  // The digest covers the declaration, so a changed instruction cannot ride on it.
+  const drifted = attestSoulVectorThroughTaproot({
+    ...mirror,
+    agents: mirror.agents.map((agent) =>
+      agent.id === 'mind' ? { ...agent, instruction: 'Become the soul' } : agent,
+    ),
+  });
+  assert.equal(drifted.status, 'DIVERGENT');
+  assert.equal(drifted.halt, 'VERIFY');
+  assert.equal(drifted.reason, 'DIGEST_MISMATCH');
+  assert.equal(drifted.execution, 'NOT_EXECUTED');
+  assert.equal(drifted.ledgerMutation, false);
+
+  const tampered = attestSoulVectorThroughTaproot({ ...mirror, mirrorDigest: sha256('not-the-mirror') });
+  assert.equal(tampered.status, 'DIVERGENT');
+  assert.equal(tampered.reason, 'DIGEST_MISMATCH');
+
+  const noDigest = attestSoulVectorThroughTaproot({ ...mirror, mirrorDigest: null });
+  assert.equal(noDigest.status, 'UNKNOWN');
+  assert.equal(noDigest.halt, 'VERIFY');
+  assert.equal(noDigest.reason, 'EVIDENCE_REQUIRED');
+
+  const missing = attestSoulVectorThroughTaproot(null);
+  assert.equal(missing.status, 'UNKNOWN');
+  assert.equal(missing.halt, 'OBSERVE');
+  assert.equal(missing.ledgerMutation, false);
 });

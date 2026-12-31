@@ -48,6 +48,15 @@ test('Presence AI routes expose 5-port state, voice fallback synthesis, bounded 
     assert.equal(stateBody.voiceOrgans.length, 4);
     assert.match(stateBody.presenceDigest, /^[0-9a-f]{64}$/);
     assert.equal(stateBody.ports.find((p: any) => p.port === 3001)?.online, false);
+    // The presence read is attested through the same five-step taproot kernel:
+    // the record attests the read's digest, not the house's health, and runs nothing.
+    assert.equal(stateBody.taproot.status, 'VERIFIED');
+    assert.equal(stateBody.taproot.halt, null);
+    assert.equal(stateBody.taproot.execution, 'NOT_EXECUTED');
+    assert.equal(stateBody.taproot.ledgerMutation, false);
+    assert.equal(stateBody.taproot.steps.length, 5);
+    assert.equal(stateBody.taproot.steps.find((step: any) => step.step === 'EXECUTE').status, 'NOT_EXECUTED');
+    assert.match(stateBody.taproot.anchorDigest, /^[0-9a-f]{64}$/);
 
     // 2. Voice Bridge organ synthesis (browser audio fallback + tensor-only companion boundary)
     const voiceRes = await app.inject({
@@ -300,6 +309,10 @@ test('Presence AI routes expose 5-port state, voice fallback synthesis, bounded 
     assert.equal(teleportBody.taproot.steps.find((step: any) => step.step === 'EXECUTE').status, 'NOT_EXECUTED');
     assert.match(teleportBody.taproot.anchorDigest, /^[0-9a-f]{64}$/);
 
+    const teleportAlias = await app.inject({ method: 'GET', url: '/api/v1/house/sync' });
+    assert.equal(teleportAlias.statusCode, 200);
+    assert.equal(teleportAlias.json().taproot.status, 'VERIFIED');
+
     // 11. Brain · Mind · Soul · Water Formless Intelligence sync route & inferred action
     const waterRouteRes = await app.inject({
       method: 'GET',
@@ -375,12 +388,20 @@ test('Companion tensor async check fails closed to UNKNOWN when :8088 offline an
     assert.equal(mismatchAsync.json().status, 'DIVERGENT');
     assert.equal(mismatchAsync.json().voiceBridge.status, 'DIVERGENT');
     assert.match(mismatchAsync.json().voiceBridge.reason, /checksum diverged/i);
+    // The taproot record attests the sweep, not the house's condition.
+    assert.equal(mismatchAsync.json().taproot.status, 'VERIFIED');
+    assert.equal(mismatchAsync.json().taproot.execution, 'NOT_EXECUTED');
+    assert.equal(mismatchAsync.json().taproot.ledgerMutation, false);
+    assert.match(mismatchAsync.json().taproot.anchorDigest, /^[0-9a-f]{64}$/);
 
     mode = 'verified';
     const verifiedAsync = await app.inject({ method: 'GET', url: '/v1/house/async?organ=Truth+Weaver' });
     assert.equal(verifiedAsync.statusCode, 200);
     assert.equal(verifiedAsync.json().voiceBridge.status, 'VERIFIED');
     assert.equal(verifiedAsync.json().voiceBridge.bridgeMode, 'WEB_AUDIO_SYNTH_FALLBACK');
+    assert.equal(verifiedAsync.json().taproot.status, 'VERIFIED');
+    assert.equal(verifiedAsync.json().taproot.steps.length, 5);
+    assert.equal(verifiedAsync.json().taproot.execution, 'NOT_EXECUTED');
 
     const continuumRun = await app.inject({
       method: 'POST',

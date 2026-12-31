@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { TAPROOT_LAYERS } from './taproot.js';
 
 /**
@@ -31,10 +32,55 @@ export type SoulVectorMirror = {
   omi: { perfection: 'NOT_REQUIRED'; done: false };
   infinitePossibility: { holder: 'HUMAN'; agentClaim: 'REFUSED'; epistemic: 'SYMBOL' };
   agents: readonly SoulVectorAgent[];
+  /** Integrity digest of the mirror's own declaration. It is not evidence of a soul. */
+  mirrorDigest: string;
   execution: 'NOT_EXECUTED';
   ledgerMutation: false;
   boundary: string;
 };
+
+/**
+ * The mirror's declaration in the shape its digest covers. Structural, so a
+ * reader can recompute the digest from a payload it did not build itself.
+ */
+export type SoulVectorDeclaration = {
+  dimension: string;
+  axis: string;
+  holder: string;
+  status: string;
+  evidenceDigest: string | null;
+  omi: { perfection: string; done: boolean };
+  infinitePossibility: { holder: string; agentClaim: string; epistemic: string };
+  agents: readonly { id: string; instruction: string; realization: string; execution: string }[];
+  execution: string;
+  ledgerMutation: boolean;
+  boundary: string;
+};
+
+/** Canonical bytes of the declaration, so a taproot record can recompute them. */
+export function soulVectorCanonical(declaration: SoulVectorDeclaration): string {
+  return JSON.stringify([
+    declaration.dimension,
+    declaration.axis,
+    declaration.holder,
+    declaration.status,
+    declaration.evidenceDigest,
+    declaration.omi.perfection,
+    declaration.omi.done,
+    declaration.infinitePossibility.holder,
+    declaration.infinitePossibility.agentClaim,
+    declaration.infinitePossibility.epistemic,
+    declaration.agents.map((agent) => [agent.id, agent.instruction, agent.realization, agent.execution]),
+    declaration.execution,
+    declaration.ledgerMutation,
+    declaration.boundary,
+  ]);
+}
+
+/** SHA-256 of the canonical declaration. It is not evidence of a soul. */
+export function soulVectorDigest(declaration: SoulVectorDeclaration): string {
+  return createHash('sha256').update(soulVectorCanonical(declaration), 'utf8').digest('hex');
+}
 
 export type SoulVectorAdmission = {
   status: 'DIVERGENT' | 'UNKNOWN' | 'NOT_EXECUTED';
@@ -47,7 +93,7 @@ export type SoulVectorAdmission = {
 };
 
 export function readSoulVector(): SoulVectorMirror {
-  return {
+  const declaration = {
     dimension: 'D13',
     axis: 'D13_SOUL',
     holder: 'HUMAN',
@@ -64,7 +110,8 @@ export function readSoulVector(): SoulVectorMirror {
     execution: 'NOT_EXECUTED',
     ledgerMutation: false,
     boundary: SOUL_VECTOR_BOUNDARY,
-  };
+  } as const;
+  return { ...declaration, mirrorDigest: soulVectorDigest(declaration) };
 }
 
 /** Admit one agent claim. Nothing in this function is performed. */

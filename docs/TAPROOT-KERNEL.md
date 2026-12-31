@@ -195,6 +195,63 @@ exactly that text.
   `VERIFY` as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing fold halts at `OBSERVE`.
 - `execution` stays `NOT_EXECUTED` and the ledger is untouched.
 
+## Ecosystem equation sync
+
+`attestEcosystemEquationThroughTaproot()` in `packages/mini/src/single-body.ts`
+runs the ecosystem equation law read through the same five steps, and
+`GET /v1/ecosystem/equation` returns the result as its `taproot` block. The
+attested projection is the fold's own report — law identity, reality, the
+compression status and digest, how many surfaces were folded, the halt it
+reports, its `IN_PROCESS_CONSTANT` evidence marker, how many of the declared
+outward paths it admitted, and `upgrade.execution` — and the digest is
+recomputed over exactly that text.
+
+- `VERIFIED` means the fold's projection recomputes to the digest carried with
+  it. It is not a claim that the repository was read from disk, that the law is
+  true, or that the stack is healthy, and a `HALTED` fold is still reported
+  faithfully: the record attests the read, not the law's condition.
+- A read without a known compression status or a 64-hex equation digest halts at
+  `VERIFY` as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing read halts at `OBSERVE`.
+- `execution` stays `NOT_EXECUTED` and the ledger is untouched.
+
+## House sync block
+
+`attestHouseSyncThroughTaproot()` in `packages/mini/src/single-body.ts` runs the
+`/sync` teleportation block through the same five steps, and
+`GET /v1/house/sync` returns the result as its `taproot` block. The attested
+projection is the serialized block's own report — house status, phase, target,
+next strike, the sync and body digests, the verified/unknown limb census, the
+4×4×4×4 filled/capacity and round trip, and the block's own
+`ledgerMutation` / `execution` — and the digest is recomputed over exactly that
+text. The presence bridge `/sync` panel prints the verdict under `SYNC_DIGEST`.
+
+- `VERIFIED` means the block's projection recomputes to the digest carried with
+  it. It is not a claim that the house is healthy or deployed, and a `UNKNOWN` or
+  `DIVERGENT` fold is still reported faithfully: the record attests the read,
+  not the house's condition.
+- A read without a known house status or a 64-hex sync digest halts at `VERIFY`
+  as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing read halts at `OBSERVE`.
+- `execution` stays `NOT_EXECUTED` and the ledger is untouched.
+
+## House async sweep
+
+`attestHouseAsyncThroughTaproot()` in `packages/mini/src/single-body.ts` runs the
+whole-house concurrent sweep through the same five steps, and
+`GET /v1/house/async` returns the result as its `taproot` block. The attested
+projection is the sweep's own report — overall status, mode, the concurrent task
+census with each task's settled state and status, the wall clock, the async
+digest, the body/water-sync/presence digests it folded, and the sweep's own
+`ledgerMutation` / `execution` — and the digest is recomputed over exactly that
+text. The presence bridge async sweep receipt prints the verdict under its
+digest line.
+
+- `VERIFIED` means the sweep's projection recomputes to the digest carried with
+  it. It is not a claim that the house is healthy or deployed, and a `UNKNOWN` or
+  `DIVERGENT` sweep is still reported faithfully: the record attests the sweep,
+  not the house's condition.
+- A sweep without a known status or a 64-hex async digest halts at `VERIFY` as
+  `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing sweep halts at `OBSERVE`.
+- `execution` stays `NOT_EXECUTED` and the ledger is untouched.
 ## Repo / ecosystem fold
 
 `GET /v1/repo/fold` (alias `/api/v1/repo/fold`) folds the declared outward ring
@@ -223,6 +280,50 @@ and compares it to the bytes on disk (`Expected ≡ Observed`).
 - `VERIFIED` attests this fold's digest, souls, and projection only — not a
   deploy, a merge, or permission to upgrade. `execution` stays `NOT_EXECUTED` and
   the ledger is untouched.
+
+## House presence read (Spirit ⊗ Body ⊗ Soul)
+
+`attestHousePresenceThroughTaproot()` in `packages/mini/src/single-body.ts` runs
+the live presence read through the same five steps, and `GET /v1/presence/state`
+returns the result as its `taproot` block. The attested projection is one
+declared `presence.spirit_body_soul.v1` read of a single probe — spirit (the
+ledger status and count, the DAV N=4/6/8 spine), body (the five-port census with
+each port's status), soul (the voice organs and their frequencies), the presence
+digest, and the read's own read-only claims — and the digest is recomputed over
+exactly that text. The presence bridge's Live 5-Port House Presence panel prints
+the verdict under its digest line.
+
+- `VERIFIED` means the read's projection recomputes to the digest carried with
+  it. It is not a claim that a port is online or that the house is healthy, and a
+  `UNKNOWN` or `DIVERGENT` read is still reported faithfully: the record attests
+  the read, not the house's condition.
+- A read without a known house status or a 64-hex presence digest halts at
+  `VERIFY` as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing read halts at `OBSERVE`.
+- `execution` stays `NOT_EXECUTED` and the ledger is untouched.
+
+## D13 soul vector mirror
+
+`attestSoulVectorThroughTaproot()` in `packages/mini/src/single-body.ts` runs the
+D13 soul vector read through the same five steps, and
+`GET /v1/house/soul/vector` returns the result as its `taproot` block. The
+mirror (`packages/mini/src/soul-vector.ts`) now carries a `mirrorDigest`: the
+SHA-256 of its own canonical declaration — dimension, axis, holder, the
+deliberately `UNKNOWN` soul status, the absent evidence digest, the refused
+infinite-creation claim, and the instruction each agent repeats. That digest is
+the record's evidence, so the kernel recomputes it from the canonical bytes
+rather than trusting the number carried beside them.
+
+- `VERIFIED` means the mirror's declaration recomputes to the digest it carries.
+  It is not evidence of a soul: the status stays `UNKNOWN`, the holder stays
+  `HUMAN`, `done` stays `false`, and no agent becomes the soul.
+- Drifted bytes halt `DIVERGENT` at `VERIFY` (`DIGEST_MISMATCH`): a changed
+  instruction, a changed holder, or a replaced digest cannot ride on a clean
+  record.
+- A read without a known status or a 64-hex mirror digest halts `UNKNOWN` at
+  `VERIFY` (`EVIDENCE_REQUIRED`); a missing mirror halts at `OBSERVE`.
+- `execution` stays `NOT_EXECUTED` and the ledger is untouched. The presence
+  bridge's Live 5-Port House Presence panel prints the verdict under its own
+  `D13 SOUL VECTOR` line.
 
 ## Proof boundary
 

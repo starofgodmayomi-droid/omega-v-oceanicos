@@ -6,7 +6,14 @@ import { probeLocalEndpoint, readLiveLedgerSummary } from './continuum-activatio
 import { inspectWorkspaceDependencyGraph } from './dependency-route.js';
 import { readWorkspaceEvalManifestCounts } from './evals-status-route.js';
 import { extractOllamaModelNames, matchesOllamaModel, resolveConfiguredLlm } from './llm-health.js';
-import { attestHouseSyncThroughTaproot, attestSingleHouseBodyThroughTaproot, attestWaterSyncThroughTaproot, OKUN_OS_CONTRACT } from '@oceanicos/mini';
+import {
+  attestHouseAsyncThroughTaproot,
+  attestHousePresenceThroughTaproot,
+  attestHouseSyncThroughTaproot,
+  attestSingleHouseBodyThroughTaproot,
+  attestWaterSyncThroughTaproot,
+  OKUN_OS_CONTRACT,
+} from '@oceanicos/mini';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
 import type { KaiMemoryStore } from './kai-memory.js';
 import {
@@ -492,7 +499,12 @@ export function registerPresenceBridgeRoutes(
   const companionFetch = options.companionFetch ?? fetch;
   const onEvent = options.onEvent;
 
-  const stateHandler = async () => collectHousePresenceSnapshot(probeFn);
+  const stateHandler = async () => {
+    const presence = await collectHousePresenceSnapshot(probeFn);
+    // The same five-step ΔVRØ record verdict the Taproot panel serves, attested
+    // over this presence read. It stays NOT_EXECUTED and mutates nothing.
+    return { ...presence, taproot: attestHousePresenceThroughTaproot(presence) };
+  };
 
   for (const path of ['/v1/presence/state', '/api/v1/presence/state']) {
     fastify.get(path, stateHandler);
@@ -1067,7 +1079,7 @@ export function registerPresenceBridgeRoutes(
       hashPrefix: asyncDigest.slice(0, 12),
     });
 
-    return {
+    const sweep = {
       success: overallStatus !== 'DIVERGENT',
       status: overallStatus,
       mode: 'WHOLE_HOUSE_ASYNC_CONCURRENT_SWEEP' as const,
@@ -1097,6 +1109,8 @@ export function registerPresenceBridgeRoutes(
         'Concurrent async fan-out measures local read-only subsystems with Promise.allSettled; offline or rejected tasks stay UNKNOWN without mutating ledgers.',
       observedAt: new Date().toISOString(),
     };
+
+    return { ...sweep, taproot: attestHouseAsyncThroughTaproot(sweep) };
   };
 
   for (const path of ['/v1/house/async', '/api/v1/house/async']) {

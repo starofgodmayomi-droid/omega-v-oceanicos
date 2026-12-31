@@ -51,6 +51,25 @@ type PresenceStatePayload = {
   actionCatalog: ActionDescriptor[];
   evidenceBoundary: string;
   observedAt: string;
+  taproot?: {
+    status: string;
+    halt: string | null;
+    execution: string;
+    ledgerMutation: boolean;
+  } | null;
+};
+
+type SoulVectorPayload = {
+  holder?: string;
+  status?: string;
+  mirrorDigest?: string;
+  omi?: { done?: boolean };
+  agents?: { id: string }[];
+  taproot?: {
+    status?: string;
+    halt?: string | null;
+    execution?: string;
+  } | null;
 };
 
 type PresenceBridgeReceipt = {
@@ -192,6 +211,7 @@ type HouseAsyncSweepReceipt = {
   concurrentTasks: number;
   wallClockMs: number;
   asyncDigest: string | null;
+  taproot?: { status?: string; halt?: string | null; execution?: string } | null;
   tasks: Array<{
     id: string;
     settled: string;
@@ -267,6 +287,7 @@ export function PresenceBridgeModal({
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<PresenceStatePayload | null>(null);
+  const [soulVector, setSoulVector] = useState<SoulVectorPayload | null>(null);
   const [loadingState, setLoadingState] = useState(true);
   const [presenceNotice, setPresenceNotice] = useState<string | null>(null);
   const [selectedOrgan, setSelectedOrgan] = useState<VoiceOrganSpec['id']>('Soul AI');
@@ -625,9 +646,26 @@ export function PresenceBridgeModal({
     }
   }, []);
 
+  const refreshSoulVector = useCallback(async () => {
+    try {
+      const response = await fetch(apiPath('/v1/house/soul/vector'), {
+        headers: { accept: 'application/json' },
+      });
+      if (!response.ok) {
+        if (mountedRef.current) setSoulVector(null);
+        return;
+      }
+      const payload = (await response.json()) as SoulVectorPayload;
+      if (mountedRef.current) setSoulVector(payload);
+    } catch {
+      if (mountedRef.current) setSoulVector(null);
+    }
+  }, []);
+
   const refreshAllPresence = useCallback(
     (announceSuccess = false) => {
       void refreshPresenceState(announceSuccess);
+      void refreshSoulVector();
       void refreshHealthEncryption();
       void refreshKaiMemory();
       void refreshHouseBody();
@@ -637,6 +675,7 @@ export function PresenceBridgeModal({
     },
     [
       refreshPresenceState,
+      refreshSoulVector,
       refreshHealthEncryption,
       refreshKaiMemory,
       refreshHouseBody,
@@ -884,6 +923,7 @@ export function PresenceBridgeModal({
         concurrentTasks: typeof payload.concurrentTasks === 'number' ? payload.concurrentTasks : 0,
         wallClockMs: typeof payload.wallClockMs === 'number' ? payload.wallClockMs : 0,
         asyncDigest: typeof payload.asyncDigest === 'string' ? payload.asyncDigest : null,
+        taproot: payload.taproot ?? null,
         tasks: Array.isArray(payload.tasks) ? payload.tasks : [],
         eteHouse: payload.eteHouse ?? null,
       });
@@ -1040,6 +1080,24 @@ export function PresenceBridgeModal({
             <div className="presence-meta-line">
               DAV N=4/6/8: {state.davInvariants.n4}/{state.davInvariants.n6}/{state.davInvariants.n8} · Ledger:{' '}
               {state.ledger.count} receipts ({state.ledger.status}) · Digest {state.presenceDigest.slice(0, 12)}…
+            </div>
+          )}
+
+          {state?.taproot && (
+            <div className="presence-meta-line" aria-label="Presence taproot verdict">
+              ΔVRØ TAPROOT: {state.taproot.status ?? 'UNKNOWN'}
+              {state.taproot.halt ? ` · halt ${state.taproot.halt}` : ''} · execution:{' '}
+              {state.taproot.execution ?? 'NOT_EXECUTED'}
+            </div>
+          )}
+
+          {soulVector && (
+            <div className="presence-meta-line" aria-label="Soul vector taproot verdict">
+              D13 SOUL VECTOR: {soulVector.holder ?? 'HUMAN'}-HELD · MIRROR_NOT_SOUL · mirror{' '}
+              {(soulVector.mirrorDigest ?? '').slice(0, 12)}… · done:{soulVector.omi?.done ? 'true' : 'false'} · ΔVRØ
+              TAPROOT: {soulVector.taproot?.status ?? 'UNKNOWN'}
+              {soulVector.taproot?.halt ? ` · halt ${soulVector.taproot.halt}` : ''} · execution:{' '}
+              {soulVector.taproot?.execution ?? 'NOT_EXECUTED'}
             </div>
           )}
 
@@ -1246,9 +1304,11 @@ export function PresenceBridgeModal({
                 setSyncBlockText('Fetching lossless /v1/house/sync snapshot…');
                 void fetch(apiPath('/v1/house/sync'), { headers: { accept: 'application/json' } })
                   .then((r) => r.json())
-                  .then((data: { syncBlock?: string; syncDigest?: string }) => {
+                  .then((data: { syncBlock?: string; syncDigest?: string; taproot?: { status?: string; halt?: string | null; execution?: string } }) => {
                     if (typeof data?.syncBlock === 'string') {
-                      setSyncBlockText(`${data.syncBlock}\nSYNC_DIGEST: ${data.syncDigest ?? ''}`);
+                      const taproot = data.taproot;
+                      const verdict = `ΔVRØ TAPROOT: ${taproot?.status ?? 'UNKNOWN'}${taproot?.halt ? ` · halt ${taproot.halt}` : ''} · execution: ${taproot?.execution ?? 'NOT_EXECUTED'}`;
+                      setSyncBlockText(`${data.syncBlock}\nSYNC_DIGEST: ${data.syncDigest ?? ''}\n${verdict}`);
                     }
                   })
                   .catch(() => {
@@ -1626,6 +1686,13 @@ node bin/oceanicos.mjs house --browse https://example.com/ "Summarize safely"`}
                   <span>Digest {asyncSweepReceipt.asyncDigest.slice(0, 12)}…</span>
                 )}
               </div>
+              {asyncSweepReceipt.taproot && (
+                <div className="presence-meta-line" aria-label="Async sweep taproot verdict">
+                  ΔVRØ TAPROOT: {asyncSweepReceipt.taproot.status ?? 'UNKNOWN'}
+                  {asyncSweepReceipt.taproot.halt ? ` · halt ${asyncSweepReceipt.taproot.halt}` : ''} · execution:{' '}
+                  {asyncSweepReceipt.taproot.execution ?? 'NOT_EXECUTED'}
+                </div>
+              )}
               <div className="presence-phases-grid">
                 {asyncSweepReceipt.tasks.map((task) => (
                   <div key={task.id} className="presence-phase-row">

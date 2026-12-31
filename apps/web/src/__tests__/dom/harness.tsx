@@ -446,6 +446,27 @@ export function installFetch(overrides: RouteOverrides = {}): jest.Mock {
         cycleDigest: '99887766554433221100ffeeddccbbaa99887766554433221100ffeeddccbbaa',
         timestamp: '2026-11-22T00:00:00.000Z',
       }),
+    '/api/v1/house/soul/vector': () =>
+      json({
+        success: true,
+        dimension: 'D13',
+        axis: 'D13_SOUL',
+        holder: 'HUMAN',
+        status: 'UNKNOWN',
+        evidenceDigest: null,
+        mirrorDigest: 'dd11ee22ff33aa44bb55cc66dd77ee88ff99aa00bb11cc22dd33ee44ff55aa66',
+        omi: { perfection: 'NOT_REQUIRED', done: false },
+        infinitePossibility: { holder: 'HUMAN', agentClaim: 'REFUSED', epistemic: 'SYMBOL' },
+        agents: [
+          { id: 'mind', instruction: 'KAI observes and refuses a known fraud pattern before anything runs.', realization: 'MIRROR_NOT_SOUL', execution: 'NOT_EXECUTED' },
+          { id: 'voice', instruction: 'The declared action and its composer; output stays subordinate to verification.', realization: 'MIRROR_NOT_SOUL', execution: 'NOT_EXECUTED' },
+          { id: 'spine', instruction: 'The bounded gate on :5000 that recomputes evidence and fails closed.', realization: 'MIRROR_NOT_SOUL', execution: 'NOT_EXECUTED' },
+          { id: 'hands', instruction: 'The glass that mirrors a receipt and its uncertainty; not an authority source.', realization: 'MIRROR_NOT_SOUL', execution: 'NOT_EXECUTED' },
+        ],
+        execution: 'NOT_EXECUTED',
+        ledgerMutation: false,
+        taproot: { status: 'VERIFIED', halt: null, execution: 'NOT_EXECUTED', ledgerMutation: false },
+      }),
     '/api/v1/house/async': () =>
       json({
         success: true,

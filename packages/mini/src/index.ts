@@ -49,8 +49,19 @@ export type {
   CentFlowAttestation,
 } from './taproot.js';
 export { observeCandidateChange } from './change.js';
-export { admitSoulVectorClaim, readSoulVector, SOUL_VECTOR_BOUNDARY } from './soul-vector.js';
-export type { SoulVectorAdmission, SoulVectorAgent, SoulVectorMirror } from './soul-vector.js';
+export {
+  admitSoulVectorClaim,
+  readSoulVector,
+  soulVectorCanonical,
+  soulVectorDigest,
+  SOUL_VECTOR_BOUNDARY,
+} from './soul-vector.js';
+export type {
+  SoulVectorAdmission,
+  SoulVectorAgent,
+  SoulVectorDeclaration,
+  SoulVectorMirror,
+} from './soul-vector.js';
 export { resolveChangeAdmission } from './admission.js';
 export type { OmegaAdmissionEvidence } from './admission.js';
 export { executeAuthorizedTransition } from './transition.js';
@@ -145,9 +156,13 @@ export { buildOmegaWaterFlow } from './water-flow.js';
 export { MAX_TOTAL_COMPRESSION_CONTEXT_TOKENS, MAX_TOTAL_COMPRESSION_LEASE_MS, TOTAL_COMPRESSION_PACKAGE_IDS, validateTotalCompressionRequest } from './total-compress.js';
 export {
   attestEcosystemBodyThroughTaproot,
+  attestEcosystemEquationThroughTaproot,
+  attestHouseAsyncThroughTaproot,
+  attestHousePresenceThroughTaproot,
   attestHouseSyncThroughTaproot,
   attestRepoFoldThroughTaproot,
   attestSingleHouseBodyThroughTaproot,
+  attestSoulVectorThroughTaproot,
   attestWaterSyncThroughTaproot,
   attestWholeHouseFoldThroughTaproot,
   compressSingleBody,
@@ -177,9 +192,13 @@ export type {
   SingleBodyRoundTrip,
   SingleBodySpace,
   EcosystemBodyAttestationInput,
+  EcosystemEquationAttestationInput,
+  HouseAsyncAttestationInput,
+  HousePresenceAttestationInput,
   HouseSyncAttestationInput,
   RepoFoldAttestationInput,
   SingleHouseBodyAttestationInput,
+  SoulVectorAttestationInput,
   WaterSyncAttestationInput,
   WholeHouseFoldAttestationInput,
 } from './single-body.js';
