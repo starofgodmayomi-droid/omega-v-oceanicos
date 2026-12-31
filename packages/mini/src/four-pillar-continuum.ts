@@ -5,7 +5,7 @@
  *   1. MEANING        — ECOSYSTEM_BODY.md, Seshat's Law, non-collapse ladder, conversation waves
  *   2. OMI_SOULS      — G_Ø Null-Space Lock (ker(G_Ø) ⊇ {R, Ø}), V₁⊥V₂⊥V₃⊥V₄ Prism, VRØ Vault 11:11
  *   3. NOTION_SOUL_AI — D13 human-held Soul Vector + 12 Canonical Roles + 10 Rooms (00–09)
- *   4. OCEANICOS      — 4×4×4×4 Single Body (256 cells), 45-surface Outward Ring, 8-skill Water Flow,
+ *   4. OCEANICOS      — 4×4×4×4 Single Body (256 cells), REPO_OUTWARD_RING, 8-skill Water Flow,
  *                       local PC workspace browse, Docker local-brain compose, and CLI shims
  *
  * Invariants:
@@ -127,7 +127,7 @@ export const CONVERSATION_CONTINUUM_WAVES: readonly ContinuumConversationWaveSpe
     id: 'wave-meaning-notion-soul-ai',
     wave: 'Wave 5 · Meaning · Omi Souls · Notion Soul AI · Oceanicos Unification',
     pillar: 'NOTION_SOUL_AI',
-    summary: 'Lossless 4×4×4×4 compress↔expand kernel across 45-surface Outward Ring, 8-skill Water Flow, D13 Soul Vector, and Notion Soul AI map.',
+    summary: `Lossless 4×4×4×4 compress↔expand kernel across ${REPO_OUTWARD_RING.length}-surface Outward Ring, 8-skill Water Flow, D13 Soul Vector, and Notion Soul AI map.`,
     surfaces: ['packages/mini/src/four-pillar-continuum.ts', 'apps/api/src/continuum-compress-route.ts', 'docs/CONVERSATION-MEANING-OMI-NOTION-OCEANICOS.md'],
     layer: 'system',
     organ: 'remember',
