@@ -413,6 +413,19 @@ export function compressDeclaredWaterAndOil(): WaterOilCompression {
   return compressWaterAndOil(DECLARED_WATER_OIL_READS);
 }
 
+
+export function compressOkunQuery(query?: { water?: unknown; oil?: unknown } | null): WaterOilCompression {
+  const asRead = (value: unknown, fallback: WaterOilRead, name: 'water' | 'oil'): WaterOilRead | null => {
+    if (value === undefined) return fallback;
+    if (typeof value !== 'string') return null;
+    return { status: value.trim(), detail: `Query ${name} status. Not a field probe.` };
+  };
+  return compressWaterAndOil({
+    water: asRead(query?.water, DECLARED_WATER_OIL_READS.water, 'water'),
+    oil: asRead(query?.oil, DECLARED_WATER_OIL_READS.oil, 'oil'),
+  });
+}
+
 /**
  * Execute the bounded 4-phase Òkun.OS v14.0 runtime loop:
  *   Sync.Wu -> Sync/Kai -> Sync/Compress -> Sync/Drop

@@ -323,6 +323,7 @@ export {
   verifyOkunApprovalToken,
   compressWaterAndOil,
   compressDeclaredWaterAndOil,
+  compressOkunQuery,
   evaluateOkunCycle,
 } from './okun-os.js';
 export type {

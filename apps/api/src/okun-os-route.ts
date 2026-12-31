@@ -11,6 +11,7 @@ import {
   OKUN_TRILINGUAL_PARITY,
   evaluateOkunCycle,
   compressDeclaredWaterAndOil,
+  compressOkunQuery,
   isOkunArtifactKind,
   isOkunBasin,
   isOkunDomain,
@@ -235,6 +236,19 @@ export function registerOkunRoutes(
       evidenceBoundary:
         'STATE_OBSERVED_ONLY: Òkun.OS telemetry reports runtime capabilities and SQLite OlokunMemory counts; live_gated mutations remain blocked without a matching X-Approval-Token.',
       timestamp: new Date().toISOString(),
+    };
+  });
+
+  fastify.get('/v1/okun/compress', async (request) => {
+    const query = (request.query ?? {}) as { water?: unknown; oil?: unknown };
+    const compression = compressOkunQuery({ water: query.water, oil: query.oil });
+    return {
+      success: compression.status === 'COMPRESSED',
+      ...compression,
+      ledgerMutation: false as const,
+      evidenceBoundary:
+        'Water and oil folded locally. Money is excluded. A missing basin stays UNKNOWN. A divergent basin stays DIVERGENT. This is not a field probe, not a payment, and not permission to act.',
+      observedAt: new Date().toISOString(),
     };
   });
 

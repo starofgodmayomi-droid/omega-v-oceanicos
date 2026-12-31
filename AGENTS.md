@@ -85,3 +85,7 @@ All secrets (signing key, tokens) are local dev values in `.env.base44-defaults`
 
 ## Start-failure investigation (2026-10-28)
 `main` was at `1dc8e69b` (PR #536, "do not verify reality from a caller-supplied echo", all CI checks green) when a preview start was reported as failing; this branch already contains that commit, so nothing had to be brought in. A clean `docker compose -f docker-compose.base44.yml down` + `up -d` starts the stack here — `setup` exits 0, `api` turns healthy, `web` serves port 3000 — and the container event history shows no failed attempt, so the reported start failure could not be reproduced in this sandbox. What the running logs did show was the `/api` proxy defect documented above (the WORKERS panel's request returned 502 through Vite); that is fixed, and both the monorepo build and the proxy contract test pass.
+
+
+## Omi Soul
+The house skill is `.agents/skills/omi-soul/SKILL.md`. The pipeline is taproot, oceanicos, elion, kai, soul-ai, then ete. It does not override the halt: no spend, no self-merge, and no external execution. A missing read stays UNKNOWN. A divergent read stays DIVERGENT.
