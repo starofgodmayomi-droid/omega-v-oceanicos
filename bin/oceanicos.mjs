@@ -483,7 +483,7 @@ async function handleHouse(argsAfterCommand) {
 
   try {
     let payload;
-    if (browseUrl) {
+    if (browseUrl && !flowFlag) {
       const browseRes = await omegaRequest('/v1/reality/browser/browse', 'POST', { url: browseUrl });
       const intentRes = intent
         ? await omegaRequest('/v1/reality/browser/intent', 'POST', {
@@ -760,7 +760,7 @@ async function handleHouse(argsAfterCommand) {
         let offlineBrowse;
         const distBrowsePath = path.join(rootDir, 'apps', 'api', 'dist', 'pc-browse-route.js');
         if (existsSync(distBrowsePath)) {
-          const { executePcBrowse } = await import(distBrowsePath);
+          const { executePcBrowse } = require(distBrowsePath);
           offlineBrowse = await executePcBrowse(targetRel, queryText, { repoRoot: rootDir });
         } else {
           offlineBrowse = {

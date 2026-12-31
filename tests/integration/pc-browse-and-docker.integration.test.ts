@@ -222,6 +222,18 @@ test('PC install script generates valid shims without mutating in dry-run, and l
     assert.equal(dockerReport.mode, 'docker');
     assert.equal(dockerReport.composeFileExists, true);
     assert.equal(dockerReport.execution, 'NOT_EXECUTED');
+
+    const { stdout: offlinePcBrowseOut } = await execFileAsync(
+      process.execPath,
+      [CLI_PATH, 'house', '--pc-browse', 'docs', '--query', 'G0', '--json'],
+      { env: { ...process.env, OMEGA_API_URL: 'http://127.0.0.1:9' } },
+    );
+    const offlinePcBrowse = JSON.parse(offlinePcBrowseOut);
+    assert.equal(offlinePcBrowse.mode, 'pc-browse');
+    assert.equal(offlinePcBrowse.source, 'LOCAL_CHECKOUT');
+    assert.equal(offlinePcBrowse.browse.ok, true);
+    assert.equal(offlinePcBrowse.browse.execution, 'NOT_EXECUTED');
+    assert.ok(offlinePcBrowse.browse.entries.some((item: { name: string }) => item.name === 'G0-NULL-SPACE-OMI-PRISM.md'));
   } finally {
     rmSync(targetDir, { recursive: true, force: true });
   }

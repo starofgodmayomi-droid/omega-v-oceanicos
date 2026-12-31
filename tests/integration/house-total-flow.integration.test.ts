@@ -205,14 +205,32 @@ test('POST /v1/house/flow unites async probes, G_Ø lock, opted-in brain, SSRF-b
 
     const { stdout: cliFlowRaw } = await execFileAsync(
       process.execPath,
-      [CLI_PATH, 'house', '--flow', '--json', 'CLI to Web total flow test'],
+      [
+        CLI_PATH,
+        'house',
+        '--flow',
+        '--browse',
+        'http://127.0.0.1:3000/',
+        '--pc-path',
+        'docs',
+        '--json',
+        'CLI to Web total flow test',
+      ],
       { env: { ...process.env, OMEGA_API_URL: apiUrl } },
     );
     const cliFlow = JSON.parse(cliFlowRaw);
     assert.equal(cliFlow.mode, 'flow');
     assert.equal(cliFlow.source, 'LIVE_API');
+    assert.equal(cliFlow.flow.source, 'pc-cli');
+    assert.equal(cliFlow.flow.asyncLanes.browse.status, 'OBSERVED');
+    assert.equal(cliFlow.flow.asyncLanes.pc.status, 'OBSERVED');
     assert.equal(cliFlow.flow.execution, 'NOT_EXECUTED');
     assert.equal(cliFlow.flow.flipSwitch, false);
+
+    const historyRes = await fetch(`${apiUrl}/v1/house/flow/history`);
+    const historyBody = (await historyRes.json()) as any;
+    assert.ok(historyBody.count >= 2);
+    assert.equal(historyBody.flows[0].source, 'pc-cli');
   } finally {
     await app.close();
     if (llmServer.listening) {
