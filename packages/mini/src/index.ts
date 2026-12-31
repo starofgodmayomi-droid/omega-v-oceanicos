@@ -46,6 +46,8 @@ export type {
   TaprootSurface,
   TaprootVerdict,
 } from './taproot.js';
+export { foldSpark, SPARK_BOUNDARY, SPARK_CONTRACT_ID, SPARK_NOTATION } from './spark.js';
+export type { SparkInput, SparkLineage, SparkRecord, SparkStatus } from './spark.js';
 export { observeCandidateChange } from './change.js';
 export { resolveChangeAdmission } from './admission.js';
 export type { OmegaAdmissionEvidence } from './admission.js';

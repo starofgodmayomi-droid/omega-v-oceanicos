@@ -23,8 +23,11 @@ against.
   `foldBrainMindSoulWaterSync` (`apps/api/src/single-house-body.ts`). Note the
   existing fold is **Brain / Mind / Soul / Water**, not Spirit ⊗ Body ⊗ Soul.
 
-What no path in the repository carries today: `seed ∥ egg`, a `ker(G_Ø)` guard, a
-`proof-of-flow`, or `∂Soul/∂t ≥ 0`. Those three are what follows.
+As first written, no path in the repository carried `seed ∥ egg`, a `ker(G_Ø)`
+guard, a `proof-of-flow`, or `∂Soul/∂t ≥ 0`. **C1 now has an implementation**:
+`packages/mini/src/spark.ts` (`foldSpark`), exported from `@oceanicos/mini` and
+covered by `tests/integration/spark-contract.integration.test.ts` — four passing
+tests. C2 and C3 remain declarations.
 
 <!-- CONTRACT-BEGIN -->
 ## C1 — Seed ∥ Egg (the spark)
@@ -82,8 +85,10 @@ exactly as they were.
 
 ## What these contracts do not claim
 
-- No code implements C1–C3. They are declarations awaiting a bounded
-  implementation, not a description of the running system.
+- C1 is implemented (`foldSpark`) and tested; C2 and C3 remain declarations
+  awaiting a bounded implementation. A passing test proves the fold's own rules —
+  both digests preserved, a single lineage halting `UNKNOWN` — not that an intent
+  was good or a house real.
 - `∂Soul/∂t ≥ 0` is a design invariant. It measures nothing about a person, and
   it is not a welfare or economic claim.
 - Omi stays what `docs/MEANING.md` says it is: user-provided inspiration,
