@@ -4242,6 +4242,33 @@
       "tests_passed": true,
       "evidence_hash": "0e6d2df514469a22ebf8ba02a1586fd37218cac0dffb985496388cf9c4e2c04d",
       "next_delta": "Human-review the water|oil compression. A single-basin cycle stays UNKNOWN for the pair. Money is excluded. Full pnpm test and pnpm dev:house were not run. Do not merge from this node."
+    },
+    {
+      "timestamp": "2026-12-31T05:45:28Z",
+      "agent_id": "antigravity",
+      "branch": "agent/antigravity/g0-nullspace-omi-prism",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/README.md",
+        "apps/api/src/index.ts",
+        "apps/api/src/omi-null-space-route.ts",
+        "apps/api/src/route-contract.ts",
+        "apps/web/src/__tests__/dom/EteHousePanel.test.tsx",
+        "apps/web/src/components/EteHouseWorkbench.tsx",
+        "apps/web/src/ete-house-client.ts",
+        "bin/oceanicos.mjs",
+        "docs/G0-NULL-SPACE-OMI-PRISM.md",
+        "package.json",
+        "packages/mini/src/index.ts",
+        "packages/mini/src/kaixelion-omega.ts",
+        "packages/mini/src/omi-null-space.ts",
+        "packages/mini/tsconfig.json",
+        "tests/integration/g0-nullspace-omi-prism.integration.test.ts",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "08dc454e6b159e710b7d3ef0d90877459ed07fea1637a96cc6a811e79dd53957",
+      "next_delta": "Human review and merge of PR #903 and agent/antigravity/g0-nullspace-omi-prism; runtime :3000/:3001/:5000/:8088/:11434 live house boot remains NOT_EXECUTED until started explicitly."
     }
   ]
 }
