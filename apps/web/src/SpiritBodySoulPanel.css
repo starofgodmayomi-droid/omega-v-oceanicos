@@ -1,0 +1,192 @@
+/* 8B Omi Wave — Spirit ⊗ Body ⊗ Soul panel. */
+
+.sbsw {
+  margin: 0 0 14px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--omega-abyss-edge);
+  border-radius: 14px;
+  background: linear-gradient(150deg, rgba(15, 23, 42, 0.82), rgba(11, 19, 41, 0.72));
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.04);
+}
+
+.sbsw-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sbsw-kicker {
+  display: block;
+  color: var(--omega-current);
+  font: 10px var(--font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.sbsw h3 {
+  margin: 5px 0 0;
+  color: var(--omega-foam);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.sbsw-badge {
+  padding: 4px 9px;
+  border: 1px solid var(--omega-abyss-edge);
+  border-radius: 999px;
+  color: var(--omega-unknown);
+  font: 9px var(--font-mono);
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.sbsw-badge-compressed {
+  border-color: rgba(6, 182, 212, 0.44);
+  color: var(--omega-current);
+}
+
+.sbsw-badge-halted,
+.sbsw-badge-invalid {
+  border-color: rgba(239, 68, 68, 0.44);
+  color: var(--omega-dissent);
+}
+
+.sbsw-equation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 12px 0 0;
+  color: var(--omega-foam-muted);
+  font: 10px var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.sbsw-equation strong {
+  color: var(--omega-current);
+  font-weight: 600;
+}
+
+.sbsw-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.sbsw-controls button {
+  padding: 5px 11px;
+  border: 1px solid var(--omega-abyss-edge);
+  border-radius: 999px;
+  background: rgba(6, 182, 212, 0.08);
+  color: var(--omega-foam);
+  font: 9px var(--font-mono);
+  letter-spacing: 0.12em;
+  cursor: pointer;
+}
+
+.sbsw-controls button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.sbsw-digest {
+  color: var(--omega-foam-muted);
+  font: 9px var(--font-mono);
+  letter-spacing: 0.08em;
+}
+
+.sbsw-restored {
+  margin: 10px 0 0;
+  color: var(--omega-current);
+  font: 9px var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.sbsw-error {
+  margin: 10px 0 0;
+  color: var(--omega-dissent);
+  font: 10px var(--font-mono);
+}
+
+.sbsw-axes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sbsw-axis {
+  display: grid;
+  gap: 3px;
+  padding: 9px 11px;
+  border: 1px solid rgba(6, 182, 212, 0.16);
+  border-radius: 10px;
+  background: rgba(2, 6, 23, 0.34);
+}
+
+.sbsw-axis-title {
+  color: var(--omega-foam);
+  font: 11px var(--font-mono);
+  letter-spacing: 0.16em;
+}
+
+.sbsw-axis-gloss {
+  color: var(--omega-foam-muted);
+  font: 8px var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.sbsw-axis-count {
+  margin: 4px 0 0;
+  color: var(--omega-current);
+  font: 10px var(--font-mono);
+}
+
+.sbsw-axis-digest {
+  color: var(--omega-foam-muted);
+  font: 9px var(--font-mono);
+  word-break: break-all;
+}
+
+.sbsw-axis-status {
+  justify-self: start;
+  margin-top: 3px;
+  padding: 2px 7px;
+  border: 1px solid var(--omega-abyss-edge);
+  border-radius: 999px;
+  color: var(--omega-unknown);
+  font: 8px var(--font-mono);
+  letter-spacing: 0.12em;
+}
+
+.sbsw-axis-status-compressed {
+  border-color: rgba(6, 182, 212, 0.44);
+  color: var(--omega-current);
+}
+
+.sbsw-axis-status-halted {
+  border-color: rgba(239, 68, 68, 0.44);
+  color: var(--omega-dissent);
+}
+
+.sbsw-empty {
+  color: var(--omega-foam-muted);
+  font: 10px var(--font-mono);
+}
+
+.sbsw-boundary {
+  display: block;
+  margin-top: 10px;
+  color: var(--omega-foam-muted);
+  font: 9px var(--font-mono);
+  letter-spacing: 0.04em;
+}
