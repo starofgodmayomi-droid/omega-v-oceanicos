@@ -860,33 +860,6 @@ export function attestRepoFoldThroughTaproot(fold: RepoFoldAttestationInput): Ta
 }
 
 /**
- * The lossless `/v1/house/sync` block as the Taproot kernel observes it: the
- * sync status, its sync and body digests, the declared target and 1% strike,
- * the limbs the fold settled, and the 4×4×4×4 projection. Structural only, so
- * this module does not depend on the API sync block.
- */
-export type HouseSyncAttestationInput =
-  | {
-      status?: string | null;
-      phase?: string | null;
-      target?: string | null;
-      nextStrike?: string | null;
-      syncDigest?: string | null;
-      bodyDigest?: string | null;
-      verifiedLimbs?: readonly string[] | null;
-      unknownLimbs?: readonly string[] | null;
-      projection360?: {
-        filled?: number | null;
-        capacity?: number | null;
-        roundTrip?: { status?: string | null } | null;
-      } | null;
-      ledgerMutation?: boolean | null;
-      execution?: string | null;
-    }
-  | null
-  | undefined;
-
-/**
  * The whole-house Brain·Mind·Soul·Water sync fold (`GET /v1/house/water-sync`)
  * as the Taproot kernel observes it: the fold's own report — the overall status,
  * the three organ verdicts, the bounded water current and its provenance, the
@@ -918,57 +891,6 @@ export type WaterSyncAttestationInput =
   | null
   | undefined;
 
-/**
- * Attest the lossless house sync block (`GET /v1/house/sync`) through the
- * five-step ΔVRØ Taproot loop. The block must carry a known house status and a
- * 64-hex `syncDigest` before anything can be recomputed; otherwise the record
- * stays UNKNOWN. A VERIFIED result attests this block's digest and projection
- * only, and the kernel still executes nothing and mutates no ledger.
- */
-export function attestHouseSyncThroughTaproot(sync: HouseSyncAttestationInput): TaprootVerdict {
-  const record = sync && typeof sync === 'object' ? sync : null;
-  const syncStatus = taprootText(record?.status, 'UNRECORDED').toUpperCase();
-  const syncDigest = taprootText(record?.syncDigest, '').toLowerCase();
-  const complete = TAPROOT_HOUSE_STATUSES.has(syncStatus) && TAPROOT_DIGEST_PATTERN.test(syncDigest);
-
-  const filled = typeof record?.projection360?.filled === 'number' ? record.projection360.filled : null;
-  const capacity = typeof record?.projection360?.capacity === 'number' ? record.projection360.capacity : null;
-  const projection = complete
-    ? {
-        status: syncStatus,
-        phase: taprootText(record?.phase, 'UNKNOWN'),
-        target: taprootText(record?.target, 'UNKNOWN'),
-        nextStrike: taprootText(record?.nextStrike, 'UNKNOWN'),
-        syncDigest,
-        bodyDigest: taprootText(record?.bodyDigest, ''),
-        verifiedLimbs: sortedStrings(record?.verifiedLimbs),
-        unknownLimbs: sortedStrings(record?.unknownLimbs),
-        projection: `${filled ?? 0}/${capacity ?? SINGLE_BODY_CAPACITY}`,
-        roundTrip: taprootText(record?.projection360?.roundTrip?.status, 'UNKNOWN'),
-        ledgerMutation: record?.ledgerMutation === true,
-        execution: taprootText(record?.execution, 'UNKNOWN'),
-      }
-    : null;
-  const observed = projection ? JSON.stringify(projection) : '';
-  const observationDetail = projection
-    ? `house sync ${syncDigest.slice(0, 12)}… reports ${projection.status} with ${projection.verifiedLimbs.length} verified / ${projection.unknownLimbs.length} unknown limbs`
-    : 'the sync block carries no known house status or sync digest to recompute';
-
-  const surface: TaprootSurface = {
-    claim: 'The ΔVRØ HOUSE sync block carries its own digest without claiming execution',
-    observation: record
-      ? { source: 'house-sync', detail: observationDetail, epistemic: 'FACT' }
-      : null,
-    expectation: observed || null,
-    observed: observed || null,
-    evidence: observed ? { kind: 'digest', digest: createHash('sha256').update(observed, 'utf8').digest('hex') } : null,
-    authority: { granted: 'READ_ONLY', required: 'READ_ONLY' },
-    action: { declared: 'read the ΔVRØ house sync block' },
-    symbols: ['omi'],
-  };
-
-  return runTaprootKernel(surface);
-}
 
 /**
  * Attest the whole-house Brain·Mind·Soul·Water sync fold through the five-step
@@ -1354,6 +1276,112 @@ export function attestEcosystemEquationThroughTaproot(equation: EcosystemEquatio
     evidence: observed ? { kind: 'digest', digest: createHash('sha256').update(observed, 'utf8').digest('hex') } : null,
     authority: { granted: 'READ_ONLY', required: 'READ_ONLY' },
     action: { declared: 'read the ecosystem equation law' },
+    symbols: ['omi'],
+  };
+
+  return runTaprootKernel(surface);
+}
+
+/**
+ * The live house presence read (`GET /v1/presence/state`) as the Taproot kernel
+ * observes it: one declared `presence.spirit_body_soul.v1` projection of a
+ * single probe — the five-port body census, the voice organs that carry soul
+ * resonance, the ledger and DAV N=4/6/8 spine that carry continuity, and the
+ * read's own read-only claims. Structural only, so this module does not depend
+ * on the API presence route.
+ */
+export type HousePresenceAttestationInput =
+  | {
+      status?: string | null;
+      overallStatus?: string | null;
+      presenceDigest?: string | null;
+      activePortsCount?: number | null;
+      totalPorts?: number | null;
+      ports?: readonly { id?: string | null; port?: number | null; status?: string | null }[] | null;
+      davInvariants?: {
+        verified?: boolean | null;
+        n4?: number | null;
+        n6?: number | null;
+        n8?: number | null;
+      } | null;
+      ledger?: { status?: string | null; count?: number | null } | null;
+      voiceOrgans?: readonly { id?: string | null; frequencyHz?: number | null }[] | null;
+      ledgerMutation?: boolean | null;
+      execution?: string | null;
+    }
+  | null
+  | undefined;
+
+/**
+ * Attest the live house presence read through the five-step ΔVRØ Taproot loop.
+ * The read must carry a known house status and a 64-hex `presenceDigest` before
+ * anything can be recomputed; otherwise the record stays UNKNOWN. A `DIVERGENT`
+ * or `UNKNOWN` read is still reported faithfully: the record attests the read,
+ * not the house's condition. The kernel executes nothing and mutates no ledger.
+ */
+export function attestHousePresenceThroughTaproot(presence: HousePresenceAttestationInput): TaprootVerdict {
+  const record = presence && typeof presence === 'object' ? presence : null;
+  const presenceStatus = taprootText(record?.overallStatus ?? record?.status, 'UNRECORDED').toUpperCase();
+  const presenceDigest = taprootText(record?.presenceDigest, '').toLowerCase();
+  const complete = TAPROOT_HOUSE_STATUSES.has(presenceStatus) && TAPROOT_DIGEST_PATTERN.test(presenceDigest);
+
+  const ports = Array.isArray(record?.ports)
+    ? record.ports
+        .map((entry) => ({
+          id: taprootText(entry?.id, 'unknown'),
+          port: typeof entry?.port === 'number' ? entry.port : null,
+          status: taprootText(entry?.status, 'UNKNOWN').toUpperCase(),
+        }))
+        .sort((left, right) => left.id.localeCompare(right.id))
+    : [];
+  const organs = Array.isArray(record?.voiceOrgans)
+    ? record.voiceOrgans
+        .map((organ) => ({
+          id: taprootText(organ?.id, 'unknown'),
+          frequencyHz: typeof organ?.frequencyHz === 'number' ? organ.frequencyHz : null,
+        }))
+        .sort((left, right) => left.id.localeCompare(right.id))
+    : [];
+  const onlinePorts = ports.filter((entry) => entry.status === 'VERIFIED').length;
+  const projection = complete
+    ? {
+        status: presenceStatus,
+        projection: 'presence.spirit_body_soul.v1',
+        spirit: {
+          ledgerStatus: taprootText(record?.ledger?.status, 'UNKNOWN').toUpperCase(),
+          ledgerCount: typeof record?.ledger?.count === 'number' ? record.ledger.count : null,
+          davVerified: record?.davInvariants?.verified === true,
+          davN4: typeof record?.davInvariants?.n4 === 'number' ? record.davInvariants.n4 : null,
+          davN6: typeof record?.davInvariants?.n6 === 'number' ? record.davInvariants.n6 : null,
+          davN8: typeof record?.davInvariants?.n8 === 'number' ? record.davInvariants.n8 : null,
+        },
+        body: {
+          activePorts: typeof record?.activePortsCount === 'number' ? record.activePortsCount : onlinePorts,
+          totalPorts: typeof record?.totalPorts === 'number' ? record.totalPorts : ports.length,
+          ports,
+        },
+        soul: { organs },
+        presenceDigest,
+        ledgerMutation: record?.ledgerMutation === true,
+        execution: taprootText(record?.execution, 'UNKNOWN'),
+      }
+    : null;
+  const observed = projection ? JSON.stringify(projection) : '';
+  const observationDetail = projection
+    ? `house presence ${presenceDigest.slice(0, 12)}… reports ${projection.status} with ${projection.body.activePorts}/${projection.body.totalPorts} ports online, ledger ${projection.spirit.ledgerStatus} and ${organs.length} soul organs`
+    : 'the presence read carries no known status or presence digest to recompute';
+
+  const surface: TaprootSurface = {
+    claim:
+      'The live house presence read projects Spirit, Body and Soul from one probe without inventing an online port',
+    observation: record
+      ? { source: 'house-presence', detail: observationDetail, epistemic: 'FACT' }
+      : null,
+    expectation: observed || null,
+    observed: observed || null,
+    evidence: observed ? { kind: 'digest', digest: createHash('sha256').update(observed, 'utf8').digest('hex') } : null,
+    authority: { granted: 'READ_ONLY', required: 'READ_ONLY' },
+    action: { declared: 'read the ΔVRØ house presence (Spirit ⊗ Body ⊗ Soul)' },
     symbols: ['omi'],
   };
 

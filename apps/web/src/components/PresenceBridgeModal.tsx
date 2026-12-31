@@ -51,6 +51,12 @@ type PresenceStatePayload = {
   actionCatalog: ActionDescriptor[];
   evidenceBoundary: string;
   observedAt: string;
+  taproot?: {
+    status: string;
+    halt: string | null;
+    execution: string;
+    ledgerMutation: boolean;
+  } | null;
 };
 
 type PresenceBridgeReceipt = {
@@ -1042,6 +1048,14 @@ export function PresenceBridgeModal({
             <div className="presence-meta-line">
               DAV N=4/6/8: {state.davInvariants.n4}/{state.davInvariants.n6}/{state.davInvariants.n8} · Ledger:{' '}
               {state.ledger.count} receipts ({state.ledger.status}) · Digest {state.presenceDigest.slice(0, 12)}…
+            </div>
+          )}
+
+          {state?.taproot && (
+            <div className="presence-meta-line" aria-label="Presence taproot verdict">
+              ΔVRØ TAPROOT: {state.taproot.status ?? 'UNKNOWN'}
+              {state.taproot.halt ? ` · halt ${state.taproot.halt}` : ''} · execution:{' '}
+              {state.taproot.execution ?? 'NOT_EXECUTED'}
             </div>
           )}
 

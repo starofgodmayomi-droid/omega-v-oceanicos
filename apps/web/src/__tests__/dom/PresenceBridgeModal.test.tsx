@@ -35,6 +35,12 @@ describe('PresenceBridgeModal', () => {
           actionCatalog: [],
           evidenceBoundary: 'Direct local probes only.',
           observedAt: '2026-12-08T12:45:00.000Z',
+          taproot: {
+            status: 'VERIFIED',
+            halt: null,
+            execution: 'NOT_EXECUTED',
+            ledgerMutation: false,
+          },
         }),
       '/api/v1/presence/voice-synth': () =>
         json({
@@ -209,6 +215,9 @@ describe('PresenceBridgeModal', () => {
     await user.tab({ shift: true });
     expect(dialog.contains(document.activeElement)).toBe(true);
     expect(screen.getByText(/:8088 · Python Voice Bridge/i)).toBeInTheDocument();
+    expect(screen.getByLabelText('Presence taproot verdict')).toHaveTextContent(
+      'ΔVRØ TAPROOT: VERIFIED · execution: NOT_EXECUTED',
+    );
     expect(await screen.findByText(/KAI Continuity Memory \(1\)/i)).toBeInTheDocument();
     expect(screen.getByText(/Single house body · VERIFIED/i)).toBeInTheDocument();
     expect(screen.getByText(/Aligned\. 0 unknown limbs/i)).toBeInTheDocument();

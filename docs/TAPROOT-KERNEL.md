@@ -281,6 +281,26 @@ and compares it to the bytes on disk (`Expected ≡ Observed`).
   deploy, a merge, or permission to upgrade. `execution` stays `NOT_EXECUTED` and
   the ledger is untouched.
 
+## House presence read (Spirit ⊗ Body ⊗ Soul)
+
+`attestHousePresenceThroughTaproot()` in `packages/mini/src/single-body.ts` runs
+the live presence read through the same five steps, and `GET /v1/presence/state`
+returns the result as its `taproot` block. The attested projection is one
+declared `presence.spirit_body_soul.v1` read of a single probe — spirit (the
+ledger status and count, the DAV N=4/6/8 spine), body (the five-port census with
+each port's status), soul (the voice organs and their frequencies), the presence
+digest, and the read's own read-only claims — and the digest is recomputed over
+exactly that text. The presence bridge's Live 5-Port House Presence panel prints
+the verdict under its digest line.
+
+- `VERIFIED` means the read's projection recomputes to the digest carried with
+  it. It is not a claim that a port is online or that the house is healthy, and a
+  `UNKNOWN` or `DIVERGENT` read is still reported faithfully: the record attests
+  the read, not the house's condition.
+- A read without a known house status or a 64-hex presence digest halts at
+  `VERIFY` as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing read halts at `OBSERVE`.
+- `execution` stays `NOT_EXECUTED` and the ledger is untouched.
+
 ## Proof boundary
 
 `VERIFIED` from this kernel means the payload is internally consistent. It is not

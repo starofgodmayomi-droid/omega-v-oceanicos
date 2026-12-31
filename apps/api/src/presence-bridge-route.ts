@@ -8,6 +8,7 @@ import { readWorkspaceEvalManifestCounts } from './evals-status-route.js';
 import { extractOllamaModelNames, matchesOllamaModel, resolveConfiguredLlm } from './llm-health.js';
 import {
   attestHouseAsyncThroughTaproot,
+  attestHousePresenceThroughTaproot,
   attestHouseSyncThroughTaproot,
   attestSingleHouseBodyThroughTaproot,
   attestWaterSyncThroughTaproot,
@@ -498,7 +499,12 @@ export function registerPresenceBridgeRoutes(
   const companionFetch = options.companionFetch ?? fetch;
   const onEvent = options.onEvent;
 
-  const stateHandler = async () => collectHousePresenceSnapshot(probeFn);
+  const stateHandler = async () => {
+    const presence = await collectHousePresenceSnapshot(probeFn);
+    // The same five-step ΔVRØ record verdict the Taproot panel serves, attested
+    // over this presence read. It stays NOT_EXECUTED and mutates nothing.
+    return { ...presence, taproot: attestHousePresenceThroughTaproot(presence) };
+  };
 
   for (const path of ['/v1/presence/state', '/api/v1/presence/state']) {
     fastify.get(path, stateHandler);

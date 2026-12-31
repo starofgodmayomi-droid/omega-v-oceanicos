@@ -280,3 +280,13 @@ The complete root `pnpm test` gate passed with exit code 0: the focused Web DOM 
 - `GET /v1/house/async` (and its `/api/v1/house/async` alias) now returns the result as its `taproot` block; the presence bridge async sweep receipt prints the verdict under its digest line.
 - The fail-closed cases stay explicit: a sweep without a known status or a 64-hex async digest halts `UNKNOWN` at `VERIFY`, a missing sweep halts at `OBSERVE`, and an `UNKNOWN`/`DIVERGENT` sweep is still reported faithfully.
 - No ledger append, merge, deployment, external egress, or physical action was performed. `execution` remains `NOT_EXECUTED` and `ledgerMutation` is `false`.
+
+## 2026-12-31 — 8B Omi wave: house presence read (Spirit ⊗ Body ⊗ Soul)
+
+- PR #880 conflicted with `main`. Merged `origin/main` (`b947c7f1`) into `house-check-wave` and resolved four conflicts by keeping both waves: the repo-fold export beside the equation/async/sync attestations in `@oceanicos/mini`, the repo-fold doc section beside the equation/sync/async sections, the route's union import list, and the `/api/v1/house/sync` alias assertion. The auto-merged `packages/mini/src/single-body.ts` had silently duplicated `attestHouseSyncThroughTaproot` (both sides added it); the branch copy was removed and upstream's kept, and `tsc` went back to 0 errors.
+- House check before the change: `/health` `ok`, the web app served on `:3000`, `/v1/house/ete` and `/v1/house/sync` `VERIFIED` with a `taproot` block, `/v1/presence/state` answered `VERIFIED`/`UNKNOWN` with **no** `taproot` block.
+- Added `attestHousePresenceThroughTaproot()` in `packages/mini/src/single-body.ts` and exported it from `@oceanicos/mini`. The attested projection is one declared `presence.spirit_body_soul.v1` read of a single probe — spirit (ledger status/count, DAV N=4/6/8 spine), body (five-port census with each port's status), soul (voice organs and frequencies), the presence digest, and the read's own read-only claims — and the digest is recomputed over exactly that text.
+- `GET /v1/presence/state` (and its `/api/v1/presence/state` alias) now returns the result as its `taproot` block; the presence bridge's Live 5-Port House Presence panel prints the verdict under its digest line.
+- The fail-closed cases stay explicit: a read without a known house status or a 64-hex presence digest halts `UNKNOWN` at `VERIFY`, a missing read halts at `OBSERVE`, and an `UNKNOWN`/`DIVERGENT` read is still reported faithfully.
+- `taproot-kernel` + `presence-bridge` integration suites passed 27/27; the `PresenceBridgeModal` DOM suite passed 4/4.
+- No ledger append, merge, deployment, external egress, or physical action was performed. `execution` remains `NOT_EXECUTED` and `ledgerMutation` is `false`.

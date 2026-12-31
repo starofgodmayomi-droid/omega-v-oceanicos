@@ -48,6 +48,15 @@ test('Presence AI routes expose 5-port state, voice fallback synthesis, bounded 
     assert.equal(stateBody.voiceOrgans.length, 4);
     assert.match(stateBody.presenceDigest, /^[0-9a-f]{64}$/);
     assert.equal(stateBody.ports.find((p: any) => p.port === 3001)?.online, false);
+    // The presence read is attested through the same five-step taproot kernel:
+    // the record attests the read's digest, not the house's health, and runs nothing.
+    assert.equal(stateBody.taproot.status, 'VERIFIED');
+    assert.equal(stateBody.taproot.halt, null);
+    assert.equal(stateBody.taproot.execution, 'NOT_EXECUTED');
+    assert.equal(stateBody.taproot.ledgerMutation, false);
+    assert.equal(stateBody.taproot.steps.length, 5);
+    assert.equal(stateBody.taproot.steps.find((step: any) => step.step === 'EXECUTE').status, 'NOT_EXECUTED');
+    assert.match(stateBody.taproot.anchorDigest, /^[0-9a-f]{64}$/);
 
     // 2. Voice Bridge organ synthesis (browser audio fallback + tensor-only companion boundary)
     const voiceRes = await app.inject({

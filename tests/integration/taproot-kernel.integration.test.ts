@@ -10,12 +10,14 @@ const {
   attestEcosystemBodyThroughTaproot,
   attestEcosystemEquationThroughTaproot,
   attestHouseAsyncThroughTaproot,
+  attestHousePresenceThroughTaproot,
   attestHouseSyncThroughTaproot,
   attestWaterSyncThroughTaproot,
 } = require('../../packages/mini/dist/index.js') as {
   attestEcosystemBodyThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestEcosystemBodyThroughTaproot;
   attestEcosystemEquationThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestEcosystemEquationThroughTaproot;
   attestHouseAsyncThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestHouseAsyncThroughTaproot;
+  attestHousePresenceThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestHousePresenceThroughTaproot;
   attestHouseSyncThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestHouseSyncThroughTaproot;
   attestWaterSyncThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestWaterSyncThroughTaproot;
 };
@@ -444,4 +446,62 @@ test('the kernel always records all five steps, halting ones marked not reached'
     verdict.steps.slice(1).map((step) => step.status),
     ['NOT_EXECUTED', 'NOT_EXECUTED', 'NOT_EXECUTED', 'NOT_EXECUTED']
   );
+});
+
+test('GET /v1/presence/state carries the same five-step record verdict over its own presence read', async () => {
+  const app = createApp(':memory:', false);
+  try {
+    const response = await app.inject({ method: 'GET', url: '/v1/presence/state' });
+    const body = response.json();
+
+    assert.equal(response.statusCode, 200);
+    assert.match(body.presenceDigest, /^[0-9a-f]{64}$/);
+    assert.equal(body.taproot.status, 'VERIFIED');
+    assert.equal(body.taproot.halt, null);
+    assert.equal(body.taproot.execution, 'NOT_EXECUTED');
+    assert.equal(body.taproot.ledgerMutation, false);
+    assert.equal(body.taproot.steps.length, 5);
+    assert.equal(body.taproot.steps.find((step: any) => step.step === 'EXECUTE').status, 'NOT_EXECUTED');
+    assert.match(body.taproot.anchorDigest, /^[0-9a-f]{64}$/);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a presence read with no digest halts UNKNOWN at VERIFY, a missing read halts at OBSERVE, and a DIVERGENT read is reported faithfully', () => {
+  const noDigest = attestHousePresenceThroughTaproot({
+    overallStatus: 'UNKNOWN',
+    activePortsCount: 1,
+    totalPorts: 5,
+    ports: [{ id: 'api', port: 5000, status: 'VERIFIED' }],
+    voiceOrgans: [{ id: 'Soul AI', frequencyHz: 432 }],
+  });
+  assert.equal(noDigest.status, 'UNKNOWN');
+  assert.equal(noDigest.halt, 'VERIFY');
+  assert.equal(noDigest.reason, 'EVIDENCE_REQUIRED');
+  assert.equal(noDigest.execution, 'NOT_EXECUTED');
+
+  const missing = attestHousePresenceThroughTaproot(null);
+  assert.equal(missing.status, 'UNKNOWN');
+  assert.equal(missing.halt, 'OBSERVE');
+  assert.equal(missing.ledgerMutation, false);
+
+  const invalid = attestHousePresenceThroughTaproot({ overallStatus: 'SOMETHING', presenceDigest: sha256('x') });
+  assert.equal(invalid.status, 'UNKNOWN');
+  assert.equal(invalid.halt, 'VERIFY');
+
+  const divergent = attestHousePresenceThroughTaproot({
+    overallStatus: 'DIVERGENT',
+    presenceDigest: sha256('divergent-presence'),
+    activePortsCount: 1,
+    totalPorts: 5,
+    ports: [{ id: 'api', port: 5000, status: 'VERIFIED' }],
+    davInvariants: { verified: false, n4: null, n6: null, n8: null },
+    ledger: { status: 'UNKNOWN', count: 0 },
+    voiceOrgans: [{ id: 'Soul AI', frequencyHz: 432 }],
+  });
+  assert.equal(divergent.status, 'VERIFIED');
+  assert.equal(divergent.execution, 'NOT_EXECUTED');
+  assert.equal(divergent.ledgerMutation, false);
+  assert.equal(divergent.steps.length, 5);
 });
