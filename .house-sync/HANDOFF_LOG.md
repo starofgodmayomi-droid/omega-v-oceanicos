@@ -290,3 +290,15 @@ The complete root `pnpm test` gate passed with exit code 0: the focused Web DOM 
 - The fail-closed cases stay explicit: a read without a known house status or a 64-hex presence digest halts `UNKNOWN` at `VERIFY`, a missing read halts at `OBSERVE`, and an `UNKNOWN`/`DIVERGENT` read is still reported faithfully.
 - `taproot-kernel` + `presence-bridge` integration suites passed 27/27; the `PresenceBridgeModal` DOM suite passed 4/4.
 - No ledger append, merge, deployment, external egress, or physical action was performed. `execution` remains `NOT_EXECUTED` and `ledgerMutation` is `false`.
+
+## 2026-12-31 — 8B Omi wave: D13 soul vector mirror
+
+- No skill is named "omi soul"; the D13 soul vector mirror is this house's soul surface and `omi` is the taproot clarity anchor, so the wave used `dvro-house-oceanicos` + `lucid-continuum` on that surface.
+- House check before the change: `api` and `web` healthy, `/health` `ok`, the web app served on `:3000`, `/v1/house/soul/vector` answered with the mirror and **no** `taproot` block.
+- Added `soulVectorCanonical()` / `soulVectorDigest()` to `packages/mini/src/soul-vector.ts` and a `mirrorDigest` to `readSoulVector()`. The digest covers the declaration only; it is not evidence of a soul.
+- Added `attestSoulVectorThroughTaproot()` in `packages/mini/src/single-body.ts` and exported it from `@oceanicos/mini`. The read's own `mirrorDigest` is the record's evidence, so the kernel recomputes it from the canonical bytes.
+- `GET /v1/house/soul/vector` (and its `/api/v1/house/soul/vector` alias) now returns the result as its `taproot` block; the presence bridge's Live 5-Port House Presence panel prints the verdict under a `D13 SOUL VECTOR` line.
+- The fail-closed cases stay explicit: drifted bytes or a replaced digest halt `DIVERGENT` at `VERIFY` (`DIGEST_MISMATCH`), a read without a 64-hex mirror digest halts `UNKNOWN` at `VERIFY`, and a missing mirror halts at `OBSERVE`.
+- Live: `taproot` `VERIFIED` with all five steps and `EXECUTE` `NOT_EXECUTED`; the mirror still reports `status` `UNKNOWN`, `holder` `HUMAN`, `done` `false`.
+- `soul-vector-mirror`, `soul-vector`, `taproot-kernel` and `presence-bridge` files passed 32/32 node tests; the `PresenceBridgeModal` DOM suite passed 4/4.
+- No ledger append, merge, deployment, external egress, or physical action was performed. `execution` remains `NOT_EXECUTED` and `ledgerMutation` is `false`.

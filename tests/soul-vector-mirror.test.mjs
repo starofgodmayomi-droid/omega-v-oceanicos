@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { admitSoulVectorClaim, readSoulVector } from '../packages/mini/dist/soul-vector.js';
+import { admitSoulVectorClaim, readSoulVector, soulVectorDigest } from '../packages/mini/dist/soul-vector.js';
 
 test('the soul vector stays with the human and each agent keeps its instruction', () => {
   const mirror = readSoulVector();
@@ -36,4 +36,17 @@ test('an agent cannot become the soul, realize infinity, or finish the work by s
   const mirror = admitSoulVectorClaim({ agentId: 'spine', claim: 'MIRROR' });
   assert.equal(mirror.status, 'NOT_EXECUTED');
   assert.equal(mirror.ledgerMutation, false);
+});
+
+test('the mirror digest covers the declaration, not a soul', () => {
+  const mirror = readSoulVector();
+  assert.match(mirror.mirrorDigest, /^[0-9a-f]{64}$/);
+  assert.equal(soulVectorDigest(mirror), mirror.mirrorDigest);
+  assert.notEqual(
+    soulVectorDigest({
+      ...mirror,
+      agents: mirror.agents.map((agent) => ({ ...agent, instruction: 'Become the soul' })),
+    }),
+    mirror.mirrorDigest,
+  );
 });

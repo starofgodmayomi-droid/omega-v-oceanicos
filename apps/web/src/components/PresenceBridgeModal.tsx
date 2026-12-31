@@ -59,6 +59,19 @@ type PresenceStatePayload = {
   } | null;
 };
 
+type SoulVectorPayload = {
+  holder?: string;
+  status?: string;
+  mirrorDigest?: string;
+  omi?: { done?: boolean };
+  agents?: { id: string }[];
+  taproot?: {
+    status?: string;
+    halt?: string | null;
+    execution?: string;
+  } | null;
+};
+
 type PresenceBridgeReceipt = {
   success: boolean;
   status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN' | 'NOT_EXECUTED';
@@ -274,6 +287,7 @@ export function PresenceBridgeModal({
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<PresenceStatePayload | null>(null);
+  const [soulVector, setSoulVector] = useState<SoulVectorPayload | null>(null);
   const [loadingState, setLoadingState] = useState(true);
   const [presenceNotice, setPresenceNotice] = useState<string | null>(null);
   const [selectedOrgan, setSelectedOrgan] = useState<VoiceOrganSpec['id']>('Soul AI');
@@ -632,9 +646,26 @@ export function PresenceBridgeModal({
     }
   }, []);
 
+  const refreshSoulVector = useCallback(async () => {
+    try {
+      const response = await fetch(apiPath('/v1/house/soul/vector'), {
+        headers: { accept: 'application/json' },
+      });
+      if (!response.ok) {
+        if (mountedRef.current) setSoulVector(null);
+        return;
+      }
+      const payload = (await response.json()) as SoulVectorPayload;
+      if (mountedRef.current) setSoulVector(payload);
+    } catch {
+      if (mountedRef.current) setSoulVector(null);
+    }
+  }, []);
+
   const refreshAllPresence = useCallback(
     (announceSuccess = false) => {
       void refreshPresenceState(announceSuccess);
+      void refreshSoulVector();
       void refreshHealthEncryption();
       void refreshKaiMemory();
       void refreshHouseBody();
@@ -644,6 +675,7 @@ export function PresenceBridgeModal({
     },
     [
       refreshPresenceState,
+      refreshSoulVector,
       refreshHealthEncryption,
       refreshKaiMemory,
       refreshHouseBody,
@@ -1056,6 +1088,16 @@ export function PresenceBridgeModal({
               ΔVRØ TAPROOT: {state.taproot.status ?? 'UNKNOWN'}
               {state.taproot.halt ? ` · halt ${state.taproot.halt}` : ''} · execution:{' '}
               {state.taproot.execution ?? 'NOT_EXECUTED'}
+            </div>
+          )}
+
+          {soulVector && (
+            <div className="presence-meta-line" aria-label="Soul vector taproot verdict">
+              D13 SOUL VECTOR: {soulVector.holder ?? 'HUMAN'}-HELD · MIRROR_NOT_SOUL · mirror{' '}
+              {(soulVector.mirrorDigest ?? '').slice(0, 12)}… · done:{soulVector.omi?.done ? 'true' : 'false'} · ΔVRØ
+              TAPROOT: {soulVector.taproot?.status ?? 'UNKNOWN'}
+              {soulVector.taproot?.halt ? ` · halt ${soulVector.taproot.halt}` : ''} · execution:{' '}
+              {soulVector.taproot?.execution ?? 'NOT_EXECUTED'}
             </div>
           )}
 

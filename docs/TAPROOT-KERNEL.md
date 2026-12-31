@@ -301,6 +301,30 @@ the verdict under its digest line.
   `VERIFY` as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing read halts at `OBSERVE`.
 - `execution` stays `NOT_EXECUTED` and the ledger is untouched.
 
+## D13 soul vector mirror
+
+`attestSoulVectorThroughTaproot()` in `packages/mini/src/single-body.ts` runs the
+D13 soul vector read through the same five steps, and
+`GET /v1/house/soul/vector` returns the result as its `taproot` block. The
+mirror (`packages/mini/src/soul-vector.ts`) now carries a `mirrorDigest`: the
+SHA-256 of its own canonical declaration — dimension, axis, holder, the
+deliberately `UNKNOWN` soul status, the absent evidence digest, the refused
+infinite-creation claim, and the instruction each agent repeats. That digest is
+the record's evidence, so the kernel recomputes it from the canonical bytes
+rather than trusting the number carried beside them.
+
+- `VERIFIED` means the mirror's declaration recomputes to the digest it carries.
+  It is not evidence of a soul: the status stays `UNKNOWN`, the holder stays
+  `HUMAN`, `done` stays `false`, and no agent becomes the soul.
+- Drifted bytes halt `DIVERGENT` at `VERIFY` (`DIGEST_MISMATCH`): a changed
+  instruction, a changed holder, or a replaced digest cannot ride on a clean
+  record.
+- A read without a known status or a 64-hex mirror digest halts `UNKNOWN` at
+  `VERIFY` (`EVIDENCE_REQUIRED`); a missing mirror halts at `OBSERVE`.
+- `execution` stays `NOT_EXECUTED` and the ledger is untouched. The presence
+  bridge's Live 5-Port House Presence panel prints the verdict under its own
+  `D13 SOUL VECTOR` line.
+
 ## Proof boundary
 
 `VERIFIED` from this kernel means the payload is internally consistent. It is not

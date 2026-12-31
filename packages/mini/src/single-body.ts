@@ -19,6 +19,7 @@
  * deployment, external availability, or any real-world outcome.
  */
 import { createHash } from 'node:crypto';
+import { soulVectorCanonical } from './soul-vector.js';
 import { runTaprootKernel, type TaprootSurface, type TaprootVerdict } from './taproot.js';
 
 export const SINGLE_BODY_NOTATION = '4×4×4×4';
@@ -1382,6 +1383,104 @@ export function attestHousePresenceThroughTaproot(presence: HousePresenceAttesta
     evidence: observed ? { kind: 'digest', digest: createHash('sha256').update(observed, 'utf8').digest('hex') } : null,
     authority: { granted: 'READ_ONLY', required: 'READ_ONLY' },
     action: { declared: 'read the ΔVRØ house presence (Spirit ⊗ Body ⊗ Soul)' },
+    symbols: ['omi'],
+  };
+
+  return runTaprootKernel(surface);
+}
+
+/**
+ * The D13 soul vector mirror (`GET /v1/house/soul/vector`) as the Taproot
+ * kernel observes it: the mirror's own declaration — the human holder, the
+ * deliberately UNKNOWN soul status, the absent evidence digest, the refused
+ * infinite-creation claim, and the instruction each agent repeats. Structural
+ * only, so this module does not depend on the API route.
+ */
+export type SoulVectorAttestationInput =
+  | {
+      dimension?: string | null;
+      axis?: string | null;
+      holder?: string | null;
+      status?: string | null;
+      evidenceDigest?: string | null;
+      mirrorDigest?: string | null;
+      omi?: { perfection?: string | null; done?: boolean | null } | null;
+      infinitePossibility?: { holder?: string | null; agentClaim?: string | null; epistemic?: string | null } | null;
+      agents?: readonly {
+        id?: string | null;
+        instruction?: string | null;
+        realization?: string | null;
+        execution?: string | null;
+      }[] | null;
+      execution?: string | null;
+      ledgerMutation?: boolean | null;
+      boundary?: string | null;
+    }
+  | null
+  | undefined;
+
+/**
+ * Attest the D13 soul vector read through the five-step ΔVRØ Taproot loop. The
+ * mirror must carry a known status and a 64-hex `mirrorDigest` before anything
+ * can be recomputed; otherwise the record stays UNKNOWN. A VERIFIED result
+ * attests the mirror's declaration only: the soul status stays UNKNOWN, the
+ * holder stays HUMAN, nothing becomes done, and the kernel executes nothing.
+ */
+export function attestSoulVectorThroughTaproot(mirror: SoulVectorAttestationInput): TaprootVerdict {
+  const record = mirror && typeof mirror === 'object' ? mirror : null;
+  const mirrorStatus = taprootText(record?.status, 'UNRECORDED').toUpperCase();
+  const mirrorDigest = taprootText(record?.mirrorDigest, '').toLowerCase();
+  const complete = TAPROOT_HOUSE_STATUSES.has(mirrorStatus) && TAPROOT_DIGEST_PATTERN.test(mirrorDigest);
+
+  const agents = Array.isArray(record?.agents)
+    ? record.agents.map((agent) => ({
+        id: taprootText(agent?.id, 'unknown'),
+        instruction: taprootText(agent?.instruction, ''),
+        realization: taprootText(agent?.realization, 'UNKNOWN').toUpperCase(),
+        execution: taprootText(agent?.execution, 'UNKNOWN').toUpperCase(),
+      }))
+    : [];
+
+  // The read's own integrity digest is its evidence: the kernel recomputes it
+  // from the canonical declaration, so a mirror whose bytes drifted halts
+  // DIVERGENT instead of being reported as a clean read.
+  const canonical = complete
+    ? soulVectorCanonical({
+        dimension: taprootText(record?.dimension, 'UNRECORDED'),
+        axis: taprootText(record?.axis, 'UNRECORDED'),
+        holder: taprootText(record?.holder, 'UNRECORDED'),
+        status: mirrorStatus,
+        evidenceDigest: typeof record?.evidenceDigest === 'string' ? record.evidenceDigest : null,
+        omi: {
+          perfection: taprootText(record?.omi?.perfection, 'UNKNOWN'),
+          done: record?.omi?.done === true,
+        },
+        infinitePossibility: {
+          holder: taprootText(record?.infinitePossibility?.holder, 'UNRECORDED'),
+          agentClaim: taprootText(record?.infinitePossibility?.agentClaim, 'UNRECORDED'),
+          epistemic: taprootText(record?.infinitePossibility?.epistemic, 'UNRECORDED'),
+        },
+        agents,
+        execution: taprootText(record?.execution, 'UNKNOWN'),
+        ledgerMutation: record?.ledgerMutation === true,
+        boundary: taprootText(record?.boundary, ''),
+      })
+    : '';
+  const mirrors = agents.filter((agent) => agent.realization === 'MIRROR_NOT_SOUL').length;
+  const observationDetail = canonical
+    ? `soul vector ${mirrorDigest.slice(0, 12)}… holds ${taprootText(record?.dimension, 'UNRECORDED')} with ${taprootText(record?.holder, 'UNRECORDED')} as holder, ${mirrors} mirrored agents and done=${record?.omi?.done === true}`
+    : 'the soul vector carries no known status or mirror digest to recompute';
+
+  const surface: TaprootSurface = {
+    claim: 'The soul vector is mirrored to every agent without any agent becoming the soul',
+    observation: record
+      ? { source: 'soul-vector-mirror', detail: observationDetail, epistemic: 'FACT' }
+      : null,
+    expectation: canonical || null,
+    observed: canonical || null,
+    evidence: canonical ? { kind: 'digest', digest: mirrorDigest } : null,
+    authority: { granted: 'READ_ONLY', required: 'READ_ONLY' },
+    action: { declared: 'read the ΔVRØ D13 soul vector mirror' },
     symbols: ['omi'],
   };
 

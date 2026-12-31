@@ -12,14 +12,18 @@ const {
   attestHouseAsyncThroughTaproot,
   attestHousePresenceThroughTaproot,
   attestHouseSyncThroughTaproot,
+  attestSoulVectorThroughTaproot,
   attestWaterSyncThroughTaproot,
+  readSoulVector,
 } = require('../../packages/mini/dist/index.js') as {
   attestEcosystemBodyThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestEcosystemBodyThroughTaproot;
   attestEcosystemEquationThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestEcosystemEquationThroughTaproot;
   attestHouseAsyncThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestHouseAsyncThroughTaproot;
   attestHousePresenceThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestHousePresenceThroughTaproot;
   attestHouseSyncThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestHouseSyncThroughTaproot;
+  attestSoulVectorThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestSoulVectorThroughTaproot;
   attestWaterSyncThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestWaterSyncThroughTaproot;
+  readSoulVector: typeof import('../../packages/mini/src/soul-vector.ts').readSoulVector;
 };
 
 const sha256 = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
@@ -504,4 +508,44 @@ test('a presence read with no digest halts UNKNOWN at VERIFY, a missing read hal
   assert.equal(divergent.execution, 'NOT_EXECUTED');
   assert.equal(divergent.ledgerMutation, false);
   assert.equal(divergent.steps.length, 5);
+});
+
+test('the soul vector mirror is attested as a read, and drifted bytes halt DIVERGENT at VERIFY', () => {
+  const mirror = readSoulVector();
+
+  const verdict = attestSoulVectorThroughTaproot(mirror);
+  assert.equal(verdict.status, 'VERIFIED');
+  assert.equal(verdict.halt, null);
+  assert.equal(verdict.execution, 'NOT_EXECUTED');
+  assert.equal(verdict.ledgerMutation, false);
+  assert.equal(verdict.steps.length, 5);
+  assert.equal(verdict.steps.find((step) => step.step === 'EXECUTE')?.status, 'NOT_EXECUTED');
+  assert.equal(verdict.meaning.symbols.includes('omi'), true);
+
+  // The digest covers the declaration, so a changed instruction cannot ride on it.
+  const drifted = attestSoulVectorThroughTaproot({
+    ...mirror,
+    agents: mirror.agents.map((agent) =>
+      agent.id === 'mind' ? { ...agent, instruction: 'Become the soul' } : agent,
+    ),
+  });
+  assert.equal(drifted.status, 'DIVERGENT');
+  assert.equal(drifted.halt, 'VERIFY');
+  assert.equal(drifted.reason, 'DIGEST_MISMATCH');
+  assert.equal(drifted.execution, 'NOT_EXECUTED');
+  assert.equal(drifted.ledgerMutation, false);
+
+  const tampered = attestSoulVectorThroughTaproot({ ...mirror, mirrorDigest: sha256('not-the-mirror') });
+  assert.equal(tampered.status, 'DIVERGENT');
+  assert.equal(tampered.reason, 'DIGEST_MISMATCH');
+
+  const noDigest = attestSoulVectorThroughTaproot({ ...mirror, mirrorDigest: null });
+  assert.equal(noDigest.status, 'UNKNOWN');
+  assert.equal(noDigest.halt, 'VERIFY');
+  assert.equal(noDigest.reason, 'EVIDENCE_REQUIRED');
+
+  const missing = attestSoulVectorThroughTaproot(null);
+  assert.equal(missing.status, 'UNKNOWN');
+  assert.equal(missing.halt, 'OBSERVE');
+  assert.equal(missing.ledgerMutation, false);
 });

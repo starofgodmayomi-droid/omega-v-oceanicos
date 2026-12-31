@@ -218,6 +218,9 @@ describe('PresenceBridgeModal', () => {
     expect(screen.getByLabelText('Presence taproot verdict')).toHaveTextContent(
       'ΔVRØ TAPROOT: VERIFIED · execution: NOT_EXECUTED',
     );
+    expect(await screen.findByLabelText('Soul vector taproot verdict')).toHaveTextContent(
+      /D13 SOUL VECTOR: HUMAN-HELD · MIRROR_NOT_SOUL · mirror dd11ee22ff33… · done:false · ΔVRØ TAPROOT: VERIFIED · execution: NOT_EXECUTED/,
+    );
     expect(await screen.findByText(/KAI Continuity Memory \(1\)/i)).toBeInTheDocument();
     expect(screen.getByText(/Single house body · VERIFIED/i)).toBeInTheDocument();
     expect(screen.getByText(/Aligned\. 0 unknown limbs/i)).toBeInTheDocument();
