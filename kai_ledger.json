@@ -4384,6 +4384,47 @@
       "tests_passed": true,
       "evidence_hash": "59c25f431ad63349e8971d478b22756c3322ea6d0c52a8c25de7595f348fc06c",
       "next_delta": "Observe green CI checks on PR #903 and complete human review before merging into main."
+    },
+    {
+      "timestamp": "2026-12-31T18:43:16Z",
+      "agent_id": "base44",
+      "branch": "agent/copilot/ambient-horizon-async-sync-ui",
+      "status": "VERIFIED",
+      "files_touched": [
+        "AGENTS.md",
+        "Dockerfile",
+        "apps/api/Dockerfile",
+        "apps/api/package.json",
+        "apps/api/scripts/copy-taproot-assets.mjs",
+        "apps/api/src/presence-bridge-route.ts",
+        "apps/api/src/route-contract.ts",
+        "apps/api/src/taproot-route.ts",
+        "apps/web/package.json",
+        "apps/web/public/Glober/index.html",
+        "apps/web/src/App.css",
+        "apps/web/src/App.tsx",
+        "apps/web/src/HouseSurfaceDock.tsx",
+        "apps/web/src/OneUIMirrorPortal.css",
+        "apps/web/src/OneUIMirrorPortal.tsx",
+        "apps/web/src/__tests__/dom/GloberAmbientHorizon.test.tsx",
+        "apps/web/src/__tests__/dom/OneUIMirrorPortal.test.tsx",
+        "apps/web/src/__tests__/dom/VibeOS.test.tsx",
+        "apps/web/src/__tests__/dom/harness.tsx",
+        "docs/ECOSYSTEM-BODY-EQUATION.md",
+        "docs/HOUSE-10-MINUTE-QUICKSTART.md",
+        "docs/TAPROOT-KERNEL.md",
+        "kai_ledger.json",
+        "packages/mini/src/ecosystem-body-equation.ts",
+        "public/Glober/index.html",
+        "scripts/smoke-api.cjs",
+        "taproot/state.json",
+        "tests/integration/ecosystem-body-equation.integration.test.ts",
+        "tests/integration/presence-bridge.integration.test.ts",
+        "tests/integration/taproot-kernel.integration.test.ts"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "ce8d1aa6e02c14dbb19a18eff506e8232083023962e2bec02507f636979f5a15",
+      "next_delta": "Human: review this branch against main and decide whether it replaces PR #898 and PR #903."
     }
   ]
 }
