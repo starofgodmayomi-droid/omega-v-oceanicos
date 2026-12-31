@@ -140,6 +140,19 @@ export { KaiContinuity, kaiFromBlock, kaiUnknown, KAI_VERSION } from './kai.js';
 export type { KaiDrop, KaiSource, KaiStatus } from './kai.js';
 export { captureMiniKernelCycle } from './kai-cycle.js';
 export { buildOmegaWaterFlow } from './water-flow.js';
+export {
+  attestEcosystemMeaningThroughTaproot,
+  projectEcosystemMeaning,
+  ECOSYSTEM_MEANING_BEATS,
+  ECOSYSTEM_MEANING_CONTRACT,
+  ECOSYSTEM_MEANING_ONE_LINE,
+} from './ecosystem-meaning.js';
+export type {
+  EcosystemMeaning,
+  EcosystemMeaningAttestationInput,
+  EcosystemMeaningBeat,
+  EcosystemMeaningCoordinate,
+} from './ecosystem-meaning.js';
 export { MAX_TOTAL_COMPRESSION_CONTEXT_TOKENS, MAX_TOTAL_COMPRESSION_LEASE_MS, TOTAL_COMPRESSION_PACKAGE_IDS, validateTotalCompressionRequest } from './total-compress.js';
 export {
   attestEcosystemBodyThroughTaproot,

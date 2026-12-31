@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { LocalEmbeddingMemory, MAX_PROOF_OF_WORK_ATTEMPTS, RememberEngine } from '@oceanicos/remember';
-import { attestEcosystemBodyThroughTaproot, FileConnectorObservationStore, FileValueNavigatorStore, LocalSenderbox, MiniKernel, buildOmegaWaterFlow, compressRepoEquation, compressRepoTowardUpgrade, compressSingleBody, evaluateEcosystemFixpoint, executeAuthorizedTransition, expandRepoEquation, expandSingleBody, ECOSYSTEM_BODY_EQUATION_ID, ECOSYSTEM_BODY_EQUATION_SOURCE, ECOSYSTEM_BODY_REALITY, EQUATION_LAW_OBSERVATION, EQUATION_TEXT, REPO_OUTWARD_RING, listOmegaWorkers, resolveChangeAdmission, verifyExecutedReality, trainBPE, mergesToArray, OCEANIC_LIVING_CHARTER_CORE_TEXT } from '@oceanicos/mini';
+import { attestEcosystemBodyThroughTaproot, attestEcosystemMeaningThroughTaproot, projectEcosystemMeaning, FileConnectorObservationStore, FileValueNavigatorStore, LocalSenderbox, MiniKernel, buildOmegaWaterFlow, compressRepoEquation, compressRepoTowardUpgrade, compressSingleBody, evaluateEcosystemFixpoint, executeAuthorizedTransition, expandRepoEquation, expandSingleBody, ECOSYSTEM_BODY_EQUATION_ID, ECOSYSTEM_BODY_EQUATION_SOURCE, ECOSYSTEM_BODY_REALITY, EQUATION_LAW_OBSERVATION, EQUATION_TEXT, REPO_OUTWARD_RING, listOmegaWorkers, resolveChangeAdmission, verifyExecutedReality, trainBPE, mergesToArray, OCEANIC_LIVING_CHARTER_CORE_TEXT } from '@oceanicos/mini';
 import type { SingleBodyEntry } from '@oceanicos/mini';
 import { AsymmetricValidationGuard, DeclarativeVerificationEngine, MultiRegionMeshConvergence } from '@oceanicos/verification';
 import { ObserverEngine } from '@oceanicos/observer';
@@ -714,6 +714,8 @@ export function createApp(
     ];
     const compression = compressSingleBody(bodyEntries);
     const expansion = compression.status === 'COMPRESSED' ? expandSingleBody(compression.body) : null;
+    // The max-compressed meaning of `1 = ECOSYSTEM` folded into the same self.
+    const meaning = projectEcosystemMeaning();
     const bodyReport = {
       success: true,
       bodyVersion: 'omega.fullstack.body.v1',
@@ -755,6 +757,9 @@ export function createApp(
             : { status: 'INVALID', entries: 0, digestMatches: false, lossless: false, evidence: 'LOCAL_ROUND_TRIP_ONLY', issues: expansion?.issues ?? [] },
         }
         : { status: 'INVALID', issues: compression.issues },
+      // Four beats of the meaning, folded and re-expanded; the same expand route
+      // this read offers accepts `meaning.compression`.
+      meaning: { ...meaning, taproot: attestEcosystemMeaningThroughTaproot(meaning) },
     };
     // The same five-step ΔVRØ record verdict the Taproot panel serves, attested
     // over this fold's own report. It mutates nothing and stays NOT_EXECUTED.

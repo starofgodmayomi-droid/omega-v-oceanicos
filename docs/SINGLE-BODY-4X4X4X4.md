@@ -124,6 +124,10 @@ handoffs carry the whole house rather than only its limbs:
 - `POST /v1/house/body/expand` restores `houseSelf.compression` exactly like
   `POST /v1/ecosystem/body/expand`, and refuses a tampered digest with `400`.
 
+The ecosystem meaning (`omega.ecosystem.meaning.v1`) folds its four beats into
+the same self and is served as `meaning` on `GET /v1/ecosystem/body` — see
+[`ECOSYSTEM_MEANING.md`](./ECOSYSTEM_MEANING.md).
+
 Visibility overrides change what the app renders, never the fold: the self is
 the body, the settings are the view.
 

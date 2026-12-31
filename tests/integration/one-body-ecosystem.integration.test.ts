@@ -149,3 +149,56 @@ test('Single body refuses overflow, unknown coordinates, duplicate ids, and tamp
   assert.equal(expandSingleBody(tampered).status, 'INVALID');
   assert.equal(expandSingleBody(tampered).issues[0].code, 'DIGEST_MISMATCH');
 });
+
+test('the ecosystem meaning folds four beats into the same self and expands back', async () => {
+  const app = createApp(':memory:', false);
+  try {
+    await app.ready();
+    const body = (await app.inject({ method: 'GET', url: '/v1/ecosystem/body' })).json();
+
+    assert.equal(body.meaning.contract, 'omega.ecosystem.meaning.v1');
+    assert.ok(body.meaning.oneLine.includes('Good - O = God'));
+    assert.equal(body.meaning.records, 4);
+    assert.deepEqual(
+      body.meaning.beats.map((beat: { id: string }) => beat.id),
+      ['beat.origin', 'beat.spark', 'beat.mirror', 'beat.canopy'],
+    );
+    assert.equal(body.meaning.roundTrip.status, 'VERIFIED');
+    assert.equal(body.meaning.roundTrip.lossless, true);
+    assert.equal(body.meaning.roundTrip.expanded, 4);
+    assert.match(body.meaning.digest, /^[0-9a-f]{64}$/);
+    assert.equal(body.meaning.coordinates.length, 4);
+    assert.ok(body.meaning.coordinates.every((entry: { address: number[] }) => entry.address.length === 4));
+    // Aspiration is never upgraded to evidence by the fold.
+    assert.equal(
+      body.meaning.coordinates.find((entry: { id: string }) => entry.id === 'beat.canopy').evidence,
+      'UNVERIFIED',
+    );
+    assert.equal(body.meaning.taproot.status, 'VERIFIED');
+    assert.equal(body.meaning.taproot.execution, 'NOT_EXECUTED');
+    assert.equal(body.meaning.taproot.ledgerMutation, false);
+
+    const expanded = await app.inject({
+      method: 'POST',
+      url: '/v1/ecosystem/body/expand',
+      payload: { compression: body.meaning.compression },
+    });
+    assert.equal(expanded.statusCode, 200);
+    assert.equal(expanded.json().digestMatches, true);
+    assert.deepEqual(
+      expanded.json().entries.map((entry: { id: string }) => entry.id),
+      ['beat.origin', 'beat.spark', 'beat.mirror', 'beat.canopy'],
+    );
+
+    const tampered = JSON.parse(JSON.stringify(body.meaning.compression));
+    tampered.cells[0].entries[0].status = 'TAMPERED';
+    const refused = await app.inject({
+      method: 'POST',
+      url: '/v1/ecosystem/body/expand',
+      payload: { compression: tampered },
+    });
+    assert.equal(refused.statusCode, 400);
+  } finally {
+    await app.close();
+  }
+});
