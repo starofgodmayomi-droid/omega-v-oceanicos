@@ -12,6 +12,9 @@ import { OreadConsole } from './OreadConsole';
 import { MoodCodexPanel } from './MoodCodexPanel';
 import { DivergenceAlertsPanel } from './DivergenceAlertsPanel';
 import { ValueNavigatorPanel } from './ValueNavigatorPanel';
+import { VoosPanel } from './VoosPanel';
+import { DeusReceiptCard } from './DeusReceiptCard';
+import type { VoosReceipt } from './voos-receipt';
 import { ConnectorPanel } from './ConnectorPanel';
 import { DeepSection } from './DeepSection';
 import { WholeEcosystemDashboard } from './WholeEcosystemDashboard';
@@ -85,6 +88,7 @@ export function LegacyDashboard({ onClose }: { onClose: () => void }) {
   const [keyPair, setKeyPair] = useState<KeyPair | null>(null);
   const [signRequests, setSignRequests] = useState(false);
   const [lastError, setLastError] = useState<string | null>(null);
+  const [voosReceipt, setVoosReceipt] = useState<VoosReceipt | null>(null);
   const [reconnectAttempt, setReconnectAttempt] = useState(0);
 
   const [minerActive, setMinerActive] = useState(false);
@@ -937,6 +941,7 @@ export function LegacyDashboard({ onClose }: { onClose: () => void }) {
               {backgroundWorkspaceOpen ? 'Close background workspace' : 'Open background full-stack'}
             </button>
           </div>
+          {voosReceipt ? <DeusReceiptCard receipt={voosReceipt} /> : null}
           <EntityBodyPanel data={entityBody} scope="front" />
         </section>
 
@@ -1214,6 +1219,7 @@ export function LegacyDashboard({ onClose }: { onClose: () => void }) {
           >
             <div style={{ padding: '14px' }}>
               <ValueNavigatorPanel />
+              <VoosPanel receipt={voosReceipt} onReceipt={setVoosReceipt} />
               <ConnectorPanel />
             </div>
           </DeepSection>

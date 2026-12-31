@@ -34,6 +34,8 @@ import {
 import { registerMeshValidationRoute } from './mesh-route.js';
 import { KaiMemoryStore } from './kai-memory.js';
 import { registerExecuteRoute } from './execute-route.js';
+import { VoosLedgerStore } from './voos.js';
+import { registerVoosRoute } from './voos-route.js';
 import { registerTensorDavRoutes } from './tensor-dav-route.js';
 import { registerLocalActionsStatusRoutes } from './local-actions-status-route.js';
 import { registerEvalsStatusRoutes } from './evals-status-route.js';
@@ -233,6 +235,8 @@ export function createApp(
   const connectorObservationStore = new FileConnectorObservationStore(connectorObservationPath);
   const kaiMemoryPath = dbPath === ':memory:' ? ':memory:' : `${dbPath}.kai.db`;
   const kaiMemory = new KaiMemoryStore(kaiMemoryPath);
+  const voosLedgerPath = dbPath === ':memory:' ? ':memory:' : `${dbPath}.voos.db`;
+  const voosLedger = new VoosLedgerStore(voosLedgerPath);
   const entityVisibilityPath = dbPath === ':memory:' ? ':memory:' : `${dbPath}.entity-visibility.db`;
   const entityVisibilityStore = new EntityVisibilityStore(entityVisibilityPath);
   const embeddingMemoryPath =
@@ -255,6 +259,7 @@ export function createApp(
     ledgerMemory.close();
     omegaCommands.close();
     kaiMemory.close();
+    voosLedger.close();
     entityVisibilityStore.close();
     okunMemory.close();
     eteConsentStore.close();
@@ -429,6 +434,7 @@ export function createApp(
     onEvent: broadcastHouseEvent,
     checkSanctuaryEgress: (req) => eteConsentStore.checkOutboundEgress(req),
   });
+  registerVoosRoute(fastify, voosLedger, jsonError);
   for (const path of ['/v1/brain/rag/status', '/api/v1/brain/rag/status']) {
     fastify.get(path, { preHandler: requireReadAccess }, async () => {
       const model = process.env.OMEGA_EMBEDDING_MODEL?.trim() || 'nomic-embed-text';
