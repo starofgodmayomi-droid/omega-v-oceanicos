@@ -39,6 +39,7 @@ import { registerLocalActionsStatusRoutes } from './local-actions-status-route.j
 import { registerEvalsStatusRoutes } from './evals-status-route.js';
 import { registerEdgeFinopsRoutes } from './edge-finops-route.js';
 import { registerSoulHarmonicRoute } from './soul-harmonic-route.js';
+import { registerSoulVectorRoutes } from './soul-vector-route.js';
 import { matchesOllamaModel } from './llm-health.js';
 
 export { EteHouseStore } from './ete-house-store.js';
@@ -52,6 +53,7 @@ import { registerStudioRoutes } from './studio-route.js';
 import { registerRealityToolsRoutes } from './reality-tools-route.js';
 import { registerRealityBrowserRoutes } from './reality-browser-route.js';
 import { registerPresenceBridgeRoutes, type PresenceRouteOptions } from './presence-bridge-route.js';
+import { registerRepoFoldRoutes } from './repo-fold-route.js';
 import { EteConsentStore, type EteActionExecutor } from './ete-consent-store.js';
 import { registerEteHouseRoutes } from './ete-house-route.js';
 import { expandCompressedSingleBodyPayload, foldEteHouseBody } from './single-house-body.js';
@@ -365,6 +367,7 @@ export function createApp(
   registerEvalsStatusRoutes(fastify, { ledgerPath: options.saosOptions?.ledgerPath });
   registerEdgeFinopsRoutes(fastify);
   registerSoulHarmonicRoute(fastify, eteConsentStore);
+  registerSoulVectorRoutes(fastify);
   const belvilleStore = registerBelvilleRoutes(fastify, dbPath);
   const continuumOptions = {
     probeRuntime: options.saosOptions?.probeRuntime,
@@ -569,6 +572,9 @@ export function createApp(
     presenceOptions: options.presenceOptions,
     actionExecutor: options.eteActionExecutor,
   });
+  // The repo/ecosystem ring folded into one attested, expandable body. Read-only:
+  // it observes the declared outward ring of this checkout and executes nothing.
+  registerRepoFoldRoutes(fastify);
 
   fastify.get('/health', async (_request, reply) => {
     let ledgerIntegrity;

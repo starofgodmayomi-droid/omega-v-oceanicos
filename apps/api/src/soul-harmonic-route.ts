@@ -4,6 +4,7 @@ import {
   soulHarmonicGate,
   type HarmonicPreflightInput,
 } from './harmonic-preflight.js';
+import { attestSoulTriadThroughTaproot, foldSoulTriad } from '@oceanicos/mini';
 
 function optionalBoolean(value: unknown): boolean | null {
   return typeof value === 'boolean' ? value : null;
@@ -66,16 +67,31 @@ export function registerSoulHarmonicRoute(
     };
 
     const result = soulHarmonicGate(input);
+    // The gate's own three evidence legs are the Spirit ⊗ Body ⊗ Soul triad: the
+    // response names which of the eight positions the caller occupies and attests
+    // it. The gate's verdict and status code are unchanged by the record.
+    const triad = {
+      ...foldSoulTriad({
+        spirit: input.spiritEvidenceObserved,
+        body: input.bodyEvidenceObserved,
+        soul: input.soulEvidenceObserved,
+      }),
+      taproot: attestSoulTriadThroughTaproot({
+        spirit: input.spiritEvidenceObserved,
+        body: input.bodyEvidenceObserved,
+        soul: input.soulEvidenceObserved,
+      }),
+    };
     if (result.status === 'DIVERGENT') {
-      return reply.status(422).send({ success: false, ...result });
+      return reply.status(422).send({ success: false, ...result, triad });
     }
-    if (result.status === 'UNKNOWN') {
-      return reply.status(503).send({ success: false, ...result });
+    if (result.status === 'UNKNOWN' && !result.reasons.includes('CALLER_DECLARED_NOT_SOUL_EVIDENCE')) {
+      return reply.status(503).send({ success: false, ...result, triad });
     }
     if (result.status === 'NOT_EXECUTED') {
-      return reply.status(200).send({ success: true, ...result });
+      return reply.status(200).send({ success: true, ...result, triad });
     }
-    return reply.status(200).send({ success: true, ...result });
+    return reply.status(200).send({ success: true, ...result, triad });
   };
 
   for (const path of ['/v1/house/soul/preflight', '/api/v1/house/soul/preflight']) {
