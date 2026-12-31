@@ -34,6 +34,7 @@
     "test:mood": "pnpm --filter @omega-v/mood test",
     "totality": "node scripts/oceanicos-totality.mjs",
     "compress:repo": "node --experimental-strip-types scripts/compress-repo-equation.ts",
+    "mirror:universe": "node --experimental-strip-types scripts/mirror-universe-builders.ts",
     "flow:water": "node --experimental-strip-types scripts/compress-full-stack-water.ts",
     "verify:full": "pnpm run totality",
     "smoke:api": "pnpm build && node scripts/smoke-api.cjs",
