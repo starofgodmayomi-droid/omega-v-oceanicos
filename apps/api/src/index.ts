@@ -39,6 +39,7 @@ import { registerLocalActionsStatusRoutes } from './local-actions-status-route.j
 import { registerEvalsStatusRoutes } from './evals-status-route.js';
 import { registerEdgeFinopsRoutes } from './edge-finops-route.js';
 import { registerSoulHarmonicRoute } from './soul-harmonic-route.js';
+import { registerSoulVectorRoutes } from './soul-vector-route.js';
 import { matchesOllamaModel } from './llm-health.js';
 
 export { EteHouseStore } from './ete-house-store.js';
@@ -365,6 +366,7 @@ export function createApp(
   registerEvalsStatusRoutes(fastify, { ledgerPath: options.saosOptions?.ledgerPath });
   registerEdgeFinopsRoutes(fastify);
   registerSoulHarmonicRoute(fastify, eteConsentStore);
+  registerSoulVectorRoutes(fastify);
   const belvilleStore = registerBelvilleRoutes(fastify, dbPath);
   const continuumOptions = {
     probeRuntime: options.saosOptions?.probeRuntime,
