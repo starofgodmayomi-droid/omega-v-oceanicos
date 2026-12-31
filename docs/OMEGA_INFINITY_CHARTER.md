@@ -164,7 +164,8 @@ Next review:
 - [Verification loop](VERIFICATION_LOOP.md)
 - [Governance](GOVERNANCE.md)
 - [Mini kernel](MINI.md)
-- [Conversation compression](CONVERSATION_MAX_COMPRESSED.md)
+- [Current state](CURRENT_STATE.md)
+- [Conversation compression (archived)](archive/state/CONVERSATION_MAX_COMPRESSED.md)
 - [OODA loop analogy](https://umbrex.com/resources/frameworks/strategy-frameworks/ooda-loop/)
 
 ## Explicit non-claim

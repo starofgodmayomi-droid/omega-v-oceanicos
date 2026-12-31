@@ -1,3 +1,6 @@
+> Archived 2026-12-28. Current state lives in [`../../CURRENT_STATE.md`](../../CURRENT_STATE.md).
+> Everything below is kept unchanged as history.
+
 # Ω∞v / OCEANICOS — Maximum Conversation Compression
 
 **Updated:** 2026-09-25 03:10 PDT

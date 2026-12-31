@@ -1,3 +1,6 @@
+> Archived 2026-12-28. Current state lives in [`../../CURRENT_STATE.md`](../../CURRENT_STATE.md).
+> Everything below is kept unchanged as history.
+
 # Ω∞v Continuation Handoff
 
 ## Purpose
