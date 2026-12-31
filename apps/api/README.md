@@ -197,6 +197,8 @@ POST /v1/house/ete/bridge/:id/disconnect
 POST /v1/house/soul/preflight
 GET  /v1/house/soul/vector
 POST /v1/house/soul/vector
+GET  /v1/house/omi-prism
+POST /v1/house/omi-prism
 ```
 
 `POST /v1/therapeutic/transition` records a bounded local transition; it does

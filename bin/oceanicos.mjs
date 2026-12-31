@@ -14,7 +14,7 @@ const rootDir = path.resolve(__dirname, '..');
 let ObserverEngine, observePlanetaryBase;
 let createTensorDav, verifyPlanetarySovereignty, AsymmetricValidationGuard, MultiRegionMeshConvergence;
 let PluralisticHashChain, RememberEngine;
-let executeOceanicosMaxExpansion, MiniKernel;
+let executeOceanicosMaxExpansion, MiniKernel, evaluateG0OmiPrism, verifyG0NullSpaceLaws;
 let AttestationService;
 
 try {
@@ -35,6 +35,8 @@ try {
   const miniPkg = require(path.join(rootDir, 'packages/mini/dist/index.js'));
   executeOceanicosMaxExpansion = miniPkg.executeOceanicosMaxExpansion;
   MiniKernel = miniPkg.MiniKernel;
+  evaluateG0OmiPrism = miniPkg.evaluateG0OmiPrism;
+  verifyG0NullSpaceLaws = miniPkg.verifyG0NullSpaceLaws;
 
   try {
     const attestPkg = require(path.join(rootDir, 'packages/attestation/dist/index.js'));
@@ -396,6 +398,7 @@ async function handleHouse(argsAfterCommand) {
   const bodyOnly = argsAfterCommand.includes('--body');
   const expandFlag = argsAfterCommand.includes('--expand');
   const waterOnly = argsAfterCommand.includes('--water');
+  const omiFlag = argsAfterCommand.includes('--omi');
   const llmOnly = argsAfterCommand.includes('--llm');
   const ragStatusOnly = argsAfterCommand.includes('--rag-status');
   const ragIndexOnly = argsAfterCommand.includes('--rag-index');
@@ -416,6 +419,7 @@ async function handleHouse(argsAfterCommand) {
       token === '--body' ||
       token === '--expand' ||
       token === '--water' ||
+      token === '--omi' ||
       token === '--llm' ||
       token === '--rag-status' ||
       token === '--rag-index' ||
@@ -542,6 +546,29 @@ async function handleHouse(argsAfterCommand) {
         dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
         ragSearch,
       };
+    } else if (omiFlag) {
+      try {
+        const omiPrism = intent
+          ? await omegaRequest('/v1/house/omi-prism', 'POST', { intent })
+          : await omegaRequest('/v1/house/omi-prism', 'GET');
+        payload = {
+          mode: 'omi',
+          source: 'LIVE_API',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          omiPrism,
+        };
+      } catch (error) {
+        const omiPrism = intent
+          ? await evaluateG0OmiPrism({ intent, sanctuaryEnforcement: 'UNKNOWN' })
+          : await verifyG0NullSpaceLaws();
+        payload = {
+          mode: 'omi',
+          source: 'LOCAL_CHECKOUT',
+          liveError: error instanceof Error ? error.message : 'HOUSE_API_UNREACHABLE',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          omiPrism,
+        };
+      }
     } else if (intent) {
       const bridgeRes = await omegaRequest('/v1/presence/bridge', 'POST', {
         intent,
@@ -657,6 +684,19 @@ async function handleHouse(argsAfterCommand) {
         console.log(`  [${s.actor}] ${s.phase}: ${s.status} — ${s.detail}`);
       }
       console.log(`\n${c.response ?? c.reason ?? c.model_error ?? 'NO_OUTPUT'}\n`);
+    } else if (payload.mode === 'omi') {
+      const o = payload.omiPrism;
+      console.log(`  Source   : ${payload.source === 'LIVE_API' ? ANSI.green : ANSI.yellow}${payload.source ?? 'UNKNOWN'}${ANSI.reset}`);
+      console.log(`  G_Ø Lock : ${o.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${o.status ?? 'UNKNOWN'}${ANSI.reset} · ker(G_Ø)⊇{R,Ø} · flipSwitch=${String(o.flipSwitch ?? false)} · execution=${o.execution ?? 'NOT_EXECUTED'}`);
+      if (Array.isArray(o.vectors)) {
+        for (const v of o.vectors) {
+          console.log(`  [${v.status}] ${v.symbol} ${v.id} (${v.label}): ${v.vectorDigest.slice(0, 12)}…`);
+        }
+      } else if (o.selfCheck?.cases) {
+        for (const c of o.selfCheck.cases) {
+          console.log(`  [${c.matches ? 'MATCH' : 'FAIL'}] ${c.id}: expected=${c.expected} observed=${c.observed}`);
+        }
+      }
     } else if (payload.mode === 'water') {
       const w = payload.waterSync;
       console.log(`  Entity   : ${ANSI.cyan}${w.identity?.house ?? 'ΔVRØ HOUSE'}${ANSI.reset} · ${w.mode}`);
@@ -782,7 +822,7 @@ ${ANSI.bold}USAGE:${ANSI.reset}
   node bin/oceanicos.mjs <command> [options]
 
 ${ANSI.bold}COMMANDS:${ANSI.reset}
-  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --chat [--ollama], --async, --okun, --body [--expand], --water, --llm, --rag-status, --rag-index TEXT, --rag-search QUERY
+  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --chat [--ollama], --async, --okun, --body [--expand], --water, --omi, --llm, --rag-status, --rag-index TEXT, --rag-search QUERY
   ${ANSI.green}sync${ANSI.reset}        Emit lossless # OCEANICOS::SYNC [ENTITY] teleportation snapshot (live or offline UNKNOWN)
   ${ANSI.green}dav${ANSI.reset}         Compute & verify local 4D hypercube DAV tensor invariants (N=4, 6, 8) offline
   ${ANSI.green}status${ANSI.reset}      Show system health, telemetry, genesis anchor, and live API status

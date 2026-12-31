@@ -55,6 +55,7 @@ import { registerRealityBrowserRoutes } from './reality-browser-route.js';
 import { registerPresenceBridgeRoutes, type PresenceRouteOptions } from './presence-bridge-route.js';
 import { EteConsentStore, type EteActionExecutor } from './ete-consent-store.js';
 import { registerEteHouseRoutes } from './ete-house-route.js';
+import { registerOmiNullSpaceRoutes } from './omi-null-space-route.js';
 import { expandCompressedSingleBodyPayload, foldEteHouseBody } from './single-house-body.js';
 import { registerTaprootRoutes } from './taproot-route.js';
 import { registerNotionUnificationRoutes } from './notion-route.js';
@@ -571,6 +572,7 @@ export function createApp(
     presenceOptions: options.presenceOptions,
     actionExecutor: options.eteActionExecutor,
   });
+  registerOmiNullSpaceRoutes(fastify, eteConsentStore, jsonError);
 
   fastify.get('/health', async (_request, reply) => {
     let ledgerIntegrity;

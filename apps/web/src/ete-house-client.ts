@@ -72,6 +72,70 @@ export type SoulPreflightResponse = {
   reasons?: string[];
 };
 
+export type OmiPrismVectorView = {
+  id: string;
+  axis: string;
+  symbol: string;
+  label: string;
+  basis: number[];
+  isolated: boolean;
+  status: string;
+  directive: string;
+  vectorDigest: string;
+};
+
+export type OmiPrismLawResponse = {
+  success: boolean;
+  version: string;
+  status: string;
+  axiom: string;
+  flipSwitch: boolean;
+  execution: string;
+  ledgerMutation: boolean;
+  sanctuary?: EteSanctuaryState | null;
+  selfCheck?: {
+    status: string;
+    kernelBasisCheck?: {
+      imageOfR: null;
+      imageOfZero: null;
+      kerSupersetVerified: boolean;
+    };
+    dav?: { n4: number | null; n6: number | null; n8: number | null; verified: boolean };
+    cases?: Array<{ id: string; expected: string; observed: string; matches: boolean }>;
+  };
+};
+
+export type OmiPrismEvaluateResponse = {
+  success: boolean;
+  version: string;
+  status: string;
+  reason: string;
+  reasonCode: string;
+  flipSwitch: boolean;
+  execution: string;
+  externalNetworkSent: boolean;
+  ledgerMutation: boolean;
+  sanctuaryEnforcement: string;
+  g0Projection?: {
+    axiom: string;
+    kernelBasisCheck?: { kerSupersetVerified: boolean };
+    kernelAnnihilated?: { rCount: number; zeroCount: number; totalCount: number; redactedLabels: string[] };
+    leakedProtectedKeys?: string[];
+    violationDetected?: boolean;
+  };
+  orthogonality?: {
+    vectorCount: number;
+    pairwiseOrthogonal: boolean;
+    interVectorEdges: number;
+    crossTalk: boolean;
+  };
+  vectors?: OmiPrismVectorView[];
+  dav?: { n4: number | null; n6: number | null; n8: number | null; verified: boolean };
+  canopy?: { status: string; transport: string; externalNetworkSent: boolean };
+  vr0Digest?: string | null;
+  taproot?: { status: string; anchorDigest?: string | null } | null;
+};
+
 export type EteActionItem = {
   id: string;
   consentId: string;

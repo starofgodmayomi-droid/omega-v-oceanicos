@@ -30,6 +30,8 @@
     "src/total-compress.ts",
     "src/single-body.ts",
     "src/taproot.ts",
+    "src/kaixelion-omega.ts",
+    "src/omi-null-space.ts",
     "src/local-senderbox.ts",
     "src/okun-os.ts"
   ]

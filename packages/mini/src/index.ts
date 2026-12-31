@@ -221,6 +221,8 @@ export type { OmegaWaterFlowInput } from './water-flow.js';
 
 export {
   runKaixelionOmega,
+  scanKaixelionShield,
+  requiresAutonomousCycle,
   sha256Hex as hashKaixelionWitness,
   KAIXELION_OMEGA_ID,
   KAIXELION_EXPECTED_STATE,
@@ -411,6 +413,37 @@ export type {
   EteHouseFoldInput,
   EteTaprootAttestationInput,
 } from './ete-house.js';
+
+export {
+  G0_NULL_SPACE_VERSION,
+  G0_PROTECTED_CHANNELS,
+  G0_CLEARED_CHANNELS,
+  FLIP_SWITCH_ARMED,
+  MAX_OMI_INTENT_LENGTH,
+  MAX_OMI_SURFACE_PATHS,
+  OMI_PRISM_AXES,
+  projectThroughG0NullSpace,
+  computeOmiDavInvariants,
+  resolveOmiPrismDepth,
+  refractOmiPrism,
+  evaluateG0OmiPrism,
+  verifyG0NullSpaceLaws,
+} from './omi-null-space.js';
+export type {
+  OmiPrismAxisId,
+  OmiPrismAxisSpec,
+  G0VerdictStatus,
+  G0KernelBasisCheck,
+  G0NullSpaceChannelsInput,
+  G0NullSpaceInput,
+  G0NullSpaceProjection,
+  OmiRefractedVector,
+  OmiDavInvariantsSummary,
+  G0OmiPrismInput,
+  G0OmiPrismEvaluation,
+  G0LawFixtureResult,
+  G0LawSelfCheck,
+} from './omi-null-space.js';
 
 export function executeOceanicosMaxExpansion(): CryptographicBlock {
   const kernelChain = new PluralisticHashChain();

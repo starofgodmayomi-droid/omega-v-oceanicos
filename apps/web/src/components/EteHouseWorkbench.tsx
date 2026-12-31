@@ -10,10 +10,12 @@ import {
   type EteResourceObservationItem,
   type EteSanctuaryAuditItem,
   type EteSanctuaryState,
+  type OmiPrismEvaluateResponse,
+  type OmiPrismLawResponse,
   type SoulPreflightResponse,
 } from '../ete-house-client';
 
-export type EteWorkbenchTab = 'sanctuary' | 'consents' | 'resources' | 'actions' | 'memories' | 'bridge';
+export type EteWorkbenchTab = 'sanctuary' | 'consents' | 'resources' | 'actions' | 'memories' | 'bridge' | 'omi-prism';
 
 const TAB_LABELS: Array<{ id: EteWorkbenchTab; label: string }> = [
   { id: 'sanctuary', label: 'Sanctuary (Slice 3)' },
@@ -22,6 +24,7 @@ const TAB_LABELS: Array<{ id: EteWorkbenchTab; label: string }> = [
   { id: 'actions', label: 'Actions (Slice 5)' },
   { id: 'memories', label: 'Memories (Slice 6)' },
   { id: 'bridge', label: 'Civic Bridge (Slice 7)' },
+  { id: 'omi-prism', label: 'G_Ø Prism (V₁–V₄)' },
 ];
 
 type Props = {
@@ -123,6 +126,14 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
   const [bridgeExternalDispatch, setBridgeExternalDispatch] = useState(false);
   const [bridgeObservedSource, setBridgeObservedSource] = useState('manual-community-receipt');
   const [bridgeObservedOutcome, setBridgeObservedOutcome] = useState('ACK_RECEIVED_200');
+
+  // G_Ø Null-Space & Omi Orthogonal Prism
+  const [omiIntent, setOmiIntent] = useState('Reflect cleared Omi flow without leaking protected ancestral or secret state');
+  const [omiAuthority, setOmiAuthority] = useState<'READ_ONLY' | 'AUTONOMOUS'>('READ_ONLY');
+  const [omiSurfacePath, setOmiSurfacePath] = useState('docs/G0-NULL-SPACE-OMI-PRISM.md');
+  const [omiExternalDispatch, setOmiExternalDispatch] = useState(false);
+  const [omiLaw, setOmiLaw] = useState<OmiPrismLawResponse | null>(null);
+  const [omiResult, setOmiResult] = useState<OmiPrismEvaluateResponse | null>(null);
 
   const notifyRefreshOverview = async () => {
     await onRefreshOverview?.();
@@ -609,6 +620,60 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
         message: `Bridge ${updated.id} -> ${updated.dispatchStatus} · transport=${updated.transport}`,
       });
     });
+
+  const loadOmiPrismLaw = () =>
+    runActionWithFeedback(async () => {
+      const res = await requestEteJson<OmiPrismLawResponse>('/v1/house/omi-prism');
+      if (!res.ok) {
+        setOmiLaw(null);
+        setFeedback({ tone: 'error', message: `G_Ø Null-Space check failed (${res.error}): ${res.detail}` });
+        return;
+      }
+      setOmiLaw(res.data);
+      setFeedback({
+        tone: 'ok',
+        message: `G_Ø Null-Space ${res.data.status} · Sanctuary=${res.data.sanctuary?.enforcement ?? 'UNKNOWN'} · flipSwitch=${String(res.data.flipSwitch)} · execution=${res.data.execution}`,
+      });
+    });
+
+  const handleEvaluateOmiPrism = (event: FormEvent) => {
+    event.preventDefault();
+    void runActionWithFeedback(async () => {
+      const trimmedPaths = omiSurfacePath
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean);
+      const res = await requestEteJson<OmiPrismEvaluateResponse>('/v1/house/omi-prism', {
+        method: 'POST',
+        body: {
+          intent: omiIntent,
+          authority: omiAuthority,
+          externalDispatchRequested: omiExternalDispatch,
+          surfacePaths: trimmedPaths,
+          channels: {
+            flow: 'lagos-local-mesh',
+            delta: 'dav-1536',
+            vector: 'V1..V4',
+            resonance: 'air-gapped-in-taproot',
+            origin: 'air-gapped-in-sanctuary',
+          },
+        },
+      });
+      if (!res.ok) {
+        setOmiResult((res.data as OmiPrismEvaluateResponse | null) ?? null);
+        setFeedback({
+          tone: 'error',
+          message: `G_Ø Omi Prism ${res.error} (HTTP ${res.status}): ${res.detail}`,
+        });
+        return;
+      }
+      setOmiResult(res.data);
+      setFeedback({
+        tone: 'ok',
+        message: `G_Ø Omi Prism ${res.data.status} (${res.data.reasonCode}) · vectors=${res.data.vectors?.length ?? 0} · flipSwitch=${String(res.data.flipSwitch)} · execution=${res.data.execution}`,
+      });
+    });
+  };
 
   return (
     <section className="ete-workbench" aria-label="ETE Generational House Slices 2-7 Workbench">
@@ -1178,6 +1243,86 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
                 </li>
               ))}
             </ul>
+          )}
+        </div>
+      )}
+      {activeTab === 'omi-prism' && (
+        <div className="ete-workbench-pane" role="tabpanel" aria-label="G_Ø Null-Space and Omi Prism panel">
+          <p className="ete-meta-line">
+            Axiom: <strong>ker(G_Ø) ⊇ {'{R, Ø}'}</strong> · <strong>FLIP_SWITCH = false</strong> ·{' '}
+            <strong>transport = NONE</strong> · protected Taproot/Origin keys annihilate to null before Canopy staging.
+          </p>
+          <div className="ete-pane-actions">
+            <button type="button" className="ete-btn" disabled={busy} onClick={() => void loadOmiPrismLaw()}>
+              Verify G_Ø Null-Space Laws
+            </button>
+          </div>
+          {omiLaw && (
+            <p className="ete-meta-line">
+              Law check: <strong>{omiLaw.status}</strong> · Sanctuary:{' '}
+              <strong>{omiLaw.sanctuary?.enforcement ?? 'UNKNOWN'}</strong> · ker(G_Ø)⊇{'{R,Ø}'}=
+              <strong>{String(omiLaw.selfCheck?.kernelBasisCheck?.kerSupersetVerified ?? false)}</strong> · DAV N4=
+              {omiLaw.selfCheck?.dav?.n4 ?? '—'} · N6={omiLaw.selfCheck?.dav?.n6 ?? '—'} · N8=
+              {omiLaw.selfCheck?.dav?.n8 ?? '—'}
+            </p>
+          )}
+          <form className="ete-form-grid" onSubmit={handleEvaluateOmiPrism}>
+            <label>
+              <span>Omi Prism Intent</span>
+              <input value={omiIntent} onChange={(e) => setOmiIntent(e.target.value)} />
+            </label>
+            <label>
+              <span>Authority</span>
+              <select
+                value={omiAuthority}
+                onChange={(e) => setOmiAuthority(e.target.value as 'READ_ONLY' | 'AUTONOMOUS')}
+              >
+                <option value="READ_ONLY">READ_ONLY</option>
+                <option value="AUTONOMOUS">AUTONOMOUS</option>
+              </select>
+            </label>
+            <label>
+              <span>Surface Paths (comma-separated)</span>
+              <input value={omiSurfacePath} onChange={(e) => setOmiSurfacePath(e.target.value)} />
+            </label>
+            <label className="ete-checkbox">
+              <input
+                type="checkbox"
+                checked={omiExternalDispatch}
+                onChange={(e) => setOmiExternalDispatch(e.target.checked)}
+              />
+              <span>External dispatch requested (blocked by FLIP_SWITCH=false / Sanctuary)</span>
+            </label>
+            <div className="ete-pane-actions">
+              <button type="submit" className="ete-btn ete-btn-primary" disabled={busy}>
+                Evaluate G_Ø Prism
+              </button>
+            </div>
+          </form>
+          {omiResult && (
+            <div>
+              <p className="ete-meta-line">
+                Verdict: <strong>{omiResult.status}</strong> ({omiResult.reasonCode}) · Annihilated{' '}
+                {'{R,Ø}'}: <strong>{omiResult.g0Projection?.kernelAnnihilated?.totalCount ?? 0}</strong> · Orthogonal{' '}
+                V₁–V₄: <strong>{omiResult.orthogonality?.vectorCount ?? 0}</strong> (edges=
+                {omiResult.orthogonality?.interVectorEdges ?? 0}) · canopy=
+                <strong>{omiResult.canopy?.status ?? 'HALTED'}</strong> · execution=
+                <strong>{omiResult.execution}</strong>
+              </p>
+              {Array.isArray(omiResult.vectors) && omiResult.vectors.length > 0 && (
+                <ul className="ete-record-list">
+                  {omiResult.vectors.map((vec) => (
+                    <li key={vec.id} className="ete-record-item">
+                      <strong>
+                        {vec.symbol} {vec.id} ({vec.label})
+                      </strong>{' '}
+                      · basis=[{vec.basis.join(',')}] · <span className="ete-badge">{vec.status}</span> · digest=
+                      {vec.vectorDigest.slice(0, 12)}…
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           )}
         </div>
       )}

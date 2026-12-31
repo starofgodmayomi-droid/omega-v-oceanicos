@@ -515,4 +515,86 @@ describe('💧 ∆VRØ House panel', () => {
     await user.click(screen.getByRole('button', { name: 'Reconcile Observed' }));
     expect(within(bridgeList).getByText('OBSERVED_RECONCILED')).toBeInTheDocument();
   });
+
+  it('exercises G_Ø Null-Space Lock (ker ⊇ {R, Ø}) and Omi Prism (V₁–V₄) with fail-closed 422 leakage refusal', async () => {
+    let callIndex = 0;
+    installFetch({
+      '/api/v1/house/omi-prism': () => {
+        callIndex += 1;
+        if (callIndex === 1) {
+          return json({
+            success: true,
+            version: 'omega.g0-omi-prism.v1',
+            status: 'VERIFIED',
+            axiom: 'ker(G_Ø) ⊇ {R, Ø}',
+            flipSwitch: false,
+            execution: 'NOT_EXECUTED',
+            ledgerMutation: false,
+            sanctuary: { enforcement: 'NO_EGRESS_ENFORCED', enabled: true },
+            selfCheck: {
+              status: 'VERIFIED',
+              kernelBasisCheck: { imageOfR: null, imageOfZero: null, kerSupersetVerified: true },
+              dav: { n4: 1536, n6: 12960, n8: 57344, verified: true },
+            },
+          });
+        }
+        if (callIndex >= 3) {
+          return json(
+            {
+              success: false,
+              status: 'DIVERGENT',
+              reasonCode: 'G0_KERNEL_VIOLATION',
+              reason: 'G_Ø Null-Space Lock annihilated 2 protected {R, Ø} element(s) and blocked outward Canopy leakage.',
+              flipSwitch: false,
+              execution: 'NOT_EXECUTED',
+              ledgerMutation: false,
+            },
+            { status: 422 },
+          );
+        }
+        return json({
+          success: true,
+          version: 'omega.g0-omi-prism.v1',
+          status: 'VERIFIED',
+          reasonCode: 'G0_OMI_PRISM_STAGED',
+          reason: 'G_Ø Null-Space Lock verified (2 orthogonal vector(s)); FLIP_SWITCH=false, externalNetworkSent=false.',
+          flipSwitch: false,
+          execution: 'NOT_EXECUTED',
+          externalNetworkSent: false,
+          ledgerMutation: false,
+          sanctuaryEnforcement: 'NO_EGRESS_ENFORCED',
+          g0Projection: {
+            axiom: 'ker(G_Ø) ⊇ {R, Ø}',
+            kernelBasisCheck: { kerSupersetVerified: true },
+            kernelAnnihilated: { rCount: 1, zeroCount: 1, totalCount: 2, redactedLabels: ['R:channels.resonance', 'Ø:channels.origin'] },
+            leakedProtectedKeys: [],
+          },
+          orthogonality: { vectorCount: 2, pairwiseOrthogonal: true, interVectorEdges: 0, crossTalk: false },
+          vectors: [
+            { id: 'VR0-1-V1', axis: 'V1_FLOW', symbol: '💧', label: 'FLOW', basis: [1, 0, 0, 0], isolated: true, status: 'STAGED_ONLY', directive: 'VRØ Action', vectorDigest: 'a'.repeat(64) },
+            { id: 'VR0-1-V2', axis: 'V2_DELTA', symbol: 'Δ', label: 'DELTA', basis: [0, 1, 0, 0], isolated: true, status: 'STAGED_ONLY', directive: 'Finite Diff', vectorDigest: 'b'.repeat(64) },
+          ],
+          canopy: { status: 'STAGED_ONLY', transport: 'NONE', externalNetworkSent: false },
+        });
+      },
+    });
+
+    const user = userEvent.setup();
+    render(<EteHousePanel onClose={() => {}} />);
+
+    await user.click(screen.getByRole('tab', { name: 'G_Ø Prism (V₁–V₄)' }));
+    await user.click(screen.getByRole('button', { name: 'Verify G_Ø Null-Space Laws' }));
+    expect(screen.getByText(/DAV N4=1536/)).toBeInTheDocument();
+    expect(screen.getByText(/ker\(G_Ø\)⊇\{R,Ø\}=/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Evaluate G_Ø Prism' }));
+    expect(screen.getAllByText(/G0_OMI_PRISM_STAGED/).length).toBeGreaterThanOrEqual(1);
+    const vectorList = screen.getByRole('list');
+    expect(within(vectorList).getByText(/VR0-1-V1 \(FLOW\)/)).toBeInTheDocument();
+    expect(within(vectorList).getByText(/VR0-1-V2 \(DELTA\)/)).toBeInTheDocument();
+    expect(within(vectorList).getAllByText('STAGED_ONLY')).toHaveLength(2);
+
+    await user.click(screen.getByRole('button', { name: 'Evaluate G_Ø Prism' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/HTTP 422.*G_Ø Null-Space Lock annihilated/);
+  });
 });
