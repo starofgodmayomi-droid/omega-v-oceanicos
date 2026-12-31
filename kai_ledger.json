@@ -4201,6 +4201,18 @@
       "tests_passed": true,
       "evidence_hash": "4cd3f00f57ef2430f87dedb9af946e9beda2e124f7f652bec68b558caa3b64c9",
       "next_delta": "Taproot pass digests written: house body bd20260e39602cce (8/256 cells, lossless), ecosystem body b52fcb6c8b59a884, async 46c864364981e30f (5/5 ports), sync 56ce148d15c8e59b, repo ring 804daf19af1ef4ed (36 paths, COMPRESSED). Next: re-run node bin/oceanicos.mjs house --body --expand after the next source change and append a fresh receipt only if a digest moves."
+    },
+    {
+      "timestamp": "2026-12-31T19:17:25Z",
+      "agent_id": "base44",
+      "branch": "agent/base44/compress-repo",
+      "status": "VERIFIED",
+      "files_touched": [
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "f15a033eeddc60d1aebb3e2189aa11768cb5cd90704c0e118f6a78823c74f88f",
+      "next_delta": "8B Omi Wave (Spirit ⊗ Body ⊗ Soul) recorded: Body bodyDigest 456a7aac778fff12 compressionDigest bd20260e39602cce (8/256 cells, unchanged from the previous pass, expand digestMatches=true) presence c37d46e4c5659539; Soul water flow b4e7cce64aa17748 over 8 skills COMPRESSED, companion :8088 answering, ollama qwen2.5:0.5b installed; Spirit mood frame is CONTEXT ONLY and carries no digest. Next: re-run node bin/oceanicos.mjs house --body and pnpm flow:water after the next source change and append a receipt only if a digest moves."
     }
   ]
 }
