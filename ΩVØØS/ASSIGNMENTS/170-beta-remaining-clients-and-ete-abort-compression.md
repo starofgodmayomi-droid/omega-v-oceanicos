@@ -1,0 +1,8 @@
+# Order 170 (Beta) — Remaining Web Client Probe & ETE Abort Compression
+
+- **Branch:** `agent/antigravity/house-pc-install-rag-taproot-wave`
+- **Domain:** Beta (`apps/web/src/`, `apps/web/src/components/`, `apps/web/src/__tests__/dom/`, `kai_ledger.json`)
+- **Scope:**
+  - Compress [`apps/web/src/SenderboxPanel.tsx`](../../apps/web/src/SenderboxPanel.tsx) (`2` inline `fetch` calls), [`apps/web/src/components/TensorDavVisualizer.tsx`](../../apps/web/src/components/TensorDavVisualizer.tsx) (`1` inline `fetch` call), [`apps/web/src/ete-house-client.ts`](../../apps/web/src/ete-house-client.ts), [`apps/web/src/EteHousePanel.tsx`](../../apps/web/src/EteHousePanel.tsx), and [`apps/web/src/vibe-os-api.ts`](../../apps/web/src/vibe-os-api.ts) onto [`apps/web/src/probe-response.ts`](../../apps/web/src/probe-response.ts) (`requestProbeEnvelope`, `readProbeJsonPayload`, `fetchProbeJson`, `postProbeJson`, `isAbortError`) with `AbortController` unmount cleanup and safe non-JSON `502`/`503` HTML gateway handling while preserving `VITE_API_URL || '/api'`.
+  - Extend [`SenderboxPanel.test.tsx`](../../apps/web/src/__tests__/dom/SenderboxPanel.test.tsx), [`TensorDavVisualizer.test.tsx`](../../apps/web/src/__tests__/dom/TensorDavVisualizer.test.tsx), [`EteHousePanel.test.tsx`](../../apps/web/src/__tests__/dom/EteHousePanel.test.tsx), and [`HouseAsyncSpine.test.tsx`](../../apps/web/src/__tests__/dom/HouseAsyncSpine.test.tsx) (`requestEteJson` + `submitIntent`) without touching open PR files.
+- **Non-goals:** Does not edit `VibeOS.tsx`, `VibeOS.test.tsx`, `PresenceBridgeModal.tsx`, `SystemHealthPanel.tsx`, `DivineMirror.tsx`, or `presence-bridge-route.ts` while open PRs `#853..#896` target them; does not self-merge or push.

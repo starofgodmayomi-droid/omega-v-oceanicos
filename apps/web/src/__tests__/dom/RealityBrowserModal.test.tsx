@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RealityBrowserModal } from '../../components/RealityBrowserModal';
@@ -143,6 +143,60 @@ describe('RealityBrowserModal', () => {
       expect(screen.getByText(/REALITY_BROWSE · PUBLIC_WEB · HTTP 200/i)).toBeInTheDocument();
     } finally {
       globalThis.EventSource = previous;
+    }
+  });
+
+  it('closes via Escape, surfaces non-JSON 502 proxy errors cleanly, and aborts pending fetches on unmount', async () => {
+    const previousFetch = globalThis.fetch;
+    let browseSignal: AbortSignal | undefined;
+    let intentSignal: AbortSignal | undefined;
+    let callCount = 0;
+
+    (globalThis as unknown as { fetch: unknown }).fetch = jest.fn(
+      async (url: string, init?: { signal?: AbortSignal }) => {
+        if (url.endsWith('/v1/reality/browser/presets')) {
+          return { ok: true, status: 200, text: async () => JSON.stringify({ success: true, presets: [] }) };
+        }
+        if (url.endsWith('/v1/reality/browser/browse')) {
+          callCount += 1;
+          browseSignal = init?.signal;
+          if (callCount === 1) {
+            return { ok: false, status: 502, text: async () => '<html>Bad Gateway</html>' };
+          }
+          return new Promise(() => {});
+        }
+        if (url.endsWith('/v1/reality/browser/intent')) {
+          intentSignal = init?.signal;
+          return { ok: false, status: 503, text: async () => '<html>Service Restarting</html>' };
+        }
+        return { ok: false, status: 404, text: async () => '' };
+      },
+    );
+
+    const onClose = jest.fn();
+    const user = userEvent.setup();
+    try {
+      const { unmount } = render(<RealityBrowserModal initialUrl="https://example.com/" onClose={onClose} />);
+
+      expect(
+        await screen.findByText(/Invalid response while browsing https:\/\/example\.com\/ \(HTTP 502\)/i),
+      ).toBeInTheDocument();
+
+      await user.type(screen.getByLabelText('Reality Browser Intent'), 'Check error resilience');
+      await user.click(screen.getByRole('button', { name: 'Execute Reality Intent' }));
+      expect(await screen.findByText(/Invalid response \(503\)/i)).toBeInTheDocument();
+      expect(intentSignal?.aborted).toBe(false);
+
+      await user.keyboard('{Escape}');
+      expect(onClose).toHaveBeenCalledTimes(1);
+
+      await user.click(screen.getByRole('button', { name: 'Browse' }));
+      expect(browseSignal?.aborted).toBe(false);
+
+      unmount();
+      expect(browseSignal?.aborted).toBe(true);
+    } finally {
+      (globalThis as unknown as { fetch: unknown }).fetch = previousFetch;
     }
   });
 });

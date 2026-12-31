@@ -59,15 +59,32 @@ export function registerPipelineRoute(
   fastify.post('/v1/pipeline', {
     config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
   }, async (request: any, reply) => {
-    const body = request.body || {};
+    const rawBody = request.body;
+    if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
+      return jsonError(reply, 400, 'INVALID_PIPELINE_BODY');
+    }
+    const body = rawBody as Record<string, unknown>;
     const compile = body.compile;
     const admission = body.admission;
     const authority = typeof body.authority === 'string' ? body.authority.trim() : '';
     const policy = typeof body.policy === 'string' ? body.policy.trim() : '';
-    if (!compile || typeof compile !== 'object') return jsonError(reply, 400, 'MISSING_COMPILE');
+    if (!compile || typeof compile !== 'object' || Array.isArray(compile)) return jsonError(reply, 400, 'MISSING_COMPILE');
     if (!admission || typeof admission !== 'object' || Array.isArray(admission)) return jsonError(reply, 400, 'MISSING_ADMISSION');
     if (!authority) return jsonError(reply, 400, 'MISSING_AUTHORITY');
     if (!policy) return jsonError(reply, 400, 'MISSING_POLICY');
+    if (body.workers !== undefined && !Array.isArray(body.workers)) {
+      return jsonError(reply, 400, 'INVALID_WORKER_REGISTRY', {
+        message: 'workers must be an array when provided',
+      });
+    }
+    if (
+      (body.workerId !== undefined && (typeof body.workerId !== 'string' || !body.workerId.trim())) ||
+      (body.changeId !== undefined && (typeof body.changeId !== 'string' || !body.changeId.trim()))
+    ) {
+      return jsonError(reply, 400, 'INVALID_PIPELINE_IDENTIFIERS', {
+        message: 'workerId and changeId must be non-empty strings when provided',
+      });
+    }
     if (clientSuppliedAdmissionGates(admission)) {
       return jsonError(reply, 400, 'PIPELINE_ADMISSION_EVIDENCE_NOT_ACCEPTED');
     }
@@ -79,21 +96,24 @@ export function registerPipelineRoute(
     } catch {
       return jsonError(reply, 403, 'PIPELINE_ADMISSION_EVIDENCE_UNAVAILABLE');
     }
-    const waterFlowMaxSteps = body.waterFlowMaxSteps;
+    const rawWaterFlowMaxSteps = body.waterFlowMaxSteps;
     if (
-      waterFlowMaxSteps !== undefined &&
-      (!Number.isInteger(waterFlowMaxSteps) ||
-        waterFlowMaxSteps < 1 ||
-        waterFlowMaxSteps > OMEGA_WATER_FLOW_MAX_STEPS)
+      rawWaterFlowMaxSteps !== undefined &&
+      (typeof rawWaterFlowMaxSteps !== 'number' ||
+        !Number.isInteger(rawWaterFlowMaxSteps) ||
+        rawWaterFlowMaxSteps < 1 ||
+        rawWaterFlowMaxSteps > OMEGA_WATER_FLOW_MAX_STEPS)
     ) {
       return jsonError(reply, 400, 'INVALID_WATER_FLOW_BOUNDS', {
         message: `waterFlowMaxSteps must be an integer from 1 to ${OMEGA_WATER_FLOW_MAX_STEPS}`,
       });
     }
+    const waterFlowMaxSteps = typeof rawWaterFlowMaxSteps === 'number' ? rawWaterFlowMaxSteps : undefined;
 
+    const compileRecord = compile as Record<string, any>;
     const requestedAfter =
-      typeof compile?.transition?.requestedStateAfter === 'string'
-        ? compile.transition.requestedStateAfter
+      typeof compileRecord?.transition?.requestedStateAfter === 'string'
+        ? compileRecord.transition.requestedStateAfter
         : undefined;
 
     let registry;
@@ -123,7 +143,7 @@ export function registerPipelineRoute(
     }
     try {
       const result = runOmegaChangePipeline({
-        compile,
+        compile: compile as Parameters<typeof runOmegaChangePipeline>[0]['compile'],
         admission: admissionEvidence,
         authority,
         policy,

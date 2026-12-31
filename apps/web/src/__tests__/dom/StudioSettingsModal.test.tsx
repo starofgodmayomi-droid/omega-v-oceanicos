@@ -208,4 +208,55 @@ describe('StudioSettingsModal', () => {
     await user.click(screen.getByRole('button', { name: /⚡ Execute Real-Time Live Pipeline/i }));
     expect(await screen.findByText(/Live execution halted at stage 1: tool-svg-tensor-canvas quarantined by failsafe/i)).toBeInTheDocument();
   });
+
+  it('closes cleanly via Escape and handles non-JSON 502 responses plus unmount abort without crashing', async () => {
+    const previousFetch = globalThis.fetch;
+    let failsafeSignal: AbortSignal | undefined;
+    let dispatchCall = 0;
+
+    (globalThis as unknown as { fetch: unknown }).fetch = jest.fn(
+      async (url: string, init?: { signal?: AbortSignal }) => {
+        if (url.endsWith('/v1/presence/state') || url.endsWith('/v1/studio/capabilities')) {
+          return { ok: true, status: 200, text: async () => JSON.stringify({ success: true, ports: [] }) };
+        }
+        if (url.endsWith('/v1/reality/tools/circuit-breaker')) {
+          return { ok: false, status: 502, text: async () => '<html>Bad Gateway</html>' };
+        }
+        if (url.endsWith('/v1/reality/dispatch')) {
+          dispatchCall += 1;
+          return { ok: false, status: 502, text: async () => '<html>Bad Gateway</html>' };
+        }
+        if (url.endsWith('/v1/reality/tools/failsafe')) {
+          failsafeSignal = init?.signal;
+          return new Promise(() => {});
+        }
+        return { ok: false, status: 404, text: async () => '' };
+      },
+    );
+
+    const onClose = jest.fn();
+    const user = userEvent.setup();
+    try {
+      const { unmount } = render(<StudioSettingsModal onClose={onClose} />);
+      await user.click(screen.getByRole('tab', { name: /Reality Tools/i }));
+
+      await user.click(screen.getByRole('button', { name: /⚡ Dispatch Local/i }));
+      expect(await screen.findByText(/Dispatch failed \(HTTP 502\)/i)).toBeInTheDocument();
+      expect(dispatchCall).toBe(1);
+
+      await user.click(screen.getByRole('button', { name: /Probe Circuit Breaker/i }));
+      expect(await screen.findByText(/Circuit breaker HTTP 502/i)).toBeInTheDocument();
+
+      await user.keyboard('{Escape}');
+      expect(onClose).toHaveBeenCalledTimes(1);
+
+      await user.click(screen.getByRole('button', { name: /Run Failsafe Quarantine Verification/i }));
+      expect(failsafeSignal?.aborted).toBe(false);
+
+      unmount();
+      expect(failsafeSignal?.aborted).toBe(true);
+    } finally {
+      (globalThis as unknown as { fetch: unknown }).fetch = previousFetch;
+    }
+  });
 });

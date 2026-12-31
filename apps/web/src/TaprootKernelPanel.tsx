@@ -1,4 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  extractProbeErrorMessage,
+  fetchProbeJson,
+  isAbortError,
+  postProbeJson,
+  requestProbeEnvelope,
+} from './probe-response';
 import './TaprootKernelPanel.css';
 
 /**
@@ -6,10 +13,10 @@ import './TaprootKernelPanel.css';
  *
  *   OBSERVE → VERIFY → AUTHORIZE → EXECUTE → REMEMBER
  *
- * The panel shows the law the API serves (anchors, layers, order, self-check)
- * and lets one record be attested by hand. The digest is computed in the
- * browser and recomputed by the API; a mismatch comes back DIVERGENT. Nothing
- * here executes anything: the kernel's own `execution` stays NOT_EXECUTED.
+ * Concurrently probes the read-only Taproot Kernel (`/v1/taproot/kernel`),
+ * Cent-Flow digest attestation (`/v1/taproot/cent-flow`), and Òkun Water & Oil
+ * compression (`/v1/okun/compress`) with `Promise.allSettled`, preserving
+ * `UNKNOWN` / `DIVERGENT` fail-closed. Nothing executes or mutates ledgers.
  */
 
 const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
@@ -35,6 +42,32 @@ type KernelLaw = {
   boundary: string;
 };
 
+type CentFlowSurface = {
+  status: Verdict;
+  fileState: string;
+  fileSha256: string | null;
+  orderExecution: string;
+  mt5Compile: string;
+  reason: string | null;
+};
+
+type WaterOilSurface = {
+  status: Verdict;
+  waterStatus: string;
+  oilStatus: string;
+  davChecksumN4: number | null;
+  syncWuRedactionVerified: boolean;
+  liveGatedFailClosed: boolean;
+  filled: number;
+  capacity: number;
+  lossless: boolean;
+  compressionDigest: string | null;
+  taprootStatus: Verdict;
+  execution: string;
+  ledgerMutation: boolean;
+  reason: string | null;
+};
+
 type StepRecord = { step: string; layer: string; anchor: string; status: Verdict; detail: string };
 
 type RecordVerdict = {
@@ -51,6 +84,10 @@ type RecordVerdict = {
 const SAMPLE_CLAIM = 'The taproot kernel attests a record';
 const SAMPLE_OBSERVED = 'the gate recomputed the digest and met the declared expectation';
 
+function asVerdict(value: unknown): Verdict {
+  return value === 'VERIFIED' || value === 'DIVERGENT' || value === 'NOT_EXECUTED' ? value : 'UNKNOWN';
+}
+
 async function sha256Hex(value: string): Promise<string> {
   const bytes = new TextEncoder().encode(value);
   const digest = await crypto.subtle.digest('SHA-256', bytes);
@@ -60,6 +97,9 @@ async function sha256Hex(value: string): Promise<string> {
 export function TaprootKernelPanel() {
   const [law, setLaw] = useState<KernelLaw | null>(null);
   const [lawError, setLawError] = useState<string | null>(null);
+  const [centFlow, setCentFlow] = useState<CentFlowSurface | null>(null);
+  const [waterOil, setWaterOil] = useState<WaterOilSurface | null>(null);
+  const [probing, setProbing] = useState(false);
 
   const [claim, setClaim] = useState(SAMPLE_CLAIM);
   const [observed, setObserved] = useState(SAMPLE_OBSERVED);
@@ -70,24 +110,146 @@ export function TaprootKernelPanel() {
   const [recordError, setRecordError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    fetch(`${API_BASE_URL}/v1/taproot/kernel`)
-      .then((response) => response.json())
-      .then((payload) => {
-        if (cancelled) return;
-        if (!payload?.order) throw new Error(payload?.error || 'kernel law unavailable');
-        setLaw(payload as KernelLaw);
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) setLawError(error instanceof Error ? error.message : 'kernel law unavailable');
+  const mountedRef = useRef(true);
+  const probeSeqRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+  const attestAbortRef = useRef<AbortController | null>(null);
+
+  const refreshProbes = useCallback(async () => {
+    const seq = ++probeSeqRef.current;
+    abortRef.current?.abort();
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    abortRef.current = controller;
+    const init: RequestInit | undefined = controller ? { signal: controller.signal } : undefined;
+    const canCommit = () => mountedRef.current && probeSeqRef.current === seq;
+
+    setProbing(true);
+    const [kernelRes, centRes, okunRes] = await Promise.allSettled([
+      fetchProbeJson<KernelLaw>(`${API_BASE_URL}/v1/taproot/kernel`, {
+        init,
+        formatHttpError: (status) => `kernel law unavailable (${status})`,
+      }).then((payload) => {
+        if (!payload?.order) throw new Error('kernel law unavailable');
+        return payload;
+      }),
+      fetchProbeJson<Record<string, unknown>>(`${API_BASE_URL}/v1/taproot/cent-flow`, {
+        init,
+        formatHttpError: (status) => `cent-flow unavailable (${status})`,
+      }).then((payload) => {
+        if (!payload || typeof payload.status !== 'string') {
+          throw new Error('cent-flow unavailable');
+        }
+        return {
+          status: asVerdict(payload.status),
+          fileState: typeof payload.fileState === 'string' ? payload.fileState : 'UNKNOWN',
+          fileSha256: typeof payload.fileSha256 === 'string' ? payload.fileSha256 : null,
+          orderExecution: typeof payload.orderExecution === 'string' ? payload.orderExecution : 'NOT_EXECUTED',
+          mt5Compile: typeof payload.mt5Compile === 'string' ? payload.mt5Compile : 'NOT_EXECUTED',
+          reason: typeof payload.reason === 'string' ? payload.reason : null,
+        } satisfies CentFlowSurface;
+      }),
+      requestProbeEnvelope<Record<string, unknown>>(`${API_BASE_URL}/v1/okun/compress`, init).then(
+        ({ ok, status, data: payload, parseError }) => {
+          const water = payload?.water as Record<string, unknown> | undefined;
+          const oil = payload?.oil as Record<string, unknown> | undefined;
+          const hasCompressionShape = Boolean(
+            payload && typeof payload.status === 'string' && water && oil,
+          );
+          if (!hasCompressionShape) {
+            if (!ok) {
+              const message =
+                extractProbeErrorMessage(payload) || `water/oil compression unavailable (${status})`;
+              throw new Error(message);
+            }
+            if (parseError) throw parseError;
+            throw new Error('water/oil compression unavailable');
+          }
+          const rawVerdict = asVerdict(payload!.status);
+          const resolvedStatus: Verdict = !ok && rawVerdict === 'VERIFIED' ? 'UNKNOWN' : rawVerdict;
+          const security = payload!.security as Record<string, unknown> | undefined;
+          const projection360 = payload!.projection360 as Record<string, unknown> | undefined;
+          const roundTrip = projection360?.roundTrip as Record<string, unknown> | undefined;
+          const taproot = payload!.taproot as Record<string, unknown> | undefined;
+          return {
+            status: resolvedStatus,
+            waterStatus: typeof water!.status === 'string' ? water!.status : 'UNKNOWN',
+            oilStatus: typeof oil!.status === 'string' ? oil!.status : 'UNKNOWN',
+            davChecksumN4: typeof payload!.davChecksumN4 === 'number' ? payload!.davChecksumN4 : null,
+            syncWuRedactionVerified: security?.syncWuRedactionVerified === true,
+            liveGatedFailClosed: security?.liveGatedFailClosed === true,
+            filled: typeof projection360?.filled === 'number' ? projection360.filled : 0,
+            capacity: typeof projection360?.capacity === 'number' ? projection360.capacity : 256,
+            lossless: roundTrip?.lossless === true,
+            compressionDigest: typeof payload!.compressionDigest === 'string' ? payload!.compressionDigest : null,
+            taprootStatus: asVerdict(taproot?.status),
+            execution: typeof payload!.execution === 'string' ? payload!.execution : 'NOT_EXECUTED',
+            ledgerMutation: payload!.ledgerMutation === true,
+            reason: typeof payload!.reason === 'string' ? payload!.reason : null,
+          } satisfies WaterOilSurface;
+        },
+      ),
+    ]);
+
+    if (!canCommit()) return;
+
+    if (kernelRes.status === 'fulfilled') {
+      setLaw(kernelRes.value);
+      setLawError(null);
+    } else {
+      setLawError(kernelRes.reason instanceof Error ? kernelRes.reason.message : 'kernel law unavailable');
+    }
+
+    if (centRes.status === 'fulfilled') {
+      setCentFlow(centRes.value);
+    } else {
+      setCentFlow({
+        status: 'UNKNOWN',
+        fileState: 'UNKNOWN',
+        fileSha256: null,
+        orderExecution: 'NOT_EXECUTED',
+        mt5Compile: 'NOT_EXECUTED',
+        reason: centRes.reason instanceof Error ? centRes.reason.message : 'cent-flow unavailable',
       });
-    return () => {
-      cancelled = true;
-    };
+    }
+
+    if (okunRes.status === 'fulfilled') {
+      setWaterOil(okunRes.value);
+    } else {
+      setWaterOil({
+        status: 'UNKNOWN',
+        waterStatus: 'UNKNOWN',
+        oilStatus: 'UNKNOWN',
+        davChecksumN4: null,
+        syncWuRedactionVerified: false,
+        liveGatedFailClosed: false,
+        filled: 0,
+        capacity: 256,
+        lossless: false,
+        compressionDigest: null,
+        taprootStatus: 'UNKNOWN',
+        execution: 'NOT_EXECUTED',
+        ledgerMutation: false,
+        reason: okunRes.reason instanceof Error ? okunRes.reason.message : 'water/oil compression unavailable',
+      });
+    }
+
+    setProbing(false);
   }, []);
 
+  useEffect(() => {
+    mountedRef.current = true;
+    void refreshProbes();
+    return () => {
+      mountedRef.current = false;
+      abortRef.current?.abort();
+      attestAbortRef.current?.abort();
+    };
+  }, [refreshProbes]);
+
   const attest = async () => {
+    attestAbortRef.current?.abort();
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    attestAbortRef.current = controller;
     setRunning(true);
     setRecordError(null);
     try {
@@ -100,25 +262,27 @@ export function TaprootKernelPanel() {
         action: { declared: 'attest this record' },
         symbols: symbol.trim() ? [symbol.trim()] : [],
       };
-      const response = await fetch(`${API_BASE_URL}/v1/taproot/kernel`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(payload),
+      const verdict = await postProbeJson<RecordVerdict>(`${API_BASE_URL}/v1/taproot/kernel`, payload, {
+        signal: controller?.signal,
+        formatHttpError: (status) => `kernel refused (${status})`,
       });
-      const verdict = await response.json();
-      if (!response.ok || !verdict?.status) {
-        throw new Error(verdict?.error || `kernel refused (${response.status})`);
+      if (!mountedRef.current) return;
+      if (!verdict?.status) {
+        throw new Error('kernel refused (empty response)');
       }
-      setRecord(verdict as RecordVerdict);
+      setRecord(verdict);
     } catch (error) {
+      if (isAbortError(error) || !mountedRef.current) return;
       setRecord(null);
       setRecordError(error instanceof Error ? error.message : 'kernel unavailable');
     } finally {
-      setRunning(false);
+      if (mountedRef.current) setRunning(false);
     }
   };
 
   const selfCheck = law?.status ?? 'UNKNOWN';
+  const centStatus = centFlow?.status ?? 'UNKNOWN';
+  const waterOilStatus = waterOil?.status ?? 'UNKNOWN';
 
   return (
     <section className="taproot" aria-label="ΔVRØ taproot kernel · five-step loop">
@@ -127,9 +291,19 @@ export function TaprootKernelPanel() {
           <span className="taproot-kicker">ΔVRØ TAPROOT KERNEL · {law?.entity ?? 'OCEANICOS Ω∞v'}</span>
           <h3>Reality is final authority</h3>
         </div>
-        <span className={`taproot-badge taproot-badge-${selfCheck.toLowerCase()}`} aria-label="Kernel self-check status">
-          SELF-CHECK {selfCheck}
-        </span>
+        <div className="taproot-header-actions">
+          <button
+            type="button"
+            className="taproot-refresh"
+            onClick={() => void refreshProbes()}
+            disabled={probing}
+          >
+            {probing ? 'PROBING…' : 'REFRESH PROBES'}
+          </button>
+          <span className={`taproot-badge taproot-badge-${selfCheck.toLowerCase()}`} aria-label="Kernel self-check status">
+            SELF-CHECK {selfCheck}
+          </span>
+        </div>
       </header>
 
       {lawError && <p className="taproot-error" role="status">Kernel law unavailable · {lawError}</p>}
@@ -144,6 +318,45 @@ export function TaprootKernelPanel() {
         ))}
         {!law?.order?.length && <li className="taproot-empty">No loop observed — the API has not answered yet.</li>}
       </ol>
+
+      <div className="taproot-surfaces">
+        <article className="taproot-surface" aria-label="Water and oil compression summary">
+          <div className="taproot-surface-head">
+            <span className="taproot-label">ÒKUN WATER &amp; OIL COMPRESSION</span>
+            <span className={`taproot-badge taproot-badge-${waterOilStatus.toLowerCase()}`}>
+              {waterOilStatus}
+            </span>
+          </div>
+          {waterOil?.reason ? (
+            <small className="taproot-surface-meta">
+              {waterOil.reason} · execution {waterOil.execution} · ledgerMutation {String(waterOil.ledgerMutation)}
+            </small>
+          ) : (
+            <small className="taproot-surface-meta">
+              water={waterOil?.waterStatus ?? 'UNKNOWN'} · oil={waterOil?.oilStatus ?? 'UNKNOWN'} · DAV N=4={waterOil?.davChecksumN4 ?? '—'} ·{' '}
+              Sync.Wu={String(Boolean(waterOil?.syncWuRedactionVerified))} · Àṣẹ={String(Boolean(waterOil?.liveGatedFailClosed))} ·{' '}
+              4⁴ {waterOil?.filled ?? 0}/{waterOil?.capacity ?? 256} (lossless={String(Boolean(waterOil?.lossless))}) ·{' '}
+              taproot {waterOil?.taprootStatus ?? 'UNKNOWN'} · execution {waterOil?.execution ?? 'NOT_EXECUTED'} · ledgerMutation {String(Boolean(waterOil?.ledgerMutation))}
+              {waterOil?.compressionDigest ? ` · ${waterOil.compressionDigest.slice(0, 12)}…` : ''}
+            </small>
+          )}
+        </article>
+
+        <article className="taproot-surface" aria-label="Cent-flow source attestation">
+          <div className="taproot-surface-head">
+            <span className="taproot-label">DELTA-VRØ CENT-FLOW SOURCE</span>
+            <span className={`taproot-badge taproot-badge-${centStatus.toLowerCase()}`}>
+              {centStatus}
+            </span>
+          </div>
+          <small className="taproot-surface-meta">
+            file={centFlow?.fileState ?? 'UNKNOWN'} · orderExecution={centFlow?.orderExecution ?? 'NOT_EXECUTED'} ·{' '}
+            mt5Compile={centFlow?.mt5Compile ?? 'NOT_EXECUTED'}
+            {centFlow?.fileSha256 ? ` · sha256 ${centFlow.fileSha256.slice(0, 12)}…` : ''}
+            {centFlow?.reason ? ` · ${centFlow.reason}` : ''}
+          </small>
+        </article>
+      </div>
 
       <div className="taproot-anchors">
         {(law?.anchors ?? []).map((anchor) => (

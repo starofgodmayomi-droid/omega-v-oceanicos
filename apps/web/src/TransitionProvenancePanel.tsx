@@ -1,4 +1,5 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { fetchProbeJson, isAbortError } from './probe-response';
 
 const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
 
@@ -54,36 +55,63 @@ export function TransitionProvenancePanel() {
   const [selected, setSelected] = useState<ProvenanceDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const mountedRef = useRef(true);
+  const controllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      controllerRef.current?.abort();
+      controllerRef.current = null;
+    };
+  }, []);
 
   const fetchCommands = useCallback(async () => {
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${API_BASE_URL}/v1/omega/commands`);
-      const text = await res.text();
-      const data = text ? JSON.parse(text) : null;
-      if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
-      setCommands(data.commands ?? []);
+      const data = await fetchProbeJson<{ commands?: CommandSummary[] }>(
+        `${API_BASE_URL}/v1/omega/commands`,
+        { init: { signal: controller.signal } },
+      );
+      if (!mountedRef.current || controller.signal.aborted) return;
+      setCommands(Array.isArray(data?.commands) ? data.commands : []);
     } catch (err: any) {
+      if (!mountedRef.current || controller.signal.aborted || isAbortError(err)) return;
       setError(err instanceof Error ? err.message : 'command list unavailable');
     } finally {
-      setLoading(false);
+      if (mountedRef.current && controllerRef.current === controller) {
+        controllerRef.current = null;
+        setLoading(false);
+      }
     }
   }, []);
 
   const fetchProvenance = useCallback(async (commandId: string) => {
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${API_BASE_URL}/v1/omega/commands/${commandId}/provenance`);
-      const text = await res.text();
-      const data = text ? JSON.parse(text) : null;
-      if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
-      setSelected(data.provenance);
+      const data = await fetchProbeJson<{ provenance?: ProvenanceDetail | null }>(
+        `${API_BASE_URL}/v1/omega/commands/${encodeURIComponent(commandId)}/provenance`,
+        { init: { signal: controller.signal } },
+      );
+      if (!mountedRef.current || controller.signal.aborted) return;
+      setSelected(data?.provenance ?? null);
     } catch (err: any) {
+      if (!mountedRef.current || controller.signal.aborted || isAbortError(err)) return;
       setError(err instanceof Error ? err.message : 'provenance unavailable');
     } finally {
-      setLoading(false);
+      if (mountedRef.current && controllerRef.current === controller) {
+        controllerRef.current = null;
+        setLoading(false);
+      }
     }
   }, []);
 

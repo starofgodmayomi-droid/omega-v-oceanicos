@@ -105,6 +105,9 @@ export async function inspectLlmHealth(): Promise<{ httpStatus: number; payload:
         payload: {
           success: false,
           status: 'UNKNOWN',
+          provider: 'ollama',
+          baseUrl,
+          model,
           error: `LLM service returned status ${response.status}`,
           lastObservation: relevantObservation,
         },
@@ -117,6 +120,25 @@ export async function inspectLlmHealth(): Promise<{ httpStatus: number; payload:
     ]);
     const modelPresent = installedModels === null ? null : matchesOllamaModel(installedModels, model);
     const runnerLoaded = warmModels === null ? null : matchesOllamaModel(warmModels, model);
+
+    if (modelPresent === null) {
+      return {
+        httpStatus: 503,
+        payload: {
+          success: false,
+          status: 'UNKNOWN',
+          provider: 'ollama',
+          baseUrl,
+          model,
+          modelPresent: null,
+          runnerLoaded,
+          installedModels: [],
+          warmModels: warmModels ?? [],
+          lastObservation: relevantObservation,
+          error: 'MODEL_INVENTORY_UNAVAILABLE',
+        },
+      };
+    }
 
     if (modelPresent === false) {
       return {
@@ -161,6 +183,9 @@ export async function inspectLlmHealth(): Promise<{ httpStatus: number; payload:
       payload: {
         success: false,
         status: 'UNKNOWN',
+        provider: 'ollama',
+        baseUrl,
+        model,
         error: err instanceof Error ? err.message : 'LLM offline',
         lastObservation: relevantObservation,
       },

@@ -4242,6 +4242,423 @@
       "tests_passed": true,
       "evidence_hash": "0e6d2df514469a22ebf8ba02a1586fd37218cac0dffb985496388cf9c4e2c04d",
       "next_delta": "Human-review the water|oil compression. A single-basin cycle stays UNKNOWN for the pair. Money is excluded. Full pnpm test and pnpm dev:house were not run. Do not merge from this node."
+    },
+    {
+      "timestamp": "2026-12-28T22:46:05.190Z",
+      "agent_id": "antigravity",
+      "branch": "agent/antigravity/house-pc-install-rag-taproot-wave",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/okun-os-route.ts",
+        "apps/api/src/route-contract.ts",
+        "bin/oceanicos.mjs",
+        "packages/mini/src/ecosystem-body-equation.ts",
+        "packages/mini/src/index.ts",
+        "packages/mini/src/okun-os.ts",
+        "tests/integration/ecosystem-body-equation.integration.test.ts",
+        "tests/integration/oceanicos-house-cli.integration.test.ts",
+        "tests/integration/okun-evals-release-truth.integration.test.ts",
+        "ΩVØØS/ASSIGNMENTS/160-alpha-water-oil-compression-and-cli-rag.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "ea8c4f2f62788285496683af034f7928585b7dbd5d5d6eb76593731b4fa254af",
+      "next_delta": "Open or update PR for Order 160 after human review; live_gated execution remains NOT_EXECUTED."
+    },
+    {
+      "timestamp": "2026-12-28T23:04:37.530Z",
+      "agent_id": "antigravity",
+      "branch": "agent/antigravity/house-pc-install-rag-taproot-wave",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/package.json",
+        "apps/web/src/TaprootKernelPanel.css",
+        "apps/web/src/TaprootKernelPanel.tsx",
+        "apps/web/src/__tests__/dom/TaprootKernelPanel.test.tsx",
+        "ΩVØØS/ASSIGNMENTS/161-beta-taproot-water-oil-panel-sync.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "2f70858f9c81936e497fbfa32e0362ced4c801426acfdd1337f1c8e15829de6e",
+      "next_delta": "Human-review Orders 160 and 161 on agent/antigravity/house-pc-install-rag-taproot-wave; reconcile open PRs #876-#892 before authorizing push or merge."
+    },
+    {
+      "timestamp": "2026-12-28T23:17:00.371Z",
+      "agent_id": "antigravity",
+      "branch": "agent/antigravity/house-pc-install-rag-taproot-wave",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/package.json",
+        "apps/web/src/__tests__/dom/EntityVisibility.test.tsx",
+        "ΩVØØS/ASSIGNMENTS/162-beta-entity-visibility-dom-coverage.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "6a63b6886f5e63df174988257c616febb4718996300e46a4cda8ff98ec6febd2",
+      "next_delta": "Human-review Orders 160-162 on agent/antigravity/house-pc-install-rag-taproot-wave after PR #885 merge; keep local 5-port continuum synced without self-merging or pushing."
+    },
+    {
+      "timestamp": "2026-12-29T01:02:20.628Z",
+      "agent_id": "antigravity",
+      "branch": "agent/antigravity/house-pc-install-rag-taproot-wave",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/package.json",
+        "apps/web/src/DivergenceAlertsPanel.tsx",
+        "apps/web/src/WorkerCoordinationPanel.tsx",
+        "apps/web/src/probe-response.ts",
+        "apps/web/src/__tests__/dom/HouseSurfaceWorkerDivergence.test.tsx",
+        "ΩVØØS/ASSIGNMENTS/163-beta-house-surface-worker-divergence-dom.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "ff3d25a18fa83900fa808d24eab84653e2d59b326f83942003d0c3ee67199ad0",
+      "next_delta": "Human-review Orders 160-163 on agent/antigravity/house-pc-install-rag-taproot-wave after PR #889 merge; keep local 5-port continuum synced without self-merging or pushing."
+    },
+    {
+      "timestamp": "2026-12-29T05:22:10.082Z",
+      "agent_id": "antigravity",
+      "branch": "agent/antigravity/house-pc-install-rag-taproot-wave",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/package.json",
+        "apps/web/src/DependencyMapPanel.tsx",
+        "apps/web/src/MoodCodexPanel.tsx",
+        "apps/web/src/TransitionProvenancePanel.tsx",
+        "apps/web/src/probe-response.ts",
+        "apps/web/src/__tests__/dom/GovernanceAndPlannerPanels.test.tsx",
+        "ΩVØØS/ASSIGNMENTS/164-beta-governance-and-planner-panels.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "675acd7eda1467daa712db0d68fec50c3e07331d87a4a13fa0837e4fce4c6c1e",
+      "next_delta": "Human-review Orders 160-164 on agent/antigravity/house-pc-install-rag-taproot-wave; reconcile open PRs #853-#896 before authorizing push or merge."
+    },
+    {
+      "timestamp": "2026-12-29T05:32:30.880Z",
+      "agent_id": "antigravity",
+      "branch": "agent/antigravity/house-pc-install-rag-taproot-wave",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/package.json",
+        "apps/web/src/EcosystemPanel.tsx",
+        "apps/web/src/OreadConsole.tsx",
+        "apps/web/src/RealityPanel.tsx",
+        "apps/web/src/ValueNavigatorPanel.tsx",
+        "apps/web/src/__tests__/dom/EcosystemOreadValuePanels.test.tsx",
+        "ΩVØØS/ASSIGNMENTS/165-beta-ecosystem-oreade-value-panels.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "c637c3e854dfefb0b280a8f43fa0e10a648a04647aca62ab7552fc8c3459c14e",
+      "next_delta": "Human-review Orders 160-165 on agent/antigravity/house-pc-install-rag-taproot-wave; reconcile open PRs #853-#896 before authorizing push or merge."
+    },
+    {
+      "timestamp": "2026-12-29T06:05:07.733Z",
+      "agent_id": "antigravity",
+      "branch": "agent/antigravity/house-pc-install-rag-taproot-wave",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/package.json",
+        "apps/web/src/ConnectorPanel.tsx",
+        "apps/web/src/ContinuumActivationPanel.tsx",
+        "apps/web/src/SingleBodyPanel.tsx",
+        "apps/web/src/__tests__/dom/ConnectorPanel.test.tsx",
+        "apps/web/src/__tests__/dom/ContinuumActivationPanel.test.tsx",
+        "apps/web/src/__tests__/dom/SingleBodyPanel.test.tsx",
+        "ΩVØØS/ASSIGNMENTS/166-beta-connector-continuum-singlebody-resilience.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "8916af0e17d8f33b36069001c9f647bd0c39067a4be94351c2ee429cde042a74",
+      "next_delta": "Human-review Orders 160-166 on agent/antigravity/house-pc-install-rag-taproot-wave; reconcile open PRs #853-#896 before authorizing push or merge."
+    },
+    {
+      "timestamp": "2026-12-29T06:28:19.872Z",
+      "agent_id": "antigravity",
+      "branch": "agent/antigravity/house-pc-install-rag-taproot-wave",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/package.json",
+        "apps/web/src/components/BelvilleInventoryModals.tsx",
+        "apps/web/src/components/EntityCodexModal.tsx",
+        "apps/web/src/components/HypercubeInspectionModal.tsx",
+        "apps/web/src/components/useModalFocusTrap.ts",
+        "apps/web/src/__tests__/dom/ModalsAndBelvilleInventory.test.tsx",
+        "apps/web/src/__tests__/dom/ObservationAndControlsPanels.test.tsx",
+        "ΩVØØS/ASSIGNMENTS/167-beta-modals-observation-controls-compression.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "db547e2b7850f31ac796a294eed0b31bc20a16ae0007a41e7fe8b6ea2ccb0600",
+      "next_delta": "Human-review Orders 160-167 on agent/antigravity/house-pc-install-rag-taproot-wave; reconcile open PRs #853-#896 before authorizing push or merge."
+    },
+    {
+      "timestamp": "2026-12-29T06:44:36.720Z",
+      "agent_id": "antigravity",
+      "branch": "agent/antigravity/house-pc-install-rag-taproot-wave",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/src/components/RealityBrowserModal.tsx",
+        "apps/web/src/components/StudioSettingsModal.tsx",
+        "apps/web/src/__tests__/dom/RealityBrowserModal.test.tsx",
+        "apps/web/src/__tests__/dom/StudioSettingsModal.test.tsx",
+        "ΩVØØS/ASSIGNMENTS/168-beta-modal-probe-and-abort-compression.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "f6eb21c0d6b978f466982a5cc28ca90a24f7247dc5f97ee7a3df91229b8b6130",
+      "next_delta": "Human-review Orders 160-168 on agent/antigravity/house-pc-install-rag-taproot-wave; reconcile open PRs #853-#896 before authorizing push or merge."
+    },
+    {
+      "timestamp": "2026-12-29T07:47:30.000Z",
+      "agent_id": "antigravity",
+      "branch": "agent/antigravity/house-pc-install-rag-taproot-wave",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/package.json",
+        "apps/web/src/probe-response.ts",
+        "apps/web/src/lib/house-async-spine.ts",
+        "apps/web/src/components/ProjectBelvilleTerminal.tsx",
+        "apps/web/src/TaprootKernelPanel.tsx",
+        "apps/web/src/InvisibleComputer.tsx",
+        "apps/web/src/__tests__/dom/HouseAsyncSpine.test.tsx",
+        "apps/web/src/__tests__/dom/ProjectBelvilleTerminal.test.tsx",
+        "apps/web/src/__tests__/dom/TaprootKernelPanel.test.tsx",
+        "apps/web/src/__tests__/dom/InvisibleComputer.test.tsx",
+        "ΩVØØS/ASSIGNMENTS/169-beta-house-async-spine-and-probe-compression.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "14237753068bbeab87aefafc2ef48d5329294728a4bde73f036ffb9f1656c439",
+      "next_delta": "Human-review Orders 160-169 on agent/antigravity/house-pc-install-rag-taproot-wave; reconcile open PRs #853-#896 before authorizing push or merge."
+    },
+    {
+      "timestamp": "2026-12-29T08:05:00.000Z",
+      "agent_id": "antigravity",
+      "branch": "agent/antigravity/house-pc-install-rag-taproot-wave",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/src/SenderboxPanel.tsx",
+        "apps/web/src/components/TensorDavVisualizer.tsx",
+        "apps/web/src/ete-house-client.ts",
+        "apps/web/src/EteHousePanel.tsx",
+        "apps/web/src/vibe-os-api.ts",
+        "apps/web/src/__tests__/dom/SenderboxPanel.test.tsx",
+        "apps/web/src/__tests__/dom/TensorDavVisualizer.test.tsx",
+        "apps/web/src/__tests__/dom/EteHousePanel.test.tsx",
+        "apps/web/src/__tests__/dom/HouseAsyncSpine.test.tsx",
+        "ΩVØØS/ASSIGNMENTS/170-beta-remaining-clients-and-ete-abort-compression.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "e47077841c9c246b3392bc326ca4ac4679a417929503ba3138538adfa24b26c7",
+      "next_delta": "Human-review Orders 160-170 on agent/antigravity/house-pc-install-rag-taproot-wave; reconcile open PRs #853-#896 before authorizing push or merge."
+    },
+    {
+      "timestamp": "2026-12-29T08:30:16.658Z",
+      "agent_id": "antigravity",
+      "branch": "agent/antigravity/house-pc-install-rag-taproot-wave",
+      "status": "VERIFIED",
+      "files_touched": [
+        "ECOSYSTEM_BODY_COMPRESSED.md",
+        "scripts/validate-ecosystem-compressed.mjs",
+        "tests/integration/ecosystem-body-compressed.integration.test.ts",
+        "ΩVØØS/ASSIGNMENTS/171-gamma-ecosystem-body-compressed-manifest.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "8b02d6153e22d2d2b8c4bb0d32fceb2ad4a1865bdfc56a66c5e41268d661c4da",
+      "next_delta": "Human-review Orders 160-171 on agent/antigravity/house-pc-install-rag-taproot-wave; inspect ECOSYSTEM_BODY_COMPRESSED.md and live 5-port continuum before authorizing push or merge."
+    },
+    {
+      "timestamp": "2026-12-29T09:25:00.467Z",
+      "agent_id": "antigravity",
+      "branch": "agent/antigravity/house-pc-install-rag-taproot-wave",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/src/lib/llm-client.ts",
+        "apps/web/src/ContinuumActivationPanel.tsx",
+        "apps/web/src/DivergenceAlertsPanel.tsx",
+        "apps/web/src/WorkerCoordinationPanel.tsx",
+        "apps/web/src/SingleBodyPanel.tsx",
+        "apps/web/src/components/RealityBrowserModal.tsx",
+        "apps/web/src/components/StudioSettingsModal.tsx",
+        "apps/web/src/__tests__/dom/StandaloneAndSafetyPanels.test.tsx",
+        "ΩVØØS/ASSIGNMENTS/172-beta-web-probe-unification-and-standalone-dom.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "2ff24047f97376ae4d35993f32d797b1edf27f58cf6ffbc9b01fb54f1a56964f",
+      "next_delta": "Human-review Orders 160-172 on agent/antigravity/house-pc-install-rag-taproot-wave and authorize push/merge or next Domain Alpha/Beta wave."
+    },
+    {
+      "timestamp": "2026-12-29T11:33:47.572Z",
+      "agent_id": "antigravity",
+      "branch": "agent/antigravity/house-pc-install-rag-taproot-wave",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/llm-health.ts",
+        "apps/api/src/reality-tools-route.ts",
+        "apps/api/src/__tests__/llm-health-and-reality-tools.test.mts",
+        "ΩVØØS/ASSIGNMENTS/173-alpha-llm-inventory-and-failsafe-bounds.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "7219aa2a333ac19e4e363daf2ae10cbf9cd05ef459a77901715044211ebe34ec",
+      "next_delta": "Human-review Orders 160-173 on agent/antigravity/house-pc-install-rag-taproot-wave and authorize push, merge, or next Domain Alpha/Beta wave."
+    },
+    {
+      "timestamp": "2026-12-29T11:47:50.611Z",
+      "agent_id": "antigravity",
+      "branch": "agent/antigravity/house-pc-install-rag-taproot-wave",
+      "status": "VERIFIED",
+      "files_touched": [
+        "packages/coordination/src/index.ts",
+        "packages/coordination/src/activation.ts",
+        "tests/integration/coordination-activation.integration.test.ts",
+        "ΩVØØS/ASSIGNMENTS/174-alpha-coordination-role-and-lease-bounds.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "3cf221840a6c53847c4b299e21dbd8923402fb9e4c8feb78cd6490731e90921c",
+      "next_delta": "Human-review Orders 160-174 on agent/antigravity/house-pc-install-rag-taproot-wave before authorizing push, merge, or next wave."
+    },
+    {
+      "timestamp": "2026-12-29T12:32:29.558Z",
+      "agent_id": "antigravity",
+      "branch": "agent/antigravity/house-pc-install-rag-taproot-wave",
+      "status": "VERIFIED",
+      "files_touched": [
+        "docs/ULTRA_FRONTIER_UI.md",
+        "apps/web/src/main.tsx",
+        "apps/web/src/lib/useOceanicosSyncAsync.ts",
+        "apps/web/src/components/FrontierGenUIRenderer.tsx",
+        "apps/web/src/components/FrontierObsidianSurface.tsx",
+        "apps/web/src/components/FrontierObsidianSurface.css",
+        "apps/web/src/__tests__/dom/FrontierObsidianSurface.test.tsx",
+        "ΩVØØS/ASSIGNMENTS/175-beta-obsidian-mirror-water-frontier-ui.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "1118dbdf9be63443c0ec82206d21d7651abf5952bd48580ceb284180a81bf6dd",
+      "next_delta": "Human-review Orders 160-175 on agent/antigravity/house-pc-install-rag-taproot-wave and inspect http://127.0.0.1:3000/?frontier=1 before authorizing push or merge."
+    },
+    {
+      "timestamp": "2026-12-29T12:59:58.790Z",
+      "agent_id": "antigravity",
+      "branch": "agent/antigravity/house-pc-install-rag-taproot-wave",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/okun-os-route.ts",
+        "apps/api/src/__tests__/okun-idempotency-gate.test.mts",
+        "ΩVØØS/ASSIGNMENTS/176-alpha-okun-idempotency-approval-gate-binding.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "ee10298a0748c70c845b3c760f966e3c264ca7b80796eb4466d017e2600209c5",
+      "next_delta": "Human-review Order 176 (and Orders 160-175) PR against main on agent/antigravity/house-pc-install-rag-taproot-wave before authorizing merge."
+    },
+    {
+      "timestamp": "2026-12-29T13:18:04.682Z",
+      "agent_id": "antigravity",
+      "branch": "agent/antigravity/house-pc-install-rag-taproot-wave",
+      "status": "VERIFIED",
+      "files_touched": [
+        "packages/gateway/src/index.ts",
+        "packages/gateway/src/__tests__/gateway.test.ts",
+        "packages/webhook/src/index.ts",
+        "packages/webhook/jest.config.cjs",
+        "packages/webhook/src/__tests__/webhook.test.ts",
+        "tests/integration/gateway-and-webhook-security.integration.test.ts",
+        "ΩVØØS/ASSIGNMENTS/177-alpha-gateway-webhook-crypto-ssrf-bounds.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "331f6165216361e5ca6f3959fa1e3d7293dc11becd0b1d25d5a332655ed89ed9",
+      "next_delta": "Human-review PR #897 (Orders 160-177 on agent/antigravity/house-pc-install-rag-taproot-wave) before authorizing merge into main."
+    },
+    {
+      "timestamp": "2026-12-29T13:37:51.539Z",
+      "agent_id": "antigravity",
+      "branch": "agent/antigravity/house-pc-install-rag-taproot-wave",
+      "status": "VERIFIED",
+      "files_touched": [
+        "packages/auth/src/index.ts",
+        "packages/auth/src/__tests__/auth.test.ts",
+        "apps/api/src/studio-route.ts",
+        "apps/api/src/__tests__/studio-route-bounds.test.mts",
+        "ΩVØØS/ASSIGNMENTS/178-alpha-did-auth-and-studio-body-bounds.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "725f41cb5758d10e7e4e8560ffb7b03c356b04ec37ebefb30e7eb5cc1ce63a3f",
+      "next_delta": "Human-review PR #897 (Orders 160-178 on agent/antigravity/house-pc-install-rag-taproot-wave) before authorizing merge into main."
+    },
+    {
+      "timestamp": "2026-12-29T14:04:17.383Z",
+      "agent_id": "antigravity",
+      "branch": "agent/antigravity/house-pc-install-rag-taproot-wave",
+      "status": "VERIFIED",
+      "files_touched": [
+        "packages/pipeline/src/index.ts",
+        "packages/pipeline/jest.config.cjs",
+        "packages/pipeline/src/__tests__/pipeline.test.ts",
+        "apps/api/src/pipeline-route.ts",
+        "apps/api/src/__tests__/pipeline-route-bounds.test.mts",
+        "ΩVØØS/ASSIGNMENTS/179-alpha-pipeline-dag-crypto-and-route-bounds.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "0b5eb677a89534ae0dd8014c6a6f2807cc3b61238483f9d9b6f9f0d7189165aa",
+      "next_delta": "Human-review PR #897 (Orders 160-179 on agent/antigravity/house-pc-install-rag-taproot-wave) before authorizing merge into main."
+    },
+    {
+      "timestamp": "2026-12-29T14:15:29.337Z",
+      "agent_id": "antigravity",
+      "branch": "agent/antigravity/house-pc-install-rag-taproot-wave",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/src/TaprootKernelPanel.tsx",
+        "apps/web/src/__tests__/dom/TaprootKernelPanel.test.tsx",
+        "ΩVØØS/ASSIGNMENTS/180-beta-taproot-divergent-envelope.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "0fc73fdbfae55efb9aedbddf036ffa8c895a31036d8b192298e0e12d3a61920e",
+      "next_delta": "Human-review PR #897 (Orders 160-180 on agent/antigravity/house-pc-install-rag-taproot-wave; Codex thread resolved) before authorizing merge into main."
+    },
+    {
+      "timestamp": "2026-12-29T16:28:19.222Z",
+      "agent_id": "antigravity",
+      "branch": "agent/antigravity/house-pc-install-rag-taproot-wave",
+      "status": "VERIFIED",
+      "files_touched": [
+        "packages/paper-trading/src/index.ts",
+        "tests/integration/paper-trading.integration.test.ts",
+        "ΩVØØS/ASSIGNMENTS/181-alpha-paper-trading-side-replay-bounds.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "fd1cf9a8d8e44278043c28752f2569420ba32260576b3e54ed9d9aca753c6941",
+      "next_delta": "Human-review PR #897 (Orders 160-181 on agent/antigravity/house-pc-install-rag-taproot-wave) before authorizing merge into main."
+    },
+    {
+      "timestamp": "2026-12-30T01:00:34.757Z",
+      "agent_id": "antigravity",
+      "branch": "agent/antigravity/house-pc-install-rag-taproot-wave",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/src/components/OneUIMirrorPortal.css",
+        "apps/web/src/components/OneUIMirrorPortal.tsx",
+        "apps/web/src/main.tsx",
+        "apps/web/src/__tests__/dom/OneUIMirrorPortal.test.tsx",
+        "ΩVØØS/ASSIGNMENTS/182-beta-oneui-mirror-portal.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "0d2992496d567481d625f285d4765021e9ca869f00a45242f3b5a2ea0bd8c3f7",
+      "next_delta": "Human-review PR #897 (Orders 160-182 on agent/antigravity/house-pc-install-rag-taproot-wave) before authorizing merge into main."
     }
   ]
 }

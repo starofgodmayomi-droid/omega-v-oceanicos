@@ -688,12 +688,27 @@ export function registerRealityToolsRoutes(
     };
   });
 
-  fastify.post<{ Body: RealityCircuitBreakerBody }>('/v1/reality/tools/circuit-breaker', async (request) => {
-    const action = request.body?.action ?? 'probe';
+  fastify.post<{ Body: RealityCircuitBreakerBody }>('/v1/reality/tools/circuit-breaker', async (request, reply) => {
+    const rawAction = request.body?.action ?? 'probe';
+    if (rawAction !== 'probe' && rawAction !== 'trip' && rawAction !== 'reset') {
+      return reply.status(400).send({
+        success: false,
+        status: 'NOT_EXECUTED',
+        error: 'INVALID_CIRCUIT_BREAKER_ACTION',
+      });
+    }
+    const action = rawAction;
     const toolId = typeof request.body?.toolId === 'string' ? request.body.toolId.trim() : undefined;
     const reason = typeof request.body?.reason === 'string' ? request.body.reason.trim() : 'Manual fail-closed trigger';
 
-    if (action === 'trip' && toolId) {
+    if (action === 'trip') {
+      if (!toolId || !REGISTERED_REALITY_TOOLS.includes(toolId)) {
+        return reply.status(400).send({
+          success: false,
+          status: 'NOT_EXECUTED',
+          error: 'INVALID_CIRCUIT_BREAKER_TOOL_ID',
+        });
+      }
       if (!trippedBreakers.some((b) => b.toolId === toolId)) {
         trippedBreakers.push({ toolId, reason, trippedAt: new Date().toISOString() });
       }
@@ -724,14 +739,29 @@ export function registerRealityToolsRoutes(
     };
   });
 
-  fastify.post<{ Body: RealityFailsafeBody }>('/v1/reality/tools/failsafe', async (request) => {
-    const action = request.body?.action ?? 'audit';
+  fastify.post<{ Body: RealityFailsafeBody }>('/v1/reality/tools/failsafe', async (request, reply) => {
+    const rawAction = request.body?.action ?? 'audit';
+    if (rawAction !== 'audit' && rawAction !== 'quarantine' && rawAction !== 'restore') {
+      return reply.status(400).send({
+        success: false,
+        status: 'NOT_EXECUTED',
+        error: 'INVALID_FAILSAFE_ACTION',
+      });
+    }
+    const action = rawAction;
     const toolId = typeof request.body?.toolId === 'string' ? request.body.toolId.trim() : undefined;
     const divergenceReason = typeof request.body?.divergenceReason === 'string'
       ? request.body.divergenceReason.trim()
       : 'Automated invariant divergence verification';
 
-    if (action === 'quarantine' && toolId) {
+    if (action === 'quarantine') {
+      if (!toolId || !REGISTERED_REALITY_TOOLS.includes(toolId)) {
+        return reply.status(400).send({
+          success: false,
+          status: 'NOT_EXECUTED',
+          error: 'INVALID_FAILSAFE_TOOL_ID',
+        });
+      }
       if (!quarantinedTools.some((q) => q.toolId === toolId)) {
         quarantinedTools.push({ toolId, divergenceReason, quarantinedAt: new Date().toISOString() });
       }

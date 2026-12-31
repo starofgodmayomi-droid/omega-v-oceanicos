@@ -1,5 +1,5 @@
-import { describe, expect, it, jest } from '@jest/globals';
-import { render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SingleBodyPanel } from '../../SingleBodyPanel';
 
@@ -29,7 +29,14 @@ const fixture = {
   },
 };
 
+const originalFetch = globalThis.fetch;
+
 describe('single body 4×4×4×4 panel', () => {
+  afterEach(() => {
+    cleanup();
+    (globalThis as unknown as { fetch: unknown }).fetch = originalFetch;
+  });
+
   it('draws every address and reports the observed compression, not a guess', () => {
     const { container } = render(<SingleBodyPanel body={fixture} />);
 
@@ -74,5 +81,42 @@ describe('single body 4×4×4×4 panel', () => {
 
     expect(screen.getByText(/ROUND TRIP UNKNOWN/)).toBeInTheDocument();
     expect(screen.getByText(/No compressed body observed/)).toBeInTheDocument();
+  });
+
+  it('surfaces refusal HTTP status on non-JSON 502 responses and aborts pending expand on unmount', async () => {
+    let callIdx = 0;
+    let observedSignal: AbortSignal | undefined;
+    let resolvePending: ((value: unknown) => void) | null = null;
+    (globalThis as unknown as { fetch: unknown }).fetch = jest.fn(
+      (_url: string, init?: { signal?: AbortSignal }) => {
+        callIdx += 1;
+        observedSignal = init?.signal;
+        if (callIdx === 1) {
+          return Promise.resolve({
+            ok: false,
+            status: 502,
+            text: async () => '<html>Bad Gateway</html>',
+          });
+        }
+        return new Promise((resolve) => {
+          resolvePending = resolve;
+        });
+      },
+    );
+
+    const user = userEvent.setup();
+    const { unmount } = render(<SingleBodyPanel body={fixture} />);
+
+    await user.click(screen.getByRole('button', { name: 'EXPAND' }));
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Expansion refused · expansion refused (502)',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'EXPAND' }));
+    expect(observedSignal?.aborted).toBe(false);
+
+    unmount();
+    expect(observedSignal?.aborted).toBe(true);
+    resolvePending?.({ ok: false, status: 500, text: async () => '' });
   });
 });

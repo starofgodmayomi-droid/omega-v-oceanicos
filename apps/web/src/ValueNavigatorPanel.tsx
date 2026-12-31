@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { fetchProbeJson, isAbortError } from './probe-response';
 
 const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
 
@@ -36,15 +37,6 @@ const STATUS_COLOR: Record<Status, string> = {
   NOT_EXECUTED: '#94a3b8',
 };
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, init);
-  const text = await response.text();
-  let payload: any = null;
-  try { payload = text ? JSON.parse(text) : null; } catch { throw new Error(`API returned invalid JSON (${response.status})`); }
-  if (!response.ok) throw new Error(payload?.error || `API request failed (${response.status})`);
-  return payload as T;
-}
-
 const inputStyle: React.CSSProperties = {
   width: '100%', boxSizing: 'border-box', background: '#03080d', color: '#e2e8f0',
   border: '1px solid #334155', borderRadius: 4, padding: '8px', fontSize: 11,
@@ -71,28 +63,58 @@ export function ValueNavigatorPanel() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const mountedRef = useRef(true);
+  const controllerRef = useRef<AbortController | null>(null);
 
   const proposals = useMemo(() => entries.filter((entry) => entry.phase === 'PROPOSAL'), [entries]);
   const selectedProposal = proposals.find((entry) => entry.proposalId === selectedProposalId) ?? proposals[0];
 
   const refresh = useCallback(async () => {
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
     setBusy(true);
     setError('');
     try {
-      const data = await request<{ success: true; entries: Entry[] }>('/v1/value-navigator/proposals');
-      setEntries(data.entries);
-      if (!selectedProposalId && data.entries.length) setSelectedProposalId(data.entries.find((entry) => entry.phase === 'PROPOSAL')?.proposalId ?? '');
+      const data = await fetchProbeJson<{ success: true; entries: Entry[] }>(
+        `${API_BASE_URL}/v1/value-navigator/proposals`,
+        {
+          init: { signal: controller.signal },
+          formatHttpError: (status) => `API request failed (${status})`,
+        },
+      );
+      if (!mountedRef.current || controller.signal.aborted || !data) return;
+      const list = Array.isArray(data.entries) ? data.entries : [];
+      setEntries(list);
+      setSelectedProposalId(
+        (prev) => prev || list.find((entry) => entry.phase === 'PROPOSAL')?.proposalId || '',
+      );
     } catch (err) {
+      if (!mountedRef.current || controller.signal.aborted || isAbortError(err)) return;
       setError(err instanceof Error ? err.message : 'Value Navigator records unavailable');
     } finally {
-      setBusy(false);
+      if (mountedRef.current && controllerRef.current === controller) {
+        controllerRef.current = null;
+        setBusy(false);
+      }
     }
-  }, [selectedProposalId]);
+  }, []);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    mountedRef.current = true;
+    void refresh();
+    return () => {
+      mountedRef.current = false;
+      controllerRef.current?.abort();
+      controllerRef.current = null;
+    };
+  }, [refresh]);
 
   const submitProposal = async (event: React.FormEvent) => {
     event.preventDefault();
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
     setBusy(true); setError(''); setNotice('');
     try {
       const payload: Record<string, unknown> = {
@@ -103,21 +125,41 @@ export function ValueNavigatorPanel() {
       if (evidenceRefs.length) payload.evidence = evidenceRefs;
       if (score.trim()) payload.valuePotentialScore = Number(score);
       if (score.trim()) payload.valuePotentialBasis = 'operator-entered prioritization hypothesis';
-      const data = await request<{ success: true; entry: Entry }>('/v1/value-navigator/proposals', {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload),
-      });
+      const data = await fetchProbeJson<{ success: true; entry: Entry }>(
+        `${API_BASE_URL}/v1/value-navigator/proposals`,
+        {
+          init: {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify(payload),
+          },
+          formatHttpError: (status) => `API request failed (${status})`,
+        },
+      );
+      if (!mountedRef.current || controller.signal.aborted || !data) return;
       setSelectedProposalId(data.entry.proposalId);
       setSubject(''); setClaimKind('CURRENT_HYPOTHESIS'); setIntent(''); setExpectedOutcome(''); setNextTransition(''); setBeneficiary(''); setEvidence(''); setScore('');
       await refresh();
+      if (!mountedRef.current) return;
       setNotice('Proposal appended as REVIEW / unauthorized. No external action was performed.');
     } catch (err) {
+      if (!mountedRef.current || controller.signal.aborted || isAbortError(err)) return;
       setError(err instanceof Error ? err.message : 'Proposal was not recorded');
-    } finally { setBusy(false); }
+    } finally {
+      if (mountedRef.current && controllerRef.current === controller) {
+        controllerRef.current = null;
+        setBusy(false);
+      }
+    }
   };
 
   const appendObservation = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!selectedProposal) return;
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
     setBusy(true); setError(''); setNotice('');
     try {
       const payload: Record<string, unknown> = {};
@@ -127,16 +169,32 @@ export function ValueNavigatorPanel() {
       if (!observedOutcome.trim() || !observationSource.trim() || !observationEvidence.trim()) {
         payload.error = 'Observation incomplete; preserve UNKNOWN';
       }
-      const data = await request<{ success: true; entry: Entry }>(
-        `/v1/value-navigator/proposals/${encodeURIComponent(selectedProposal.proposalId)}/observe`,
-        { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) },
+      const data = await fetchProbeJson<{ success: true; entry: Entry }>(
+        `${API_BASE_URL}/v1/value-navigator/proposals/${encodeURIComponent(selectedProposal.proposalId)}/observe`,
+        {
+          init: {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify(payload),
+          },
+          formatHttpError: (status) => `API request failed (${status})`,
+        },
       );
+      if (!mountedRef.current || controller.signal.aborted || !data) return;
       setObservedOutcome(''); setObservationSource(''); setObservationEvidence('');
       await refresh();
+      if (!mountedRef.current) return;
       setNotice(`Observation appended: ${data.entry.reconciliationStatus}. A match only reconciles the submitted hypothesis; it is not proof of demand or earnings.`);
     } catch (err) {
+      if (!mountedRef.current || controller.signal.aborted || isAbortError(err)) return;
       setError(err instanceof Error ? err.message : 'Observation was not recorded');
-    } finally { setBusy(false); }
+    } finally {
+      if (mountedRef.current && controllerRef.current === controller) {
+        controllerRef.current = null;
+        setBusy(false);
+      }
+    }
   };
 
   return (

@@ -97,6 +97,36 @@ describe('@omega-v/gateway — OceanicosGatewayEngine', () => {
       expect(result.reason).toContain('Signature mismatch');
     });
 
+    it('should reject signatures with trailing non-hex garbage, empty nonces, or delimiter injection', () => {
+      gateway.registerClient('client-1');
+      const signed = gateway.signRequest('client-1', 'data');
+
+      const trailingGarbage = gateway.verifySignedRequest({
+        ...signed,
+        signature: `${signed.signature}ZZZ`,
+      });
+      expect(trailingGarbage.valid).toBe(false);
+      expect(trailingGarbage.reason).toBe('Signature mismatch');
+
+      const emptyNonce = gateway.verifySignedRequest({ ...signed, nonce: '' });
+      expect(emptyNonce.valid).toBe(false);
+      expect(emptyNonce.reason).toContain('nonce');
+
+      expect(() => gateway.registerClient('alice:bob')).toThrow();
+      expect(() => gateway.signRequest('alice:bob', 'data')).toThrow();
+    });
+
+    it('should scope replay detection per client so shared nonces do not block other clients', () => {
+      gateway.registerClient('client-a');
+      gateway.registerClient('client-b');
+      const signedA = gateway.signRequest('client-a', 'ok');
+      expect(gateway.verifySignedRequest(signedA).valid).toBe(true);
+      expect(gateway.verifySignedRequest(signedA).valid).toBe(false);
+
+      const forgedB = gateway.signRequest('client-b', 'ok');
+      expect(gateway.verifySignedRequest(forgedB).valid).toBe(true);
+    });
+
     it('should reject expired timestamps', () => {
       gateway.registerClient('client-1');
       const signed = gateway.signRequest('client-1');

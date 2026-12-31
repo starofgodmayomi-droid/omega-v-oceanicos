@@ -324,6 +324,7 @@ export {
   compressWaterAndOil,
   compressDeclaredWaterAndOil,
   evaluateOkunCycle,
+  compressOkunWaterAndOil,
 } from './okun-os.js';
 export type {
   OkunBasin,
@@ -338,6 +339,10 @@ export type {
   OkunStepStatus,
   OkunPhaseTrace,
   OkunCycleResult,
+  OkunMemoryObservationRecord,
+  OkunWaterOilCompressionInput,
+  OkunCompressedBasinSummary,
+  OkunWaterOilCompression,
   WaterOilReadStatus,
   WaterOilRead,
   WaterOilCompression,

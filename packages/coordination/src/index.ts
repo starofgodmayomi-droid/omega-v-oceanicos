@@ -50,8 +50,18 @@ const boundedInteger = (value: number, name: string, maximum: number): number =>
 };
 
 const validateTask = (task: ExecutionTask): void => {
-  if (!IDENTIFIER.test(task.id) || task.id.length > 96) throw new Error('task id is invalid');
-  if (!IDENTIFIER.test(task.title.replace(/ /g, '-')) || task.title.length > 160) {
+  if (!task || typeof task !== 'object') throw new Error('task must be an object');
+  if (typeof task.id !== 'string' || !IDENTIFIER.test(task.id) || task.id.length > 96) {
+    throw new Error('task id is invalid');
+  }
+  if (task.role !== 'worker' && task.role !== 'builder') {
+    throw new Error('task role must be worker or builder');
+  }
+  if (
+    typeof task.title !== 'string' ||
+    !IDENTIFIER.test(task.title.replace(/ /g, '-')) ||
+    task.title.length > 160
+  ) {
     throw new Error('task title is invalid');
   }
   if (typeof task.run !== 'function') throw new Error('task run must be a function');
@@ -231,18 +241,21 @@ export async function runCoordinationEvidenceProbe(input: {
     ),
   );
   const hasLease = (attempt: { leaseId?: string }): boolean =>
-    typeof attempt.leaseId === 'string' && attempt.leaseId.length > 0;
+    Boolean(attempt && typeof attempt.leaseId === 'string' && attempt.leaseId.trim().length > 0);
   const winners = attempts.filter(hasLease);
   if (winners.length !== 1) throw new Error('coordination probe did not observe exactly one lease winner');
   const winnerIndex = attempts.findIndex(hasLease);
   const winner = workers[winnerIndex];
   const rejectedWorkers = workers.filter((workerId) => workerId !== winner);
-  const winnerLease = winners[0].leaseId!;
+  const winnerLease = winners[0].leaseId!.trim();
   const released = await (winnerIndex === 0 ? input.first : input.second).releaseLease(winner, winnerLease);
   if (!released) throw new Error('coordination probe could not release the winning lease');
 
   const afterRestart = await input.restart();
   const events = await afterRestart.replayEvents(input.commandId);
+  if (!Array.isArray(events)) {
+    throw new Error('coordination probe replay must return an event array');
+  }
   const eventTypes = events.map((event) => event.type).filter((type): type is string => typeof type === 'string');
   const required = ['command.proposed', 'worker.lease-acquired', 'worker.lease-rejected', 'worker.lease-released'];
   if (!required.every((type) => eventTypes.includes(type))) {

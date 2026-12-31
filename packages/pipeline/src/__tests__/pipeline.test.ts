@@ -226,6 +226,54 @@ describe('OceanicosPipelineEngine — Automated CI/CD Pipeline Orchestrator', ()
       // Tamper → should fail
       const tampered = { ...result.run, pipelineSignature: '0x000000000000' };
       expect(engine.verifyRunSignature(tampered)).toBe(false);
+
+      // Trailing non-hex characters must not pass Buffer.from(..., 'hex') truncation
+      const suffixTampered = { ...result.run, pipelineSignature: `${result.pipelineSignature}ZZZ` };
+      expect(engine.verifyRunSignature(suffixTampered)).toBe(false);
+    });
+
+    it('should fail closed on cyclic DAGs, unknown dependencies, and invalid parallelism or threshold', async () => {
+      await expect(
+        engine.executePipeline({
+          name: 'Cyclic DAG',
+          workerPool: pool,
+          stages: [
+            { stageId: 'a', name: 'A', capability: 'COMPILE', dependsOn: ['b'] },
+            { stageId: 'b', name: 'B', capability: 'VERIFY', dependsOn: ['a'] },
+          ],
+        })
+      ).rejects.toThrow(/Cycle detected/i);
+
+      await expect(
+        engine.executePipeline({
+          name: 'Unknown Dependency',
+          workerPool: pool,
+          stages: [{ stageId: 'a', name: 'A', capability: 'COMPILE', dependsOn: ['missing'] }],
+        })
+      ).rejects.toThrow(/unknown dependency/i);
+
+      await expect(
+        engine.executePipeline({
+          name: 'Bad Parallelism',
+          workerPool: pool,
+          stages: [{ stageId: 'a', name: 'A', capability: 'COMPILE', parallelism: 0 }],
+        })
+      ).rejects.toThrow(/parallelism/i);
+
+      await expect(
+        engine.executePipeline({
+          name: 'Bad Threshold',
+          workerPool: pool,
+          stages: [
+            {
+              stageId: 'a',
+              name: 'A',
+              capability: 'COMPILE',
+              gate: { policy: 'THRESHOLD', threshold: 1.5 },
+            },
+          ],
+        })
+      ).rejects.toThrow(/threshold/i);
     });
 
     it('should accumulate pipeline statistics across multiple runs', async () => {

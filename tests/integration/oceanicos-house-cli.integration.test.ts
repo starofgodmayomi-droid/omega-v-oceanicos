@@ -154,6 +154,36 @@ test('oceanicos house CLI runs Continuum and Presence Bridge against live API an
     assert.ok(ragIndexOut.ragIndex.status === 'VERIFIED' || ragIndexOut.ragIndex.status === 'UNKNOWN');
     assert.equal(ragIndexOut.ragIndex.execution === 'EXECUTED' || ragIndexOut.ragIndex.execution === 'NOT_EXECUTED', true);
 
+    const { stdout: ragStatusText } = await execFileAsync(
+      process.execPath,
+      [CLI_PATH, 'house', '--rag-status'],
+      { env: { ...process.env, OMEGA_API_URL: apiUrl } },
+    );
+    assert.match(ragStatusText, /RAG\s+:/);
+    assert.match(ragStatusText, /execution=NOT_EXECUTED/);
+
+    const { stdout: okunCompressRaw } = await execFileAsync(
+      process.execPath,
+      [CLI_PATH, 'house', '--okun', '--compress', '--json'],
+      { env: { ...process.env, OMEGA_API_URL: apiUrl } },
+    );
+    const okunCompressOut = JSON.parse(okunCompressRaw);
+    assert.equal(okunCompressOut.mode, 'okun');
+    assert.equal(okunCompressOut.action, 'compress');
+    assert.equal(okunCompressOut.okun.status, 'VERIFIED');
+    assert.deepEqual(okunCompressOut.okun.basins, ['water', 'oil']);
+    assert.equal(okunCompressOut.okun.execution, 'NOT_EXECUTED');
+    assert.equal(okunCompressOut.okun.ledgerMutation, false);
+
+    const { stdout: okunCompressText } = await execFileAsync(
+      process.execPath,
+      [CLI_PATH, 'house', '--okun', '--compress'],
+      { env: { ...process.env, OMEGA_API_URL: apiUrl } },
+    );
+    assert.match(okunCompressText, /WATER_AND_OIL_COMPRESSION/);
+    assert.match(okunCompressText, /water=VERIFIED/);
+    assert.match(okunCompressText, /oil=VERIFIED/);
+
     const { stdout: ragSearchRaw } = await execFileAsync(
       process.execPath,
       [CLI_PATH, 'house', '--rag-search', '--json', 'clean water evidence'],

@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { InvisibleComputer, OmegaConsole } from '../../InvisibleComputer';
@@ -216,5 +216,35 @@ describe('Invisible Computer external-model consent', () => {
     } finally {
       globalThis.EventSource = previous;
     }
+  });
+
+  it('handles non-JSON 502 execute errors cleanly and aborts initial probes on unmount', async () => {
+    installFetch({
+      '/api/execute': () =>
+        ({
+          ok: false,
+          status: 502,
+          text: async () => '<html><body>502 Bad Gateway</body></html>',
+        }) as unknown as Response,
+    });
+    const user = userEvent.setup();
+    const { unmount } = render(<OmegaConsole />);
+
+    await user.type(screen.getByRole('textbox', { name: 'What shall we make real?' }), 'Probe proxy error');
+    await user.click(screen.getByRole('button', { name: '[Execute]' }));
+    expect(await screen.findByText(/Execution failed \(502\)/i)).toBeInTheDocument();
+    unmount();
+
+    let seenSignal: AbortSignal | undefined;
+    (globalThis as unknown as { fetch: unknown }).fetch = jest.fn(
+      (_url: RequestInfo | URL, init?: RequestInit) => {
+        if (!seenSignal && init?.signal) seenSignal = init.signal;
+        return new Promise(() => {});
+      },
+    );
+    const second = render(<OmegaConsole />);
+    await waitFor(() => expect(seenSignal).toBeDefined());
+    second.unmount();
+    expect(seenSignal?.aborted).toBe(true);
   });
 });

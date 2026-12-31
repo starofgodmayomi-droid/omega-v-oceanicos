@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
+import { useModalFocusTrap } from './useModalFocusTrap';
 import './EntityCodexModal.css';
 
 export type SchematicEntry = {
@@ -175,17 +176,13 @@ export const SCHEMATICS: SchematicEntry[] = [
 
 export function EntityCodexModal({ onClose }: { onClose: () => void }) {
   const [selected, setSelected] = useState<SchematicEntry>(SCHEMATICS[0]);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    const handleKeyDown = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  useModalFocusTrap(dialogRef, onClose);
 
   return (
     <div
+      ref={dialogRef}
       className="codex-modal-overlay"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -193,6 +190,7 @@ export function EntityCodexModal({ onClose }: { onClose: () => void }) {
       role="dialog"
       aria-modal="true"
       aria-label="Living Entity Codex"
+      tabIndex={-1}
     >
       <div className="codex-modal-card">
         <header className="codex-modal-header">

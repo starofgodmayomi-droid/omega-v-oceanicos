@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import {
   OKUN_ARTIFACT_KINDS,
@@ -9,6 +9,7 @@ import {
   OKUN_OS_CONTRACT,
   OKUN_PARITY_AXIOM,
   OKUN_TRILINGUAL_PARITY,
+  compressOkunWaterAndOil,
   evaluateOkunCycle,
   compressDeclaredWaterAndOil,
   isOkunArtifactKind,
@@ -22,6 +23,55 @@ import { createTensorDav } from '@oceanicos/verification';
 import { openDatabase, type SqliteDb } from './sqlite.js';
 
 type JsonError = (reply: any, status: number, error: string, extra?: Record<string, unknown>) => unknown;
+
+function sha256Hex(value: string): string {
+  return createHash('sha256').update(value, 'utf8').digest('hex');
+}
+
+function tokensMatchTimingSafe(provided: string, expected: string): boolean {
+  const providedDigest = createHash('sha256').update(provided, 'utf8').digest();
+  const expectedDigest = createHash('sha256').update(expected, 'utf8').digest();
+  return timingSafeEqual(providedDigest, expectedDigest);
+}
+
+function readSingleHeader(
+  request: { headers: Record<string, unknown>; raw?: { rawHeaders?: string[] } },
+  headerName: string,
+): { ok: true; value: string } | { ok: false } {
+  const target = headerName.toLowerCase();
+  const rawHeaders = request.raw?.rawHeaders;
+  if (Array.isArray(rawHeaders)) {
+    let seen = 0;
+    for (let i = 0; i < rawHeaders.length; i += 2) {
+      if (typeof rawHeaders[i] === 'string' && rawHeaders[i].toLowerCase() === target) {
+        seen += 1;
+        if (seen > 1) {
+          return { ok: false };
+        }
+      }
+    }
+  }
+  const raw = request.headers[target];
+  if (raw === undefined) {
+    return { ok: true, value: '' };
+  }
+  if (typeof raw !== 'string') {
+    return { ok: false };
+  }
+  return { ok: true, value: raw.trim() };
+}
+
+function parseIdempotencyPayload(rawJson: string): Record<string, unknown> | null {
+  try {
+    const parsed = JSON.parse(rawJson) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return null;
+    }
+    return parsed as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
 
 export class OlokunMemoryStore {
   private readonly db: SqliteDb;
@@ -238,6 +288,32 @@ export function registerOkunRoutes(
     };
   });
 
+  const compressHandler = async (request: any, reply: any) => {
+    const query = (request?.query ?? {}) as Record<string, unknown>;
+    if (query.intent !== undefined && typeof query.intent !== 'string') {
+      return jsonError(reply, 400, 'INVALID_OKUN_QUERY', {
+        status: 'DIVERGENT',
+        field: 'intent',
+      });
+    }
+    const expectedToken = resolveApprovalToken()?.trim() ?? '';
+    const summary = store.summarize();
+    const compression = compressOkunWaterAndOil({
+      intent: typeof query.intent === 'string' ? query.intent : undefined,
+      approvalTokenConfigured: Boolean(expectedToken),
+      expectedApprovalToken: expectedToken || undefined,
+      recentRecords: summary.recentMemory,
+    });
+    return reply.status(compression.status === 'DIVERGENT' ? 503 : 200).send({
+      success: compression.status !== 'DIVERGENT',
+      ...compression,
+    });
+  };
+
+  for (const path of ['/v1/okun/compress', '/api/v1/okun/compress']) {
+    fastify.get(path, compressHandler);
+  }
+
   fastify.post('/v1/okun/execute', async (request, reply) => {
     const rawBody = request.body;
     if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
@@ -263,15 +339,25 @@ export function registerOkunRoutes(
     if (body.impact !== undefined && !isOkunImpact(body.impact)) {
       return jsonError(reply, 400, 'INVALID_OKUN_IMPACT');
     }
+    if (body.externalMutation !== undefined && typeof body.externalMutation !== 'boolean') {
+      return jsonError(reply, 400, 'INVALID_EXTERNAL_MUTATION', {
+        status: 'DIVERGENT',
+        allowed: 'boolean',
+      });
+    }
 
-    const rawIdempotencyKey = request.headers['idempotency-key'];
-    const idempotencyKey =
-      typeof rawIdempotencyKey === 'string' && rawIdempotencyKey.trim().length > 0
-        ? rawIdempotencyKey.trim().slice(0, 128)
-        : null;
+    const idempotencyHeader = readSingleHeader(request, 'idempotency-key');
+    if (!idempotencyHeader.ok) {
+      return jsonError(reply, 400, 'INVALID_IDEMPOTENCY_KEY', { status: 'DIVERGENT' });
+    }
+    const idempotencyKey = idempotencyHeader.value.length > 0 ? idempotencyHeader.value.slice(0, 128) : null;
 
-    const rawApproval = request.headers['x-approval-token'];
-    const providedApprovalToken = typeof rawApproval === 'string' ? rawApproval : undefined;
+    const approvalHeader = readSingleHeader(request, 'x-approval-token');
+    if (!approvalHeader.ok) {
+      return jsonError(reply, 400, 'INVALID_APPROVAL_TOKEN', { status: 'DIVERGENT' });
+    }
+    const providedApprovalToken = approvalHeader.value || undefined;
+    const expectedApprovalToken = resolveApprovalToken()?.trim() ?? '';
 
     const result = evaluateOkunCycle(
       {
@@ -286,19 +372,18 @@ export function registerOkunRoutes(
       },
       {
         providedApprovalToken,
-        expectedApprovalToken: resolveApprovalToken(),
+        expectedApprovalToken: expectedApprovalToken || undefined,
       },
     );
 
-    const requestHash = createHash('sha256')
-      .update(
-        JSON.stringify({
-          requestDigest: result.requestDigest,
-          approvalProvided: Boolean(providedApprovalToken?.trim()),
-        }),
-        'utf8',
-      )
-      .digest('hex');
+    // Bind idempotency keys to a digest of the exact approval credential, never just its presence.
+    const approvalTokenDigest = providedApprovalToken ? sha256Hex(providedApprovalToken) : null;
+    const requestHash = sha256Hex(
+      JSON.stringify({
+        requestDigest: result.requestDigest,
+        approvalTokenDigest,
+      }),
+    );
 
     if (idempotencyKey) {
       const existing = store.findIdempotency(idempotencyKey);
@@ -309,7 +394,25 @@ export function registerOkunRoutes(
             idempotencyKey,
           });
         }
-        const parsed = JSON.parse(existing.responseJson) as Record<string, unknown>;
+        const parsed = parseIdempotencyPayload(existing.responseJson);
+        if (!parsed) {
+          return jsonError(reply, 500, 'IDEMPOTENCY_CORRUPT', {
+            status: 'DIVERGENT',
+            idempotencyKey,
+          });
+        }
+        if (
+          parsed.approvalRequired === true &&
+          parsed.status === 'VERIFIED' &&
+          (!providedApprovalToken ||
+            !expectedApprovalToken ||
+            !tokensMatchTimingSafe(providedApprovalToken, expectedApprovalToken))
+        ) {
+          return jsonError(reply, 403, 'APPROVAL_TOKEN_STALE', {
+            status: 'NOT_EXECUTED',
+            idempotencyKey,
+          });
+        }
         return reply.status(existing.statusCode).send({ ...parsed, replayed: true });
       }
     }

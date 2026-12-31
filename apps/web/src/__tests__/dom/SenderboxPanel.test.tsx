@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { describe, expect, it, jest } from '@jest/globals';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SenderboxPanel } from '../../SenderboxPanel';
 
@@ -21,7 +21,10 @@ describe('local senderbox panel', () => {
 
     expect(await screen.findByText('0/64 in-memory drafts · no transport')).toBeInTheDocument();
     expect(screen.getByText(/No mailbox, credentials, network transport, or message delivery/)).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledWith('/api/v1/senderbox/drafts', { headers: { accept: 'application/json' } });
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/senderbox/drafts',
+      expect.objectContaining({ headers: { accept: 'application/json' }, signal: expect.any(AbortSignal) }),
+    );
   });
 
   it('preserves a rejected API response as visible local feedback', async () => {
@@ -70,5 +73,29 @@ describe('local senderbox panel', () => {
     expect(await screen.findByText(/CREATED · LOCAL_ONLY · NOT_EXECUTED/)).toBeInTheDocument();
     expect(await screen.findByText(/draft-1 · review · NOT_EXECUTED/)).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/senderbox/drafts', expect.objectContaining({ method: 'POST' }));
+  });
+
+  it('surfaces non-JSON 502 proxy errors cleanly and aborts initial fetch on unmount', async () => {
+    const html502 = async () => ({
+      ok: false,
+      status: 502,
+      text: async () => '<html><body>502 Bad Gateway</body></html>',
+    });
+    (globalThis as unknown as { fetch: unknown }).fetch = jest.fn(html502);
+
+    render(<SenderboxPanel />);
+    expect(await screen.findByText('Senderbox unavailable: HTTP 502')).toBeInTheDocument();
+
+    let seenSignal: AbortSignal | undefined;
+    (globalThis as unknown as { fetch: unknown }).fetch = jest.fn(
+      (_url: string, init?: RequestInit) => {
+        if (!seenSignal && init?.signal) seenSignal = init.signal;
+        return new Promise(() => {});
+      },
+    );
+    const { unmount } = render(<SenderboxPanel />);
+    await waitFor(() => expect(seenSignal).toBeDefined());
+    unmount();
+    expect(seenSignal?.aborted).toBe(true);
   });
 });

@@ -77,6 +77,25 @@ export interface PipelineStats {
   totalAttestations: number;
 }
 
+const MAX_PIPELINE_RUNS = 1000;
+const MAX_STAGE_PARALLELISM = 64;
+const PIPELINE_SIG_PATTERN = /^0x[0-9a-f]{64}$/i;
+const VALID_GATE_POLICIES = new Set<GatePolicy>([
+  'AUTO_PASS',
+  'REQUIRE_ATTESTATION',
+  'REQUIRE_HUMAN',
+  'THRESHOLD',
+]);
+
+function timingSafeSignatureMatch(provided: unknown, expectedHex0x: string): boolean {
+  if (typeof provided !== 'string' || !PIPELINE_SIG_PATTERN.test(provided)) {
+    return false;
+  }
+  const actual = Buffer.from(provided.slice(2).toLowerCase(), 'hex');
+  const expected = Buffer.from(expectedHex0x.slice(2).toLowerCase(), 'hex');
+  return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
+}
+
 // ─── Engine ─────────────────────────────────────────────────────────────────
 
 export class OceanicosPipelineEngine {
@@ -84,7 +103,7 @@ export class OceanicosPipelineEngine {
   private signingKey: string;
 
   constructor(signingKey = crypto.randomBytes(32).toString('hex')) {
-    const normalizedSigningKey = signingKey.trim();
+    const normalizedSigningKey = typeof signingKey === 'string' ? signingKey.trim() : '';
     if (!normalizedSigningKey) throw new Error('signingKey must be a non-empty string');
     if (normalizedSigningKey === 'omega-v-pipeline-secret-key') {
       throw new Error('default pipeline signing key is forbidden; provide an explicit key');
@@ -113,18 +132,82 @@ export class OceanicosPipelineEngine {
     }>;
     workerPool: OceanicosWorkerPool;
   }): Promise<PipelineRunResult> {
-    const runId = `run-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+    if (!spec || typeof spec !== 'object') {
+      throw new Error('Pipeline spec must be an object');
+    }
+    const pipelineName = typeof spec.name === 'string' ? spec.name.trim() : '';
+    if (!pipelineName) {
+      throw new Error('Pipeline name must be a non-empty string');
+    }
+    if (!Array.isArray(spec.stages) || spec.stages.length === 0) {
+      throw new Error('Pipeline must define at least one stage');
+    }
+    if (!spec.workerPool || typeof spec.workerPool.submitJob !== 'function') {
+      throw new Error('workerPool is required to execute pipeline');
+    }
+
+    const seenStageIds = new Set<string>();
+    for (const rawStage of spec.stages) {
+      const stageId = typeof rawStage?.stageId === 'string' ? rawStage.stageId.trim() : '';
+      const stageName = typeof rawStage?.name === 'string' ? rawStage.name.trim() : '';
+      if (!stageId || !stageName) {
+        throw new Error('Every stage requires non-empty stageId and name');
+      }
+      if (seenStageIds.has(stageId)) {
+        throw new Error(`Duplicate stageId in pipeline DAG: ${stageId}`);
+      }
+      seenStageIds.add(stageId);
+      if (
+        rawStage.parallelism !== undefined &&
+        (!Number.isInteger(rawStage.parallelism) ||
+          rawStage.parallelism < 1 ||
+          rawStage.parallelism > MAX_STAGE_PARALLELISM)
+      ) {
+        throw new Error(
+          `Stage '${stageId}' parallelism must be an integer between 1 and ${MAX_STAGE_PARALLELISM}`
+        );
+      }
+      if (rawStage.timeoutMs !== undefined && (!Number.isFinite(rawStage.timeoutMs) || rawStage.timeoutMs < 1)) {
+        throw new Error(`Stage '${stageId}' timeoutMs must be a positive finite number`);
+      }
+      if (rawStage.gate?.policy !== undefined && !VALID_GATE_POLICIES.has(rawStage.gate.policy)) {
+        throw new Error(`Stage '${stageId}' has unsupported gate policy: ${String(rawStage.gate.policy)}`);
+      }
+      if (rawStage.gate?.policy === 'THRESHOLD' || rawStage.gate?.threshold !== undefined) {
+        const threshold = rawStage.gate?.threshold ?? 1.0;
+        if (typeof threshold !== 'number' || !Number.isFinite(threshold) || threshold < 0 || threshold > 1) {
+          throw new Error(`Stage '${stageId}' gate threshold must be within [0, 1]`);
+        }
+      }
+    }
+
+    for (const rawStage of spec.stages) {
+      const deps = rawStage.dependsOn ?? [];
+      if (!Array.isArray(deps)) {
+        throw new Error(`Stage '${rawStage.stageId}' dependsOn must be an array`);
+      }
+      for (const dep of deps) {
+        if (typeof dep !== 'string' || !seenStageIds.has(dep)) {
+          throw new Error(`Stage '${rawStage.stageId}' references unknown dependency '${String(dep)}'`);
+        }
+        if (dep === rawStage.stageId) {
+          throw new Error(`Stage '${rawStage.stageId}' cannot depend on itself`);
+        }
+      }
+    }
+
+    const runId = `run-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
     const inputHash = crypto
       .createHash('sha256')
-      .update(JSON.stringify({ name: spec.name, stages: spec.stages }))
+      .update(JSON.stringify({ name: pipelineName, stages: spec.stages }))
       .digest('hex');
 
     // Normalise stages
     const stages: PipelineStage[] = spec.stages.map((s) => ({
-      stageId: s.stageId,
-      name: s.name,
+      stageId: s.stageId.trim(),
+      name: s.name.trim(),
       capability: s.capability,
-      dependsOn: s.dependsOn || [],
+      dependsOn: s.dependsOn ? [...new Set(s.dependsOn)] : [],
       gate: {
         policy: s.gate?.policy || 'AUTO_PASS',
         threshold: s.gate?.threshold,
@@ -132,16 +215,19 @@ export class OceanicosPipelineEngine {
         rollbackOnFail: s.gate?.rollbackOnFail ?? false,
       },
       jobPayload: s.jobPayload || {},
-      parallelism: s.parallelism || 1,
-      timeoutMs: s.timeoutMs || 60000,
+      parallelism: s.parallelism ?? 1,
+      timeoutMs: s.timeoutMs ?? 60000,
       status: 'PENDING',
       assignedJobIds: [],
       attestations: [],
     }));
 
+    // Enforce acyclic DAG before recording run state
+    const order = this.topologicalSort(stages);
+
     const run: PipelineRun = {
       runId,
-      name: spec.name,
+      name: pipelineName,
       version: spec.version || '1.0.0',
       triggeredBy: spec.triggeredBy || 'pipeline-engine',
       stages,
@@ -151,10 +237,14 @@ export class OceanicosPipelineEngine {
       startedAt: new Date().toISOString(),
     };
 
+    if (this.runs.size >= MAX_PIPELINE_RUNS) {
+      const oldest = this.runs.keys().next().value;
+      if (oldest !== undefined) {
+        this.runs.delete(oldest);
+      }
+    }
     this.runs.set(runId, run);
 
-    // Execute stages in topological order
-    const order = this.topologicalSort(stages);
     let rollbackTriggered = false;
     let totalAttestations = 0;
 
@@ -289,14 +379,16 @@ export class OceanicosPipelineEngine {
 
   /** Verify a completed pipeline run's cryptographic signature */
   public verifyRunSignature(run: PipelineRun): boolean {
-    if (!run.pipelineSignature) return false;
+    if (!run || typeof run !== 'object' || !Array.isArray(run.stages) || !run.pipelineSignature) {
+      return false;
+    }
     const sigPayload = `${run.runId}:${run.status}:${run.inputHash}:${run.stages.reduce(
-      (sum, s) => sum + s.attestations.length,
+      (sum, s) => sum + (Array.isArray(s.attestations) ? s.attestations.length : 0),
       0
     )}`;
     const expected =
       '0x' + crypto.createHmac('sha256', this.signingKey).update(sigPayload).digest('hex');
-    return run.pipelineSignature === expected;
+    return timingSafeSignatureMatch(run.pipelineSignature, expected);
   }
 
   /** Get all pipeline runs */
@@ -370,9 +462,8 @@ export class OceanicosPipelineEngine {
       }
     }
 
-    // If not all stages included → cycle detected, include remaining in order
-    for (const s of stages) {
-      if (!result.includes(s.stageId)) result.push(s.stageId);
+    if (result.length !== stages.length) {
+      throw new Error('Cycle detected in pipeline stage dependencies');
     }
 
     return result;
@@ -389,9 +480,9 @@ export class OceanicosPipelineEngine {
         // Here we auto-approve to enable testable behaviour
         return passed > 0;
       case 'THRESHOLD':
-        return total === 0 ? true : passed / total >= (gate.threshold ?? 1.0);
+        return total <= 0 ? false : passed / total >= (gate.threshold ?? 1.0);
       default:
-        return passed > 0;
+        return false;
     }
   }
 }

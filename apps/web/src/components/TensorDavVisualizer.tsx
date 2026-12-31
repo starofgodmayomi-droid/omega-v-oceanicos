@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
+import { extractProbeErrorMessage, isAbortError, requestProbeEnvelope } from '../probe-response';
 import './TensorDavVisualizer.css';
 
 type TensorSize = 4 | 6 | 8;
@@ -74,17 +75,35 @@ export function TensorDavVisualizer({ onCellSelect, enableHarmonicResonance = tr
     setFailure(null);
     setReceipt(null);
     setSelectedCell(null);
-    fetch(`${API_BASE_URL}/tensor/${size}`, { signal: controller.signal })
-      .then(async (response) => {
-        const body = await response.json() as TensorReceipt | ErrorReceipt;
-        if (!response.ok || body.success !== true) {
-          setFailure(body.success === false ? body : { success: false, status: 'UNKNOWN', error: 'INVALID_API_RESPONSE' });
+    requestProbeEnvelope<TensorReceipt | ErrorReceipt>(`${API_BASE_URL}/tensor/${size}`, {
+      signal: controller.signal,
+    })
+      .then(({ ok, status, data, parseError }) => {
+        if (controller.signal.aborted) return;
+        if (!ok) {
+          if (data && data.success === false) {
+            setFailure(data);
+            return;
+          }
+          setFailure({
+            success: false,
+            status: 'UNKNOWN',
+            error: extractProbeErrorMessage(data) ?? `HTTP ${status}`,
+          });
           return;
         }
-        setReceipt(body);
+        if (parseError || !data || data.success !== true) {
+          setFailure(
+            data && data.success === false
+              ? data
+              : { success: false, status: 'UNKNOWN', error: 'INVALID_API_RESPONSE' },
+          );
+          return;
+        }
+        setReceipt(data);
       })
       .catch((error: unknown) => {
-        if (error instanceof Error && error.name === 'AbortError') return;
+        if (isAbortError(error) || controller.signal.aborted) return;
         setFailure({ success: false, status: 'UNKNOWN', error: 'TENSOR_SERVICE_UNAVAILABLE' });
       })
       .finally(() => {

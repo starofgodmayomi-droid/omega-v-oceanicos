@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { fetchProbeJson, isAbortError } from './probe-response';
 
 const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
 
@@ -10,78 +11,125 @@ export function MoodCodexPanel() {
   const [command, setCommand] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState<'plan' | 'proposal' | 'admit' | 'execute' | 'observe' | null>(null);
+  const mountedRef = useRef(true);
+  const controllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      controllerRef.current?.abort();
+      controllerRef.current = null;
+    };
+  }, []);
 
   const plan = async (persist = false) => {
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
     setLoading(persist ? 'proposal' : 'plan');
     setError(null);
     setCommand(null);
     try {
-      const response = await fetch(`${API_BASE_URL}${persist ? '/v1/mood/codex/proposal' : '/v1/mood/codex'}`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          intent,
-          requestedBy: 'human:dashboard-operator',
-          status: 'USER_STATED',
-          uncertainty: 0,
-          language: 'en-NG-pidgin',
-          signals: [{ signal, status: 'USER_STATED', source: 'dashboard-user', provenance: 'explicit-dashboard-input' }],
-        }),
-      });
-      const text = await response.text();
-      const data = text ? JSON.parse(text) : null;
-      if (!response.ok) throw new Error(data?.error || `Codex request failed (${response.status})`);
-      setCodex(data.codex);
-      setCommand(data.command ?? null);
+      const data = await fetchProbeJson<{ codex?: any; command?: any }>(
+        `${API_BASE_URL}${persist ? '/v1/mood/codex/proposal' : '/v1/mood/codex'}`,
+        {
+          init: {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify({
+              intent,
+              requestedBy: 'human:dashboard-operator',
+              status: 'USER_STATED',
+              uncertainty: 0,
+              language: 'en-NG-pidgin',
+              signals: [{ signal, status: 'USER_STATED', source: 'dashboard-user', provenance: 'explicit-dashboard-input' }],
+            }),
+          },
+          formatHttpError: (status) => `Codex request failed (${status})`,
+        },
+      );
+      if (!mountedRef.current || controller.signal.aborted) return;
+      setCodex(data?.codex ?? null);
+      setCommand(data?.command ?? null);
     } catch (err) {
+      if (!mountedRef.current || controller.signal.aborted || isAbortError(err)) return;
       setError(err instanceof Error ? err.message : 'Mood Codex unavailable');
     } finally {
-      setLoading(null);
+      if (mountedRef.current && controllerRef.current === controller) {
+        controllerRef.current = null;
+        setLoading(null);
+      }
     }
   };
 
   const admit = async () => {
     if (!command?.commandId) return;
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
     setLoading('admit');
     setError(null);
     try {
-      const response = await fetch(`${API_BASE_URL}/v1/omega/commands/${command.commandId}/approve`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          operator: 'dashboard-operator',
-          policy: 'mood-codex-boundary.v1',
-        }),
-      });
-      const text = await response.text();
-      const data = text ? JSON.parse(text) : null;
-      if (!response.ok) throw new Error(data?.error || `Approval failed (${response.status})`);
-      setCommand(data.command);
+      const data = await fetchProbeJson<{ command?: any }>(
+        `${API_BASE_URL}/v1/omega/commands/${encodeURIComponent(command.commandId)}/approve`,
+        {
+          init: {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify({
+              operator: 'dashboard-operator',
+              policy: 'mood-codex-boundary.v1',
+            }),
+          },
+          formatHttpError: (status) => `Approval failed (${status})`,
+        },
+      );
+      if (!mountedRef.current || controller.signal.aborted) return;
+      setCommand(data?.command ?? null);
     } catch (err) {
+      if (!mountedRef.current || controller.signal.aborted || isAbortError(err)) return;
       setError(err instanceof Error ? err.message : 'Mood Codex approval failed');
     } finally {
-      setLoading(null);
+      if (mountedRef.current && controllerRef.current === controller) {
+        controllerRef.current = null;
+        setLoading(null);
+      }
     }
   };
 
   const transition = async (action: 'execute' | 'observe') => {
     if (!command?.commandId) return;
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
     setLoading(action);
     setError(null);
     try {
-      const response = await fetch(`${API_BASE_URL}/v1/omega/commands/${command.commandId}/${action}`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        ...(action === 'observe' ? { body: JSON.stringify({ observedState }) } : {}),
-      });
-      const text = await response.text();
-      const data = text ? JSON.parse(text) : null;
-      if (!response.ok) throw new Error(data?.error || `${action} failed (${response.status})`);
-      setCommand(data.command);
+      const data = await fetchProbeJson<{ command?: any }>(
+        `${API_BASE_URL}/v1/omega/commands/${encodeURIComponent(command.commandId)}/${action}`,
+        {
+          init: {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            signal: controller.signal,
+            ...(action === 'observe' ? { body: JSON.stringify({ observedState }) } : {}),
+          },
+          formatHttpError: (status) => `${action} failed (${status})`,
+        },
+      );
+      if (!mountedRef.current || controller.signal.aborted) return;
+      setCommand(data?.command ?? null);
     } catch (err) {
+      if (!mountedRef.current || controller.signal.aborted || isAbortError(err)) return;
       setError(err instanceof Error ? err.message : `${action} failed`);
     } finally {
-      setLoading(null);
+      if (mountedRef.current && controllerRef.current === controller) {
+        controllerRef.current = null;
+        setLoading(null);
+      }
     }
   };
 

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { isAbortError, requestProbeEnvelope } from '../probe-response';
+import { useModalFocusTrap } from './useModalFocusTrap';
 import './StudioSettingsModal.css';
 
 export type StudioTab = 'settings' | 'voice' | 'image' | 'video' | 'tools';
@@ -93,29 +95,50 @@ export function StudioSettingsModal({
   const [canvasFrames, setCanvasFrames] = useState(0);
   const [canvasSeal, setCanvasSeal] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const mountedRef = useRef(true);
+  const actionControllersRef = useRef<Set<AbortController>>(new Set());
   const streamRef = useRef<EventSource | null>(null);
   const toneTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useModalFocusTrap(dialogRef, onClose);
 
   const apiUrl = (path: string) => {
     const base = (import.meta as any).env?.VITE_API_URL || '/api';
     return `${base.replace(/\/$/, '')}${path}`;
   };
 
+  const requestStudioJson = async <T = Record<string, any>>(
+    path: string,
+    body?: Record<string, unknown>,
+  ): Promise<{ ok: boolean; status: number; data: T | null; parseError: Error | null }> => {
+    const controller = new AbortController();
+    actionControllersRef.current.add(controller);
+    try {
+      return await requestProbeEnvelope<T>(apiUrl(path), {
+        ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),
+        headers: {
+          accept: 'application/json',
+          ...(body ? { 'content-type': 'application/json' } : {}),
+        },
+        signal: controller.signal,
+      });
+    } finally {
+      actionControllersRef.current.delete(controller);
+    }
+  };
+
   const handleSynthesize = async () => {
     setSynthesisState((s) => ({ ...s, loading: true }));
     setRenderedPreview(true);
     try {
-      const response = await fetch(apiUrl('/v1/studio/synthesize'), {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({
-          prompt: imagePrompt,
-          frequencyHz,
-          organ: selectedVoice,
-        }),
+      const { ok, data, parseError } = await requestStudioJson<any>('/v1/studio/synthesize', {
+        prompt: imagePrompt,
+        frequencyHz,
+        organ: selectedVoice,
       });
-      const data = await response.json();
-      if (data?.success && data?.synthesis) {
+      if (!mountedRef.current) return;
+      if (ok && !parseError && data?.success && data?.synthesis) {
         setSynthesisState({
           assetId: data.synthesis.assetId,
           evidenceHash: data.synthesis.evidenceHash,
@@ -128,7 +151,8 @@ export function StudioSettingsModal({
           loading: false,
         });
       }
-    } catch {
+    } catch (error) {
+      if (!mountedRef.current || isAbortError(error)) return;
       setSynthesisState({ status: 'UNKNOWN', loading: false });
     }
   };
@@ -136,13 +160,12 @@ export function StudioSettingsModal({
   const handlePlayAcousticTone = async () => {
     setPlayingTone(true);
     try {
-      const response = await fetch(apiUrl('/v1/presence/voice-synth'), {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({ organ: selectedVoice, frequencyHz }),
+      const { ok, data, parseError } = await requestStudioJson<any>('/v1/presence/voice-synth', {
+        organ: selectedVoice,
+        frequencyHz,
       });
-      const data = await response.json();
-      if (response.ok && data?.success && data?.status === 'VERIFIED') {
+      if (!mountedRef.current) return;
+      if (ok && !parseError && data?.success && data?.status === 'VERIFIED') {
         const resolvedOrgan = data?.organ?.id ?? data?.organ ?? selectedVoice;
         const resolvedFreq = typeof data?.frequencyHz === 'number' ? data.frequencyHz : frequencyHz;
         const bridgeLabel = data?.bridgeMode ?? 'WEB_AUDIO_SYNTH_FALLBACK';
@@ -186,11 +209,14 @@ export function StudioSettingsModal({
           detail: typeof data?.error === 'string' ? data.error : 'Voice synthesis fallback unavailable',
         });
       }
-    } catch {
+    } catch (error) {
+      if (!mountedRef.current || isAbortError(error)) return;
       setAcousticState({ status: 'UNKNOWN', detail: 'Voice synthesis request failed' });
     } finally {
-      if (toneTimerRef.current) clearTimeout(toneTimerRef.current);
-      toneTimerRef.current = setTimeout(() => setPlayingTone(false), 600);
+      if (mountedRef.current) {
+        if (toneTimerRef.current) clearTimeout(toneTimerRef.current);
+        toneTimerRef.current = setTimeout(() => setPlayingTone(false), 600);
+      }
     }
   };
 
@@ -208,13 +234,12 @@ export function StudioSettingsModal({
   const handleDispatchTool = async (toolId: string) => {
     setDispatchState({ toolId, loading: true });
     try {
-      const response = await fetch(apiUrl('/v1/reality/dispatch'), {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({ toolId, params: { target: 'bounded-execution-check' } }),
+      const { ok, status, data, parseError } = await requestStudioJson<any>('/v1/reality/dispatch', {
+        toolId,
+        params: { target: 'bounded-execution-check' },
       });
-      const data = await response.json();
-      if (data?.success && data?.dispatch) {
+      if (!mountedRef.current) return;
+      if (ok && !parseError && data?.success && data?.dispatch) {
         setDispatchState({
           toolId: data.dispatch.toolId,
           dispatchId: data.dispatch.dispatchId,
@@ -227,11 +252,12 @@ export function StudioSettingsModal({
           toolId,
           executionStatus: data?.status === 'DIVERGENT' ? 'DIVERGENT' : 'UNKNOWN',
           evidenceHash: typeof data?.evidenceHash === 'string' ? data.evidenceHash : undefined,
-          error: typeof data?.error === 'string' ? data.error : `Dispatch failed (HTTP ${response.status})`,
+          error: typeof data?.error === 'string' ? data.error : `Dispatch failed (HTTP ${status})`,
           loading: false,
         });
       }
     } catch (error) {
+      if (!mountedRef.current || isAbortError(error)) return;
       setDispatchState({
         toolId,
         executionStatus: 'UNKNOWN',
@@ -244,20 +270,16 @@ export function StudioSettingsModal({
   const handleOrchestratePipeline = async () => {
     setOrchestrationState({ loading: true });
     try {
-      const response = await fetch(apiUrl('/v1/reality/orchestrate'), {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({
-          pipelineName: 'Sovereign Reality Continuum Pipeline',
-          stages: [
-            { toolId: 'tool-voice-acoustic', params: { frequencyHz, organ: selectedVoice } },
-            { toolId: 'tool-svg-tensor-canvas', params: { dimensions: 20 } },
-            { toolId: 'tool-dav-tensor-validator', params: { size: 8 } },
-          ],
-        }),
+      const { ok, status, data, parseError } = await requestStudioJson<any>('/v1/reality/orchestrate', {
+        pipelineName: 'Sovereign Reality Continuum Pipeline',
+        stages: [
+          { toolId: 'tool-voice-acoustic', params: { frequencyHz, organ: selectedVoice } },
+          { toolId: 'tool-svg-tensor-canvas', params: { dimensions: 20 } },
+          { toolId: 'tool-dav-tensor-validator', params: { size: 8 } },
+        ],
       });
-      const data = await response.json();
-      if (data?.success && data?.orchestration) {
+      if (!mountedRef.current) return;
+      if (ok && !parseError && data?.success && data?.orchestration) {
         setOrchestrationState({
           orchestrationId: data.orchestration.orchestrationId,
           chainSeal: data.orchestration.chainSeal,
@@ -269,11 +291,12 @@ export function StudioSettingsModal({
       } else {
         setOrchestrationState({
           status: data?.status === 'DIVERGENT' ? 'DIVERGENT' : 'UNKNOWN',
-          error: typeof data?.error === 'string' ? data.error : `Orchestration failed (HTTP ${response.status})`,
+          error: typeof data?.error === 'string' ? data.error : `Orchestration failed (HTTP ${status})`,
           loading: false,
         });
       }
     } catch (error) {
+      if (!mountedRef.current || isAbortError(error)) return;
       setOrchestrationState({
         status: 'UNKNOWN',
         error: error instanceof Error ? error.message : 'Orchestration endpoint unreachable',
@@ -285,20 +308,16 @@ export function StudioSettingsModal({
   const handleExecuteLivePipeline = async () => {
     setPipelineExecutionState({ loading: true });
     try {
-      const response = await fetch(apiUrl('/v1/reality/pipeline/execute'), {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({
-          pipelineId: 'live-continuum-runner',
-          stages: [
-            { toolId: 'tool-voice-acoustic', params: { frequencyHz, organ: selectedVoice } },
-            { toolId: 'tool-svg-tensor-canvas', params: { dimensions: 20 } },
-            { toolId: 'tool-dav-tensor-validator', params: { size: 8 } },
-          ],
-        }),
+      const { ok, status, data, parseError } = await requestStudioJson<any>('/v1/reality/pipeline/execute', {
+        pipelineId: 'live-continuum-runner',
+        stages: [
+          { toolId: 'tool-voice-acoustic', params: { frequencyHz, organ: selectedVoice } },
+          { toolId: 'tool-svg-tensor-canvas', params: { dimensions: 20 } },
+          { toolId: 'tool-dav-tensor-validator', params: { size: 8 } },
+        ],
       });
-      const data = await response.json();
-      if (data?.success && data?.execution) {
+      if (!mountedRef.current) return;
+      if (ok && !parseError && data?.success && data?.execution) {
         setPipelineExecutionState({
           executionId: data.execution.executionId,
           bundleSeal: data.execution.bundleSeal,
@@ -311,11 +330,12 @@ export function StudioSettingsModal({
       } else {
         setPipelineExecutionState({
           status: data?.status === 'DIVERGENT' ? 'DIVERGENT' : 'UNKNOWN',
-          error: typeof data?.error === 'string' ? data.error : `Pipeline execution failed (HTTP ${response.status})`,
+          error: typeof data?.error === 'string' ? data.error : `Pipeline execution failed (HTTP ${status})`,
           loading: false,
         });
       }
     } catch (error) {
+      if (!mountedRef.current || isAbortError(error)) return;
       setPipelineExecutionState({
         status: 'UNKNOWN',
         error: error instanceof Error ? error.message : 'Pipeline execution endpoint unreachable',
@@ -354,11 +374,9 @@ export function StudioSettingsModal({
   const handleFetchRealityStatus = async () => {
     setRealityStatusState((s) => ({ ...s, loading: true, error: undefined }));
     try {
-      const response = await fetch(apiUrl('/v1/reality/tools/status'), {
-        headers: { accept: 'application/json' },
-      });
-      const data = await response.json();
-      if (data?.dashboard) {
+      const { status, data, parseError } = await requestStudioJson<any>('/v1/reality/tools/status');
+      if (!mountedRef.current) return;
+      if (!parseError && data?.dashboard) {
         setRealityStatusState({
           totalTools: data.dashboard.totalTools,
           healthyTools: data.dashboard.healthyTools,
@@ -370,11 +388,12 @@ export function StudioSettingsModal({
       } else {
         setRealityStatusState({
           integrityStatus: data?.status === 'DIVERGENT' ? 'DIVERGENT' : 'UNKNOWN',
-          error: typeof data?.error === 'string' ? data.error : `Tools status HTTP ${response.status}`,
+          error: typeof data?.error === 'string' ? data.error : `Tools status HTTP ${status}`,
           loading: false,
         });
       }
     } catch (error) {
+      if (!mountedRef.current || isAbortError(error)) return;
       setRealityStatusState({
         integrityStatus: 'UNKNOWN',
         error: error instanceof Error ? error.message : 'Tools status unreachable',
@@ -386,13 +405,11 @@ export function StudioSettingsModal({
   const handleProbeCircuitBreaker = async () => {
     setCircuitBreakerState((s) => ({ ...s, loading: true, error: undefined }));
     try {
-      const response = await fetch(apiUrl('/v1/reality/tools/circuit-breaker'), {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({ action: 'probe' }),
+      const { ok, status, data, parseError } = await requestStudioJson<any>('/v1/reality/tools/circuit-breaker', {
+        action: 'probe',
       });
-      const data = await response.json();
-      if (data?.circuitBreaker) {
+      if (!mountedRef.current) return;
+      if (ok && !parseError && data?.circuitBreaker) {
         setCircuitBreakerState({
           status: data.circuitBreaker.status ?? 'UNKNOWN',
           tripsCount: data.circuitBreaker.tripsCount,
@@ -402,11 +419,12 @@ export function StudioSettingsModal({
       } else {
         setCircuitBreakerState({
           status: 'UNKNOWN',
-          error: typeof data?.error === 'string' ? data.error : `Circuit breaker HTTP ${response.status}`,
+          error: typeof data?.error === 'string' ? data.error : `Circuit breaker HTTP ${status}`,
           loading: false,
         });
       }
     } catch (error) {
+      if (!mountedRef.current || isAbortError(error)) return;
       setCircuitBreakerState({
         status: 'UNKNOWN',
         error: error instanceof Error ? error.message : 'Circuit breaker unreachable',
@@ -418,13 +436,11 @@ export function StudioSettingsModal({
   const handleProbeFailsafe = async () => {
     setFailsafeState((s) => ({ ...s, loading: true, error: undefined }));
     try {
-      const response = await fetch(apiUrl('/v1/reality/tools/failsafe'), {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({ action: 'audit' }),
+      const { ok, status, data, parseError } = await requestStudioJson<any>('/v1/reality/tools/failsafe', {
+        action: 'audit',
       });
-      const data = await response.json();
-      if (data?.failsafe) {
+      if (!mountedRef.current) return;
+      if (ok && !parseError && data?.failsafe) {
         setFailsafeState({
           armed: data.failsafe.armed,
           quarantineCount: data.failsafe.quarantineCount,
@@ -435,11 +451,12 @@ export function StudioSettingsModal({
       } else {
         setFailsafeState({
           status: 'UNKNOWN',
-          error: typeof data?.error === 'string' ? data.error : `Failsafe HTTP ${response.status}`,
+          error: typeof data?.error === 'string' ? data.error : `Failsafe HTTP ${status}`,
           loading: false,
         });
       }
     } catch (error) {
+      if (!mountedRef.current || isAbortError(error)) return;
       setFailsafeState({
         status: 'UNKNOWN',
         error: error instanceof Error ? error.message : 'Failsafe unreachable',
@@ -449,24 +466,27 @@ export function StudioSettingsModal({
   };
 
   useEffect(() => {
+    mountedRef.current = true;
     const controller = new AbortController();
     const probePorts = async () => {
       try {
-        const [presenceRes, capRes] = await Promise.all([
-          fetch(apiUrl('/v1/presence/state'), {
+        const [presenceEnv, capEnv] = await Promise.all([
+          requestProbeEnvelope<{
+            ports?: Array<{ id?: string; port?: number; label?: string; online?: boolean; status?: string }>;
+          }>(apiUrl('/v1/presence/state'), {
             headers: { accept: 'application/json' },
             signal: controller.signal,
           }),
-          fetch(apiUrl('/v1/studio/capabilities'), {
+          requestProbeEnvelope<{
+            studio?: { settings?: { authMode?: string } };
+          }>(apiUrl('/v1/studio/capabilities'), {
             headers: { accept: 'application/json' },
             signal: controller.signal,
           }).catch(() => null),
         ]);
-        if (presenceRes.ok) {
-          const data = (await presenceRes.json()) as {
-            ports?: Array<{ id?: string; port?: number; label?: string; online?: boolean; status?: string }>;
-          };
-          if (!controller.signal.aborted && Array.isArray(data.ports)) {
+        if (presenceEnv.ok && !presenceEnv.parseError) {
+          const { data } = presenceEnv;
+          if (!controller.signal.aborted && mountedRef.current && Array.isArray(data?.ports)) {
             setPortTopology((prev) =>
               prev.map((item) => {
                 const matched = data.ports?.find((p) => p.port === item.port || p.id === item.id);
@@ -479,12 +499,9 @@ export function StudioSettingsModal({
             );
           }
         }
-        if (capRes && capRes.ok) {
-          const cap = (await capRes.json()) as {
-            studio?: { settings?: { authMode?: string } };
-          };
-          const mode = cap?.studio?.settings?.authMode;
-          if (!controller.signal.aborted && typeof mode === 'string' && mode.trim()) {
+        if (capEnv && capEnv.ok && !capEnv.parseError) {
+          const mode = capEnv.data?.studio?.settings?.authMode;
+          if (!controller.signal.aborted && mountedRef.current && typeof mode === 'string' && mode.trim()) {
             setAuthModeDisplay(`${mode.trim()} (Observed from /v1/studio/capabilities)`);
           }
         }
@@ -493,29 +510,26 @@ export function StudioSettingsModal({
       }
     };
     void probePorts();
-    return () => controller.abort();
-  }, []);
-
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
+      mountedRef.current = false;
+      controller.abort();
+      actionControllersRef.current.forEach((c) => c.abort());
+      actionControllersRef.current.clear();
       streamRef.current?.close();
       if (toneTimerRef.current) clearTimeout(toneTimerRef.current);
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <div className="studio-modal-overlay" onClick={onClose}>
       <div
+        ref={dialogRef}
         className="studio-modal-container"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-label="Studio and Settings"
+        tabIndex={-1}
       >
         <header className="studio-modal-header">
           <div className="studio-title-group">

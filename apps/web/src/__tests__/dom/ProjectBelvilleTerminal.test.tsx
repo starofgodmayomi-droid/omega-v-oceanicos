@@ -347,4 +347,43 @@ describe('ProjectBelvilleTerminal', () => {
       globalThis.EventSource = previous;
     }
   });
+
+  it('handles non-JSON 502/503 proxy errors and aborts pending fetches on unmount', async () => {
+    const html502 = async () => ({
+      ok: false,
+      status: 502,
+      text: async () => '<html><body>502 Bad Gateway</body></html>',
+    });
+
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/v1/belville/state')) return json(BASE_STATE);
+      if (url.endsWith('/v1/presence/bridge') || url.endsWith('/execute')) {
+        return html502();
+      }
+      return html502();
+    }) as unknown as typeof fetch;
+
+    const user = userEvent.setup();
+    render(<ProjectBelvilleTerminal />);
+
+    expect(await screen.findByText(/ΔVRØ Water Sync: UNKNOWN/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Sync Brain · Mind · Soul · Water/i }));
+    expect(await screen.findByText(/KAI Verdict:/i)).toHaveTextContent('UNKNOWN');
+
+    await user.click(screen.getByRole('button', { name: /Attest Discovery -> KAI Memory/i }));
+    expect(await screen.findByText(/KAI Verdict:/i)).toHaveTextContent('UNKNOWN');
+
+    let pendingSignal: AbortSignal | undefined;
+    (globalThis as unknown as { fetch: unknown }).fetch = jest.fn(
+      (_url: RequestInfo | URL, init?: RequestInit) => {
+        if (!pendingSignal && init?.signal) pendingSignal = init.signal;
+        return new Promise(() => {});
+      },
+    );
+    const { unmount } = render(<ProjectBelvilleTerminal />);
+    await waitFor(() => expect(pendingSignal).toBeDefined());
+    unmount();
+    expect(pendingSignal?.aborted).toBe(true);
+  });
 });

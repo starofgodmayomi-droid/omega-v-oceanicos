@@ -3,7 +3,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import test from 'node:test';
-import { REPO_OUTWARD_RING, compressWaterAndOil } from '../../packages/mini/dist/index.js';
+import {
+  REPO_OUTWARD_RING,
+  compressOkunWaterAndOil,
+  compressWaterAndOil,
+} from '../../packages/mini/dist/index.js';
 import { createApp } from '../../apps/api/dist/index.js';
 import { inspectWorkspaceDependencyGraph } from '../../apps/api/dist/dependency-route.js';
 
@@ -561,6 +565,63 @@ test('GET /v1/saos/flow probes :3000 via presenceOptions.probeUrl and reports Mi
     const kaiSurface = notionBody.unification.roles.find((r: { surface: string }) => r.surface === 'KAI');
     assert.equal(notionSurface?.status, 'OBSERVED');
     assert.equal(kaiSurface?.status, 'VERIFIED');
+  } finally {
+    await app.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('compressOkunWaterAndOil and GET /v1/okun/compress attest water+oil stability and fail closed on DAV divergence', async () => {
+  const diverged = compressOkunWaterAndOil({
+    createDav4: (() => ({ status: 'DIVERGENT', payload: { invariants: { checksum: 999 } } })) as any,
+  });
+  assert.equal(diverged.status, 'DIVERGENT');
+  assert.equal(diverged.execution, 'NOT_EXECUTED');
+  assert.equal(diverged.ledgerMutation, false);
+  assert.equal(diverged.projection360.roundTrip.status, 'VERIFIED');
+
+  const directory = mkdtempSync(join(tmpdir(), 'omega-okun-compress-'));
+  const app = createApp(join(directory, 'okun.db'), false, { allowUnsignedCycle: true });
+  try {
+    await app.ready();
+    await app.inject({
+      method: 'POST',
+      url: '/v1/okun/execute',
+      payload: { intent: 'Water check', basin: 'water', domain: 'software', mode: 'verified_local' },
+    });
+    await app.inject({
+      method: 'POST',
+      url: '/v1/okun/execute',
+      payload: { intent: 'Oil check', basin: 'oil', domain: 'commerce', mode: 'verified_local' },
+    });
+
+    const res = await app.inject({ method: 'GET', url: '/v1/okun/compress?intent=Water+and+oil+stability' });
+    assert.equal(res.statusCode, 200);
+    const body = res.json();
+    assert.equal(body.success, true);
+    assert.equal(body.contract, 'okun.os.v14');
+    assert.equal(body.mode, 'WATER_AND_OIL_COMPRESSION');
+    assert.equal(body.status, 'VERIFIED');
+    assert.deepEqual(body.basins, ['water', 'oil']);
+    assert.equal(body.davChecksumN4, 1536);
+    assert.equal(body.security.syncWuRedactionVerified, true);
+    assert.equal(body.security.liveGatedFailClosed, true);
+    assert.equal(body.water.status, 'VERIFIED');
+    assert.equal(body.oil.status, 'VERIFIED');
+    assert.equal(body.memorySummary.waterCount, 1);
+    assert.equal(body.memorySummary.oilCount, 1);
+    assert.equal(body.memorySummary.note, 'MEMORY != PROOF');
+    assert.equal(body.projection360.filled, 4);
+    assert.equal(body.projection360.roundTrip.lossless, true);
+    assert.equal(body.taproot.status, 'VERIFIED');
+    assert.equal(body.taproot.execution, 'NOT_EXECUTED');
+    assert.equal(body.execution, 'NOT_EXECUTED');
+    assert.equal(body.ledgerMutation, false);
+    assert.match(body.compressionDigest, /^[0-9a-f]{64}$/);
+
+    const aliasRes = await app.inject({ method: 'GET', url: '/api/v1/okun/compress' });
+    assert.equal(aliasRes.statusCode, 200);
+    assert.equal(aliasRes.json().mode, 'WATER_AND_OIL_COMPRESSION');
   } finally {
     await app.close();
     rmSync(directory, { recursive: true, force: true });

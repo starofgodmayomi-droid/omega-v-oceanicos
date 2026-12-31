@@ -90,10 +90,27 @@ export function registerStudioRoutes(fastify: FastifyInstance, options: StudioRo
   });
 
   fastify.post<{ Body: StudioSynthesizeBody }>('/v1/studio/synthesize', async (request, reply) => {
-    const prompt = typeof request.body?.prompt === 'string' && request.body.prompt.trim()
-      ? request.body.prompt.trim().slice(0, 500)
-      : 'DAV Tensor N=8 Invariant Matrix';
-    const rawFreq = request.body?.frequencyHz;
+    const rawBody = request.body;
+    if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
+      return reply.status(400).send({
+        success: false,
+        status: 'INVALID',
+        error: 'INVALID_STUDIO_BODY',
+        reason: 'JSON object body required for studio synthesis.',
+      });
+    }
+    const body = rawBody as Record<string, unknown>;
+    if (typeof body.prompt !== 'string' || !body.prompt.trim()) {
+      return reply.status(400).send({
+        success: false,
+        status: 'INVALID',
+        error: 'INVALID_STUDIO_PROMPT',
+        reason: 'prompt must be a non-empty string.',
+      });
+    }
+    const prompt = body.prompt.trim().slice(0, 500);
+
+    const rawFreq = body.frequencyHz;
     if (
       rawFreq !== undefined &&
       (typeof rawFreq !== 'number' || !Number.isFinite(rawFreq) || rawFreq < 110 || rawFreq > 963)
@@ -106,9 +123,16 @@ export function registerStudioRoutes(fastify: FastifyInstance, options: StudioRo
       });
     }
     const frequencyHz = typeof rawFreq === 'number' ? Math.round(rawFreq) : 432;
-    const organ = typeof request.body?.organ === 'string' && request.body.organ.trim()
-      ? request.body.organ.trim().slice(0, 64)
-      : 'Soul AI';
+
+    if (body.organ !== undefined && (typeof body.organ !== 'string' || !body.organ.trim())) {
+      return reply.status(400).send({
+        success: false,
+        status: 'INVALID',
+        error: 'INVALID_STUDIO_ORGAN',
+        reason: 'organ must be a non-empty string when provided.',
+      });
+    }
+    const organ = typeof body.organ === 'string' ? body.organ.trim().slice(0, 64) : 'Soul AI';
 
     const shield = scanIntent(prompt);
     if (shield.blocked) {

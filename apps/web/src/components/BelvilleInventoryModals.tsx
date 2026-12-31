@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useModalFocusTrap } from './useModalFocusTrap';
 
 export interface BelvilleArtifactView {
   id: string;
@@ -25,6 +26,9 @@ export function BelvilleInventoryModal({
   const [pageIdx, setPageIdx] = useState(0);
   const [sweepMhz, setSweepMhz] = useState(1536);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useModalFocusTrap(dialogRef, onClose);
 
   useEffect(() => {
     if (artifact.slug !== 'sub-bed-meteorite' || !canvasRef.current) return;
@@ -130,7 +134,17 @@ export function BelvilleInventoryModal({
   const currentPage = pages[pageIdx];
 
   return (
-    <div className="belville-modal-backdrop" role="dialog" aria-modal="true" aria-label={artifact.name}>
+    <div
+      ref={dialogRef}
+      className="belville-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label={artifact.name}
+      tabIndex={-1}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="belville-modal">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
           <div>

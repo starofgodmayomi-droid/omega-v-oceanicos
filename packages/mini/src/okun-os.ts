@@ -1,5 +1,13 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createTensorDav } from '@oceanicos/verification';
+import {
+  compressSingleBody,
+  expandSingleBody,
+  verifySingleBodyRoundTrip,
+  type CompressedSingleBody,
+  type SingleBodyEntry,
+} from './single-body.js';
+import { runTaprootKernel, type TaprootVerdict } from './taproot.js';
 
 export const OKUN_OS_CONTRACT = 'okun.os.v14' as const;
 export const OKUN_ENTITY_NAMES = Object.freeze(['Kai', 'Elion Veral'] as const);
@@ -671,5 +679,306 @@ export function evaluateOkunCycle(input: OkunCycleInput, options: OkunCycleOptio
     },
     phases,
     timestamp,
+  };
+}
+
+export type OkunMemoryObservationRecord = {
+  readonly id?: string;
+  readonly basin?: string;
+  readonly status?: string;
+  readonly digest?: string | null;
+};
+
+export type OkunWaterOilCompressionInput = {
+  readonly intent?: string;
+  readonly approvalTokenConfigured?: boolean;
+  readonly expectedApprovalToken?: string;
+  readonly recentRecords?: readonly OkunMemoryObservationRecord[];
+  readonly now?: () => string;
+  readonly createDav4?: typeof createTensorDav;
+};
+
+export type OkunCompressedBasinSummary = {
+  readonly basin: 'water' | 'oil';
+  readonly domain: OkunDomain;
+  readonly status: OkunCycleResult['status'];
+  readonly code: string;
+  readonly cycleDigest: string | null;
+  readonly tensorChecksumN4: number | null;
+  readonly active_ui_cards: 0;
+};
+
+export type OkunWaterOilCompression = {
+  readonly contract: typeof OKUN_OS_CONTRACT;
+  readonly mode: 'WATER_AND_OIL_COMPRESSION';
+  readonly status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN';
+  readonly basins: readonly ['water', 'oil'];
+  readonly davChecksumN4: number | null;
+  readonly security: {
+    readonly syncWuRedactionVerified: boolean;
+    readonly liveGatedFailClosed: boolean;
+    readonly approvalTokenConfigured: boolean;
+  };
+  readonly water: OkunCompressedBasinSummary;
+  readonly oil: OkunCompressedBasinSummary;
+  readonly memorySummary: {
+    readonly observedTotal: number;
+    readonly waterCount: number;
+    readonly oilCount: number;
+    readonly verifiedCount: number;
+    readonly note: 'MEMORY != PROOF';
+  };
+  readonly projection360: {
+    readonly notation: '4×4×4×4';
+    readonly capacity: 256;
+    readonly records: number;
+    readonly filled: number;
+    readonly empty: number;
+    readonly compressionDigest: string | null;
+    readonly roundTrip: {
+      readonly status: 'VERIFIED' | 'DIVERGENT' | 'INVALID';
+      readonly lossless: boolean;
+      readonly digestMatches: boolean;
+    };
+    readonly compression: CompressedSingleBody | null;
+  };
+  readonly compressionDigest: string | null;
+  readonly taproot: TaprootVerdict;
+  readonly execution: 'NOT_EXECUTED';
+  readonly ledgerMutation: false;
+  readonly active_ui_cards: 0;
+  readonly timestamp: string;
+  readonly evidenceBoundary: string;
+};
+
+function summarizeOkunBasin(
+  basin: 'water' | 'oil',
+  cycle: OkunCycleResult,
+): OkunCompressedBasinSummary {
+  return {
+    basin,
+    domain: cycle.domain,
+    status: cycle.status,
+    code: cycle.code,
+    cycleDigest: cycle.cycleDigest,
+    tensorChecksumN4: cycle.tensorChecksumN4,
+    active_ui_cards: 0,
+  };
+}
+
+/**
+ * Compress the Òkun.OS `water` and `oil` basins alongside Sync.Wu redaction,
+ * Àṣẹ fail-closed gating, DAV N=4=1536, 4×4×4×4 lossless round-trip, and a
+ * ΔVRØ Taproot kernel self-check. Compression never executes external actions
+ * and never mutates any ledger.
+ */
+export function compressOkunWaterAndOil(
+  input: OkunWaterOilCompressionInput = {},
+): OkunWaterOilCompression {
+  const timestamp = input.now ? input.now() : new Date().toISOString();
+  const baseIntent = typeof input.intent === 'string' && input.intent.trim()
+    ? input.intent.trim().slice(0, 500)
+    : '';
+  const davProvider = input.createDav4 ?? createTensorDav;
+  const dav4 = davProvider(4);
+  const davChecksumN4 = dav4.status === 'VERIFIED' ? dav4.payload.invariants.checksum : null;
+  const davVerified = davChecksumN4 === 1536;
+
+  const waterCycle = evaluateOkunCycle(
+    {
+      intent: baseIntent || 'Compress water basin continuity invariant',
+      basin: 'water',
+      domain: 'software',
+      mode: 'verified_local',
+      impact: 'low',
+      artifactKind: 'audit_log',
+    },
+    { now: () => timestamp },
+  );
+  const oilCycle = evaluateOkunCycle(
+    {
+      intent: baseIntent || 'Compress oil basin stability invariant',
+      basin: 'oil',
+      domain: 'commerce',
+      mode: 'verified_local',
+      impact: 'low',
+      artifactKind: 'audit_log',
+    },
+    { now: () => timestamp },
+  );
+
+  const approvalTokenConfigured = Boolean(input.approvalTokenConfigured ?? input.expectedApprovalToken?.trim());
+  const gateProbe = evaluateOkunCycle(
+    {
+      intent: 'Verify fail-closed live_gated boundary on oil basin',
+      basin: 'oil',
+      domain: 'commerce',
+      mode: 'live_gated',
+      impact: 'high_impact',
+      externalMutation: true,
+    },
+    {
+      expectedApprovalToken: input.expectedApprovalToken ?? (approvalTokenConfigured ? 'configured-token-probe' : undefined),
+      now: () => timestamp,
+    },
+  );
+  const liveGatedFailClosed =
+    gateProbe.status === 'NOT_EXECUTED' &&
+    gateProbe.code === 'AWAITING_APPROVAL' &&
+    gateProbe.gate === 'awaiting_approval';
+
+  const redactionProbe = redactOkunSecrets('Bearer tok_probe sk-1234567890abcd');
+  const syncWuRedactionVerified =
+    redactionProbe.redactedCount === 2 &&
+    !redactionProbe.sanitized.includes('tok_probe') &&
+    !redactionProbe.sanitized.includes('sk-1234567890abcd');
+
+  const water = summarizeOkunBasin('water', waterCycle);
+  const oil = summarizeOkunBasin('oil', oilCycle);
+
+  const recent = Array.isArray(input.recentRecords) ? input.recentRecords : [];
+  const waterCount = recent.filter((item) => item?.basin === 'water').length;
+  const oilCount = recent.filter((item) => item?.basin === 'oil').length;
+  const verifiedCount = recent.filter((item) => item?.status === 'VERIFIED').length;
+  const memorySummary = {
+    observedTotal: recent.length,
+    waterCount,
+    oilCount,
+    verifiedCount,
+    note: 'MEMORY != PROOF' as const,
+  };
+
+  const bodyEntries: SingleBodyEntry[] = [
+    {
+      id: 'okun-water-basin',
+      name: 'Okun Water Basin Continuity',
+      source: 'OKUN_BASIN',
+      status: davVerified ? water.status : 'DIVERGENT',
+      layer: 'reality',
+      organ: 'sense',
+      form: 'runtime',
+      evidence: davVerified && water.status === 'VERIFIED' ? 'VERIFIED' : 'UNVERIFIED',
+    },
+    {
+      id: 'okun-oil-basin',
+      name: 'Okun Oil Basin Stability',
+      source: 'OKUN_BASIN',
+      status: davVerified ? oil.status : 'DIVERGENT',
+      layer: 'evidence',
+      organ: 'verify',
+      form: 'contract',
+      evidence: davVerified && oil.status === 'VERIFIED' ? 'VERIFIED' : 'UNVERIFIED',
+    },
+    {
+      id: 'okun-ase-guard',
+      name: 'Ase Live-Gated Fail-Closed Guard',
+      source: 'OKUN_SECURITY',
+      status: liveGatedFailClosed ? 'VERIFIED' : 'DIVERGENT',
+      layer: 'authority',
+      organ: 'verify',
+      form: 'boundary',
+      evidence: liveGatedFailClosed ? 'VERIFIED' : 'UNVERIFIED',
+    },
+    {
+      id: 'okun-sync-wu-redaction',
+      name: 'Sync.Wu Secret Redaction Shield',
+      source: 'OKUN_SECURITY',
+      status: syncWuRedactionVerified ? 'VERIFIED' : 'DIVERGENT',
+      layer: 'system',
+      organ: 'remember',
+      form: 'boundary',
+      evidence: syncWuRedactionVerified ? 'VERIFIED' : 'UNVERIFIED',
+    },
+  ];
+
+  const compressed = compressSingleBody(bodyEntries);
+  const roundTrip = verifySingleBodyRoundTrip(bodyEntries);
+  const expansion = compressed.status === 'COMPRESSED' ? expandSingleBody(compressed.body) : null;
+  const roundTripOk =
+    compressed.status === 'COMPRESSED' &&
+    roundTrip.status === 'VERIFIED' &&
+    roundTrip.lossless &&
+    Boolean(expansion && expansion.status === 'EXPANDED' && expansion.digestMatches);
+
+  const hasDivergent =
+    !davVerified ||
+    water.status === 'DIVERGENT' ||
+    oil.status === 'DIVERGENT' ||
+    !syncWuRedactionVerified ||
+    !liveGatedFailClosed ||
+    !roundTripOk;
+
+  const status: OkunWaterOilCompression['status'] = hasDivergent
+    ? 'DIVERGENT'
+    : water.status === 'VERIFIED' && oil.status === 'VERIFIED'
+      ? 'VERIFIED'
+      : 'UNKNOWN';
+
+  const projectionCore = {
+    contract: OKUN_OS_CONTRACT,
+    mode: 'WATER_AND_OIL_COMPRESSION' as const,
+    status,
+    davChecksumN4,
+    security: {
+      syncWuRedactionVerified,
+      liveGatedFailClosed,
+      approvalTokenConfigured,
+    },
+    water,
+    oil,
+    memorySummary,
+    projectionDigest: compressed.status === 'COMPRESSED' ? compressed.body.digest : null,
+    execution: 'NOT_EXECUTED' as const,
+    ledgerMutation: false as const,
+  };
+  const compressionDigest = sha256Hex(JSON.stringify(projectionCore));
+  const taprootObserved = JSON.stringify({ ...projectionCore, compressionDigest });
+  const taproot = runTaprootKernel({
+    claim: 'Òkun.OS compresses water and oil invariants with Sync.Wu and Àṣẹ fail-closed security',
+    observation: {
+      source: 'okun-water-oil-compression',
+      detail: `water=${water.status}, oil=${oil.status}, davN4=${String(davChecksumN4)}, syncWu=${String(syncWuRedactionVerified)}, aseFailClosed=${String(liveGatedFailClosed)}`,
+      epistemic: 'FACT',
+    },
+    expectation: taprootObserved,
+    observed: taprootObserved,
+    evidence: { kind: 'digest', digest: sha256Hex(taprootObserved) },
+    authority: { granted: 'READ_ONLY', required: 'READ_ONLY' },
+    action: { declared: 'compress water and oil invariants without external execution', performed: false },
+    symbols: ['💧', '🛢️'],
+  });
+
+  return {
+    contract: OKUN_OS_CONTRACT,
+    mode: 'WATER_AND_OIL_COMPRESSION',
+    status,
+    basins: ['water', 'oil'],
+    davChecksumN4,
+    security: projectionCore.security,
+    water,
+    oil,
+    memorySummary,
+    projection360: {
+      notation: '4×4×4×4',
+      capacity: 256,
+      records: compressed.status === 'COMPRESSED' ? compressed.body.count : 0,
+      filled: compressed.status === 'COMPRESSED' ? compressed.body.filled : 0,
+      empty: compressed.status === 'COMPRESSED' ? compressed.body.empty : 256,
+      compressionDigest: projectionCore.projectionDigest,
+      roundTrip: {
+        status: roundTrip.status,
+        lossless: roundTrip.lossless,
+        digestMatches: Boolean(expansion && expansion.status === 'EXPANDED' && expansion.digestMatches),
+      },
+      compression: compressed.status === 'COMPRESSED' ? compressed.body : null,
+    },
+    compressionDigest,
+    taproot,
+    execution: 'NOT_EXECUTED',
+    ledgerMutation: false,
+    active_ui_cards: 0,
+    timestamp,
+    evidenceBoundary:
+      'Water & oil compression attests bounded local invariants (DAV N=4=1536, Sync.Wu redaction, Àṣẹ fail-closed gating, 4×4×4×4 lossless round-trip); compression is not permission and mutates no external or ledger state.',
   };
 }

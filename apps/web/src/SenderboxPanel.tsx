@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { fetchProbeJson, isAbortError, postProbeJson } from './probe-response';
 
 const API_BASE_URL = (import.meta.env?.VITE_API_URL || '/api').replace(/\/$/, '');
 const DRAFTS_URL = `${API_BASE_URL}/v1/senderbox/drafts`;
@@ -21,45 +22,73 @@ export function SenderboxPanel() {
   const [body, setBody] = useState('');
   const [message, setMessage] = useState('Loading local drafts…');
   const mountedRef = useRef(true);
+  const controllersRef = useRef<Set<AbortController>>(new Set());
 
-  const loadDrafts = async () => {
+  const trackController = useCallback(() => {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    if (controller) controllersRef.current.add(controller);
+    return controller;
+  }, []);
+
+  const releaseController = useCallback((controller: AbortController | null) => {
+    if (controller) controllersRef.current.delete(controller);
+  }, []);
+
+  const loadDrafts = useCallback(async (signal?: AbortSignal) => {
     try {
-      const response = await fetch(DRAFTS_URL, { headers: { accept: 'application/json' } });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload?.error ?? `HTTP ${response.status}`);
-      if (!mountedRef.current) return;
-      setDrafts(Array.isArray(payload.drafts) ? payload.drafts : []);
-      setMessage(`${payload.total ?? 0}/64 in-memory drafts · no transport`);
+      const payload = await fetchProbeJson<{ drafts?: unknown; total?: unknown }>(DRAFTS_URL, {
+        init: {
+          headers: { accept: 'application/json' },
+          ...(signal ? { signal } : {}),
+        },
+        formatHttpError: (status) => `HTTP ${status}`,
+      });
+      if (signal?.aborted || !mountedRef.current || !payload) return;
+      setDrafts(Array.isArray(payload.drafts) ? (payload.drafts as Draft[]) : []);
+      setMessage(`${typeof payload.total === 'number' ? payload.total : 0}/64 in-memory drafts · no transport`);
     } catch (error) {
-      if (!mountedRef.current) return;
+      if (isAbortError(error) || signal?.aborted || !mountedRef.current) return;
       setMessage(`Senderbox unavailable: ${String(error instanceof Error ? error.message : error)}`);
     }
-  };
+  }, []);
 
   useEffect(() => {
     mountedRef.current = true;
-    void loadDrafts();
-    return () => { mountedRef.current = false; };
-  }, []);
+    const controllers = controllersRef.current;
+    const controller = trackController();
+    void loadDrafts(controller?.signal).finally(() => releaseController(controller));
+    return () => {
+      mountedRef.current = false;
+      for (const item of controllers) {
+        item.abort();
+      }
+      controllers.clear();
+    };
+  }, [loadDrafts, trackController, releaseController]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    const controller = trackController();
     try {
-      const response = await fetch(DRAFTS_URL, {
-        method: 'POST',
-        headers: { accept: 'application/json', 'content-type': 'application/json' },
-        body: JSON.stringify({ draftId, recipientLabel, subject, body }),
-      });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload?.error ?? 'Draft rejected');
-      if (!mountedRef.current) return;
+      const payload = await postProbeJson<{ status?: string }>(
+        DRAFTS_URL,
+        { draftId, recipientLabel, subject, body },
+        {
+          signal: controller?.signal,
+          headers: { accept: 'application/json' },
+          formatHttpError: (status) => `Draft rejected (HTTP ${status})`,
+        },
+      );
+      if (controller?.signal.aborted || !mountedRef.current || !payload) return;
       setDraftId(''); setRecipientLabel(''); setSubject(''); setBody('');
-      await loadDrafts();
-      if (!mountedRef.current) return;
-      setMessage(`${payload.status} · LOCAL_ONLY · NOT_EXECUTED`);
+      await loadDrafts(controller?.signal);
+      if (controller?.signal.aborted || !mountedRef.current) return;
+      setMessage(`${payload.status ?? 'CREATED'} · LOCAL_ONLY · NOT_EXECUTED`);
     } catch (error) {
-      if (!mountedRef.current) return;
+      if (isAbortError(error) || controller?.signal.aborted || !mountedRef.current) return;
       setMessage(`Draft not stored: ${String(error instanceof Error ? error.message : error)}`);
+    } finally {
+      releaseController(controller);
     }
   };
 

@@ -32,6 +32,63 @@
   letter-spacing: -0.02em;
 }
 
+.taproot-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.taproot-refresh {
+  padding: 4px 10px;
+  border: 1px solid rgba(6, 182, 212, 0.35);
+  border-radius: 999px;
+  background: rgba(6, 182, 212, 0.09);
+  color: var(--omega-current);
+  font: 9px var(--font-mono);
+  letter-spacing: 0.1em;
+  cursor: pointer;
+}
+
+.taproot-refresh:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.taproot-surfaces {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.taproot-surface {
+  padding: 9px 10px;
+  border: 1px solid var(--omega-abyss-edge);
+  border-radius: 10px;
+  background: rgba(8, 15, 32, 0.5);
+}
+
+.taproot-surface-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.taproot-surface-head .taproot-label {
+  margin: 0;
+}
+
+.taproot-surface-meta {
+  display: block;
+  margin-top: 6px;
+  color: var(--omega-unknown);
+  font: 9px var(--font-mono);
+  line-height: 1.5;
+  word-break: break-word;
+}
+
 .taproot-badge {
   padding: 4px 9px;
   border: 1px solid var(--omega-abyss-edge);

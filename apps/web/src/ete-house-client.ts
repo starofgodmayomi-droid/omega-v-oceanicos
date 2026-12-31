@@ -2,6 +2,7 @@
  * Typed browser client for the ETE Generational House HTTP surface (Slices 1-7 & D13 SOUL gate).
  * Preserves fail-closed error codes and status verdicts without claiming physical control or verified truth.
  */
+import { isAbortError, requestProbeEnvelope } from './probe-response';
 
 export type EteOrganId = 'flow' | 'delta' | 'vitality' | 'resonance' | 'origin';
 
@@ -205,7 +206,7 @@ function asObject(value: unknown): Record<string, unknown> | null {
  */
 export async function requestEteJson<T>(
   path: string,
-  options: { method?: 'GET' | 'POST'; body?: Record<string, unknown> } = {},
+  options: { method?: 'GET' | 'POST'; body?: Record<string, unknown>; signal?: AbortSignal } = {},
 ): Promise<EteApiResult<T>> {
   if (typeof fetch !== 'function') {
     return {
@@ -219,41 +220,53 @@ export async function requestEteJson<T>(
 
   try {
     const method = options.method ?? 'GET';
-    const response = await fetch(eteApiPath(path), {
+    const { ok, status, data, parseError } = await requestProbeEnvelope<unknown>(eteApiPath(path), {
       method,
       headers: {
         accept: 'application/json',
         ...(options.body ? { 'content-type': 'application/json' } : {}),
       },
       ...(options.body ? { body: JSON.stringify(options.body) } : {}),
+      ...(options.signal ? { signal: options.signal } : {}),
     });
 
-    let parsed: unknown = null;
-    try {
-      parsed = await response.json();
-    } catch {
-      parsed = null;
-    }
-
-    const record = asObject(parsed);
-    if (!response.ok) {
+    const record = asObject(data);
+    if (!ok) {
       const reasons = Array.isArray(record?.reasons)
         ? record.reasons.filter((r): r is string => typeof r === 'string').join(', ')
         : '';
       const error =
         (typeof record?.error === 'string' && record.error) ||
         (typeof record?.status === 'string' && record.status) ||
-        `HTTP_${response.status}`;
+        `HTTP_${status}`;
       const detail =
         (typeof record?.detail === 'string' && record.detail) ||
         (typeof record?.reason === 'string' && record.reason) ||
         reasons ||
-        `HTTP ${response.status}`;
-      return { ok: false, status: response.status, error, detail, data: record };
+        `HTTP ${status}`;
+      return { ok: false, status, error, detail, data: record };
+    }
+    if (parseError) {
+      return {
+        ok: false,
+        status,
+        error: 'INVALID_JSON',
+        detail: parseError.message,
+        data: null,
+      };
     }
 
-    return { ok: true, status: response.status, data: parsed as T };
+    return { ok: true, status, data: data as T };
   } catch (err) {
+    if (isAbortError(err)) {
+      return {
+        ok: false,
+        status: 0,
+        error: 'ABORTED',
+        detail: 'Request cancelled.',
+        data: null,
+      };
+    }
     return {
       ok: false,
       status: 0,
