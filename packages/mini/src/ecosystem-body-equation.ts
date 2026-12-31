@@ -818,6 +818,8 @@ export const REPO_OUTWARD_RING: readonly OutwardSurface[] = Object.freeze([
   Object.freeze({ id: 'presence-bridge', path: 'apps/api/src/presence-bridge-route.ts', role: 'api' as const }),
   ...EXECUTION_FLOW,
   Object.freeze({ id: 'web-body', path: 'apps/web/src/SingleBodyPanel.tsx', role: 'web' as const }),
+  Object.freeze({ id: 'oneui-preview', path: 'apps/web/src/OneUIMirrorPortal.tsx', role: 'web' as const }),
+  Object.freeze({ id: 'oneui-skin', path: 'apps/web/src/OneUIMirrorPortal.css', role: 'web' as const }),
   Object.freeze({ id: 'water-mirror', path: 'skills/omega-mirror-water-universal-body/SKILL.md', role: 'skill' as const }),
   Object.freeze({ id: 'operator-skill', path: 'skills/full-stack-verified-systems-operator/SKILL.md', role: 'skill' as const }),
   Object.freeze({ id: 'water-flow', path: 'packages/mini/src/water-flow.ts', role: 'kernel' as const }),

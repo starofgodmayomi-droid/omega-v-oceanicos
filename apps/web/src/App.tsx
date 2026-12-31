@@ -23,6 +23,9 @@ const LazyPresenceBridgeModal = lazy(() =>
 const LazyEteHousePanel = lazy(() =>
   import('./EteHousePanel').then(({ EteHousePanel }) => ({ default: EteHousePanel }))
 );
+const LazyOneUIMirrorPortal = lazy(() =>
+  import('./OneUIMirrorPortal').then(({ OneUIMirrorPortal }) => ({ default: OneUIMirrorPortal }))
+);
 
 type LazyHouseSurface = Exclude<HouseSurface, 'conversation'>;
 
@@ -32,6 +35,7 @@ const HOUSE_SURFACE_LOADING_LABELS: Record<LazyHouseSurface, string> = {
   browser: 'Reality Browser',
   presence: 'Presence Bridge',
   ete: '💧 ∆VRØ House',
+  oneui: 'One UI Mirror-Water preview',
 };
 
 export function HouseSurfaceLoading({ surface }: { surface: LazyHouseSurface }) {
@@ -70,23 +74,26 @@ export function App() {
     return new URLSearchParams(window.location.search).get('presence') === '1';
   });
   const [eteOpen, setEteOpen] = useState(false);
+  const [oneUIOpen, setOneUIOpen] = useState(false);
   const [browserInitialUrl, setBrowserInitialUrl] = useState<string>(
     'http://127.0.0.1:5000/v1/continuum/audit',
   );
   const [browserInitialIntent, setBrowserInitialIntent] = useState<string>('');
   const hasNavigated = useRef(false);
 
-  const activeSurface: HouseSurface = presenceOpen
-    ? 'presence'
-    : browserOpen
-      ? 'browser'
-      : belvilleOpen
-        ? 'belville'
-        : eteOpen
-          ? 'ete'
-        : dashboardOpen
-          ? 'dashboard'
-          : 'conversation';
+  const activeSurface: HouseSurface = oneUIOpen
+    ? 'oneui'
+    : presenceOpen
+      ? 'presence'
+      : browserOpen
+        ? 'browser'
+        : belvilleOpen
+          ? 'belville'
+          : eteOpen
+            ? 'ete'
+            : dashboardOpen
+              ? 'dashboard'
+              : 'conversation';
   const previousSurface = useRef(activeSurface);
   const requestedDockSurface = useRef<HouseSurface | null>(null);
 
@@ -97,6 +104,7 @@ export function App() {
     setBrowserOpen(surface === 'browser');
     setPresenceOpen(surface === 'presence');
     setEteOpen(surface === 'ete');
+    setOneUIOpen(surface === 'oneui');
   };
 
   useEffect(() => {
@@ -138,11 +146,22 @@ export function App() {
       <HouseSurfaceDock active={activeSurface} onChange={openSurface} />
       <div
         className="house-app-surface"
-        hidden={dashboardOpen || belvilleOpen || browserOpen || presenceOpen || eteOpen}
-        aria-hidden={dashboardOpen || belvilleOpen || browserOpen || presenceOpen || eteOpen}
+        hidden={
+          dashboardOpen || belvilleOpen || browserOpen || presenceOpen || eteOpen || oneUIOpen
+        }
+        aria-hidden={
+          dashboardOpen || belvilleOpen || browserOpen || presenceOpen || eteOpen || oneUIOpen
+        }
       >
         <VibeOS
-          active={!dashboardOpen && !belvilleOpen && !browserOpen && !presenceOpen && !eteOpen}
+          active={
+            !dashboardOpen &&
+            !belvilleOpen &&
+            !browserOpen &&
+            !presenceOpen &&
+            !eteOpen &&
+            !oneUIOpen
+          }
           onOpenDashboard={() => setDashboardOpen(true)}
           onOpenBelville={() => setBelvilleOpen(true)}
           onOpenBrowser={(initialUrl, initialIntent) => {
@@ -153,21 +172,21 @@ export function App() {
           onOpenPresence={() => setPresenceOpen(true)}
         />
       </div>
-      {dashboardOpen && !belvilleOpen && !browserOpen && !presenceOpen && (
+      {dashboardOpen && !belvilleOpen && !browserOpen && !presenceOpen && !oneUIOpen && (
         <div className="house-app-surface">
           <Suspense fallback={<HouseSurfaceLoading surface="dashboard" />}>
             <LazyLegacyDashboard onClose={() => setDashboardOpen(false)} />
           </Suspense>
         </div>
       )}
-      {belvilleOpen && !browserOpen && !presenceOpen && (
+      {belvilleOpen && !browserOpen && !presenceOpen && !oneUIOpen && (
         <div className="house-app-surface">
           <Suspense fallback={<HouseSurfaceLoading surface="belville" />}>
             <LazyProjectBelvilleTerminal onExit={() => setBelvilleOpen(false)} />
           </Suspense>
         </div>
       )}
-      {browserOpen && !presenceOpen && (
+      {browserOpen && !presenceOpen && !oneUIOpen && (
         <div className="house-app-surface">
           <Suspense fallback={<HouseSurfaceLoading surface="browser" />}>
             <LazyRealityBrowserModal
@@ -178,7 +197,7 @@ export function App() {
           </Suspense>
         </div>
       )}
-      {presenceOpen && (
+      {presenceOpen && !oneUIOpen && (
         <div className="house-app-surface">
           <Suspense fallback={<HouseSurfaceLoading surface="presence" />}>
             <LazyPresenceBridgeModal
@@ -197,10 +216,17 @@ export function App() {
           </Suspense>
         </div>
       )}
-      {eteOpen && (
+      {eteOpen && !oneUIOpen && (
         <div className="house-app-surface">
           <Suspense fallback={<HouseSurfaceLoading surface="ete" />}>
             <LazyEteHousePanel onClose={() => setEteOpen(false)} />
+          </Suspense>
+        </div>
+      )}
+      {oneUIOpen && (
+        <div className="house-app-surface">
+          <Suspense fallback={<HouseSurfaceLoading surface="oneui" />}>
+            <LazyOneUIMirrorPortal />
           </Suspense>
         </div>
       )}

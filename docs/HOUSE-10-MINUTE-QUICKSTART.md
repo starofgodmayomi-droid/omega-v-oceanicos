@@ -82,6 +82,7 @@ node bin/oceanicos.mjs stream
 - **Presence AI, Voice Bridge (432–741 Hz) & Live Stream:** `http://127.0.0.1:3000/?presence=1` (or click `⚡ Presence AI`)
 - **Real-Time Reality Browser & Tool Dock:** `http://127.0.0.1:3000/?browser=1` (or click `🌐 Reality Browser`)
 - **Project Belville Continuity Terminal:** `http://127.0.0.1:3000/?terminal=belville` (or `http://127.0.0.1:3001/`)
+- **Standalone Glober Mirror-Water Horizon:** `http://127.0.0.1:3000/Glober/index.html` — bounded read-only GET probes and allowlisted `/house`, `/dav`, `/sync`, `/async` commands. External `@mcp`/`@github` actions remain `NOT_EXECUTED`; offline or inconclusive limbs remain `UNKNOWN`. A static page response does not establish live House health.
 
 ---
 
@@ -92,3 +93,5 @@ Before merging any change on an `agent/<platform>/<task>` branch:
 ```bash
 pnpm build && pnpm typecheck && pnpm test:web && pnpm smoke:api && pnpm validate:swarm
 ```
+
+`POST /v1/house/body/attest` recomputes the current House fold and Taproot verdict. It returns `202 STAGED_ONLY` only when both are verified; unknown evidence returns `503`, divergence returns `422`. The SHA-256 receipt candidate is response-only (`NOT_PERSISTED`), execution remains `NOT_EXECUTED`, and a separate human approval is required before any ledger write. This route adds no approval or commit endpoint, so it cannot write the ledger.

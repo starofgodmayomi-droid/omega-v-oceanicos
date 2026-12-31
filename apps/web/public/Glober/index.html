@@ -3,179 +3,1062 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>GLOBER FULL STACK OS — MAX SPACE · AVRO HOUSE × OCEANICOS × Ω∞v</title>
+    <meta name="theme-color" content="#060911" />
+    <meta
+      name="description"
+      content="A read-only, evidence-bound AVRØ House observation surface."
+    />
+    <title>AVRØ × OCEANICOS // Ω∞v — Ambient Horizon</title>
     <style>
+      :root {
+        color-scheme: dark;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: #060911;
+        color: #e5edf7;
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+        --panel: rgba(13, 19, 32, 0.88);
+        --panel-soft: rgba(8, 14, 25, 0.82);
+        --line: rgba(56, 189, 248, 0.14);
+        --line-strong: rgba(56, 189, 248, 0.28);
+        --sky: #7dd3fc;
+        --muted: #94a3b8;
+        --green: #6ee7b7;
+        --amber: #fbbf24;
+        --red: #fda4af;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
       body {
+        min-width: 320px;
+        min-height: 100vh;
         margin: 0;
-        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-        background: #040911;
-        color: #e6f4f1;
-        line-height: 1.6;
+        background:
+          radial-gradient(ellipse at 12% 0%, rgba(14, 116, 144, 0.13), transparent 36rem),
+          #060911;
       }
-      main {
-        max-width: 980px;
-        margin: 0 auto;
-        padding: 2rem 1.25rem 3rem;
+
+      button,
+      input {
+        font: inherit;
       }
-      img {
-        width: 100%;
-        height: auto;
-        border-radius: 10px;
-        border: 1px solid rgba(140, 232, 200, 0.25);
-        display: block;
-      }
-      .card {
-        border: 1px solid rgba(140, 232, 200, 0.2);
-        background: rgba(11, 29, 26, 0.72);
-        border-radius: 10px;
-        padding: 1rem 1.25rem;
-        margin-top: 1rem;
-      }
-      code {
-        color: #8ce8c8;
-      }
+
+      button,
       a {
-        color: #8ce8c8;
+        -webkit-tap-highlight-color: transparent;
       }
-      .status-grid {
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      button {
+        color: inherit;
+      }
+
+      button:focus-visible,
+      a:focus-visible,
+      input:focus-visible {
+        outline: 2px solid var(--sky);
+        outline-offset: 3px;
+      }
+
+      .ambient-shell {
+        width: min(1600px, 100%);
+        min-height: 100vh;
+        margin: 0 auto;
+        padding: 0 1rem 1.25rem;
+      }
+
+      .ambient-header {
+        position: sticky;
+        z-index: 5;
+        top: 0;
+        display: flex;
+        min-height: 58px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        border-bottom: 1px solid var(--line);
+        background: rgba(9, 13, 22, 0.94);
+        padding: 0.65rem 1rem;
+        backdrop-filter: blur(18px);
+      }
+
+      .brand {
+        color: var(--sky);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.78rem;
+        font-weight: 750;
+        letter-spacing: 0.06em;
+        white-space: nowrap;
+      }
+
+      .horizon-status,
+      .horizon-status__group,
+      .top-nav,
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      .horizon-status {
+        flex-wrap: wrap;
+        justify-content: center;
+        color: var(--muted);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.68rem;
+      }
+
+      .status-chip,
+      .gate-chip,
+      .state-pill,
+      .mode-pill {
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: rgba(2, 6, 15, 0.58);
+        padding: 0.22rem 0.55rem;
+        white-space: nowrap;
+      }
+
+      .status-chip b {
+        color: var(--amber);
+        font-weight: 650;
+      }
+
+      .status-chip b[data-value="VERIFIED"],
+      .status-chip b[data-value="OBSERVED"] {
+        color: var(--green);
+      }
+
+      .status-chip b[data-value="DIVERGENT"] {
+        color: var(--red);
+      }
+
+      .gate-chip {
+        border-color: rgba(251, 191, 36, 0.28);
+        color: var(--amber);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.65rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+      }
+
+      .top-nav {
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.35rem;
+        padding: 0.8rem 0;
+      }
+
+      .top-nav a {
+        border: 1px solid transparent;
+        border-radius: 7px;
+        color: #b8c5d6;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.68rem;
+        padding: 0.45rem 0.65rem;
+      }
+
+      .top-nav a:hover {
+        border-color: var(--line);
+        background: rgba(56, 189, 248, 0.06);
+        color: #e0f2fe;
+      }
+
+      .top-nav .dav-badge {
+        margin-left: auto;
+        border-color: var(--line);
+        color: var(--sky);
+      }
+
+      .workspace {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        grid-template-columns: minmax(0, 1.8fr) minmax(280px, 0.9fr);
+        align-items: start;
+        gap: 1rem;
+      }
+
+      .mirror-canvas,
+      .attestation-drawer,
+      .panel,
+      .command-dock {
+        border: 1px solid var(--line);
+        background: var(--panel);
+        box-shadow: 0 18px 55px rgba(0, 0, 0, 0.2);
+        backdrop-filter: blur(18px);
+      }
+
+      .mirror-canvas,
+      .attestation-drawer {
+        border-radius: 14px;
+      }
+
+      .mirror-canvas {
+        min-width: 0;
+        padding: clamp(1rem, 2vw, 1.5rem);
+      }
+
+      .canvas-heading,
+      .panel-heading,
+      .card-heading,
+      .drawer-heading,
+      .command-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
         gap: 0.75rem;
       }
-      .status-cell {
-        min-height: 92px;
-        border: 1px solid rgba(140, 232, 200, 0.18);
-        border-radius: 8px;
-        padding: 0.75rem;
-        background: rgba(4, 9, 17, 0.58);
+
+      .eyebrow,
+      .mono,
+      .stage-label,
+      .receipt-label {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       }
-      .status-cell strong {
+
+      .eyebrow {
+        color: var(--muted);
+        font-size: 0.68rem;
+        letter-spacing: 0.06em;
+      }
+
+      h1 {
+        margin: 0.25rem 0 0;
+        color: #f8fafc;
+        font-size: clamp(1.2rem, 2.6vw, 1.8rem);
+        letter-spacing: -0.03em;
+      }
+
+      h2,
+      h3,
+      p {
+        margin-top: 0;
+      }
+
+      .current-flow {
+        margin: 1rem 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+        padding-bottom: 1rem;
+        color: var(--sky);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.72rem;
+        line-height: 1.8;
+      }
+
+      .flow-chain {
+        color: #cbd5e1;
+      }
+
+      .stage-grid {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 0.5rem;
+      }
+
+      .stage {
+        min-height: 76px;
+        border: 1px solid rgba(148, 163, 184, 0.14);
+        border-radius: 9px;
+        background: rgba(2, 6, 15, 0.5);
+        padding: 0.65rem;
+      }
+
+      .stage-label {
         display: block;
-        margin-bottom: 0.35rem;
+        color: #e2e8f0;
+        font-size: 0.68rem;
+        font-weight: 700;
       }
-      .state {
-        color: #b8c7c3;
+
+      .stage-state {
+        display: block;
+        margin-top: 0.3rem;
+        color: var(--amber);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.61rem;
       }
-      .state.verified {
-        color: #8ce8c8;
+
+      .section-title {
+        margin: 1.2rem 0 0.65rem;
+        color: #cbd5e1;
+        font-size: 0.86rem;
       }
-      .state.unknown {
-        color: #f2c46d;
+
+      .panel,
+      .attestation-drawer {
+        min-width: 0;
+        padding: 1rem;
       }
-      button {
-        border: 1px solid rgba(140, 232, 200, 0.32);
-        border-radius: 7px;
-        background: rgba(11, 29, 26, 0.82);
-        color: #e6f4f1;
-        padding: 0.55rem 0.8rem;
+
+      .panel {
+        margin-top: 0.9rem;
+        border-radius: 11px;
+        background: var(--panel-soft);
+      }
+
+      .card-heading,
+      .drawer-heading {
+        align-items: flex-start;
+      }
+
+      .record-id,
+      .record-time {
+        color: var(--sky);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.68rem;
+        font-weight: 700;
+      }
+
+      .record-time {
+        color: var(--muted);
+        font-weight: 400;
+      }
+
+      .state-pill {
+        display: inline-block;
+        border-color: rgba(251, 191, 36, 0.3);
+        color: var(--amber);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.62rem;
+      }
+
+      .record-title {
+        margin: 0.7rem 0 0.4rem;
+        font-size: 0.88rem;
+      }
+
+      .record-copy,
+      .subtle-copy {
+        color: var(--muted);
+        font-size: 0.75rem;
+        line-height: 1.55;
+      }
+
+      .record-warning {
+        margin: 0.85rem 0 0;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        padding-top: 0.75rem;
+        color: var(--amber);
+        font-size: 0.7rem;
+      }
+
+      .button-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-top: 0.75rem;
+      }
+
+      .button,
+      .mode-button,
+      .icon-button {
+        border: 1px solid var(--line-strong);
+        border-radius: 8px;
+        background: rgba(8, 47, 73, 0.35);
+        color: #dbeafe;
         cursor: pointer;
+        padding: 0.5rem 0.7rem;
       }
-      button:disabled {
-        opacity: 0.65;
-        cursor: wait;
+
+      .button:hover:not(:disabled),
+      .mode-button:hover,
+      .icon-button:hover {
+        background: rgba(14, 116, 144, 0.25);
+      }
+
+      .button:disabled {
+        border-color: rgba(148, 163, 184, 0.14);
+        color: #64748b;
+        cursor: not-allowed;
+      }
+
+      .button--quiet {
+        border-color: rgba(148, 163, 184, 0.2);
+        background: transparent;
+        color: #cbd5e1;
+      }
+
+      .attestation-drawer {
+        position: sticky;
+        top: 74px;
+        border-radius: 14px;
+      }
+
+      .attestation-drawer[hidden] {
+        display: none;
+      }
+
+      .drawer-title {
+        margin: 0;
+        color: var(--sky);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.8rem;
+        letter-spacing: 0.04em;
+      }
+
+      .icon-button {
+        padding: 0.2rem 0.5rem;
+      }
+
+      .receipt-label {
+        margin: 1.1rem 0 0.4rem;
+        color: var(--muted);
+        font-size: 0.63rem;
+        letter-spacing: 0.05em;
+      }
+
+      .receipt-state {
+        border: 1px solid rgba(251, 191, 36, 0.22);
+        border-radius: 7px;
+        background: rgba(120, 53, 15, 0.12);
+        color: var(--amber);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.72rem;
+        padding: 0.55rem;
+      }
+
+      .receipt-value,
+      .receipt-payload,
+      .command-output {
+        overflow-wrap: anywhere;
+        border: 1px solid rgba(148, 163, 184, 0.12);
+        border-radius: 8px;
+        background: rgba(0, 0, 0, 0.28);
+        color: #cbd5e1;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.65rem;
+        line-height: 1.6;
+        padding: 0.7rem;
+        white-space: pre-wrap;
+      }
+
+      .receipt-value {
+        color: var(--muted);
+      }
+
+      .receipt-payload {
+        margin: 0;
+      }
+
+      .evidence-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.55rem;
+      }
+
+      .evidence-cell {
+        min-height: 76px;
+        border: 1px solid rgba(148, 163, 184, 0.13);
+        border-radius: 8px;
+        background: rgba(2, 6, 15, 0.42);
+        padding: 0.65rem;
+      }
+
+      .evidence-cell strong,
+      .evidence-cell span {
+        display: block;
+      }
+
+      .evidence-cell strong {
+        color: #cbd5e1;
+        font-size: 0.69rem;
+      }
+
+      .evidence-cell span {
+        margin-top: 0.35rem;
+        color: var(--amber);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.62rem;
+      }
+
+      .evidence-cell span[data-value="VERIFIED"],
+      .evidence-cell span[data-value="OBSERVED"] {
+        color: var(--green);
+      }
+
+      .evidence-cell span[data-value="DIVERGENT"] {
+        color: var(--red);
+      }
+
+      .observation-line {
+        min-height: 1.2em;
+        margin: 0.7rem 0 0;
+        color: var(--muted);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.62rem;
+      }
+
+      .command-dock {
+        position: sticky;
+        z-index: 4;
+        bottom: 0.7rem;
+        display: grid;
+        grid-template-columns: auto minmax(120px, 1fr) auto auto auto;
+        align-items: center;
+        gap: 0.55rem;
+        width: min(900px, 100%);
+        margin: 1rem auto 0;
+        border-radius: 14px;
+        padding: 0.7rem;
+        box-shadow: 0 14px 45px rgba(0, 0, 0, 0.45);
+      }
+
+      .command-mark {
+        padding: 0 0.3rem;
+        color: var(--sky);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-weight: 800;
+      }
+
+      .command-input {
+        width: 100%;
+        min-width: 0;
+        border: 0;
+        background: transparent;
+        color: #f8fafc;
+        font-size: 0.78rem;
+        padding: 0.45rem 0.2rem;
+      }
+
+      .command-input::placeholder {
+        color: #64748b;
+      }
+
+      .mode-button {
+        padding: 0.4rem 0.55rem;
+        color: #94a3b8;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.62rem;
+      }
+
+      .mode-button[aria-pressed="true"] {
+        border-color: rgba(56, 189, 248, 0.5);
+        color: var(--sky);
+      }
+
+      .hz-badge {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        color: var(--sky);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.62rem;
+        padding: 0.42rem;
+      }
+
+      .command-output {
+        grid-column: 1 / -1;
+        display: none;
+        max-height: 9rem;
+        margin: 0;
+        overflow: auto;
+      }
+
+      .command-output[data-visible="true"] {
+        display: block;
+      }
+
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        clip-path: inset(50%);
+      }
+
+      @media (max-width: 900px) {
+        .ambient-header {
+          align-items: flex-start;
+          flex-wrap: wrap;
+        }
+
+        .horizon-status {
+          order: 3;
+          justify-content: flex-start;
+          width: 100%;
+        }
+
+        .workspace {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .attestation-drawer {
+          position: static;
+        }
+      }
+
+      @media (max-width: 560px) {
+        .ambient-shell {
+          padding: 0 0.6rem 0.8rem;
+        }
+
+        .ambient-header {
+          margin: 0 -0.6rem;
+          padding: 0.65rem;
+        }
+
+        .brand {
+          font-size: 0.66rem;
+        }
+
+        .top-nav {
+          justify-content: flex-start;
+        }
+
+        .top-nav .dav-badge {
+          margin-left: 0;
+        }
+
+        .stage-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .evidence-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .command-dock {
+          grid-template-columns: auto minmax(0, 1fr) auto;
+        }
+
+        .command-dock .mode-control {
+          grid-row: 2;
+        }
+
+        .command-dock .mode-control--sync {
+          grid-column: 1;
+        }
+
+        .command-dock .mode-control--async {
+          grid-column: 2;
+        }
+
+        .command-dock .emit-button {
+          grid-column: 3;
+          grid-row: 2;
+        }
+
+        .hz-badge {
+          justify-self: end;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          scroll-behavior: auto !important;
+          transition-duration: 0.01ms !important;
+        }
       }
     </style>
   </head>
   <body>
-    <main>
-      <img src="./hero.jpg" alt="GLOBER FULL STACK ECOSYSTEM OS ENTITY — TOTAL SYNC" />
-      <h1>GLOBER FULL STACK ECOSYSTEM OS ENTITY</h1>
-      <p>
-        <em>Each step contains all steps. Every end is a new beginning. Every becoming is a returning.</em>
-      </p>
-      <p>
-        <a href="../index.html">← Entity Root Surface</a> ·
-        <a href="/?terminal=belville">Launch Project Belville Terminal</a> ·
-        <a href="/">Open Vibe OS</a> ·
-        <a href="/api/v1/continuum/audit">Continuum Audit</a> ·
-        <code>2·N⁴·(N−1) = 1536 VERIFIED | 12960 | 57344 | T[0,0,0,0] = 0</code>
-      </p>
-      <section class="card">
-        <h2>9-Layer Loop (Top Verifies · Middle Builds · Bottom Discovers)</h2>
-        <p>
-          <code>Δ Human Root feels → Ψ Brain thinks → Θ Spine routes → Σ Kai verifies → Ω Mirror reflects → Oceanicos flows it → Avro House holds it → Belville Garage tests it → NPC discovers wall → Wall proves law → Law verifies entity → Entity returns to Δ</code>
-        </p>
-      </section>
-      <section class="card">
-        <h2>Boundary Guarantees (ATTEST, DON'T ASSERT)</h2>
-        <ul>
-          <li><strong>Δ Human Root (<code>src/Δ/human-root.ts</code>):</strong> <code>FLIP_SWITCH = false</code> (`Δ→flesh human-authorized only`).</li>
-          <li><strong>Σ KAI Shield (<code>src/Σ/kai.ts</code> + <code>ONE_FILE_OS.js</code>):</strong> Law locked (`T[0,0,0,0] = 0`); immutable schema ledger.</li>
-          <li><strong>Θ Spine (<code>src/Θ/spine.ts</code>) &amp; Ω Mirror (<code>src/Ω/mirror.tsx</code>):</strong> Explicitly labeled <code>STUB</code> (no unverified 6000-tool or 8K render claim).</li>
-          <li><strong>Belville Simulation Room (<code>../Belville/garage.jpg</code>):</strong> Water boundary reset = Oceanicos flow (<code>src/Ω/water.ts</code>).</li>
-        </ul>
-      </section>
-      <section class="card" aria-labelledby="glober-live-title">
-        <h2 id="glober-live-title">Live House Evidence</h2>
-        <p id="glober-observed-at" class="state">NOT_PROBED — read-only local observation only</p>
-        <button id="glober-refresh" type="button">Refresh local evidence</button>
-        <div class="status-grid" aria-live="polite" aria-busy="true" id="glober-status-grid">
-          <div class="status-cell"><strong>Spine :5000</strong><span class="state" data-state="spine">UNKNOWN</span></div>
-          <div class="status-cell"><strong>Brain :11434</strong><span class="state" data-state="brain">UNKNOWN</span></div>
-          <div class="status-cell"><strong>Companion :8088</strong><span class="state" data-state="companion">UNKNOWN</span></div>
-          <div class="status-cell"><strong>RAG Memory</strong><span class="state" data-state="rag">UNKNOWN</span></div>
-          <div class="status-cell"><strong>Whole House Async</strong><span class="state" data-state="async">UNKNOWN</span></div>
-          <div class="status-cell"><strong>Continuum</strong><span class="state" data-state="continuum">UNKNOWN</span></div>
+    <div class="ambient-shell">
+      <header class="ambient-header">
+        <a class="brand" href="/" aria-label="AVRØ Oceanicos home">AVRØ × OCEANICOS // Ω∞v</a>
+        <div class="horizon-status" aria-label="Observed local service status">
+          <span class="status-chip">Θ:5000 <b data-indicator="spine" data-value="UNKNOWN">UNKNOWN</b></span>
+          <span class="status-chip">Ψ:8088 <b data-indicator="companion" data-value="UNKNOWN">UNKNOWN</b></span>
+          <span class="status-chip">Ψ:11434 <b data-indicator="ollama" data-value="UNKNOWN">UNKNOWN</b></span>
+          <span class="status-chip">DAV N=8 <b data-indicator="dav" data-value="UNKNOWN">UNKNOWN</b></span>
         </div>
-      </section>
-    </main>
+        <div class="header-actions">
+          <span class="gate-chip">HUMAN GATE ACTIVE</span>
+          <button class="button button--quiet" id="receipt-toggle" type="button" aria-controls="attestation-drawer" aria-expanded="true">RECEIPT</button>
+        </div>
+      </header>
+
+      <nav class="top-nav" aria-label="House surfaces">
+        <a href="/api/v1/stream">STREAM</a>
+        <a href="#house-body">HOUSE BODY</a>
+        <a href="#dav-evidence">DAV 4D</a>
+        <a href="/?terminal=belville">BELVILLE</a>
+        <a href="/api/v1/continuum/audit">BROWSER</a>
+        <span class="dav-badge status-chip" id="dav-badge">DAV N=8 · UNKNOWN</span>
+      </nav>
+
+      <main class="workspace">
+        <section class="mirror-canvas" aria-labelledby="canvas-title">
+          <div class="canvas-heading">
+            <div>
+              <div class="eyebrow">MIRROR-WATER CANVAS · READ-ONLY LOCAL OBSERVATION</div>
+              <h1 id="canvas-title">Ambient Horizon</h1>
+            </div>
+            <button class="button button--quiet" id="glober-refresh" type="button">Refresh local evidence</button>
+          </div>
+
+          <p class="current-flow">
+            CURRENT:
+            <span class="flow-chain">DROP → DISTINGUISH → VALIDATE → AUTHORIZE → ATTEST</span>
+          </p>
+
+          <div class="stage-grid" aria-label="Current transition state">
+            <div class="stage"><span class="stage-label">DROP</span><span class="stage-state">STAGED_ONLY</span></div>
+            <div class="stage"><span class="stage-label">DISTINGUISH</span><span class="stage-state">UNKNOWN UNTIL OBSERVED</span></div>
+            <div class="stage"><span class="stage-label">VALIDATE</span><span class="stage-state">NOT RUN</span></div>
+            <div class="stage"><span class="stage-label">AUTHORIZE</span><span class="stage-state">HUMAN GATE</span></div>
+            <div class="stage"><span class="stage-label">ATTEST</span><span class="stage-state">NOT EXECUTED</span></div>
+          </div>
+
+          <section class="panel" aria-labelledby="staged-title">
+            <div class="card-heading">
+              <span class="record-id">Δ-0042 · ASYNC EXAMPLE · @github/attest</span>
+              <span class="state-pill">STAGED_ONLY</span>
+            </div>
+            <h2 class="record-title" id="staged-title">Example: attest a verified DAV N=8 invariant</h2>
+            <p class="record-copy">
+              This is a design example, not a queued worker or repository task. No GitHub/MCP call, commit, or ledger write is made by this page.
+            </p>
+            <div class="button-row">
+              <button class="button button--quiet" id="dismiss-example" type="button">Dismiss example</button>
+              <button class="button" id="authorize-attest" type="button" disabled aria-describedby="attest-boundary">Authorize &amp; Attest</button>
+            </div>
+            <p class="record-warning" id="attest-boundary">External mutation is unavailable here; a verified receipt and a separate human-authorized workflow are required.</p>
+          </section>
+
+          <section class="panel" aria-labelledby="sync-example-title">
+            <div class="card-heading">
+              <span class="record-id">Δ-0041 · SYNC EXAMPLE · @ollama/qwen</span>
+              <span class="state-pill">EXAMPLE_ONLY</span>
+            </div>
+            <h2 class="record-title" id="sync-example-title">Illustrative local inference event</h2>
+            <p class="record-copy">A mockup label is not a current model observation. Ollama remains UNKNOWN until the read-only health probe returns evidence.</p>
+          </section>
+
+          <section class="panel" id="house-body" aria-labelledby="house-body-title">
+            <div class="panel-heading">
+              <h2 class="section-title" id="house-body-title">Live House Evidence</h2>
+              <span class="subtle-copy">GET only · no execution or ledger mutation</span>
+            </div>
+            <div class="evidence-grid" id="glober-status-grid" aria-live="polite" aria-busy="true">
+              <div class="evidence-cell"><strong>Spine :5000</strong><span data-state="spine" data-value="UNKNOWN">UNKNOWN</span></div>
+              <div class="evidence-cell"><strong>Brain :11434</strong><span data-state="brain" data-value="UNKNOWN">UNKNOWN</span></div>
+              <div class="evidence-cell"><strong>Companion :8088</strong><span data-state="companion" data-value="UNKNOWN">UNKNOWN</span></div>
+              <div class="evidence-cell"><strong>RAG Memory</strong><span data-state="rag" data-value="UNKNOWN">UNKNOWN</span></div>
+              <div class="evidence-cell"><strong>Whole House Async</strong><span data-state="async" data-value="UNKNOWN">UNKNOWN</span></div>
+              <div class="evidence-cell"><strong>Continuum</strong><span data-state="continuum" data-value="UNKNOWN">UNKNOWN</span></div>
+            </div>
+            <p class="observation-line" id="glober-observed-at" role="status">NOT_PROBED — statuses remain UNKNOWN until observed</p>
+          </section>
+
+          <section class="panel" id="dav-evidence" aria-labelledby="dav-title">
+            <div class="panel-heading">
+              <h2 class="section-title" id="dav-title">DAV 4D Invariant</h2>
+              <span class="state-pill" id="dav-state">UNKNOWN</span>
+            </div>
+            <p class="record-copy">Expected checksum follows 2·N⁴·(N−1). The observed value is shown only after the House API returns it.</p>
+            <pre class="receipt-payload" id="dav-payload">{
+  "tensorN": 8,
+  "expectedChecksum": 57344,
+  "observedChecksum": null,
+  "status": "UNKNOWN"
+}</pre>
+          </section>
+        </section>
+
+        <aside class="attestation-drawer" id="attestation-drawer" aria-labelledby="drawer-title">
+          <div class="drawer-heading">
+            <div>
+              <div class="eyebrow">ATTESTATION RECEIPT // Σ</div>
+              <h2 class="drawer-title" id="drawer-title">Evidence drawer</h2>
+            </div>
+            <button class="icon-button" id="drawer-close" type="button" aria-label="Close attestation drawer">×</button>
+          </div>
+
+          <div class="receipt-label">EVIDENCE STATE</div>
+          <div class="receipt-state" id="receipt-state">STAGED_ONLY · no signed receipt observed</div>
+
+          <div class="receipt-label">HMAC-SHA256 / MERKLE POINTER</div>
+          <div class="receipt-value" id="receipt-hash">NOT PROVIDED · no hash is fabricated</div>
+
+          <div class="receipt-label">ZOD-BOUND PAYLOAD · EXPECTATION ONLY</div>
+          <pre class="receipt-payload" id="receipt-payload">{
+  "tensorN": 8,
+  "expectedChecksum": 57344,
+  "observedChecksum": null,
+  "ledger": "kai_ledger.json",
+  "execution": "NOT_EXECUTED"
+}</pre>
+
+          <p class="subtle-copy">Expected ≡ Observed is a comparison to perform, not a badge to assume. Mirror, not master.</p>
+          <p class="record-warning">Human authority is final. This drawer cannot attest, commit, or mutate external systems.</p>
+        </aside>
+      </main>
+
+      <form class="command-dock" id="command-form">
+        <label class="command-mark" for="command-input">Δ&gt;</label>
+        <input
+          class="command-input"
+          id="command-input"
+          name="command"
+          autocomplete="off"
+          placeholder="Read-only /house, /dav, /sync · @mcp stays staged"
+          aria-label="Read-only House command"
+        />
+        <button class="mode-button mode-control mode-control--sync" id="mode-sync" type="button" aria-pressed="true">SYNC</button>
+        <button class="mode-button mode-control mode-control--async" id="mode-async" type="button" aria-pressed="false">ASYNC</button>
+        <button class="button emit-button" id="command-submit" type="submit">EMIT</button>
+        <span class="hz-badge" aria-label="Visual label only; no tone is emitted">432Hz</span>
+        <div class="visually-hidden" id="command-status" role="status" aria-live="polite"></div>
+        <pre class="command-output" id="command-output" data-visible="false" aria-live="polite"></pre>
+      </form>
+    </div>
+
     <script>
       (() => {
         const grid = document.getElementById('glober-status-grid');
         const refresh = document.getElementById('glober-refresh');
         const observedAt = document.getElementById('glober-observed-at');
+        const form = document.getElementById('command-form');
+        const commandInput = document.getElementById('command-input');
+        const commandSubmit = document.getElementById('command-submit');
+        const commandStatus = document.getElementById('command-status');
+        const commandOutput = document.getElementById('command-output');
+        const davState = document.getElementById('dav-state');
+        const davBadge = document.getElementById('dav-badge');
+        const davPayload = document.getElementById('dav-payload');
+        const receiptPayload = document.getElementById('receipt-payload');
+        const receiptToggle = document.getElementById('receipt-toggle');
+        const drawer = document.getElementById('attestation-drawer');
+        const timeoutMs = 4000;
+        let busy = false;
+        let mode = 'sync';
 
-        const setState = (key, value, detail = '') => {
-          const element = grid.querySelector(`[data-state="${key}"]`);
+        const setTextState = (element, state, detail = '') => {
           if (!element) return;
-          const state = String(value).toUpperCase();
-          element.textContent = detail ? `${state} · ${detail}` : state;
-          element.classList.toggle('verified', state === 'VERIFIED');
-          element.classList.toggle('unknown', state !== 'VERIFIED');
+          const value = String(state || 'UNKNOWN').toUpperCase();
+          element.dataset.value = value;
+          element.textContent = detail ? `${value} · ${detail}` : value;
+        };
+
+        const setIndicator = (name, state, detail = '') => {
+          setTextState(document.querySelector(`[data-indicator="${name}"]`), state, detail);
         };
 
         const probe = async (path) => {
-          const response = await fetch(`/api${path}`, {
-            headers: { accept: 'application/json' },
-            cache: 'no-store',
-          });
-          const payload = await response.json().catch(() => null);
-          return { ok: response.ok, payload };
+          const controller = new AbortController();
+          const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
+          const startedAt = performance.now();
+          try {
+            const response = await fetch(`/api${path}`, {
+              method: 'GET',
+              headers: { accept: 'application/json' },
+              cache: 'no-store',
+              signal: controller.signal,
+            });
+            const payload = await response.json();
+            if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+              throw new Error(`GET ${path} returned a non-object response`);
+            }
+            return { response, payload, elapsedMs: Math.round(performance.now() - startedAt) };
+          } finally {
+            window.clearTimeout(timeout);
+          }
+        };
+
+        const stateFor = (key, response, payload) => {
+          if (response.status === 422 || payload.status === 'DIVERGENT') return 'DIVERGENT';
+          if (payload.status === 'VERIFIED') return 'VERIFIED';
+          if (!response.ok || payload.status === 'UNKNOWN') return 'UNKNOWN';
+          if (key === 'spine' && payload.status === 'ok') return 'OBSERVED';
+          if (key === 'companion' && response.ok) return 'VERIFIED';
+          return 'UNKNOWN';
+        };
+
+        const setObservation = (key, result) => {
+          if (result.status === 'rejected') {
+            const detail = result.reason instanceof Error ? result.reason.message : 'request failed';
+            if (key === 'spine') setIndicator('spine', 'UNKNOWN', detail.slice(0, 100));
+            if (key === 'companion') setIndicator('companion', 'UNKNOWN', detail.slice(0, 100));
+            if (key === 'ollama') setIndicator('ollama', 'UNKNOWN', detail.slice(0, 100));
+            setTextState(grid.querySelector(`[data-state="${key}"]`), 'UNKNOWN', detail.slice(0, 100));
+            return null;
+          }
+
+          const { response, payload, elapsedMs } = result.value;
+          const state = stateFor(key, response, payload);
+          const detail = payload.status || `HTTP ${response.status}`;
+          setTextState(grid.querySelector(`[data-state="${key}"]`), state, detail);
+          if (key === 'spine') setIndicator('spine', state, `${elapsedMs}ms`);
+          if (key === 'companion') setIndicator('companion', state);
+          if (key === 'ollama') setIndicator('ollama', state, payload.model || '');
+          if (key === 'async') {
+            const houseStatus = payload.body?.status || payload.singleHouseBody?.status;
+            if (houseStatus) setTextState(grid.querySelector('[data-state="async"]'), houseStatus, `${payload.concurrentTasks || 0} tasks`);
+          }
+          return payload;
+        };
+
+        const showDavObservation = (payload) => {
+          const invariants = payload && payload.davInvariants;
+          if (!invariants || typeof invariants !== 'object') {
+            setTextState(davState, 'UNKNOWN', 'no DAV observation');
+            setTextState(document.querySelector('[data-indicator="dav"]'), 'UNKNOWN');
+            davBadge.textContent = 'DAV N=8 · UNKNOWN';
+            return;
+          }
+          const n8 = Number.isInteger(invariants.n8) ? invariants.n8 : null;
+          const verified = invariants.verified === true && n8 === 57344;
+          const state = payload.status === 'DIVERGENT' ? 'DIVERGENT' : verified ? 'VERIFIED' : 'UNKNOWN';
+          const body = {
+            tensorN: 8,
+            expectedChecksum: 57344,
+            observedChecksum: n8,
+            status: state,
+          };
+          setTextState(davState, state, n8 === null ? 'not observed' : String(n8));
+          setTextState(document.querySelector('[data-indicator="dav"]'), state, n8 === null ? '' : String(n8));
+          davBadge.textContent = `DAV N=8 · ${state}${n8 === null ? '' : ` · ${n8.toLocaleString()}`}`;
+          davPayload.textContent = JSON.stringify(body, null, 2);
+          receiptPayload.textContent = JSON.stringify({
+            ...body,
+            ledger: 'kai_ledger.json',
+            execution: 'NOT_EXECUTED',
+          }, null, 2);
+        };
+
+        const setBusy = (value) => {
+          busy = value;
+          refresh.disabled = value;
+          commandSubmit.disabled = value;
+          grid.setAttribute('aria-busy', String(value));
+          observedAt.textContent = value
+            ? 'OBSERVING — bounded read-only GET probes'
+            : observedAt.textContent;
         };
 
         const refreshEvidence = async () => {
-          refresh.disabled = true;
-          grid.setAttribute('aria-busy', 'true');
-          observedAt.textContent = 'OBSERVING — read-only local probe';
-
-          const targets = await Promise.allSettled([
-            probe('/health'),
-            probe('/v1/llm/health'),
-            probe('/v1/companion/tensor/4'),
-            probe('/v1/brain/rag/status'),
-            probe('/v1/house/async'),
-            probe('/v1/continuum/audit'),
-          ]);
-          const names = ['spine', 'brain', 'companion', 'rag', 'async', 'continuum'];
-          targets.forEach((target, index) => {
-            const key = names[index];
-            if (target.status !== 'fulfilled' || !target.value.ok) {
-              setState(key, 'UNKNOWN', 'offline or unavailable');
-              return;
-            }
-            const payload = target.value.payload || {};
-            const state = payload.status === 'VERIFIED' || payload.status === 'ok' || payload.success === true
-              ? 'VERIFIED'
-              : 'UNKNOWN';
-            const detail = payload.model || payload.status || payload.service || '';
-            setState(key, state, detail);
-          });
-
-          observedAt.textContent = `OBSERVED ${new Date().toISOString()} · no execution or ledger mutation`;
-          grid.setAttribute('aria-busy', 'false');
-          refresh.disabled = false;
+          if (busy) return;
+          setBusy(true);
+          const checks = [
+            ['spine', '/health'],
+            ['brain', '/v1/llm/health'],
+            ['companion', '/v1/companion/tensor/8'],
+            ['rag', '/v1/brain/rag/status'],
+            ['async', '/v1/house/async'],
+            ['continuum', '/v1/continuum/audit'],
+            ['house', '/v1/house/body'],
+          ];
+          try {
+            const results = await Promise.allSettled(checks.map(([, path]) => probe(path)));
+            let housePayload = null;
+            results.forEach((result, index) => {
+              const [key] = checks[index];
+              const payload = setObservation(key, result);
+              if (key === 'house') housePayload = payload;
+            });
+            showDavObservation(housePayload);
+            observedAt.textContent = `OBSERVED ${new Date().toISOString()} · async fan-out · GET only · no execution or ledger mutation`;
+          } finally {
+            setBusy(false);
+          }
         };
 
+        const summarize = (key, payload, elapsedMs) => {
+          const summary = {
+            status: payload.status || 'UNKNOWN',
+            observedAt: payload.observedAt || payload.observed_at || null,
+            elapsedMs,
+          };
+          if (key === 'house' || key === 'dav') {
+            summary.entityCount = payload.entityCount ?? null;
+            summary.davInvariants = payload.davInvariants || null;
+            summary.taproot = payload.taproot
+              ? { status: payload.taproot.status || 'UNKNOWN', execution: payload.taproot.execution || 'NOT_EXECUTED' }
+              : null;
+          }
+          if (key === 'async') {
+            summary.concurrentTasks = payload.concurrentTasks ?? null;
+            summary.wallClockMs = payload.wallClockMs ?? null;
+            summary.taskStates = Array.isArray(payload.tasks)
+              ? payload.tasks.map((task) => ({ id: task.id, status: task.status || 'UNKNOWN' }))
+              : [];
+          }
+          return summary;
+        };
+
+        const showCommand = (state, message, payload = null) => {
+          commandStatus.textContent = `${state} · ${message}`;
+          commandOutput.textContent = payload ? JSON.stringify(payload, null, 2) : message;
+          commandOutput.dataset.visible = 'true';
+        };
+
+        const routeCommand = (command) => {
+          if (command.startsWith('@mcp') || command.startsWith('@github/')) {
+            return { blocked: true, message: 'STAGED_ONLY · external actions are not dispatched from this surface' };
+          }
+          const token = command.split(/\s+/, 1)[0];
+          if (mode === 'sync') {
+            if (token === '/house') return { key: 'house', path: '/v1/house/body' };
+            if (token === '/dav') return { key: 'dav', path: '/v1/house/body' };
+            if (token === '/sync') return { key: 'sync', path: '/v1/house/sync' };
+            if (token === '/async') return { blocked: true, message: 'Select ASYNC mode; nothing was requested' };
+          } else {
+            if (token === '/house' || token === '/async') return { key: 'async', path: '/v1/house/async' };
+            if (token === '/dav' || token === '/sync') return { blocked: true, message: 'Select SYNC mode; nothing was requested' };
+          }
+          return { blocked: true, message: 'UNKNOWN · allowed read-only commands: /house, /dav, /sync, /async' };
+        };
+
+        form.addEventListener('submit', async (event) => {
+          event.preventDefault();
+          if (busy) return;
+          const command = commandInput.value.trim().toLowerCase();
+          if (!command) {
+            showCommand('UNKNOWN', 'Enter a read-only command; no request was sent');
+            return;
+          }
+          const route = routeCommand(command);
+          if (route.blocked) {
+            showCommand(route.message.startsWith('STAGED_ONLY') ? 'NOT_EXECUTED' : 'UNKNOWN', route.message);
+            return;
+          }
+
+          setBusy(true);
+          try {
+            const result = await probe(route.path);
+            const state = stateFor(route.key, result.response, result.payload);
+            const summary = summarize(route.key, result.payload, result.elapsedMs);
+            if (route.key === 'dav') showDavObservation(result.payload);
+            showCommand(state, `${route.path} · GET · no ledger mutation`, summary);
+          } catch (error) {
+            const detail = error instanceof Error ? error.message : 'request failed';
+            showCommand('UNKNOWN', `GET failed: ${detail.slice(0, 140)}`);
+          } finally {
+            setBusy(false);
+          }
+        });
+
+        document.getElementById('mode-sync').addEventListener('click', (event) => {
+          mode = 'sync';
+          event.currentTarget.setAttribute('aria-pressed', 'true');
+          document.getElementById('mode-async').setAttribute('aria-pressed', 'false');
+        });
+        document.getElementById('mode-async').addEventListener('click', (event) => {
+          mode = 'async';
+          event.currentTarget.setAttribute('aria-pressed', 'true');
+          document.getElementById('mode-sync').setAttribute('aria-pressed', 'false');
+        });
+
+        document.getElementById('dismiss-example').addEventListener('click', () => {
+          document.getElementById('staged-title').closest('.panel').hidden = true;
+        });
+        document.getElementById('drawer-close').addEventListener('click', () => {
+          drawer.hidden = true;
+          receiptToggle.setAttribute('aria-expanded', 'false');
+        });
+        receiptToggle.addEventListener('click', () => {
+          drawer.hidden = !drawer.hidden;
+          receiptToggle.setAttribute('aria-expanded', String(!drawer.hidden));
+        });
         refresh.addEventListener('click', () => void refreshEvidence());
         void refreshEvidence();
       })();

@@ -21,6 +21,7 @@ describe('Vibe OS surface', () => {
     ['browser', 'Reality Browser'],
     ['presence', 'Presence Bridge'],
     ['ete', '💧 ∆VRØ House'],
+    ['oneui', 'One UI Mirror-Water preview'],
   ] as const)('announces the %s surface while it loads', (surface, label) => {
     render(<HouseSurfaceLoading surface={surface} />);
 
@@ -73,7 +74,7 @@ describe('Vibe OS surface', () => {
     const houseFaces = screen.getByRole('navigation', { name: 'House entity faces' });
     expect(within(houseFaces).getByRole('button', { name: 'Conversation' })).toHaveAttribute('aria-current', 'page');
     expect(within(houseFaces).getByRole('button', { name: '💧 ∆VRØ House' })).toBeInTheDocument();
-    expect(within(houseFaces).getByText('6 SURFACES')).toBeInTheDocument();
+    expect(within(houseFaces).getByText('7 SURFACES')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /AVRØ HOUSE emblem/i })).toBeInTheDocument();
     expect(screen.getByText('PLATFORM')).toBeInTheDocument();
     expect(screen.getByText('VERIFICATION ENGINE')).toBeInTheDocument();
@@ -81,6 +82,19 @@ describe('Vibe OS surface', () => {
     expect(screen.getByText(/Ø consent unobserved · HOUSE → CITY outbox NOT_EXECUTED/i)).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Invisible Online Computer' })).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
+  });
+
+  it('opens the local One UI preview from the House dock', async () => {
+    installFetch();
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole('button', { name: 'One UI mirror' }));
+
+    expect(
+      await screen.findByRole('main', { name: 'One UI Mirror-Water local preview' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('NOT EXECUTED')).toBeInTheDocument();
   });
 
   it('keeps a divergent water fold divergent', async () => {

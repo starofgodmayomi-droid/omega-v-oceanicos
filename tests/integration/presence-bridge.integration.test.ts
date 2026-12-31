@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import test from 'node:test';
@@ -796,4 +796,78 @@ test('attestSingleHouseBodyThroughTaproot stays fail-closed on an incomplete fol
   assert.equal(divergent.execution, 'NOT_EXECUTED');
   assert.equal(divergent.ledgerMutation, false);
   assert.match(divergent.anchorDigest ?? '', /^[0-9a-f]{64}$/);
+});
+
+test('POST /v1/house/body/attest returns a response-only human-gated stage', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'omega-house-body-attest-'));
+  const ledgerPath = new URL('../../kai_ledger.json', import.meta.url);
+  const ledgerBefore = readFileSync(ledgerPath, 'utf8');
+  const app = createApp(join(directory, 'api.db'), false, {
+    allowUnsignedCycle: true,
+    presenceOptions: { probeUrl: async () => true },
+  });
+
+  try {
+    await app.ready();
+    const response = await app.inject({ method: 'POST', url: '/v1/house/body/attest', payload: {} });
+    assert.equal(response.statusCode, 202);
+    const staged = response.json();
+    assert.equal(staged.status, 'STAGED_ONLY');
+    assert.equal(staged.body.status, 'VERIFIED');
+    assert.equal(staged.taproot.status, 'VERIFIED');
+    assert.match(staged.stage.id, /^[0-9a-f]{64}$/);
+    assert.equal(staged.stage.receiptCandidate.algorithm, 'SHA-256');
+    assert.equal(staged.stage.receiptCandidate.digest, staged.taproot.anchorDigest);
+    assert.equal(staged.stage.receiptCandidate.committed, false);
+    assert.equal(staged.stage.persistence, 'NOT_PERSISTED');
+    assert.equal(staged.stage.humanGate, 'REVIEW_REQUIRED');
+    assert.equal(staged.execution, 'NOT_EXECUTED');
+    assert.equal(staged.ledgerMutation, false);
+  } finally {
+    await app.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+
+  assert.equal(readFileSync(ledgerPath, 'utf8'), ledgerBefore);
+});
+
+test('POST /v1/house/body/attest rejects caller approval and fails closed on unknown limbs', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'omega-house-body-attest-unknown-'));
+  let probes = 0;
+  const ledgerPath = new URL('../../kai_ledger.json', import.meta.url);
+  const ledgerBefore = readFileSync(ledgerPath, 'utf8');
+  const app = createApp(join(directory, 'api.db'), false, {
+    allowUnsignedCycle: true,
+    presenceOptions: {
+      probeUrl: async () => {
+        probes += 1;
+        return false;
+      },
+    },
+  });
+
+  try {
+    await app.ready();
+    const attemptedApproval = await app.inject({
+      method: 'POST',
+      url: '/v1/house/body/attest',
+      payload: { approved: true },
+    });
+    assert.equal(attemptedApproval.statusCode, 400);
+    assert.equal(attemptedApproval.json().error, 'ATTESTATION_REQUEST_MUST_BE_EMPTY');
+    assert.equal(probes, 0);
+
+    const unknown = await app.inject({ method: 'POST', url: '/v1/house/body/attest', payload: {} });
+    assert.equal(unknown.statusCode, 503);
+    assert.equal(unknown.json().status, 'UNKNOWN');
+    assert.equal(unknown.json().bodyStatus, 'UNKNOWN');
+    assert.equal(unknown.json().execution, 'NOT_EXECUTED');
+    assert.equal(unknown.json().ledgerMutation, false);
+    assert.equal('stage' in unknown.json(), false);
+  } finally {
+    await app.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+
+  assert.equal(readFileSync(ledgerPath, 'utf8'), ledgerBefore);
 });

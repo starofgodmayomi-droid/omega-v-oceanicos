@@ -168,6 +168,8 @@ test('the declared outward ring stays inside this repository', () => {
     'apps/api/src/presence-bridge-route.ts',
     'packages/mini/src/water-flow.ts',
     'apps/web/src/WaterFlowPanel.tsx',
+    'apps/web/src/OneUIMirrorPortal.tsx',
+    'apps/web/src/OneUIMirrorPortal.css',
   ]) {
     assert.equal(REPO_OUTWARD_RING.filter((entry) => entry.path === path).length, 1);
   }

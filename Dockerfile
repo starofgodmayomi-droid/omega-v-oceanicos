@@ -18,6 +18,7 @@ RUN pnpm install --frozen-lockfile
 COPY apps/ apps/
 COPY tsconfig.json ./
 COPY bin/ bin/
+COPY taproot/ taproot/
 
 ARG VITE_API_URL=/api
 ENV VITE_API_URL=$VITE_API_URL
@@ -35,6 +36,7 @@ COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/packages ./packages
 COPY --from=builder /app/apps/api ./apps/api
 COPY --from=builder /app/bin ./bin
+COPY --from=builder /app/taproot ./taproot
 
 ENV NODE_ENV=production
 EXPOSE 5000
