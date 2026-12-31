@@ -30,6 +30,9 @@ const LazySingleBodyPanel = lazy(() =>
 const LazyRepoRingPanel = lazy(() =>
   import('./RepoRingPanel').then(({ RepoRingPanel }) => ({ default: RepoRingPanel }))
 );
+const LazySpiritBodySoulPanel = lazy(() =>
+  import('./SpiritBodySoulPanel').then(({ SpiritBodySoulPanel }) => ({ default: SpiritBodySoulPanel }))
+);
 const LazyTaprootKernelPanel = lazy(() =>
   import('./TaprootKernelPanel').then(({ TaprootKernelPanel }) => ({ default: TaprootKernelPanel }))
 );
@@ -1053,6 +1056,7 @@ export function VibeOS({
   const [singleBodyPayload, setSingleBodyPayload] = useState<any>(null);
   const [singleBodyOpen, setSingleBodyOpen] = useState<boolean>(false);
   const [repoRingOpen, setRepoRingOpen] = useState<boolean>(false);
+  const [waveOpen, setWaveOpen] = useState<boolean>(false);
   const [taprootOpen, setTaprootOpen] = useState<boolean>(false);
   const [equationState, setEquationState] = useState<HealthObservation>({
     status: 'UNKNOWN',
@@ -6084,6 +6088,32 @@ export function VibeOS({
               <div id="lucid-repo-ring-drawer" className="vibe-proof-drawer">
                 <Suspense fallback={<LazyFeatureFallback label="Loading whole repository ring…" />}>
                   <LazyRepoRingPanel />
+                </Suspense>
+              </div>
+            )}
+          </section>
+
+          <section className="vibe-proof" aria-label="Spirit Body Soul wave drawer">
+            <div className="vibe-proof-trigger-row">
+              <div>
+                <span className="vibe-proof-kicker">8B OMI WAVE · SPIRIT ⊗ BODY ⊗ SOUL</span>
+                <p>Three declared axes of the ring · fold → expand → reconcile</p>
+              </div>
+              <button
+                type="button"
+                className="vibe-proof-toggle"
+                aria-expanded={waveOpen}
+                aria-controls="lucid-spirit-body-soul-drawer"
+                onClick={() => setWaveOpen((open) => !open)}
+              >
+                {waveOpen ? 'Close Wave' : 'Open Wave'}
+                <span aria-hidden="true">{waveOpen ? ' −' : ' +'}</span>
+              </button>
+            </div>
+            {waveOpen && (
+              <div id="lucid-spirit-body-soul-drawer" className="vibe-proof-drawer">
+                <Suspense fallback={<LazyFeatureFallback label="Loading Spirit ⊗ Body ⊗ Soul wave…" />}>
+                  <LazySpiritBodySoulPanel />
                 </Suspense>
               </div>
             )}

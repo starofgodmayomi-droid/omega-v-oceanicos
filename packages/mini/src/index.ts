@@ -277,6 +277,24 @@ export type {
 } from './ecosystem-body-equation.js';
 
 export {
+  SPIRIT_BODY_SOUL_LAW,
+  WAVE_AXES,
+  WAVE_AXIS_ROLES,
+  compressSpiritBodySoulWave,
+  expandSpiritBodySoulWave,
+  partitionRing,
+  reconcileSpiritBodySoulWaveAsync,
+} from './spirit-body-soul-wave.js';
+export type {
+  WaveAxis,
+  WaveAxisBody,
+  WaveBody,
+  WaveCompression,
+  WaveExpansion,
+  WaveReconciliation,
+} from './spirit-body-soul-wave.js';
+
+export {
   trainBPE,
   encode as encodeBPE,
   decode as decodeBPE,

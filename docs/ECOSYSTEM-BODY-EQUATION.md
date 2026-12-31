@@ -55,6 +55,8 @@ A skill that also exists under `.claude/skills/` is a published twin. The water 
 | `POST` | `/v1/ecosystem/equation/expand` | Restores a body. A bad digest is `400`. |
 | `GET` | `/v1/ecosystem/repo` | Awaits a read of the declared outward ring from the checkout (`OMEGA_REPO_ROOT`, else the process working directory), compresses it, expands it, and reconciles the expanded hashes against disk. `reconciliation: VERIFIED` is a hash comparison of this checkout, not a deployment claim. |
 | `POST` | `/v1/ecosystem/repo/expand` | Restores a supplied body and reconciles it against disk asynchronously. A tampered digest is `400 INVALID`; changed bytes on disk are `DIVERGENT`, not `VERIFIED`. |
+| `GET` | `/v1/ecosystem/wave` | Folds the same outward ring onto three declared axes — spirit (`contract`), body (`kernel`/`api`/`web`/`cli`), soul (`docs`/`skill`/`test`) — and returns one wave digest over the three axis digests. Read-only; `execution` stays `NOT_EXECUTED`. |
+| `POST` | `/v1/ecosystem/wave/expand` | Restores a supplied wave, re-checks each axis body against its own digest, and re-reads every path from disk. A tampered wave digest is `400 INVALID`; one changed file makes the wave `DIVERGENT`. |
 
 `GET /v1/ecosystem/repo` and `POST /v1/ecosystem/repo/expand` use the async twins
 `observeOutwardFilesAsync` and `reconcileOutwardExpansionAsync`, which keep the same
@@ -64,6 +66,25 @@ while the ring is read. `pnpm compress:repo` still runs the synchronous path.
 The Vibe OS surface carries the read in `apps/web/src/RepoRingPanel.tsx` (drawer
 `Open Repo Ring`): it shows the observed ring, remembers nothing it did not read, and
 `EXPAND` posts the returned body back to the API so the reconciliation verdict is the
+server's, not the panel's.
+
+### 8B Omi Wave — Spirit ⊗ Body ⊗ Soul
+
+`packages/mini/src/spirit-body-soul-wave.ts` projects `REPO_OUTWARD_RING` onto three
+axes by role. The projection is a declaration, like the 4×4×4×4 coordinates: it is not
+inferred truth. Each axis is folded by the same equation, so a wave inherits the ring's
+containment, its `Evidence = ∅` halt, and its refusal to call compression permission.
+The wave digest is `SHA-256` over the three axis digests, and an expansion is accepted
+only when every axis body still matches its own digest and the combined digest
+recomputes.
+
+Spirit here is the written law read as bytes from disk — `ECOSYSTEM_BODY.md`,
+`OMEGA_UPGRADE_MAX_COMPRESS.md`, `CHARTER.md`. It is not a claim of consciousness,
+spiritual fact, authority or consent, and a verified wave is still only a hash
+comparison of this checkout.
+
+`apps/web/src/SpiritBodySoulPanel.tsx` (drawer `Open Wave` on the Vibe OS surface) shows
+the three axes and posts the returned wave back for `EXPAND`, so the verdict is the
 server's, not the panel's.
 
 The upgrade object on each response stays `NOT_EXECUTED`.

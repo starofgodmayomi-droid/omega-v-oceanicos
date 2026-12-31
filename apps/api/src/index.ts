@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { LocalEmbeddingMemory, MAX_PROOF_OF_WORK_ATTEMPTS, RememberEngine } from '@oceanicos/remember';
-import { attestEcosystemBodyThroughTaproot, FileConnectorObservationStore, FileValueNavigatorStore, LocalSenderbox, MiniKernel, buildOmegaWaterFlow, compressRepoEquation, compressRepoTowardUpgrade, compressSingleBody, evaluateEcosystemFixpoint, executeAuthorizedTransition, expandRepoEquation, expandSingleBody, ECOSYSTEM_BODY_EQUATION_ID, ECOSYSTEM_BODY_EQUATION_SOURCE, ECOSYSTEM_BODY_REALITY, EQUATION_LAW_OBSERVATION, EQUATION_TEXT, REPO_OUTWARD_RING, observeOutwardFilesAsync, reconcileOutwardExpansionAsync, listOmegaWorkers, resolveChangeAdmission, verifyExecutedReality, trainBPE, mergesToArray, OCEANIC_LIVING_CHARTER_CORE_TEXT } from '@oceanicos/mini';
+import { attestEcosystemBodyThroughTaproot, FileConnectorObservationStore, FileValueNavigatorStore, LocalSenderbox, MiniKernel, buildOmegaWaterFlow, compressRepoEquation, compressRepoTowardUpgrade, compressSingleBody, evaluateEcosystemFixpoint, executeAuthorizedTransition, expandRepoEquation, expandSingleBody, ECOSYSTEM_BODY_EQUATION_ID, ECOSYSTEM_BODY_EQUATION_SOURCE, ECOSYSTEM_BODY_REALITY, EQUATION_LAW_OBSERVATION, EQUATION_TEXT, REPO_OUTWARD_RING, observeOutwardFilesAsync, reconcileOutwardExpansionAsync, SPIRIT_BODY_SOUL_LAW, WAVE_AXES, compressSpiritBodySoulWave, expandSpiritBodySoulWave, reconcileSpiritBodySoulWaveAsync, listOmegaWorkers, resolveChangeAdmission, verifyExecutedReality, trainBPE, mergesToArray, OCEANIC_LIVING_CHARTER_CORE_TEXT } from '@oceanicos/mini';
 import type { SingleBodyEntry } from '@oceanicos/mini';
 import { AsymmetricValidationGuard, DeclarativeVerificationEngine, MultiRegionMeshConvergence } from '@oceanicos/verification';
 import { ObserverEngine } from '@oceanicos/observer';
@@ -873,6 +873,66 @@ export function createApp(
       reconciliation,
       evidence: 'FILESYSTEM_ASYNC_READ',
       evidenceBoundary: 'Reconciliation re-read each expanded path from disk. A VERIFIED result is a hash comparison of this checkout, not a deployment claim.',
+    };
+  });
+  // 8B Omi Wave — Spirit ⊗ Body ⊗ Soul: the same outward ring, projected onto
+  // three declared axes and folded into one digest. Read-only, like the ring.
+  fastify.get('/v1/ecosystem/wave', async () => {
+    const root = repoRoot();
+    const observed = await observeOutwardFilesAsync(root, REPO_OUTWARD_RING);
+    const wave = compressSpiritBodySoulWave(observed.surfaces);
+    const body = wave.body;
+    const axes = body
+      ? WAVE_AXES.map((axis) => ({
+          axis,
+          roles: body.axes[axis].roles,
+          declared: body.axes[axis].paths.length,
+          remembered: body.axes[axis].memory.length,
+          status: body.axes[axis].status,
+          digest: body.axes[axis].digest,
+        }))
+      : [];
+    return {
+      success: wave.status !== 'INVALID',
+      law: SPIRIT_BODY_SOUL_LAW,
+      source: ECOSYSTEM_BODY_EQUATION_SOURCE,
+      reality: ECOSYSTEM_BODY_REALITY,
+      evaluatedAt: new Date().toISOString(),
+      evidence: 'FILESYSTEM_ASYNC_READ',
+      evidenceBoundary:
+        'A wave folds three declared axes of this checkout read from disk. Spirit is the written law read as bytes — not a claim of consciousness, spiritual fact, authority or consent. Nothing was deployed, merged or upgraded.',
+      ring: REPO_OUTWARD_RING.length,
+      status: wave.status,
+      digest: body?.digest ?? null,
+      axes,
+      remembered: body
+        ? WAVE_AXES.reduce((total, axis) => total + body.axes[axis].memory.length, 0)
+        : 0,
+      halt: body?.halt ?? null,
+      execution: 'NOT_EXECUTED',
+      // Returned so the browser can send it back to /wave/expand; hashes only.
+      wave: body,
+      issues: wave.issues,
+    };
+  });
+  fastify.post('/v1/ecosystem/wave/expand', { preHandler: requireReadAccess }, async (request: any, reply) => {
+    const body = request.body && typeof request.body === 'object' && !Array.isArray(request.body) ? request.body as Record<string, unknown> : {};
+    const expansion = expandSpiritBodySoulWave(body.wave ?? body.body ?? body);
+    if (expansion.status !== 'EXPANDED') {
+      return reply.status(400).send({ success: false, status: 'INVALID', issues: expansion.issues });
+    }
+    const reconciliation = await reconcileSpiritBodySoulWaveAsync(repoRoot(), expansion);
+    return {
+      success: true,
+      status: reconciliation.status,
+      entries: expansion.entries.length,
+      digest: expansion.digest,
+      digestMatches: expansion.digestMatches,
+      axes: reconciliation.axes,
+      reconciliation,
+      evidence: 'FILESYSTEM_ASYNC_READ',
+      evidenceBoundary:
+        'Reconciliation re-read every expanded path from disk, one axis at a time. A VERIFIED wave is a hash comparison of this checkout, not a deployment claim.',
     };
   });
   fastify.get('/v1/mood', async () => {

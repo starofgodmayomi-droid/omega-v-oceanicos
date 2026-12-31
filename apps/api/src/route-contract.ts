@@ -147,6 +147,8 @@ export const API_ROUTE_INVENTORY = [
   'POST /v1/ecosystem/equation/expand',
   'GET /v1/ecosystem/repo',
   'POST /v1/ecosystem/repo/expand',
+  'GET /v1/ecosystem/wave',
+  'POST /v1/ecosystem/wave/expand',
   'GET /v1/mood',
   'GET /v1/therapeutic/state',
   'POST /v1/therapeutic/transition',
