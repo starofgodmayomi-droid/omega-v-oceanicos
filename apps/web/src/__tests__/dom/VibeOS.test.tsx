@@ -80,7 +80,38 @@ describe('Vibe OS surface', () => {
     expect(screen.getByLabelText('SYNC ↔ ASYNC Bridge status')).toHaveTextContent('UNKNOWN');
     expect(screen.getByText(/Ø consent unobserved · HOUSE → CITY outbox NOT_EXECUTED/i)).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Invisible Online Computer' })).not.toBeInTheDocument();
+    const houseTools = screen.getByText('House tools').closest('details');
+    expect(houseTools).not.toHaveAttribute('open');
+    expect(screen.getByRole('button', { name: /🌌 Continuum Audit/i })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText('Fastify Spine status')).toHaveTextContent('OBSERVED'));
+  });
+
+  it('compresses the continuum line until an audit is observed', async () => {
+    installFetch({
+      '/api/v1/continuum/audit': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          continuum: {
+            convergence: 'CONVERGED',
+            totalLayers: 10,
+            activeLayers: 10,
+            invariant: 'VERIFY(ΔREALITY)',
+          },
+        }),
+    });
+    const user = userEvent.setup();
+    render(<VibeOS active={true} />);
+
+    expect(screen.getByText('House tools').closest('details')).not.toHaveAttribute('open');
+    await user.click(screen.getByText('House tools'));
+    expect(screen.getByText('House tools').closest('details')).toHaveAttribute('open');
+    expect(screen.getByRole('button', { name: /🌌 Continuum Audit/i })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByLabelText('10-Layer Continuum Status')).toHaveTextContent(
+        '10/10 layers observed · VERIFY(ΔREALITY)'
+      );
+    });
   });
 
   it('keeps a divergent water fold divergent', async () => {
@@ -1052,8 +1083,10 @@ describe('Vibe OS surface', () => {
     installFetch();
     render(<VibeOS active={false} />);
 
-    expect(screen.getByLabelText('10-Layer Continuum Status')).toBeInTheDocument();
-    expect(screen.getByText(/🏛️ 10\/10 Layers Converged · VERIFY\(ΔREALITY\)/i)).toBeInTheDocument();
+    expect(screen.getByLabelText('10-Layer Continuum Status')).toHaveTextContent(
+      'Continuum unprobed · convergence not claimed'
+    );
+    expect(screen.queryByText(/10\/10 Layers Converged/i)).not.toBeInTheDocument();
     expect(screen.getByLabelText('Frontend Surface · 3000 status')).toHaveTextContent('SUPPORTED');
     expect(screen.getByLabelText('Sandbox Runner status')).toHaveTextContent('SUPPORTED');
     expect(screen.getByLabelText('5-Layer Continuum status')).toBeInTheDocument();
