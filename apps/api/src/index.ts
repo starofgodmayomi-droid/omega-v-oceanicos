@@ -39,6 +39,7 @@ import { registerEvalsStatusRoutes } from './evals-status-route.js';
 import { registerEdgeFinopsRoutes } from './edge-finops-route.js';
 import { registerSoulHarmonicRoute } from './soul-harmonic-route.js';
 import { registerSoulVectorRoutes } from './soul-vector-route.js';
+import { registerOmiWaveRoutes } from './omi-wave-route.js';
 import { matchesOllamaModel } from './llm-health.js';
 
 export { EteHouseStore } from './ete-house-store.js';
@@ -367,6 +368,7 @@ export function createApp(
   registerEdgeFinopsRoutes(fastify);
   registerSoulHarmonicRoute(fastify, eteConsentStore);
   registerSoulVectorRoutes(fastify);
+  registerOmiWaveRoutes(fastify);
   const belvilleStore = registerBelvilleRoutes(fastify, dbPath);
   const continuumOptions = {
     probeRuntime: options.saosOptions?.probeRuntime,

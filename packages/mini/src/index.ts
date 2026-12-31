@@ -51,6 +51,23 @@ export type {
 export { observeCandidateChange } from './change.js';
 export { admitSoulVectorClaim, readSoulVector, SOUL_VECTOR_BOUNDARY } from './soul-vector.js';
 export type { SoulVectorAdmission, SoulVectorAgent, SoulVectorMirror } from './soul-vector.js';
+export {
+  composeOmiWave,
+  OMI_WAVE_AXES,
+  OMI_WAVE_BOUNDARY,
+  OMI_WAVE_NAME,
+  OMI_WAVE_NOTATION,
+  OMI_WAVE_VERSION,
+} from './omi-wave.js';
+export type {
+  OmiWaveAxis,
+  OmiWaveAxisEvidence,
+  OmiWaveAxisHolder,
+  OmiWaveAxisId,
+  OmiWaveAxisInput,
+  OmiWaveAxisStatus,
+  OmiWaveRead,
+} from './omi-wave.js';
 export { resolveChangeAdmission } from './admission.js';
 export type { OmegaAdmissionEvidence } from './admission.js';
 export { executeAuthorizedTransition } from './transition.js';

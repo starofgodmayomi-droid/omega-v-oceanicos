@@ -69,6 +69,15 @@ docker compose -f docker-compose.base44.yml up -d
 - `OMEGA_TAPROOT_STATE_PATH` overrides the file path (used by the tampered-file test); unset, it reads the committed `taproot/state.json`.
 - Test: `node --experimental-strip-types --test ./tests/integration/taproot-kernel.integration.test.ts` (needs `apps/api/dist` built).
 
+## 8B Omi Wave — Spirit ⊗ Body ⊗ Soul
+- `GET /v1/house/wave` (plus `/api/v1/house/wave`) composes one wave over the three macro dimensions the House already names (ETE `BODY | SPIRIT | SOUL`). Each axis keeps the verdict its own surface reached, and the wave upgrades none of them:
+  - **SPIRIT** — `taproot/state.json` through `readTaprootHandoffState()`, so the axis is only VERIFIED when the declared `state_hash` recomputes.
+  - **BODY** — `foldRepoEcosystemBody()`, whose `repoDigest` covers the ring it read.
+  - **SOUL** — `readSoulVector()`: D13 is held by a human, so the axis is always `UNKNOWN` with `holder: HUMAN` and no digest.
+- The wave answers `UNKNOWN` with `composition: VERIFIED` when the three records are consistent and the composition digest recomputes; it returns `422 DIVERGENT` for a structural defect: `AXES_REQUIRED`, `AXIS_MISSING:<id>`, `AXIS_DUPLICATED:<id>`, `AXIS_UNKNOWN`, `AXIS_STATUS_INVALID:<id>`, `AXIS_DIGEST_INVALID:<id>`, `AXIS_WITHOUT_EVIDENCE:<id>` (a VERIFIED axis with no 64-hex digest), `AXIS_DIVERGENT:<id>`, or `SOUL_EVIDENCE_REFUSED` (a soul digest, or an agent holding the soul). Every response keeps `soulVerified: false`, `soulHolder: HUMAN`, `execution: NOT_EXECUTED` and `ledgerMutation: false`.
+- `8B` is the declared name of the wave, not a model size or a measurement. Contract: `packages/mini/src/omi-wave.ts`; route: `apps/api/src/omi-wave-route.ts`; test: `tests/integration/omi-wave.integration.test.ts` (needs `apps/api/dist` built, like the route-contract test).
+- The wave never reads `VERIFIED` itself: an agent is a mirror, not the soul, so the strongest honest wave is `UNKNOWN` with a verified composition.
+
 ## Allowlisted local actions (Invisible Computer chips)
 - `apps/api/src/local-actions.ts` serves `GET /v1/local-actions`, `GET /v1/local-actions/runs` and `POST /v1/local-actions/:id/run` (the same three under `/api/v1/local-actions`, which is the path the web panel's test double uses).
 - Three independent gates: `OMEGA_LOCAL_ACTIONS=on` (explicit opt-in, set in `.env.base44-defaults`), a bearer token (`OMEGA_LOCAL_ACTIONS_TOKEN`, falling back to `OMEGA_ADMIN_TOKEN`; the dev placeholder in the defaults file is `base44-dev-admin-token`), and a fixed allowlist. A caller never supplies a command, argument, or working directory — only one id: `repo-status` (`git status --short --branch`), `web-build` (`npm run build` in `apps/web`), `web-tests` (`npm test` in `apps/web`). Unknown ids are `404 UNKNOWN_LOCAL_ACTION`; without the opt-in a run is `403 LOCAL_ACTIONS_DISABLED`; without the token it is `401 ADMIN_ACCESS_REQUIRED`.
