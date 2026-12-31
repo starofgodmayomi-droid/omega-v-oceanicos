@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { describe, expect, it } from '../harness/jest-compat.ts';
 
 /**
  * An assertion budget must be reachable, or it is not a budget.
@@ -21,8 +22,18 @@ import { join } from 'node:path';
  */
 describe('dom assertion budgets stay inside their test budget', () => {
   const root = process.cwd();
-  const suite = readFileSync(join(root, 'apps/web/src/__tests__/dom/App.test.tsx'), 'utf8');
   const setup = readFileSync(join(root, 'jest.setup.dom.ts'), 'utf8');
+  const web = JSON.parse(readFileSync(join(root, 'apps/web/package.json'), 'utf8')).scripts as Record<
+    string,
+    string
+  >;
+
+  // The suites the DOM gate actually runs. App.test.tsx carried the original
+  // 30s `findByRole` and is parked as unrun, so measuring it now would pin a
+  // budget nothing can spend.
+  const suites = [...String(web['test:current-dom'] ?? '').matchAll(/src\/__tests__\/dom\/[^\s"]+\.tsx/g)].map(
+    (match) => match[0]
+  );
 
   /** The suite-wide default every test inherits unless it declares its own. */
   const defaultTestBudget = Number(
@@ -34,30 +45,39 @@ describe('dom assertion budgets stay inside their test budget', () => {
     expect(defaultTestBudget).toBeGreaterThan(0);
   });
 
+  it('reads the DOM suites the gate runs', () => {
+    expect(suites.length).toBeGreaterThan(0);
+  });
+
   /**
    * `it('...', async () => { ... }, 90_000)` — the trailing argument is the
    * per-test budget. Tests without one inherit the suite default.
    */
-  const declaredPerTestBudgets = Array.from(suite.matchAll(/^\s*\}, (\d[\d_]*)\);$/gm)).map((m) =>
-    Number(m[1].replace(/_/g, ''))
-  );
-
-  /** Every explicit `{ timeout: N }` handed to a query or waitFor. */
-  const assertionBudgets = Array.from(suite.matchAll(/timeout:\s*(\d[\d_]*)/g)).map((m) =>
-    Number(m[1].replace(/_/g, ''))
-  );
-
-  it('finds the assertion budgets it means to check', () => {
-    expect(assertionBudgets.length).toBeGreaterThan(0);
-  });
-
-  it('never gives an assertion the whole test budget or more', () => {
+  const perSuite = suites.map((suite) => {
+    const source = readFileSync(join(root, 'apps/web', suite), 'utf8');
+    const declaredPerTestBudgets = Array.from(source.matchAll(/^\s*\}, (\d[\d_]*)\);$/gm)).map((m) =>
+      Number(m[1].replace(/_/g, ''))
+    );
+    /** Every explicit `{ timeout: N }` handed to a query or waitFor. */
+    const assertionBudgets = Array.from(source.matchAll(/timeout:\s*(\d[\d_]*)/g)).map((m) =>
+      Number(m[1].replace(/_/g, ''))
+    );
     // The governing budget for a long assertion is the largest per-test
     // budget declared in the file, falling back to the suite default when no
     // test declares one.
     const governing = Math.max(defaultTestBudget, ...declaredPerTestBudgets);
+    return { suite, assertionBudgets, governing };
+  });
 
-    const unreachable = assertionBudgets.filter((budget) => budget >= governing);
+  it('finds the assertion budgets it means to check', () => {
+    const total = perSuite.reduce((count, entry) => count + entry.assertionBudgets.length, 0);
+    expect(total).toBeGreaterThan(0);
+  });
+
+  it('never gives an assertion the whole test budget or more', () => {
+    const unreachable = perSuite.flatMap(({ suite, assertionBudgets, governing }) =>
+      assertionBudgets.filter((budget) => budget >= governing).map((budget) => `${suite}: ${budget}`)
+    );
 
     // An assertion allowed to wait as long as its test cannot fail on its own
     // terms: jest kills it first, aborting inside act() and taking the rest of
@@ -66,13 +86,18 @@ describe('dom assertion budgets stay inside their test budget', () => {
   });
 
   it('leaves real headroom for the setup that precedes the assertion', () => {
-    const governing = Math.max(defaultTestBudget, ...declaredPerTestBudgets);
-    const longest = Math.max(...assertionBudgets);
+    const tight = perSuite
+      .filter(({ assertionBudgets }) => assertionBudgets.length > 0)
+      .filter(({ assertionBudgets, governing }) => {
+        const longest = Math.max(...assertionBudgets);
+        // Mounting, key generation and several userEvent interactions run
+        // before the longest wait begins. Headroom equal to that wait is not a
+        // precise measurement of them; it is a margin wide enough that
+        // ordinary slowness cannot close it.
+        return governing - longest < longest;
+      })
+      .map(({ suite }) => suite);
 
-    // Mounting, key generation and several userEvent interactions run before
-    // the longest wait begins. Headroom equal to that wait is not a precise
-    // measurement of them; it is a margin wide enough that ordinary slowness
-    // cannot close it.
-    expect(governing - longest).toBeGreaterThanOrEqual(longest);
+    expect(tight).toEqual([]);
   });
 });

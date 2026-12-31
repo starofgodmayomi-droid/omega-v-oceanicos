@@ -71,6 +71,16 @@ docker compose -f docker-compose.base44.yml up -d
 ## Fixed bug
 `apps/api/src/index.ts` line 204: `persistenceEncryptionKey` was undefined → changed to `encryptionEnabled(persistenceKey)` to match the pattern used at lines 163/165.
 
+## Continuum verdict (Reality////Ω∞v)
+`POST /v1/omega/continuum` (`apps/api/src/continuum-route.ts`, registered in its own rate-limited scope after the auth hook) exposes the operator from `packages/mini/src/continuum.ts`:
+
+- Body `{ drops: [...], memory?: string[] }`; each drop is `{ delta, expected, observed?, evidence[], authority, requiredAuthority?, scam? }` (1..64 drops, ≤16 evidence refs).
+- Reply `{ status, halted, memory, steps[], contract, scope }` — `status` is the halt verdict (`VERIFIED` when the drops ran out).
+- **It judges the supplied fields only**: nothing is executed, observed, or persisted, so it is safe for a dashboard to poll. Do not read a `VERIFIED` reply as an independent verification of reality.
+- Omega commands can never become `VERIFIED` over HTTP (`/observe` is caller-supplied and `/verify-reality` requires an independent observation), so do not derive the dashboard's drops from command history — send the drops you want judged.
+- Verified in this environment: 200 with `status: "VERIFIED"` and `memory: ["S1","S2"]` both directly on 5000 and through `/api/v1/omega/continuum` on 3000; tests `continuum-fixed-point.integration.test.ts` and `continuum_api.integration.test.ts`.
+- Dashboard panel: `apps/web/src/ContinuumVerdictPanel.tsx`, mounted in `WholeEcosystemDashboard` after the single-body panel. It derives its drops from state the screen already holds (SSE stream, ledger integrity, ecosystem body) and **only posts when RUN VERDICT is clicked** — no mount-time fetch, so it never adds network calls to a page load and `CurrentAppShell`'s "no POST" assertion stays true. Where the screen holds no value the drop carries empty evidence and no observation, so the operator answers UNKNOWN rather than the panel inventing one. DOM test `ContinuumVerdictPanel.test.tsx` is part of `test:current-dom` (and therefore `test:web`).
+
 ## No external credentials needed
 All secrets (signing key, tokens) are local dev values in `.env.base44-defaults`. No external service credentials are required for the app to run.
 
@@ -82,6 +92,77 @@ All secrets (signing key, tokens) are local dev values in `.env.base44-defaults`
 - Full build: `docker compose -f docker-compose.base44.yml exec -T api sh -c 'corepack enable && pnpm build'` → every workspace package builds.
 - Relevant tests: `docker compose -f docker-compose.base44.yml exec -T api sh -c 'node --experimental-strip-types --test-concurrency=1 --test ./tests/integration/web-api-proxy.integration.test.ts'`.
 - Swarm protocol + ledger contract: `pnpm validate:swarm` → `validated N swarm ledger receipt(s) and the ΩVØØS protocol contract`. Enforced in `verify.yml`; it checks the receipt schema, the `agent/<platform>/<task>` branch rule, append order, and that `VERIFIED` never appears without a test pass and a 64-hex evidence hash.
+
+## E2E tests
+The whole gate, in the sandbox, from the `api` container (pnpm is not on the image, so activate it first):
+
+```bash
+docker compose -f docker-compose.base44.yml exec -T api sh -c \
+  'cd /app && corepack enable && corepack prepare pnpm@10.34.5 --activate && pnpm test:e2e'
+```
+
+- `test:e2e` = `pnpm build` → `pnpm test:web` (19 jest DOM suites in `apps/web`) → one `node --experimental-strip-types --test` run over an **explicit** file list. Node's `--test` discovers nothing here and accepts no path filter, so the list in `package.json` is the gate. `test` and `test:e2e` run the same 94 files.
+- `tests/integration/e2e-suite-contract.integration.test.ts` guards that list: every `tests/integration/*.test.ts`, every `tests/__tests__/*.test.ts`, and every `apps/web/src/__tests__/**` suite is either run by a gate or named in `KNOWN_UNRUN` with its reason, every `*.e2e.test.ts` is run by both scripts, and `test`/`test:e2e` cannot drift apart.
+- Verified 2026-12-31 in this environment after merging `main`: build clean, **2322 node tests / 0 failures** (2 skipped) over the 94-file gate, plus the DOM gate (19 suites / 196 tests).
+- A suite that reads `git status` (the worker inspection) fails with `ENOBUFS` while a large merge is staged but uncommitted — the child's `spawnSync` buffer fills with the staged file list. Commit the merge before running the gate, or the failure looks like a worker defect.
+
+### Jest → node:test migration (2026-10-31)
+The root `jest.config.js` was dead config: no script ran jest, jest was not a
+root dependency, and the config could not start (`ts-jest` uninstalled,
+`jest.setup.ts` fails to typecheck). The suites it named ran nowhere — the
+same failure the gate was built to stop, in a second location. Fixes:
+
+- `tests/harness/jest-compat.ts` implements exactly the matchers those suites
+  use on top of `node:assert/strict` (`toBe`, `toEqual`, `toContain`,
+  `toMatch`, `toHaveLength`, the comparisons, the null/defined/truthy pair, and
+  `.not`), plus `it.each`. Anything else throws. The suites keep their
+  assertions; only the import line changed.
+- 17 `tests/__tests__` suites and 6 `apps/web/src/__tests__` model suites now
+  run in the node gate. `tests/harness/api-routes.ts` reads routes from every
+  `apps/api/src` module (they moved into `register*Route` files), which is what
+  the web/API contract test now compares against. It also reads the two shapes
+  a literal scan misses: `for (const path of [...])` loops that register both
+  the `/v1` route and its `/api` mirror, and `fastify.post<{ Body: X }>(...)`
+  with a type argument before the path.
+- Moving the suites surfaced real drift, fixed here rather than papered over:
+  `docs/BRAND.md` still published the pre-oceanic palette (and omitted four
+  tokens `tokens.css` defines); the App.css literal-colour claim had grown from
+  109/146 to 124/198 and now lives next to the tokens; `packages/README.md`
+  never named `@omega-v/oreade`; `apps/api/README.md` never stated the kernel
+  unit; `apps/data` (an untracked scratch dir) was treated as an app;
+  `scripts/smoke-api.cjs` spawns `dist/index.js`, not `dist/server.js`;
+  `test:coverage` used `rm -rf`/`mkdir -p` in a repo whose scripts must be
+  portable; and `node-support.test.ts` still asserted `--runInBand` jest
+  scripts and a CI ledger-smoke that has since been rewritten.
+- `asymmetric-attestation.test.ts` was the one parked suite that only needed a
+  resolution fix: pnpm links workspace packages per package, so a root-level
+  suite saw no `@oceanicos/*`. It now imports `packages/observer/dist` and
+  `packages/verification/dist` by path (the same way `api-route-contract`
+  imports `apps/api/dist`) and runs in the gate — Ed25519 sign/verify against
+  only the public key, plus rejection when a signed field changes.
+- `governance.test.ts` looked like a governance rewrite but was the same route
+  drift: it scanned `apps/api/src/index.ts` for `app.post('…')`, found zero
+  writes once the routes moved into `register*Route` modules, and failed its
+  own "finds the surface" guard while its per-route cases silently ran on an
+  empty list. It now reads `tests/harness/api-routes.ts`, and the one real
+  finding was `docs/GOVERNANCE.md`: its "not gated" list still named eight
+  pre-`/v1` routes that no longer exist and omitted all 29 current ungated
+  writes. The list now matches the router, and the suite runs in the gate
+  (36 cases), so the document cannot drift from the code again. Reviewing that
+  inventory is still a governance decision — the test only proves it matches
+  what is registered.
+- Parked with reasons in the suite contract (not deleted): only the two DOM
+  suites that drive the removed Builder-kernel shell (`App.test.tsx`,
+  `runtime-health-panel.test.tsx`). `agent-safety-boundary` and
+  `act-async-wrapper` moved into the DOM gate, where they actually run.
+- Still parked and not yet in any gate: `apps/api/src/__tests__/` and most
+  `packages/*/src/__tests__/` remain Jest-global suites. Some packages run
+  them per package (`pnpm --filter @omega-v/mood test` passes, 12 tests);
+  others declare `test: jest` with no jest linked, so the script fails. The
+  root `jest.config.js` is kept only as their alias map.
+- Running a suite **by hand** needs the workspace built first. `pnpm build` covers every workspace package; without it `evolve-recompile.e2e.test.ts` and `omega_distributed_coordination.test.ts` die with `ERR_MODULE_NOT_FOUND` for `packages/evolution/dist` and `packages/coordination/dist`, because the compose `setup` service only builds the API's dependency tree.
+- Five `tests/integration` files stay outside the gate because they cannot run: `full-loop` and `broken-current` drive the removed `/complete-loop` and `/log` routes, `mini-kernel` and `verification_loop` import pre-rename `@omega-v/*` names under jest globals, and `fullstack_e2e` imports 60+ names that are not workspace members. They are listed in `KNOWN_UNRUN` with those reasons.
+- Four suites passed while nothing ran them, and are now in the gate: `omega_pipeline.e2e.test.ts` (called "the executable proof" in `docs/OMEGA_STATUS_VECTOR.md`), `omega_change_boundary.test.ts`, `omega_transition_boundary.test.ts`, and `navigator_contract.integration.test.ts` (previously reachable only through `test:contract`).
 
 ## Start-failure investigation (2026-10-28)
 `main` was at `1dc8e69b` (PR #536, "do not verify reality from a caller-supplied echo", all CI checks green) when a preview start was reported as failing; this branch already contains that commit, so nothing had to be brought in. A clean `docker compose -f docker-compose.base44.yml down` + `up -d` starts the stack here — `setup` exits 0, `api` turns healthy, `web` serves port 3000 — and the container event history shows no failed attempt, so the reported start failure could not be reproduced in this sandbox. What the running logs did show was the `/api` proxy defect documented above (the WORKERS panel's request returned 502 through Vite); that is fixed, and both the monorepo build and the proxy contract test pass.
