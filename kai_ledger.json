@@ -4378,6 +4378,48 @@
       "tests_passed": true,
       "evidence_hash": "af5d91c36b9020f0eeb87ca1cc599b90d00bb69dfe108f4433da1b9f7552adfa",
       "next_delta": "Human review and merge of PR #903 and agent/antigravity/g0-nullspace-omi-prism; start local brain via Docker Desktop (docker compose -f docker-compose.local-brain.yml up -d) or pnpm dev:house while keeping FLIP_SWITCH=false."
+    },
+    {
+      "timestamp": "2026-12-31T15:37:38Z",
+      "agent_id": "antigravity",
+      "branch": "agent/antigravity/g0-nullspace-omi-prism",
+      "status": "VERIFIED",
+      "files_touched": [
+        ".env.local-brain.example",
+        "apps/api/README.md",
+        "apps/api/src/house-total-flow-route.ts",
+        "apps/api/src/index.ts",
+        "apps/api/src/omi-null-space-route.ts",
+        "apps/api/src/pc-browse-route.ts",
+        "apps/api/src/reality-browser-route.ts",
+        "apps/api/src/route-contract.ts",
+        "apps/api/src/vro-vault-route.ts",
+        "apps/api/src/vro-vault-store.ts",
+        "apps/web/src/__tests__/dom/EteHousePanel.test.tsx",
+        "apps/web/src/components/EteHouseWorkbench.tsx",
+        "apps/web/src/ete-house-client.ts",
+        "apps/web/src/lib/stream-events.ts",
+        "bin/dev-server.mjs",
+        "bin/oceanicos.mjs",
+        "docker-compose.local-brain.yml",
+        "docs/G0-NULL-SPACE-OMI-PRISM.md",
+        "kai_ledger.json",
+        "package.json",
+        "packages/mini/src/ecosystem-body-equation.ts",
+        "packages/mini/src/index.ts",
+        "packages/mini/src/kaixelion-omega.ts",
+        "packages/mini/src/omi-null-space.ts",
+        "packages/mini/src/vr0-vault.ts",
+        "packages/mini/tsconfig.json",
+        "scripts/install-local-pc.mjs",
+        "tests/integration/g0-nullspace-omi-prism.integration.test.ts",
+        "tests/integration/house-total-flow.integration.test.ts",
+        "tests/integration/pc-browse-and-docker.integration.test.ts",
+        "tests/integration/vro-vault-and-wave.integration.test.ts"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "199e4089a38bc9212b5ea06d56922a14126cd319774f1a19dcde33073f8d5cce",
+      "next_delta": "Human review and merge of PR #903 and agent/antigravity/g0-nullspace-omi-prism; use oceanicos install --pc --apply or docker compose -f docker-compose.local-brain.yml up -d while keeping FLIP_SWITCH=false."
     }
   ]
 }
