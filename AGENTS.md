@@ -101,9 +101,10 @@ docker compose -f docker-compose.base44.yml exec -T api sh -c \
   'cd /app && corepack enable && corepack prepare pnpm@10.34.5 --activate && pnpm test:e2e'
 ```
 
-- `test:e2e` = `pnpm build` → `pnpm test:web` (6 jest DOM suites in `apps/web`) → one `node --experimental-strip-types --test` run over an **explicit** file list. Node's `--test` discovers nothing here and accepts no path filter, so the list in `package.json` is the gate. `test` and `test:e2e` run the same 64 files.
+- `test:e2e` = `pnpm build` → `pnpm test:web` (19 jest DOM suites in `apps/web`) → one `node --experimental-strip-types --test` run over an **explicit** file list. Node's `--test` discovers nothing here and accepts no path filter, so the list in `package.json` is the gate. `test` and `test:e2e` run the same 94 files.
 - `tests/integration/e2e-suite-contract.integration.test.ts` guards that list: every `tests/integration/*.test.ts`, every `tests/__tests__/*.test.ts`, and every `apps/web/src/__tests__/**` suite is either run by a gate or named in `KNOWN_UNRUN` with its reason, every `*.e2e.test.ts` is run by both scripts, and `test`/`test:e2e` cannot drift apart.
-- Verified 2026-10-31 in this environment: build clean, **1272 node tests / 0 failures** over the 64-file gate, plus the DOM gate (6 suites / 11 tests).
+- Verified 2026-12-31 in this environment after merging `main`: build clean, **2322 node tests / 0 failures** (2 skipped) over the 94-file gate, plus the DOM gate (19 suites / 196 tests).
+- A suite that reads `git status` (the worker inspection) fails with `ENOBUFS` while a large merge is staged but uncommitted — the child's `spawnSync` buffer fills with the staged file list. Commit the merge before running the gate, or the failure looks like a worker defect.
 
 ### Jest → node:test migration (2026-10-31)
 The root `jest.config.js` was dead config: no script ran jest, jest was not a
@@ -116,10 +117,13 @@ same failure the gate was built to stop, in a second location. Fixes:
   `toMatch`, `toHaveLength`, the comparisons, the null/defined/truthy pair, and
   `.not`), plus `it.each`. Anything else throws. The suites keep their
   assertions; only the import line changed.
-- 15 `tests/__tests__` suites and 6 `apps/web/src/__tests__` model suites now
+- 17 `tests/__tests__` suites and 6 `apps/web/src/__tests__` model suites now
   run in the node gate. `tests/harness/api-routes.ts` reads routes from every
   `apps/api/src` module (they moved into `register*Route` files), which is what
-  the web/API contract test now compares against.
+  the web/API contract test now compares against. It also reads the two shapes
+  a literal scan misses: `for (const path of [...])` loops that register both
+  the `/v1` route and its `/api` mirror, and `fastify.post<{ Body: X }>(...)`
+  with a type argument before the path.
 - Moving the suites surfaced real drift, fixed here rather than papered over:
   `docs/BRAND.md` still published the pre-oceanic palette (and omitted four
   tokens `tokens.css` defines); the App.css literal-colour claim had grown from
