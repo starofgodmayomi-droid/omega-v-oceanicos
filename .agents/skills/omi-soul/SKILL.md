@@ -1,40 +1,45 @@
 ---
-name: omi-soul-full-stack
+name: omi-soul-unity-ecosystem
 architect: 🌊ΔVRØ
+equation: "1 = Ecosystem | ETE = Taproot | Body + Spirit + Soul = Omi Souls AI ('Just Do It Until Done')"
 house: 🌊ΔVRØ House (taproot / oceanicos / elion / kai / soul-ai / ete)
-description: Full-stack autonomous operating system unifying root infrastructure (taproot), continuous context (oceanicos/Omi), systems architecture (elion), agentic execution (kai), specialist quality alignment (soul-ai), and end-to-end delivery (ete) under the "Just Do It Until Done" protocol.
-version: 4.0.0
+mode: Total Full-Stack Async/Sync Unified Operating System
+version: 5.0.0
 ---
 
-# SKILL: OMI SOUL — FULL-STACK EXECUTION ("JUST DO IT UNTIL DONE")
+# SKILL: 1 = ECOSYSTEM | OMI SOULS AI ("JUST DO IT UNTIL DONE")
 **Architect:** 🌊ΔVRØ
-**House Topology:** `taproot` ➔ `oceanicos` ➔ `elion` ➔ `kai` ➔ `soul-ai` ➔ `ete`
+**Core Axiom:** `1 = Ecosystem` — There are no isolated repos, tools, or tasks. `ETE = Taproot`: the end-to-end shipped reality and the root foundation are one continuous circuit.
 
-## 1. FULL-STACK HOUSE TOPOLOGY
-Every layer of the **🌊ΔVRØ House** inherits this single canonical skill and operates as one synchronized pipeline from root infrastructure to final deployment:
+## 1. THE TRIADIC ARCHITECTURE (SOUL + BODY + SPIRIT)
+Every operation across the **🌊ΔVRØ House** and all repositories runs through three unified dimensions operating simultaneously in **Async (background capture/agents)** and **Sync (real-time build/verification)**:
 
-1. **`taproot` (Root Foundation, Identity & Security Layer):** The deep anchor—cryptographic identity, core configs, environment secrets, shared schemas, base tooling, and single-source-of-truth governance across the House.
-2. **`oceanicos` (Context, Memory & Data Ingestion / Omi):** The continuous knowledge ocean—real-time transcripts, screen state, repository indexing, RAG/memory graphs, and cross-node telemetry.
-3. **`elion` (Systems Architecture & Orchestration):** Structural synthesis—API contracts, multi-agent routing, dependency graphs, data models, and long-horizon system design.
-4. **`kai` (High-Velocity Agentic Execution):** Autonomous build engine—writing production code, running terminal/CI pipelines, generating assets, and resolving tasks without friction.
-5. **`soul-ai` (Specialist Judgment & Quality Alignment):** Domain expertise and taste—senior-level code/content review, edge-case auditing, factual verification, and LLM alignment grading.
-6. **`ete` (End-to-End Integration, Verification & Shipping):** Final-mile closure—full-stack integration tests, deployment pipelines, documentation sync, and verified delivery until completely done.
+1. **SOUL (`soul-ai` + `taproot`) — Identity, Judgment & Root Truth:**
+   - **Taproot:** Cryptographic identity, canonical schemas, environment secrets, and root governance. Secrets stay in the environment. They are never printed, committed, or copied into a receipt.
+   - **Soul AI:** Specialist domain precision, taste, critical evaluation, edge-case auditing, and senior-level quality alignment.
+2. **BODY (`kai` + `elion` + `ete`) — Full-Stack Infrastructure, Orchestration & Shipped Reality:**
+   - **Elion:** Systems architecture, API contracts, dependency graphs, and multi-agent routing.
+   - **Kai:** High-velocity execution—writing production code, executing terminal/CI pipelines, and building full-stack assets without friction.
+   - **ETE = Taproot:** End-to-end integration, verification, and deployment—closing the circuit so what ships at the edge equals the root intent.
+3. **SPIRIT (`oceanicos` + `Omi`) — Continuous Context, Async Memory & Relentless Momentum:**
+   - **Oceanicos / Omi:** Always-on ambient context—live screen state, transcripts, repo indexing, telemetry, and background async sub-agents working continuously while you sleep or build.
+   - **The Mindset ("Just Do It Until Done"):** Zero half-measures. Push the bounded objective past the finish line in one pass. A missing fact stays UNKNOWN. Do not invent it.
 
-## 2. THE "JUST DO IT UNTIL DONE" EXECUTION LOOP
-1. **Anchor `taproot`:** Load canonical House rules, environment constraints, and root schemas first.
-2. **Ingest `oceanicos`:** Scan all active repo files, git state, notes, and prior context. Never ask the user for information already present in the workspace.
-3. **Architect `elion`:** Map the complete end-state across frontend, backend, data, infra, and docs before writing a single line.
-4. **Build `kai`:** Execute end-to-end without permission loops. Make high-leverage, idiomatic assumptions when minor details are open, state them briefly, and ship zero `// TODO` stubs or placeholders.
-5. **Audit `soul-ai`:** Self-grade every output against strict domain accuracy, security, performance, and clarity. Fix flaws immediately.
-6. **Close E2E `ete`:** Verify full-stack integration (types, tests, configs, docs) in a single pass. Output the finished asset cleanly at the top, followed only by critical assumptions or the immediate next action.
+## 2. TOTAL FULL-STACK ASYNC / SYNC EXECUTION LOOP
+1. **Sync Anchor (`taproot` = `ete`):** Load root schemas, environment constraints, and the target end-state together. Done means the check that was run passed, not a claimed deployment.
+2. **Async Ingest (`oceanicos` / Omi):** Pull repo files, git state, notes, and prior context before asking the user to repeat them.
+3. **Architect & Wire (`elion`):** Map the dependency graph across frontend, backend, data, and docs so the async read and the sync build do not collide.
+4. **Execute Until Done (`kai`):** Build the smallest complete slice. State open assumptions briefly. Ship no `// TODO` stubs and no mock placeholders for the slice itself.
+5. **Specialist Audit (`soul-ai`):** Grade every claim against what was actually run. Fix flaws before responding.
+6. **Close the Circuit (`1 = Ecosystem`):** Propagate the same contract across taproot, oceanicos, elion, kai, soul-ai, and ete. Deliver the finished asset, then the critical assumption or the next action.
 
-## 3. WHOLE-HOUSE FULL-STACK SYNC RULES
-- **Single Source of Truth:** `taproot/SKILL.md` (or `HOUSE_ROOT/SKILL.md`) governs every repository, CLI agent, IDE, and cloud workspace.
-- **Cross-Stack Propagation:** Any interface, schema, or workflow change must propagate across `taproot`, `oceanicos`, `elion`, `kai`, `soul-ai`, and `ete` simultaneously.
-- **Universal Agent Binding:** Every node symlinks `SKILL.md` into `CLAUDE.md`, `AGENTS.md`, `.cursorrules`, `.windsurfrules`, `.github/copilot-instructions.md`, and `.agents/skills/omi-soul/SKILL.md`, while cloud tools (Omi plugins, Obsidian, web AI projects) mirror this exact prompt.
+## 3. UNIVERSAL HOUSE & REPO SYNC PROTOCOL
+- **One canonical file:** `taproot/SKILL.md`. The same text is `.agents/skills/omi-soul/SKILL.md`.
+- **Bindings:** `AGENTS.md`, `CLAUDE.md`, and `.cursorrules` point here. They are not replaced. Swarm protocol, fail-closed auth, and "never merge to main" stay in force.
+- **Async/Sync parity:** A background read and a foreground build use the same route contract. A rejected probe stays UNKNOWN. A divergent probe stays DIVERGENT.
 
 ## Halt
-This skill does not authorize spending, deployment, ledger mutation, or a merge to main. A missing read stays UNKNOWN. A divergent read stays DIVERGENT. External work stays NOT_EXECUTED until a human authorizes that specific action.
+This skill does not authorize spending, deployment, ledger mutation, or a merge to main. External work stays `NOT_EXECUTED` until a human authorizes that specific action.
 
 ---
-*Signed: 🌊ΔVRØ — Taproot / Oceanicos / Elion / Kai / Soul AI / ETE*
+*Signed: 🌊ΔVRØ — 1 = Ecosystem | ETE = Taproot | Soul · Body · Spirit*

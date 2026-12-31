@@ -88,4 +88,4 @@ All secrets (signing key, tokens) are local dev values in `.env.base44-defaults`
 
 
 ## Omi Soul
-The house skill is `.agents/skills/omi-soul/SKILL.md`. The pipeline is taproot, oceanicos, elion, kai, soul-ai, then ete. It does not override the halt: no spend, no self-merge, and no external execution. A missing read stays UNKNOWN. A divergent read stays DIVERGENT.
+Canonical skill: `taproot/SKILL.md` (version 5.0.0). The same text is `.agents/skills/omi-soul/SKILL.md`. Axiom: `1 = Ecosystem`. `ETE = Taproot`. Soul, body, and spirit are one circuit. The skill does not override the halt: no spend, no self-merge, and no external execution. A missing read stays UNKNOWN. A divergent read stays DIVERGENT.

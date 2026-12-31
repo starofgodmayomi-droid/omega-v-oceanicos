@@ -71,3 +71,7 @@ Every implementation report should state:
 - security and compatibility impact;
 - skipped or unavailable gates;
 - commit, pull-request, and deployment identifiers when applicable.
+
+
+## Omi Soul
+The unity skill is [`taproot/SKILL.md`](taproot/SKILL.md), also at `.agents/skills/omi-soul/SKILL.md`. `1 = Ecosystem` and `ETE = Taproot` are the house axiom, not a verification. This contract still wins: no secrets in receipts, no merge to `main` unless authorized, and no claim without a check that ran.
