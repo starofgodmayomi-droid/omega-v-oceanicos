@@ -779,4 +779,59 @@ describe('💧 ∆VRØ House panel', () => {
     expect(await screen.findByText('flow-ui-1')).toBeInTheDocument();
     expect(screen.getByText('vr0-flow-1')).toBeInTheDocument();
   });
+
+  it('compresses and expands Meaning, Omi Souls, Notion Soul AI, and Oceanicos in the workbench', async () => {
+    const sampleCompression = {
+      space: { notation: '4×4×4×4', rank: 4, shape: [4, 4, 4, 4], capacity: 256 },
+      count: 4,
+      filled: 4,
+      empty: 252,
+      cells: [],
+      digest: 'c'.repeat(64),
+      evidence: 'LOCAL_REPRESENTATION',
+    };
+    installFetch({
+      '/api/v1/house/flow/history': () => json({ success: true, count: 0, flows: [] }),
+      '/api/v1/house/continuum/compress': () =>
+        json({
+          success: true,
+          status: 'COMPRESSED',
+          execution: 'NOT_EXECUTED',
+          matrix: { notation: '4×4×4×4', capacity: 256, records: 4, filled: 4, roundTripStatus: 'VERIFIED', compressionDigest: 'c'.repeat(64) },
+          pillars: {
+            meaning: { outwardRingSize: 48, outwardStatus: 'COMPRESSED', waterSkillsCount: 8, waterStatus: 'COMPRESSED' },
+            omiSouls: { axiom: 'ker(G_Ø) ⊇ {R, Ø}', g0Status: 'VERIFIED', vectorCount: 2, vaultEntriesCount: 0 },
+            notionSoulAi: { holder: 'HUMAN', axis: 'D13_SOUL', externalConnectorAuth: 'UNKNOWN', connectorAuthVerified: false, rolesCount: 12, roomsCount: 10, agentMirrorsCount: 4 },
+            oceanicos: { portsSummary: '4/5 ports observed', dockerDaemonStatus: 'UNKNOWN' },
+          },
+          compression: sampleCompression,
+          upgrade: { phase: 'COMPRESS', execution: 'NOT_EXECUTED', authority: 'compression-is-not-permission', nextExpansionDelta: 'Sign in to Notion MCP to sync.' },
+        }),
+      '/api/v1/house/continuum/expand': () =>
+        json({
+          success: true,
+          status: 'EXPANDED',
+          execution: 'NOT_EXECUTED',
+          digestMatches: true,
+          count: 4,
+          grouped: {
+            pillars: [{ id: 'pillar:meaning', name: 'Meaning', status: 'COMPRESSED' }],
+            conversationWaves: [{ id: 'wave:wave-meaning-notion-soul-ai', name: 'Wave 5', status: 'VERIFIED' }],
+            soulAgents: [],
+          },
+        }),
+    });
+
+    const user = userEvent.setup();
+    render(<EteHousePanel onClose={() => {}} />);
+    await user.click(screen.getByRole('tab', { name: 'VRØ Vault & 11:11' }));
+
+    await user.click(screen.getByRole('button', { name: 'Compress 4 Pillars' }));
+    expect(await screen.findByText(/Sign in to Notion MCP to sync\./)).toBeInTheDocument();
+    expect(screen.getAllByText(/UNKNOWN/).length).toBeGreaterThanOrEqual(1);
+
+    await user.click(screen.getByRole('button', { name: 'Expand 4 Pillars' }));
+    expect(await screen.findByText(/waves=/)).toBeInTheDocument();
+    expect(screen.getAllByText(/digestMatches=/).length).toBeGreaterThanOrEqual(2);
+  });
 });

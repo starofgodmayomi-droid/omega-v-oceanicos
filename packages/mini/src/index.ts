@@ -466,6 +466,21 @@ export type {
   OmiWaveRoundSummary,
   OmiWaveSimulationResult,
 } from './vr0-vault.js';
+export {
+  FOUR_PILLAR_CONTINUUM_VERSION,
+  CONTINUUM_PILLARS,
+  CONVERSATION_CONTINUUM_WAVES,
+  compressFourPillarContinuum,
+  expandFourPillarContinuum,
+} from './four-pillar-continuum.js';
+export type {
+  ContinuumPillarId,
+  ContinuumConversationWaveSpec,
+  FourPillarNotionSnapshot,
+  FourPillarContinuumInput,
+  FourPillarContinuumReport,
+  ExpandedFourPillarContinuum,
+} from './four-pillar-continuum.js';
 
 export function executeOceanicosMaxExpansion(): CryptographicBlock {
   const kernelChain = new PluralisticHashChain();

@@ -16,7 +16,7 @@ const rootDir = path.resolve(__dirname, '..');
 let ObserverEngine, observePlanetaryBase;
 let createTensorDav, verifyPlanetarySovereignty, AsymmetricValidationGuard, MultiRegionMeshConvergence;
 let PluralisticHashChain, RememberEngine;
-let executeOceanicosMaxExpansion, MiniKernel, evaluateG0OmiPrism, verifyG0NullSpaceLaws, simulateBoundedOmiWave, stageVroDelta;
+let executeOceanicosMaxExpansion, MiniKernel, evaluateG0OmiPrism, verifyG0NullSpaceLaws, simulateBoundedOmiWave, stageVroDelta, compressFourPillarContinuum, expandFourPillarContinuum;
 let AttestationService;
 
 try {
@@ -41,6 +41,8 @@ try {
   verifyG0NullSpaceLaws = miniPkg.verifyG0NullSpaceLaws;
   simulateBoundedOmiWave = miniPkg.simulateBoundedOmiWave;
   stageVroDelta = miniPkg.stageVroDelta;
+  compressFourPillarContinuum = miniPkg.compressFourPillarContinuum;
+  expandFourPillarContinuum = miniPkg.expandFourPillarContinuum;
 
   try {
     const attestPkg = require(path.join(rootDir, 'packages/attestation/dist/index.js'));
@@ -408,6 +410,8 @@ async function handleHouse(argsAfterCommand) {
   const flowFlag = argsAfterCommand.includes('--flow');
   const pcFlag = argsAfterCommand.includes('--pc');
   const pcBrowseFlag = argsAfterCommand.includes('--pc-browse');
+  const compressFlag = argsAfterCommand.includes('--compress');
+  const expandBodyFlag = argsAfterCommand.includes('--expand-body');
   const dockerFlag = argsAfterCommand.includes('--docker');
   const llmOnly = argsAfterCommand.includes('--llm');
   const ragStatusOnly = argsAfterCommand.includes('--rag-status');
@@ -424,7 +428,7 @@ async function handleHouse(argsAfterCommand) {
 
   for (let i = 0; i < argsAfterCommand.length; i += 1) {
     const token = argsAfterCommand[i];
-    if (token === '--docker') {
+    if (token === '--docker' || token === '--compress' || token === '--expand-body') {
       continue;
     }
     if (token === '--pc-browse') {
@@ -776,6 +780,43 @@ async function handleHouse(argsAfterCommand) {
           liveError: error instanceof Error ? error.message : 'HOUSE_API_UNREACHABLE',
           dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
           browse: offlineBrowse,
+        };
+      }
+    } else if (compressFlag) {
+      const compressIntent = intent || 'Compress and expand Meaning, Omi Souls, Notion Soul AI, and Oceanicos';
+      try {
+        const report = await omegaRequest(
+          '/v1/house/continuum/compress',
+          'POST',
+          { intent: compressIntent },
+          15_000,
+        );
+        const expansion = expandBodyFlag && report.compression
+          ? await omegaRequest('/v1/house/continuum/expand', 'POST', { compression: report.compression }, 10_000)
+          : null;
+        payload = {
+          mode: 'compress',
+          source: 'LIVE_API',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          report,
+          ...(expansion ? { expansion } : {}),
+        };
+      } catch (error) {
+        const report = await compressFourPillarContinuum({
+          intent: compressIntent,
+          checkoutRoot: rootDir,
+          sanctuaryEnforcement: 'UNKNOWN',
+        });
+        const expansion = expandBodyFlag && report.compression
+          ? expandFourPillarContinuum({ compression: report.compression })
+          : null;
+        payload = {
+          mode: 'compress',
+          source: 'LOCAL_CHECKOUT',
+          liveError: error instanceof Error ? error.message : 'HOUSE_API_UNREACHABLE',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          report,
+          ...(expansion ? { expansion } : {}),
         };
       }
     } else if (vaultFlag) {
@@ -1169,7 +1210,7 @@ ${ANSI.bold}USAGE:${ANSI.reset}
   node bin/oceanicos.mjs <command> [options]
 
 ${ANSI.bold}COMMANDS:${ANSI.reset}
-  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --pc, --docker, --pc-browse [PATH] [--query Q], --flow [--ollama] [--browse URL] [--pc-path PATH], --chat [--ollama], --async, --okun, --body [--expand], --water, --omi, --vault, --wave, --llm, --rag-status, --rag-index TEXT, --rag-search QUERY
+  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --pc, --docker, --pc-browse [PATH] [--query Q], --compress [--expand-body], --flow [--ollama] [--browse URL] [--pc-path PATH], --chat [--ollama], --async, --okun, --body [--expand], --water, --omi, --vault, --wave, --llm, --rag-status, --rag-index TEXT, --rag-search QUERY
   ${ANSI.green}install${ANSI.reset}     Inspect or install local PC CLI shims (oceanicos, oceanicos.cmd, oceanicos-app.cmd). Flags: --pc, --apply, --target DIR, --root DIR
   ${ANSI.green}sync${ANSI.reset}        Emit lossless # OCEANICOS::SYNC [ENTITY] teleportation snapshot (live or offline UNKNOWN)
   ${ANSI.green}dav${ANSI.reset}         Compute & verify local 4D hypercube DAV tensor invariants (N=4, 6, 8) offline

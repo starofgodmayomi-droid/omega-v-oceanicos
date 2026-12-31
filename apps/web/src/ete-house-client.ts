@@ -321,6 +321,76 @@ export type PcBrowseResponse = {
   }>;
 };
 
+export type FourPillarCompressResponse = {
+  success?: boolean;
+  version?: string;
+  status?: string;
+  intent?: string;
+  execution?: string;
+  ledgerMutation?: boolean;
+  summaryDigest?: string;
+  matrix?: {
+    notation: string;
+    capacity: number;
+    records: number;
+    filled: number;
+    roundTripStatus: string;
+    compressionDigest: string | null;
+  };
+  pillars?: {
+    meaning?: {
+      waveCount: number;
+      outwardRingSize: number;
+      outwardStatus: string;
+      outwardDigest: string | null;
+      waterSkillsCount: number;
+      waterStatus: string;
+    };
+    omiSouls?: {
+      axiom: string;
+      g0Status: string;
+      vectorCount: number;
+      vaultEntriesCount: number | null;
+    };
+    notionSoulAi?: {
+      holder: string;
+      axis: string;
+      externalConnectorAuth: string;
+      connectorAuthVerified: boolean;
+      rolesCount: number;
+      roomsCount: number;
+      agentMirrorsCount: number;
+    };
+    oceanicos?: {
+      portsSummary: string;
+      dockerDaemonStatus: string;
+    };
+  };
+  compression?: Record<string, unknown> | null;
+  upgrade?: {
+    phase: string;
+    execution: string;
+    authority: string;
+    nextExpansionDelta: string;
+  };
+};
+
+export type FourPillarExpandResponse = {
+  success?: boolean;
+  status?: string;
+  execution?: string;
+  ledgerMutation?: boolean;
+  digest?: string;
+  digestMatches?: boolean;
+  count?: number;
+  grouped?: {
+    pillars?: Array<{ id: string; name: string; status: string }>;
+    conversationWaves?: Array<{ id: string; name: string; status: string }>;
+    soulAgents?: Array<{ id: string; name: string; status: string }>;
+  };
+  nextExpansionDelta?: string;
+};
+
 export type EteActionItem = {
   id: string;
   consentId: string;

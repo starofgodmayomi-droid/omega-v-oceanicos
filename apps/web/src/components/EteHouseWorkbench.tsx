@@ -11,6 +11,8 @@ import {
   type EteResourceObservationItem,
   type EteSanctuaryAuditItem,
   type EteSanctuaryState,
+  type FourPillarCompressResponse,
+  type FourPillarExpandResponse,
   type HouseFlowHistoryResponse,
   type HouseTotalFlowHistoryEntry,
   type HouseTotalFlowResponse,
@@ -164,6 +166,8 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
   const [totalFlowResult, setTotalFlowResult] = useState<HouseTotalFlowResponse | null>(null);
   const [flowHistory, setFlowHistory] = useState<HouseTotalFlowHistoryEntry[]>([]);
   const [pcBrowseResult, setPcBrowseResult] = useState<PcBrowseResponse | null>(null);
+  const [fourPillarCompress, setFourPillarCompress] = useState<FourPillarCompressResponse | null>(null);
+  const [fourPillarExpand, setFourPillarExpand] = useState<FourPillarExpandResponse | null>(null);
   const [liveFlowPulse, setLiveFlowPulse] = useState<string | null>(null);
 
   useEffect(() => {
@@ -893,6 +897,54 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
       setFeedback({
         tone: 'ok',
         message: `PC↔Web Flow Mirror synchronized (${flows.length} recorded flow(s)) · execution=${res.data.execution ?? 'NOT_EXECUTED'}`,
+      });
+    });
+
+  const handleCompressFourPillars = () =>
+    void runActionWithFeedback(async () => {
+      const res = await requestEteJson<FourPillarCompressResponse>('/v1/house/continuum/compress', {
+        method: 'POST',
+        body: { intent: vroIntent },
+      });
+      if (!res.ok) {
+        setFeedback({
+          tone: 'error',
+          message: `4-Pillar Compress ${res.error} (HTTP ${res.status}): ${res.detail}`,
+        });
+        return;
+      }
+      setFourPillarCompress(res.data);
+      setFourPillarExpand(null);
+      setFeedback({
+        tone: 'ok',
+        message: `4-Pillar Compress ${res.data.status} · matrix=${res.data.matrix?.records ?? 0}/${res.data.matrix?.capacity ?? 256} · notion=${res.data.pillars?.notionSoulAi?.externalConnectorAuth ?? 'UNKNOWN'} · execution=${res.data.execution ?? 'NOT_EXECUTED'}`,
+      });
+    });
+
+  const handleExpandFourPillars = () =>
+    void runActionWithFeedback(async () => {
+      if (!fourPillarCompress?.compression) {
+        setFeedback({
+          tone: 'error',
+          message: 'Compress 4 Pillars first so a verified 4×4×4×4 payload is present.',
+        });
+        return;
+      }
+      const res = await requestEteJson<FourPillarExpandResponse>('/v1/house/continuum/expand', {
+        method: 'POST',
+        body: { compression: fourPillarCompress.compression },
+      });
+      if (!res.ok) {
+        setFeedback({
+          tone: 'error',
+          message: `4-Pillar Expand ${res.error} (HTTP ${res.status}): ${res.detail}`,
+        });
+        return;
+      }
+      setFourPillarExpand(res.data);
+      setFeedback({
+        tone: 'ok',
+        message: `4-Pillar Expand ${res.data.status} · restored=${res.data.count ?? 0} · digestMatches=${String(res.data.digestMatches ?? false)} · execution=${res.data.execution ?? 'NOT_EXECUTED'}`,
       });
     });
 
@@ -1704,8 +1756,38 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
               <button type="button" className="ete-btn" disabled={busy} onClick={() => void handleRefreshFlowHistory()}>
                 Refresh Flow Mirror
               </button>
+              <button type="button" className="ete-btn" disabled={busy} onClick={() => void handleCompressFourPillars()}>
+                Compress 4 Pillars
+              </button>
+              {fourPillarCompress?.compression && (
+                <button type="button" className="ete-btn" disabled={busy} onClick={() => void handleExpandFourPillars()}>
+                  Expand 4 Pillars
+                </button>
+              )}
             </div>
           </form>
+          {fourPillarCompress && (
+            <p className="ete-meta-line">
+              4 Pillars (<strong>{fourPillarCompress.status}</strong>): Meaning=
+              <strong>{fourPillarCompress.pillars?.meaning?.outwardRingSize ?? 0}</strong> ring · Omi=
+              <strong>{fourPillarCompress.pillars?.omiSouls?.vectorCount ?? 0}</strong> vectors · NotionSoulAI=
+              <strong>{fourPillarCompress.pillars?.notionSoulAi?.externalConnectorAuth ?? 'UNKNOWN'}</strong> (
+              {fourPillarCompress.pillars?.notionSoulAi?.rolesCount ?? 12} roles) · Oceanicos=
+              <strong>{fourPillarCompress.pillars?.oceanicos?.portsSummary ?? 'UNKNOWN'}</strong> · 4×4×4×4=
+              <strong>{fourPillarCompress.matrix?.roundTripStatus ?? 'SKIPPED'}</strong> · next=
+              {fourPillarCompress.upgrade?.nextExpansionDelta ?? '—'}
+            </p>
+          )}
+          {fourPillarExpand && (
+            <p className="ete-meta-line">
+              Expanded: <strong>{fourPillarExpand.status}</strong> · count=
+              <strong>{fourPillarExpand.count ?? 0}</strong> · waves=
+              <strong>{fourPillarExpand.grouped?.conversationWaves?.length ?? 0}</strong> · pillars=
+              <strong>{fourPillarExpand.grouped?.pillars?.length ?? 0}</strong> · digestMatches=
+              <strong>{String(fourPillarExpand.digestMatches ?? false)}</strong> · execution=
+              <strong>{fourPillarExpand.execution}</strong>
+            </p>
+          )}
           {liveFlowPulse && (
             <p className="ete-meta-line">
               Live Stream Pulse: <strong>{liveFlowPulse}</strong>

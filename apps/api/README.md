@@ -207,6 +207,9 @@ POST /v1/house/flow
 GET  /v1/house/flow/history
 GET  /v1/house/pc/browse
 POST /v1/house/pc/browse
+GET  /v1/house/continuum/compress
+POST /v1/house/continuum/compress
+POST /v1/house/continuum/expand
 ```
 
 `POST /v1/therapeutic/transition` records a bounded local transition; it does

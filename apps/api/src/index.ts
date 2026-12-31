@@ -58,6 +58,7 @@ import { registerEteHouseRoutes } from './ete-house-route.js';
 import { registerOmiNullSpaceRoutes } from './omi-null-space-route.js';
 import { VroVaultStore } from './vro-vault-store.js';
 import { registerVroVaultRoutes } from './vro-vault-route.js';
+import { registerContinuumCompressRoutes } from './continuum-compress-route.js';
 import { registerHouseTotalFlowRoutes } from './house-total-flow-route.js';
 import { registerPcBrowseRoutes } from './pc-browse-route.js';
 import { expandCompressedSingleBodyPayload, foldEteHouseBody } from './single-house-body.js';
@@ -589,6 +590,11 @@ export function createApp(
     onEvent: broadcastHouseEvent,
   });
   registerPcBrowseRoutes(fastify, eteConsentStore, jsonError);
+  registerContinuumCompressRoutes(fastify, vroVaultStore, eteConsentStore, jsonError, {
+    presenceOptions: options.presenceOptions,
+    observationStore: connectorObservationStore,
+    onEvent: broadcastHouseEvent,
+  });
 
   fastify.get('/health', async (_request, reply) => {
     let ledgerIntegrity;
