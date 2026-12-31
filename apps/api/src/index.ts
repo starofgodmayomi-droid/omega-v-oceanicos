@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { MAX_PROOF_OF_WORK_ATTEMPTS, RememberEngine } from '@oceanicos/remember';
-import { FileConnectorObservationStore, FileValueNavigatorStore, MiniKernel, buildOmegaWaterFlow, compressRepoEquation, compressRepoTowardUpgrade, compressSingleBody, evaluateEcosystemFixpoint, executeAuthorizedTransition, expandRepoEquation, expandSingleBody, ECOSYSTEM_BODY_EQUATION_ID, ECOSYSTEM_BODY_EQUATION_SOURCE, ECOSYSTEM_BODY_REALITY, EQUATION_LAW_OBSERVATION, EQUATION_TEXT, REPO_OUTWARD_RING, resolveChangeAdmission, verifyExecutedReality } from '@oceanicos/mini';
+import { FileConnectorObservationStore, FileValueNavigatorStore, MiniKernel, buildOmegaWaterFlow, compressRepoEquation, compressRepoTowardUpgrade, compressSingleBody, evaluateEcosystemFixpoint, executeAuthorizedTransition, expandRepoEquation, expandSingleBody, ECOSYSTEM_BODY_EQUATION_ID, ECOSYSTEM_BODY_EQUATION_SOURCE, ECOSYSTEM_BODY_REALITY, EQUATION_LAW_OBSERVATION, EQUATION_TEXT, REPO_OUTWARD_RING, observeOutwardFiles, reconcileOutwardExpansion, resolveChangeAdmission, verifyExecutedReality } from '@oceanicos/mini';
 import type { SingleBodyEntry } from '@oceanicos/mini';
 import { AsymmetricValidationGuard, DeclarativeVerificationEngine, MultiRegionMeshConvergence } from '@oceanicos/verification';
 import { ObserverEngine } from '@oceanicos/observer';
@@ -494,6 +494,36 @@ export function createApp(
         halt: null,
         digest: expanded.digest,
       }),
+    };
+  });
+  // Reads the declared outward ring from this checkout. Same observation as
+  // `pnpm compress:repo`; the candidate it names stays NOT_EXECUTED.
+  fastify.get('/v1/ecosystem/equation/repo', async () => {
+    const root = process.env.OMEGA_REPO_ROOT?.trim() || process.cwd();
+    const observed = observeOutwardFiles(root, REPO_OUTWARD_RING);
+    const compression = compressRepoEquation(observed.surfaces);
+    const expansion = compression.body ? expandRepoEquation(compression.body) : null;
+    const reconciliation = expansion ? reconcileOutwardExpansion(root, expansion) : null;
+    return {
+      success: compression.status !== 'INVALID',
+      root,
+      law: ECOSYSTEM_BODY_EQUATION_ID,
+      source: ECOSYSTEM_BODY_EQUATION_SOURCE,
+      reality: ECOSYSTEM_BODY_REALITY,
+      evaluatedAt: new Date().toISOString(),
+      evidence: 'FILESYSTEM_READ',
+      evidenceBoundary: 'A COMPRESSED status means this process read each outward path and the bytes were non-empty, then a second read matched the stored hash. It is not a deploy, a merge, or permission to upgrade. upgrade.execution stays NOT_EXECUTED.',
+      ring: REPO_OUTWARD_RING.length,
+      status: compression.status,
+      digest: compression.body?.digest ?? null,
+      remembered: compression.body?.memory.length ?? 0,
+      halt: compression.body?.halt ?? null,
+      upgrade: compression.upgrade,
+      outward: expansion?.status === 'EXPANDED'
+        ? expansion.entries.map((entry) => ({ path: entry.path, role: entry.role, hash: entry.observed }))
+        : [],
+      reconciliation: reconciliation?.status ?? null,
+      issues: compression.issues,
     };
   });
   fastify.get('/v1/mood', async () => ({ success: true, status: 'MAX GOOD-O', contract: 'Ω∞v totality / attest-dont-assert', brand: 'Oceanicos Ω∞', ledger: { ready: Boolean(ledgerMemory.getTip()) }, evaluatedAt: new Date().toISOString() }));
