@@ -4242,6 +4242,21 @@
       "tests_passed": true,
       "evidence_hash": "0e6d2df514469a22ebf8ba02a1586fd37218cac0dffb985496388cf9c4e2c04d",
       "next_delta": "Human-review the water|oil compression. A single-basin cycle stays UNKNOWN for the pair. Money is excluded. Full pnpm test and pnpm dev:house were not run. Do not merge from this node."
+    },
+    {
+      "timestamp": "2026-12-30T03:34:29Z",
+      "agent_id": "grok",
+      "branch": "agent/grok/futura-one-ui-staged",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/web/src/components/FuturaOneUIPortal.tsx",
+        "tests/futura-one-ui-portal.test.mjs",
+        "ΩVØØS/ASSIGNMENTS/161-beta-futura-one-ui-staged.md",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "8e25c0bcac73cbbcc9697e7b8149497b18d4255ad8404d78fb24e4fcefce70ca",
+      "next_delta": "Do not mount the portal as the default surface and do not add /v1/swarm/refract until a human asks for that target. The ship route stays absent."
     }
   ]
 }
