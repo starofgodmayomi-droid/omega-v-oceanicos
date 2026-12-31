@@ -597,4 +597,95 @@ describe('💧 ∆VRØ House panel', () => {
     await user.click(screen.getByRole('button', { name: 'Evaluate G_Ø Prism' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/HTTP 422.*G_Ø Null-Space Lock annihilated/);
   });
+
+  it('exercises VRØ Vault, 11:11 Symmetry reconciliation, and Bounded Omi Wave simulation', async () => {
+    installFetch({
+      '/api/v1/house/vro-vault': () =>
+        json({
+          success: true,
+          version: 'omega.vro-vault.v1',
+          status: 'VERIFIED',
+          flipSwitch: false,
+          execution: 'NOT_EXECUTED',
+          externalNetworkSent: false,
+          ledgerMutation: false,
+          summary: { total: 1, stagedOnly: 1, verified: 0, divergent: 0, unknown: 0, externalSendsExecuted: 0, chain: { valid: true, total: 1 } },
+          entries: [
+            {
+              id: 'vr0-ui-1',
+              sequence: 1,
+              expected: 'Local Lagos cistern delta verified',
+              status: 'NOT_EXECUTED',
+              outboxState: 'STAGED_ONLY',
+              transport: 'NONE',
+            },
+          ],
+        }),
+      '/api/v1/house/vro-vault/stage': () =>
+        json(
+          {
+            success: true,
+            status: 'NOT_EXECUTED',
+            outboxState: 'STAGED_ONLY',
+            transport: 'NONE',
+            entry: {
+              id: 'vr0-ui-2',
+              sequence: 2,
+              expected: 'Local Lagos cistern delta verified',
+              status: 'NOT_EXECUTED',
+              outboxState: 'STAGED_ONLY',
+              transport: 'NONE',
+            },
+          },
+          { status: 201 },
+        ),
+      '/api/v1/house/vro-vault/vr0-ui-2/reconcile': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          symmetry11_11: 'ALIGNED',
+          execution: 'NOT_EXECUTED',
+          entry: {
+            id: 'vr0-ui-2',
+            sequence: 2,
+            expected: 'Local Lagos cistern delta verified',
+            status: 'VERIFIED',
+            outboxState: 'STAGED_ONLY',
+            transport: 'NONE',
+          },
+        }),
+      '/api/v1/house/omi-wave/simulate': () =>
+        json({
+          success: true,
+          status: 'SIMULATED',
+          verified: false,
+          execution: 'NOT_EXECUTED',
+          externalPayments: 'NONE',
+          transport: 'NONE',
+          nodeCount: 8,
+          roundCount: 4,
+          totalConservedFlow: 320,
+          middlemanSkim: 0,
+        }),
+    });
+
+    const user = userEvent.setup();
+    render(<EteHousePanel onClose={() => {}} />);
+
+    await user.click(screen.getByRole('tab', { name: 'VRØ Vault & 11:11' }));
+    await user.click(screen.getByRole('button', { name: 'Refresh VRØ Vault' }));
+    expect(screen.getByText(/chainValid=/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Simulate Bounded Omi Wave' }));
+    expect(screen.getByText(/conservedFlow=320/)).toBeInTheDocument();
+    expect(screen.getAllByText(/middlemanSkim=0/).length).toBeGreaterThanOrEqual(1);
+
+    await user.click(screen.getByRole('button', { name: 'Stage VRØ Delta' }));
+    const listAfterStage = screen.getByRole('list');
+    expect(within(listAfterStage).getByText('vr0-ui-2')).toBeInTheDocument();
+
+    const reconcileButtons = screen.getAllByRole('button', { name: 'Reconcile 11:11 Symmetry' });
+    await user.click(reconcileButtons[0]);
+    expect(within(listAfterStage).getByText('VERIFIED')).toBeInTheDocument();
+  });
 });

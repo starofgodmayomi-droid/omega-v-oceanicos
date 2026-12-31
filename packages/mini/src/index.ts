@@ -444,6 +444,28 @@ export type {
   G0LawFixtureResult,
   G0LawSelfCheck,
 } from './omi-null-space.js';
+export {
+  VRO_VAULT_VERSION,
+  MAX_VRO_EXPECTED_LENGTH,
+  MAX_VRO_TARGET_LENGTH,
+  MIN_WAVE_NODES,
+  MAX_WAVE_NODES,
+  MAX_WAVE_ROUNDS,
+  MAX_WAVE_UNIT_FLOW,
+  stageVroDelta,
+  reconcileVroSymmetry,
+  simulateBoundedOmiWave,
+} from './vr0-vault.js';
+export type {
+  VroSymmetryStatus,
+  VroObservationSource,
+  VroStageInput,
+  VroStageEvaluation,
+  VroReconcileInput,
+  VroReconcileResult,
+  OmiWaveRoundSummary,
+  OmiWaveSimulationResult,
+} from './vr0-vault.js';
 
 export function executeOceanicosMaxExpansion(): CryptographicBlock {
   const kernelChain = new PluralisticHashChain();

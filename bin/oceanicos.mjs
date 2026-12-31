@@ -14,7 +14,7 @@ const rootDir = path.resolve(__dirname, '..');
 let ObserverEngine, observePlanetaryBase;
 let createTensorDav, verifyPlanetarySovereignty, AsymmetricValidationGuard, MultiRegionMeshConvergence;
 let PluralisticHashChain, RememberEngine;
-let executeOceanicosMaxExpansion, MiniKernel, evaluateG0OmiPrism, verifyG0NullSpaceLaws;
+let executeOceanicosMaxExpansion, MiniKernel, evaluateG0OmiPrism, verifyG0NullSpaceLaws, simulateBoundedOmiWave, stageVroDelta;
 let AttestationService;
 
 try {
@@ -37,6 +37,8 @@ try {
   MiniKernel = miniPkg.MiniKernel;
   evaluateG0OmiPrism = miniPkg.evaluateG0OmiPrism;
   verifyG0NullSpaceLaws = miniPkg.verifyG0NullSpaceLaws;
+  simulateBoundedOmiWave = miniPkg.simulateBoundedOmiWave;
+  stageVroDelta = miniPkg.stageVroDelta;
 
   try {
     const attestPkg = require(path.join(rootDir, 'packages/attestation/dist/index.js'));
@@ -399,6 +401,8 @@ async function handleHouse(argsAfterCommand) {
   const expandFlag = argsAfterCommand.includes('--expand');
   const waterOnly = argsAfterCommand.includes('--water');
   const omiFlag = argsAfterCommand.includes('--omi');
+  const vaultFlag = argsAfterCommand.includes('--vault');
+  const waveFlag = argsAfterCommand.includes('--wave');
   const llmOnly = argsAfterCommand.includes('--llm');
   const ragStatusOnly = argsAfterCommand.includes('--rag-status');
   const ragIndexOnly = argsAfterCommand.includes('--rag-index');
@@ -420,6 +424,8 @@ async function handleHouse(argsAfterCommand) {
       token === '--expand' ||
       token === '--water' ||
       token === '--omi' ||
+      token === '--vault' ||
+      token === '--wave' ||
       token === '--llm' ||
       token === '--rag-status' ||
       token === '--rag-index' ||
@@ -546,6 +552,54 @@ async function handleHouse(argsAfterCommand) {
         dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
         ragSearch,
       };
+    } else if (vaultFlag) {
+      try {
+        const vroVault = intent
+          ? await omegaRequest('/v1/house/vro-vault/stage', 'POST', { intent })
+          : await omegaRequest('/v1/house/vro-vault', 'GET');
+        payload = {
+          mode: 'vault',
+          source: 'LIVE_API',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          vroVault,
+        };
+      } catch (error) {
+        const vroVault = intent
+          ? await stageVroDelta({ intent, sanctuaryEnforcement: 'UNKNOWN' })
+          : {
+              version: 'omega.vro-vault.v1',
+              status: 'UNKNOWN',
+              execution: 'NOT_EXECUTED',
+              externalNetworkSent: false,
+              ledgerMutation: false,
+            };
+        payload = {
+          mode: 'vault',
+          source: 'LOCAL_CHECKOUT',
+          liveError: error instanceof Error ? error.message : 'HOUSE_API_UNREACHABLE',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          vroVault,
+        };
+      }
+    } else if (waveFlag) {
+      try {
+        const wave = await omegaRequest('/v1/house/omi-wave/simulate', 'POST', { nodes: 8, rounds: 4 });
+        payload = {
+          mode: 'wave',
+          source: 'LIVE_API',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          wave,
+        };
+      } catch (error) {
+        const wave = simulateBoundedOmiWave({ nodes: 8, rounds: 4 });
+        payload = {
+          mode: 'wave',
+          source: 'LOCAL_CHECKOUT',
+          liveError: error instanceof Error ? error.message : 'HOUSE_API_UNREACHABLE',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          wave,
+        };
+      }
     } else if (omiFlag) {
       try {
         const omiPrism = intent
@@ -684,6 +738,17 @@ async function handleHouse(argsAfterCommand) {
         console.log(`  [${s.actor}] ${s.phase}: ${s.status} — ${s.detail}`);
       }
       console.log(`\n${c.response ?? c.reason ?? c.model_error ?? 'NO_OUTPUT'}\n`);
+    } else if (payload.mode === 'vault') {
+      const v = payload.vroVault;
+      console.log(`  Source   : ${payload.source === 'LIVE_API' ? ANSI.green : ANSI.yellow}${payload.source ?? 'UNKNOWN'}${ANSI.reset}`);
+      console.log(`  VRØ Vault: ${v.status ?? 'UNKNOWN'} · flipSwitch=${String(v.flipSwitch ?? false)} · execution=${v.execution ?? 'NOT_EXECUTED'}`);
+      if (v.entry) {
+        console.log(`  Entry    : ${v.entry.id} (#${v.entry.sequence}) · ${v.entry.outboxState} · transport=${v.entry.transport}`);
+      }
+    } else if (payload.mode === 'wave') {
+      const w = payload.wave;
+      console.log(`  Source   : ${payload.source === 'LIVE_API' ? ANSI.green : ANSI.yellow}${payload.source ?? 'UNKNOWN'}${ANSI.reset}`);
+      console.log(`  Omi Wave : ${w.status} (verified=${String(w.verified)}) · nodes=${w.nodeCount} · rounds=${w.roundCount} · conserved=${w.totalConservedFlow} · skim=${w.middlemanSkim} · payments=${w.externalPayments}`);
     } else if (payload.mode === 'omi') {
       const o = payload.omiPrism;
       console.log(`  Source   : ${payload.source === 'LIVE_API' ? ANSI.green : ANSI.yellow}${payload.source ?? 'UNKNOWN'}${ANSI.reset}`);
@@ -822,7 +887,7 @@ ${ANSI.bold}USAGE:${ANSI.reset}
   node bin/oceanicos.mjs <command> [options]
 
 ${ANSI.bold}COMMANDS:${ANSI.reset}
-  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --chat [--ollama], --async, --okun, --body [--expand], --water, --omi, --llm, --rag-status, --rag-index TEXT, --rag-search QUERY
+  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --chat [--ollama], --async, --okun, --body [--expand], --water, --omi, --vault, --wave, --llm, --rag-status, --rag-index TEXT, --rag-search QUERY
   ${ANSI.green}sync${ANSI.reset}        Emit lossless # OCEANICOS::SYNC [ENTITY] teleportation snapshot (live or offline UNKNOWN)
   ${ANSI.green}dav${ANSI.reset}         Compute & verify local 4D hypercube DAV tensor invariants (N=4, 6, 8) offline
   ${ANSI.green}status${ANSI.reset}      Show system health, telemetry, genesis anchor, and live API status

@@ -56,6 +56,8 @@ import { registerPresenceBridgeRoutes, type PresenceRouteOptions } from './prese
 import { EteConsentStore, type EteActionExecutor } from './ete-consent-store.js';
 import { registerEteHouseRoutes } from './ete-house-route.js';
 import { registerOmiNullSpaceRoutes } from './omi-null-space-route.js';
+import { VroVaultStore } from './vro-vault-store.js';
+import { registerVroVaultRoutes } from './vro-vault-route.js';
 import { expandCompressedSingleBodyPayload, foldEteHouseBody } from './single-house-body.js';
 import { registerTaprootRoutes } from './taproot-route.js';
 import { registerNotionUnificationRoutes } from './notion-route.js';
@@ -250,6 +252,8 @@ export function createApp(
     defaultSanctuaryEnabled:
       options.eteSanctuaryEnabled ?? (process.env.OMEGA_ETE_SANCTUARY_MODE === 'on' ? true : undefined),
   });
+  const vroVaultPath = dbPath === ':memory:' ? ':memory:' : `${dbPath}.vro-vault.db`;
+  const vroVaultStore = new VroVaultStore(vroVaultPath);
 
   fastify.addHook('onClose', async () => {
     ledgerMemory.close();
@@ -258,6 +262,7 @@ export function createApp(
     entityVisibilityStore.close();
     okunMemory.close();
     eteConsentStore.close();
+    vroVaultStore.close();
   });
 
   type RevocationRecord = { id: string; attestationId: string; reason: string; revokedBy: string; revokedAt: string };
@@ -573,6 +578,9 @@ export function createApp(
     actionExecutor: options.eteActionExecutor,
   });
   registerOmiNullSpaceRoutes(fastify, eteConsentStore, jsonError);
+  registerVroVaultRoutes(fastify, vroVaultStore, eteConsentStore, jsonError, {
+    onEvent: broadcastHouseEvent,
+  });
 
   fastify.get('/health', async (_request, reply) => {
     let ledgerIntegrity;

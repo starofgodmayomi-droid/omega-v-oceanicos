@@ -32,6 +32,7 @@
     "src/taproot.ts",
     "src/kaixelion-omega.ts",
     "src/omi-null-space.ts",
+    "src/vr0-vault.ts",
     "src/local-senderbox.ts",
     "src/okun-os.ts"
   ]

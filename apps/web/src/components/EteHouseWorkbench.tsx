@@ -12,10 +12,15 @@ import {
   type EteSanctuaryState,
   type OmiPrismEvaluateResponse,
   type OmiPrismLawResponse,
+  type OmiWaveSimulationResponse,
   type SoulPreflightResponse,
+  type VroReconcileResponse,
+  type VroStageResponse,
+  type VroVaultEntryView,
+  type VroVaultOverviewResponse,
 } from '../ete-house-client';
 
-export type EteWorkbenchTab = 'sanctuary' | 'consents' | 'resources' | 'actions' | 'memories' | 'bridge' | 'omi-prism';
+export type EteWorkbenchTab = 'sanctuary' | 'consents' | 'resources' | 'actions' | 'memories' | 'bridge' | 'omi-prism' | 'vro-vault';
 
 const TAB_LABELS: Array<{ id: EteWorkbenchTab; label: string }> = [
   { id: 'sanctuary', label: 'Sanctuary (Slice 3)' },
@@ -25,6 +30,7 @@ const TAB_LABELS: Array<{ id: EteWorkbenchTab; label: string }> = [
   { id: 'memories', label: 'Memories (Slice 6)' },
   { id: 'bridge', label: 'Civic Bridge (Slice 7)' },
   { id: 'omi-prism', label: 'G_Ø Prism (V₁–V₄)' },
+  { id: 'vro-vault', label: 'VRØ Vault & 11:11' },
 ];
 
 type Props = {
@@ -134,6 +140,18 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
   const [omiExternalDispatch, setOmiExternalDispatch] = useState(false);
   const [omiLaw, setOmiLaw] = useState<OmiPrismLawResponse | null>(null);
   const [omiResult, setOmiResult] = useState<OmiPrismEvaluateResponse | null>(null);
+
+  // VRØ Vault, 11:11 Symmetry & Canopy Wave
+  const [vroIntent, setVroIntent] = useState('Stage bounded Version Zero canopy delta locally');
+  const [vroExpected, setVroExpected] = useState('Local Lagos cistern delta verified');
+  const [vroTarget, setVroTarget] = useState('local-canopy-outbox');
+  const [vroObserved, setVroObserved] = useState('Local Lagos cistern delta verified');
+  const [vroSource, setVroSource] = useState<'caller' | 'independent'>('independent');
+  const [vroEntries, setVroEntries] = useState<VroVaultEntryView[]>([]);
+  const [vroSummary, setVroSummary] = useState<VroVaultOverviewResponse['summary'] | null>(null);
+  const [waveNodes, setWaveNodes] = useState('8');
+  const [waveRounds, setWaveRounds] = useState('4');
+  const [waveSim, setWaveSim] = useState<OmiWaveSimulationResponse | null>(null);
 
   const notifyRefreshOverview = async () => {
     await onRefreshOverview?.();
@@ -674,6 +692,96 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
       });
     });
   };
+
+  const refreshVroVault = () =>
+    runActionWithFeedback(async () => {
+      const res = await requestEteJson<VroVaultOverviewResponse>('/v1/house/vro-vault');
+      if (!res.ok) {
+        setFeedback({ tone: 'error', message: `VRØ Vault check failed (${res.error}): ${res.detail}` });
+        return;
+      }
+      setVroSummary(res.data.summary ?? null);
+      setVroEntries(Array.isArray(res.data.entries) ? res.data.entries : []);
+      setFeedback({
+        tone: 'ok',
+        message: `VRØ Vault total=${res.data.summary?.total ?? 0} · verified=${res.data.summary?.verified ?? 0} · externalSends=0 · execution=${res.data.execution}`,
+      });
+    });
+
+  const handleStageVroDelta = (event: FormEvent) => {
+    event.preventDefault();
+    void runActionWithFeedback(async () => {
+      const res = await requestEteJson<VroStageResponse>('/v1/house/vro-vault/stage', {
+        method: 'POST',
+        body: {
+          intent: vroIntent,
+          expected: vroExpected,
+          target: vroTarget,
+          channels: {
+            flow: 'lagos-local-mesh',
+            delta: 'vr0-delta',
+            vector: 'V1_FLOW',
+            resonance: 'air-gapped-in-taproot',
+            origin: 'air-gapped-in-sanctuary',
+          },
+        },
+      });
+      if (!res.ok || !res.data.entry) {
+        setFeedback({
+          tone: 'error',
+          message: `VRØ stage blocked (${res.ok ? 'ERROR' : res.error}, HTTP ${res.status}): ${res.ok ? 'Missing entry' : res.detail}`,
+        });
+        return;
+      }
+      const created = res.data.entry;
+      setVroEntries((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
+      setFeedback({
+        tone: 'ok',
+        message: `VRØ ${created.id} staged (${created.status} · ${created.outboxState} · transport=${created.transport})`,
+      });
+    });
+  };
+
+  const reconcileVroEntry = (id: string) =>
+    runActionWithFeedback(async () => {
+      const res = await requestEteJson<VroReconcileResponse>(
+        `/v1/house/vro-vault/${encodeURIComponent(id)}/reconcile`,
+        {
+          method: 'POST',
+          body: { observed: vroObserved, source: vroSource },
+        },
+      );
+      if (!res.ok || !res.data.entry) {
+        setFeedback({
+          tone: 'error',
+          message: `11:11 reconcile ${res.ok ? 'ERROR' : res.error} (HTTP ${res.status}): ${res.ok ? 'Missing entry' : res.detail}`,
+        });
+        return;
+      }
+      const updated = res.data.entry;
+      setVroEntries((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      setFeedback({
+        tone: 'ok',
+        message: `11:11 symmetry ${res.data.symmetry11_11} · ${updated.status} · execution=${res.data.execution}`,
+      });
+    });
+
+  const handleSimulateOmiWave = () =>
+    void runActionWithFeedback(async () => {
+      const res = await requestEteJson<OmiWaveSimulationResponse>('/v1/house/omi-wave/simulate', {
+        method: 'POST',
+        body: { nodes: Number(waveNodes) || 8, rounds: Number(waveRounds) || 4, unitFlow: 10, supportWeight: 1 },
+      });
+      if (!res.ok) {
+        setFeedback({ tone: 'error', message: `Omi Wave simulation rejected (${res.error}): ${res.detail}` });
+        return;
+      }
+      setWaveSim(res.data);
+      setFeedback({
+        tone: 'ok',
+        message: `Omi Wave ${res.data.status} (verified=${String(res.data.verified)}, middlemanSkim=${res.data.middlemanSkim}, externalPayments=${res.data.externalPayments})`,
+      });
+    });
 
   return (
     <section className="ete-workbench" aria-label="ETE Generational House Slices 2-7 Workbench">
@@ -1323,6 +1431,100 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
                 </ul>
               )}
             </div>
+          )}
+        </div>
+      )}
+      {activeTab === 'vro-vault' && (
+        <div className="ete-workbench-pane" role="tabpanel" aria-label="VRØ Vault, 11:11 Symmetry, and Omi Wave panel">
+          <p className="ete-meta-line">
+            <strong>Good - O = God (VRØ Vault)</strong> · 11:11 symmetry separates Expected from Observed ·{' '}
+            <strong>transport = NONE</strong> · <strong>externalSendsExecuted = 0</strong>.
+          </p>
+          <div className="ete-pane-actions">
+            <button type="button" className="ete-btn" disabled={busy} onClick={() => void refreshVroVault()}>
+              Refresh VRØ Vault
+            </button>
+            <label className="ete-inline-field">
+              <span>Wave Nodes (2–64)</span>
+              <input value={waveNodes} onChange={(e) => setWaveNodes(e.target.value)} />
+            </label>
+            <label className="ete-inline-field">
+              <span>Rounds (1–8)</span>
+              <input value={waveRounds} onChange={(e) => setWaveRounds(e.target.value)} />
+            </label>
+            <button type="button" className="ete-btn" disabled={busy} onClick={() => void handleSimulateOmiWave()}>
+              Simulate Bounded Omi Wave
+            </button>
+          </div>
+          {vroSummary && (
+            <p className="ete-meta-line">
+              Vault entries: <strong>{vroSummary.total}</strong> · STAGED_ONLY:{' '}
+              <strong>{vroSummary.stagedOnly}</strong> · VERIFIED: <strong>{vroSummary.verified}</strong> · chainValid=
+              <strong>{String(vroSummary.chain?.valid ?? false)}</strong>
+            </p>
+          )}
+          {waveSim && (
+            <p className="ete-meta-line">
+              Wave Simulation: <strong>{waveSim.status}</strong> (verified={String(waveSim.verified)}) · nodes=
+              {waveSim.nodeCount} · rounds={waveSim.roundCount} · conservedFlow={waveSim.totalConservedFlow} ·
+              middlemanSkim={waveSim.middlemanSkim} · payments={waveSim.externalPayments}
+            </p>
+          )}
+          <form className="ete-form-grid" onSubmit={handleStageVroDelta}>
+            <label>
+              <span>VRØ Intent</span>
+              <input value={vroIntent} onChange={(e) => setVroIntent(e.target.value)} />
+            </label>
+            <label>
+              <span>11:11 Left Pillar (Expected)</span>
+              <input value={vroExpected} onChange={(e) => setVroExpected(e.target.value)} />
+            </label>
+            <label>
+              <span>Outbox Target</span>
+              <input value={vroTarget} onChange={(e) => setVroTarget(e.target.value)} />
+            </label>
+            <label>
+              <span>11:11 Right Pillar (Observed)</span>
+              <input value={vroObserved} onChange={(e) => setVroObserved(e.target.value)} />
+            </label>
+            <label>
+              <span>Observation Source</span>
+              <select
+                value={vroSource}
+                onChange={(e) => setVroSource(e.target.value as 'caller' | 'independent')}
+              >
+                <option value="independent">independent</option>
+                <option value="caller">caller</option>
+              </select>
+            </label>
+            <div className="ete-pane-actions">
+              <button type="submit" className="ete-btn ete-btn-primary" disabled={busy}>
+                Stage VRØ Delta
+              </button>
+            </div>
+          </form>
+          {vroEntries.length > 0 && (
+            <ul className="ete-record-list">
+              {vroEntries.map((entry) => (
+                <li key={entry.id} className="ete-record-item">
+                  <div>
+                    <strong>{entry.id}</strong> (#{entry.sequence}) ·{' '}
+                    <span className="ete-badge">{entry.status}</span> · {entry.outboxState} · transport=
+                    {entry.transport} · {entry.expected}
+                  </div>
+                  <div className="ete-row-buttons">
+                    <button
+                      type="button"
+                      className="ete-btn"
+                      disabled={busy}
+                      onClick={() => void reconcileVroEntry(entry.id)}
+                    >
+                      Reconcile 11:11 Symmetry
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       )}

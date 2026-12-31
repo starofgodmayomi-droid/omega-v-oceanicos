@@ -136,6 +136,97 @@ export type OmiPrismEvaluateResponse = {
   taproot?: { status: string; anchorDigest?: string | null } | null;
 };
 
+export type VroVaultEntryView = {
+  id: string;
+  sequence: number;
+  timestamp: string;
+  intent: string;
+  expected: string;
+  expectedDigest: string;
+  observed: string | null;
+  observedDigest: string | null;
+  source: string | null;
+  target: string;
+  status: string;
+  outboxState: string;
+  transport: string;
+  vr0Digest: string;
+  vectorCount: number;
+  g0AnnihilatedCount: number;
+  prevHash: string;
+  entryHash: string;
+  reconciledAt: string | null;
+};
+
+export type VroVaultOverviewResponse = {
+  success: boolean;
+  version: string;
+  status: string;
+  flipSwitch: boolean;
+  execution: string;
+  externalNetworkSent: boolean;
+  ledgerMutation: boolean;
+  summary?: {
+    total: number;
+    stagedOnly: number;
+    verified: number;
+    divergent: number;
+    unknown: number;
+    externalSendsExecuted: number;
+    chain?: { valid: boolean; total: number; tipHash: string | null; reason: string };
+  };
+  entries?: VroVaultEntryView[];
+};
+
+export type VroStageResponse = {
+  success: boolean;
+  version: string;
+  accepted: boolean;
+  status: string;
+  outboxState: string;
+  reasonCode: string;
+  reason: string;
+  flipSwitch: boolean;
+  execution: string;
+  transport: string;
+  externalNetworkSent: boolean;
+  entry: VroVaultEntryView | null;
+};
+
+export type VroReconcileResponse = {
+  success: boolean;
+  version: string;
+  status: string;
+  symmetry11_11: string;
+  reasonCode: string;
+  reason: string;
+  expectedDigest: string;
+  observedDigest: string | null;
+  independentSource: boolean;
+  execution: string;
+  ledgerMutation: boolean;
+  entry: VroVaultEntryView | null;
+};
+
+export type OmiWaveSimulationResponse = {
+  success: boolean;
+  version: string;
+  status: string;
+  verified: boolean;
+  deterministic: boolean;
+  execution: string;
+  externalPayments: string;
+  transport: string;
+  nodeCount: number;
+  roundCount: number;
+  totalConservedFlow: number;
+  middlemanSkim: number;
+  allRoundsConserved: boolean;
+  allDerivativesNonNegative: boolean;
+  simulationDigest: string;
+  simulationBoundary: string;
+};
+
 export type EteActionItem = {
   id: string;
   consentId: string;

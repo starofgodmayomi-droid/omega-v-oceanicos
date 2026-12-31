@@ -39,3 +39,15 @@ Before staging in Canopy (`transport: 'NONE'`, `status: 'STAGED_ONLY'`), `comput
   - `POST /v1/house/omi-prism` (alias `/api/v1/house/omi-prism`) — bounded evaluation (`400` malformed/empty/overlong, `422 DIVERGENT` KAI Shield or `G_Ø` violation, `200 NOT_EXECUTED` when blocked by `FLIP_SWITCH=false` / Sanctuary / missing authority, `200 VERIFIED` for local record staging only).
 - **Web (`apps/web`):** `G_Ø Prism (V₁–V₄)` tab in `EteHouseWorkbench.tsx` (inside `EteHousePanel`).
 - **CLI:** `node bin/oceanicos.mjs house --omi [intent] [--json]` (live API when available, offline local checkout verification when API unreachable with `sanctuaryEnforcement: 'UNKNOWN'`).
+
+---
+
+## 4. VRØ Vault, 11:11 Symmetry & Bounded Canopy P2P Wave (`omega.vro-vault.v1`)
+
+- **Kernel (`@oceanicos/mini`):** `packages/mini/src/vr0-vault.ts` (`stageVroDelta`, `reconcileVroSymmetry`, `simulateBoundedOmiWave`).
+  - Staged deltas always start `status: 'NOT_EXECUTED'`, `outboxState: 'STAGED_ONLY'`, `transport: 'NONE'`, `externalNetworkSent: false`.
+  - Requests setting `flipSwitchDispatchRequested: true` fail closed with HTTP `503` (`FLIP_SWITCH_ARMED`).
+  - `11:11` symmetry (`reconcileVroSymmetry`) keeps Expected and Observed distinct: caller assertions stay `UNKNOWN` (`INDEPENDENT_SOURCE_REQUIRED`); mismatches yield `DIVERGENT`; only an `independent` observation whose SHA-256 recomputes and matches yields `VERIFIED`.
+  - `simulateBoundedOmiWave` models `2 <= nodes <= 64`, `1 <= rounds <= 8` (`verified: false`, `externalPayments: 'NONE'`, `middlemanSkim: 0`).
+- **Storage & HTTP (`apps/api`):** `VroVaultStore` (`.vro-vault.db` SQLite hash chain verifying both `entry_hash` and `sha256(expected) === expected_digest`), `GET /v1/house/vro-vault`, `POST /v1/house/vro-vault/stage`, `POST /v1/house/vro-vault/:id/reconcile`, and `POST /v1/house/omi-wave/simulate` (plus `/api/v1/house/...` aliases).
+- **Web & CLI:** `VRØ Vault & 11:11` tab in `EteHouseWorkbench.tsx`; `node bin/oceanicos.mjs house --vault [intent] [--json]` and `node bin/oceanicos.mjs house --wave [--json]`.

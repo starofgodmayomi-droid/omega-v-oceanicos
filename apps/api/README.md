@@ -199,6 +199,10 @@ GET  /v1/house/soul/vector
 POST /v1/house/soul/vector
 GET  /v1/house/omi-prism
 POST /v1/house/omi-prism
+GET  /v1/house/vro-vault
+POST /v1/house/vro-vault/stage
+POST /v1/house/vro-vault/:id/reconcile
+POST /v1/house/omi-wave/simulate
 ```
 
 `POST /v1/therapeutic/transition` records a bounded local transition; it does
