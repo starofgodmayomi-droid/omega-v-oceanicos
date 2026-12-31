@@ -62,6 +62,13 @@ docker compose -f docker-compose.base44.yml up -d
 - `authorityLevel` in the request body may be `AUTONOMOUS`; the endpoint still only answers (CAPABILITY != AUTHORITY), and the contract records a bounded plan.
 - Tests: `node --experimental-strip-types --test ./tests/integration/execute-route.integration.test.ts` (needs `apps/api/dist` built, like the route-contract test).
 
+## Taproot handoff state (ΔVRØ)
+- `taproot/state.json` is the attributed runtime handoff. `apps/api/src/taproot-route.ts` serves it at `GET /v1/taproot/state` (plus `/api/v1/taproot/state` and `/taproot/state`) and embeds it as `handoff` in `GET /v1/taproot/cent-flow`.
+- The file declares its own `state_hash`, and the reader does not trust it: `verifyTaprootHandoffState` recomputes SHA-256 over the canonical payload (`kernel`, `bus`, `active_vector`, `hard_constraints`, `next_finite_action`, in that order — `canonicalHandoffPayload`) and compares. A match is `VERIFIED` (200). A mismatch is `DIVERGENT` / `STATE_HASH_MISMATCH` with `expected_hash` and `observed_hash` (422). A missing or malformed file is `UNKNOWN` (503). Every response keeps `execution: NOT_EXECUTED` and `ledgerMutation: false`.
+- Changing any declared field means recomputing `state_hash` over the same canonical payload; `tests/integration/taproot-kernel.integration.test.ts` fails while they disagree.
+- `OMEGA_TAPROOT_STATE_PATH` overrides the file path (used by the tampered-file test); unset, it reads the committed `taproot/state.json`.
+- Test: `node --experimental-strip-types --test ./tests/integration/taproot-kernel.integration.test.ts` (needs `apps/api/dist` built).
+
 ## Single body compression (4×4×4×4)
 `GET /v1/ecosystem/body` carries a `compression` block: the seven runtime layers projected onto four axes of four coordinates (256 cells) with a local compress→expand proof. `POST /v1/ecosystem/body/expand` takes `{ compression }` and returns the records; a tampered digest is `400 DIGEST_MISMATCH`. Contract: `packages/mini/src/single-body.ts`; doc: `docs/SINGLE-BODY-4X4X4X4.md`; UI: `apps/web/src/SingleBodyPanel.tsx`. Coordinates are a declared projection (`body.layers.v1`), not inferred truth. The same read includes `fixpoint` from `evaluateEcosystemFixpoint`. `ledgerMutation` is false.
 

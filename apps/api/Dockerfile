@@ -19,6 +19,7 @@ COPY scripts ./scripts
 COPY packages ./packages
 COPY apps/api ./apps/api
 COPY apps/web ./apps/web
+COPY taproot ./taproot
 
 RUN pnpm install --frozen-lockfile
 
