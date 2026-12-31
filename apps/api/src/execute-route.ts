@@ -1,18 +1,71 @@
 import type { FastifyInstance } from 'fastify';
+import { AttestationService } from '@oceanicos/attestation';
+import type { Attestation } from '@oceanicos/types';
 import {
+  authoritySatisfies,
+  compressTowardUpgrade,
   deriveAuthorityLevel,
   executeElion,
+  requiredAuthorityFor,
   expectedOutcomeFor,
+  reconcileEvidence,
   scanIntent,
   sha256Hex,
   verifyOmega,
   type AuthorityLevel,
 } from './invisible-computer.js';
+import { inspectLlmHealth } from './llm-health.js';
+import type { EteOutboundCheckResult } from './ete-consent-store.js';
 import type { KaiMemoryStore, KaiMemoryRecord, OmegaContract } from './kai-memory.js';
 
 type JsonError = (reply: any, status: number, error: string, extra?: Record<string, unknown>) => unknown;
 
 const MAX_INTENT_LENGTH = 2000;
+const MIN_ATTESTATION_KEY_LENGTH = 32;
+
+type ExecutionAttestationStatus = 'SIGNED' | 'NOT_CONFIGURED' | 'KEY_TOO_WEAK' | 'NOT_ELIGIBLE';
+
+function attestExecution(input: {
+  status: string;
+  evidenceHash: string | null;
+  contractId: string | null;
+  checks: Array<{ passed: boolean }>;
+  signingKey: string | undefined;
+}): { status: ExecutionAttestationStatus; attestation: Attestation | null } {
+  if (
+    input.status !== 'VERIFIED' ||
+    !input.evidenceHash ||
+    !input.contractId ||
+    input.checks.length === 0
+  ) {
+    return { status: 'NOT_ELIGIBLE', attestation: null };
+  }
+  if (!input.signingKey) return { status: 'NOT_CONFIGURED', attestation: null };
+  if (input.signingKey.length < MIN_ATTESTATION_KEY_LENGTH) {
+    return { status: 'KEY_TOO_WEAK', attestation: null };
+  }
+
+  const passedChecks = input.checks.filter((check) => check.passed).length;
+  const service = new AttestationService({
+    signingKey: input.signingKey,
+    algorithm: 'HMAC-SHA256',
+  });
+  const attestation = service.attest({
+    id: input.contractId,
+    observationId: input.evidenceHash,
+    timestamp: new Date().toISOString(),
+    summary: {
+      passed: true,
+      confidence: passedChecks / input.checks.length,
+      rulesApplied: input.checks.length,
+      rulesPassed: passedChecks,
+      rulesFailed: input.checks.length - passedChecks,
+    },
+    ruleVersions: { 'omega-execution': 'v1' },
+    status: 'completed',
+  });
+  return { status: 'SIGNED', attestation };
+}
 
 export type ExecutionStep = {
   actor: 'KAI' | 'ELION' | 'OMEGA';
@@ -37,10 +90,21 @@ function parseObject(body: unknown): Record<string, unknown> | null {
  * A blocked intent (DIVERGENT) or an unverifiable output (UNKNOWN) is a
  * successful HTTP response carrying a verdict, not an HTTP failure.
  */
+export type ExecuteRouteOptions = {
+  onEvent?: (event: string, data: Record<string, unknown>) => void;
+  checkSanctuaryEgress?: (input: {
+    route: 'external-llm-egress';
+    host: string;
+    url?: string;
+  }) => EteOutboundCheckResult;
+};
+
 export function registerExecuteRoute(
   fastify: FastifyInstance,
   store: KaiMemoryStore,
-  jsonError: JsonError
+  jsonError: JsonError,
+  attestationSigningKey?: string,
+  options: ExecuteRouteOptions = {}
 ): void {
   const executeHandler = async (request: any, reply: any) => {
     const body = parseObject(request.body);
@@ -91,11 +155,96 @@ export function registerExecuteRoute(
         contract: null,
         memory: null,
         engine: null,
+        provenance: null,
         model_error: null,
         evaluated_at: new Date().toISOString(),
+        attestation: null,
+        attestation_status: 'NOT_ELIGIBLE',
+        upgrade: compressTowardUpgrade({ cycleStatus: 'DIVERGENT', evidenceHash: null }),
       });
     }
-    recordStep('KAI', 'OBSERVE', 'VERIFIED', 'No known fraud pattern matched.');
+    // Step 1b — AUTHORITY: CAPABILITY != AUTHORITY. A directive intent needs
+    // AUTONOMOUS authority; below that the loop halts NOT_EXECUTED before
+    // anything is executed, contracted, or remembered.
+    const requiredAuthority = requiredAuthorityFor(intent);
+    if (!authoritySatisfies(authorityLevel, requiredAuthority)) {
+      recordStep(
+        'KAI',
+        'OBSERVE',
+        'NOT_EXECUTED',
+        `Granted ${authorityLevel} < required ${requiredAuthority}. No execution attempted.`
+      );
+      return reply.status(200).send({
+        success: true,
+        status: 'NOT_EXECUTED',
+        intent,
+        response: null,
+        evidence_hash: null,
+        reason: `Authority ${authorityLevel} is below the required ${requiredAuthority}.`,
+        matched_patterns: [],
+        authority: { granted: authorityLevel, required: requiredAuthority },
+        steps,
+        contract: null,
+        memory: null,
+        engine: null,
+        provenance: null,
+        model_error: null,
+        evaluated_at: new Date().toISOString(),
+        attestation: null,
+        attestation_status: 'NOT_ELIGIBLE',
+        upgrade: compressTowardUpgrade({ cycleStatus: 'NOT_EXECUTED', evidenceHash: null }),
+      });
+    }
+    recordStep('KAI', 'OBSERVE', 'VERIFIED', 'No known fraud pattern matched; authority is sufficient.');
+
+    // Step 1c — SANCTUARY: external non-loopback model egress is blocked when Sanctuary Mode is enforced.
+    if (body.useExternalModel === true && options.checkSanctuaryEgress) {
+      const configuredBaseUrl = process.env.OMEGA_LLM_BASE_URL?.trim();
+      const configuredProvider = process.env.OMEGA_LLM_PROVIDER?.trim();
+      const requestedBaseUrl =
+        configuredBaseUrl || (configuredProvider === 'ollama' ? 'http://127.0.0.1:11434/v1' : 'https://api.openai.com/v1');
+      let parsedUrl: URL | null = null;
+      try {
+        parsedUrl = new URL(requestedBaseUrl);
+      } catch {
+        parsedUrl = null;
+      }
+      const isLocalOllama = Boolean(
+        parsedUrl &&
+          parsedUrl.port === '11434' &&
+          ['127.0.0.1', 'localhost', '[::1]', '::1'].includes(parsedUrl.hostname),
+      );
+      if (!isLocalOllama) {
+        const sanctuary = options.checkSanctuaryEgress({
+          route: 'external-llm-egress',
+          host: parsedUrl?.hostname || 'api.openai.com',
+          url: requestedBaseUrl,
+        });
+        if (!sanctuary.allowed) {
+          recordStep('KAI', 'OBSERVE', 'NOT_EXECUTED', sanctuary.detail);
+          return reply.status(200).send({
+            success: true,
+            status: 'NOT_EXECUTED',
+            intent,
+            response: null,
+            evidence_hash: null,
+            reason: sanctuary.detail,
+            matched_patterns: [],
+            steps,
+            contract: null,
+            memory: null,
+            engine: 'sanctuary-blocked',
+            provenance: null,
+            model_error: 'SANCTUARY_NO_EGRESS_BLOCK',
+            sanctuaryBlocked: true,
+            evaluated_at: new Date().toISOString(),
+            attestation: null,
+            attestation_status: 'NOT_ELIGIBLE',
+            upgrade: compressTowardUpgrade({ cycleStatus: 'NOT_EXECUTED', evidenceHash: null }),
+          });
+        }
+      }
+    }
 
     // The OmegaIR contract is written before execution so the output is
     // verified against a declared expectation, not against itself.
@@ -106,7 +255,7 @@ export function registerExecuteRoute(
     });
 
     // Step 2 — ELION execute: bounded answer, model or local composer.
-    const elion = await executeElion(intent, authorityLevel);
+    const elion = await executeElion(intent, authorityLevel, body.useExternalModel === true);
     recordStep(
       'ELION',
       'EXECUTE',
@@ -131,7 +280,12 @@ export function registerExecuteRoute(
     // Step 4 — KAI remember: only a verified outcome is written to memory.
     let memory: KaiMemoryRecord | null = null;
     if (omega.status === 'VERIFIED') {
-      memory = store.remember({ intent, evidenceHash, status: omega.status });
+      memory = store.remember({
+        intent,
+        evidenceHash,
+        status: omega.status,
+        contractId: contract.id,
+      });
       recordStep('KAI', 'REMEMBER', 'VERIFIED', `Evidence stored as ${memory.id}.`);
     } else {
       recordStep(
@@ -141,6 +295,21 @@ export function registerExecuteRoute(
         'Nothing was remembered because verification did not pass.'
       );
     }
+
+    const executionAttestation = attestExecution({
+      status: omega.status,
+      evidenceHash: elion.output ? evidenceHash : null,
+      contractId: contract.id,
+      checks: omega.checks,
+      signingKey: attestationSigningKey,
+    });
+
+    options.onEvent?.('EXECUTE_CYCLE', {
+      status: omega.status,
+      engine: elion.engine,
+      provenance: elion.provenance,
+      hashPrefix: elion.output ? evidenceHash.slice(0, 12) : null,
+    });
 
     return reply.status(200).send({
       success: true,
@@ -155,8 +324,15 @@ export function registerExecuteRoute(
       contract,
       memory,
       engine: elion.engine,
+      provenance: elion.provenance,
       model_error: elion.error,
       evaluated_at: new Date().toISOString(),
+      attestation: executionAttestation.attestation,
+      attestation_status: executionAttestation.status,
+      upgrade: compressTowardUpgrade({
+        cycleStatus: omega.status,
+        evidenceHash: elion.output ? evidenceHash : null,
+      }),
     });
   };
 
@@ -170,8 +346,133 @@ export function registerExecuteRoute(
     };
   };
 
-  // `/execute` is what the Vite dev proxy targets after rewriting `/api/*`;
-  // `/api/execute` is the published endpoint. Both are one handler.
-  for (const path of ['/execute', '/api/execute']) fastify.post(path, executeHandler);
+  const memoryDetailHandler = async (request: any, reply: any) => {
+    const record = store.getMemory(String(request.params?.id ?? ''));
+    if (!record) return jsonError(reply, 404, 'MEMORY_NOT_FOUND');
+    const contract = record.contract_id ? store.getContract(record.contract_id) : null;
+    return { success: true, record, contract };
+  };
+
+  // `V ≡ (Expected ≡ Observed)`, reconciled from stored evidence. The output
+  // is supplied again because the row keeps the digest, not the text.
+  const reconcileHandler = async (request: any, reply: any) => {
+    const record = store.getMemory(String(request.params?.id ?? ''));
+    if (!record) return jsonError(reply, 404, 'MEMORY_NOT_FOUND');
+    const body = parseObject(request.body) ?? {};
+    const contract = record.contract_id ? store.getContract(record.contract_id) : null;
+    const verdict = reconcileEvidence({
+      output: typeof body.output === 'string' ? body.output : null,
+      evidenceHash: record.evidence_hash,
+      expectedOutcome: contract ? contract.expected_outcome : null,
+    });
+    return {
+      success: true,
+      status: verdict.status,
+      memory_id: record.id,
+      evidence_hash: record.evidence_hash,
+      contract_id: record.contract_id,
+      checks: verdict.checks,
+      reason: verdict.reason,
+      evaluated_at: new Date().toISOString(),
+    };
+  };
+
+  // `/execute` and `/chat` are what the Vite dev proxy targets after rewriting
+  // `/api/*`; `/api/execute` and `/api/chat` are published endpoints. `/v1/execute`
+  // is the compatibility surface. Every execution path shares one handler.
+  for (const path of ['/execute', '/api/execute', '/v1/execute', '/chat', '/api/chat']) {
+    fastify.post(path, executeHandler);
+  }
   for (const path of ['/kai/memory', '/api/kai/memory']) fastify.get(path, memoryHandler);
+  for (const path of ['/kai/memory/:id', '/api/kai/memory/:id']) {
+    fastify.get(path, memoryDetailHandler);
+  }
+  for (const path of ['/kai/memory/:id/reconcile', '/api/kai/memory/:id/reconcile']) {
+    fastify.post(path, reconcileHandler);
+  }
+
+  const companionTensorHandler = async (request: any, reply: any) => {
+    const raw = String(request.params?.n ?? '');
+    if (!['4', '6', '8'].includes(raw)) {
+      return reply.status(400).send({
+        success: false,
+        status: 'UNKNOWN',
+        error: 'UNKNOWN_TENSOR_SIZE',
+        allowedSizes: [4, 6, 8],
+      });
+    }
+    const size = Number(raw);
+    try {
+      const companionUrl = process.env.OMEGA_COMPANION_URL || 'http://127.0.0.1:8088';
+      const response = await fetch(`${companionUrl.replace(/\/$/, '')}/tensor/${size}`, {
+        headers: { accept: 'application/json' },
+        signal: AbortSignal.timeout(3000),
+      });
+      if (!response.ok) {
+        return reply.status(503).send({
+          success: false,
+          status: 'UNKNOWN',
+          error: 'COMPANION_REJECTED',
+          companionStatus: response.status,
+        });
+      }
+      const data = await response.json();
+      const values = data?.values;
+      const expected = 2 * size ** 4 * (size - 1);
+      let checksum = 0;
+      let divergent = !Array.isArray(values) || values.length !== size * size;
+      if (!divergent) {
+        for (let row = 0; row < values.length; row += 1) {
+          const line = values[row];
+          if (!Array.isArray(line) || line.length !== size * size) {
+            divergent = true;
+            break;
+          }
+          for (let column = 0; column < line.length; column += 1) {
+            const i = Math.floor(row / size);
+            const j = row % size;
+            const k = Math.floor(column / size);
+            const l = column % size;
+            const cell = line[column];
+            if (cell !== i + j + k + l) {
+              divergent = true;
+              break;
+            }
+            checksum += cell;
+          }
+          if (divergent) break;
+        }
+      }
+      if (divergent || checksum !== expected || data?.invariants?.checksum !== expected) {
+        return reply.status(422).send({
+          success: false,
+          status: 'DIVERGENT',
+          error: 'TENSOR_CHECKSUM',
+          expected,
+          observed: checksum,
+        });
+      }
+      return reply.status(200).send(data);
+    } catch (err) {
+      return reply.status(503).send({
+        success: false,
+        status: 'UNKNOWN',
+        error: 'COMPANION_UNAVAILABLE',
+        detail: err instanceof Error ? err.message : 'Companion offline',
+      });
+    }
+  };
+
+  for (const path of ['/v1/companion/tensor/:n', '/api/v1/companion/tensor/:n', '/companion/tensor/:n']) {
+    fastify.get(path, companionTensorHandler);
+  }
+
+  const llmHealthHandler = async (_request: any, reply: any) => {
+    const { httpStatus, payload } = await inspectLlmHealth();
+    return reply.status(httpStatus).send(payload);
+  };
+
+  for (const path of ['/v1/llm/health', '/api/v1/llm/health', '/llm/health']) {
+    fastify.get(path, llmHealthHandler);
+  }
 }

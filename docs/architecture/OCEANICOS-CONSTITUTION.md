@@ -177,6 +177,12 @@ The constitutional sentence is:
 
 > OCEANICOS is a reality-first current in which human intent, evidence, authority, bounded intelligence, execution, observation, reconciliation, provenance, memory, and learning transform finite verified transitions into the next finite transition while preserving the difference between what could happen, what is known, what is permitted, what was attempted, and what actually happened.
 
+## ETE household and civic specialization
+
+The household-scale specialization is documented in [`docs/spec/ETE-GENERATIONAL-HOUSE.md`](../spec/ETE-GENERATIONAL-HOUSE.md). It inherits this constitution rather than creating a second platform: Body / Spirit / Soul are assessed together; 💧 Flow / ∆ Delta / V Vitality / R Resonance / Ø Origin describe household concerns; and the existing 14D semantic coordinate vocabulary supplies typed structure, flow, verification, continuity, authority, policy, relationships, intelligence, value, adaptation, identity, communication, resilience, and emergence.
+
+The ETE House extends from household sanctuary to community and city through consented relationships and reciprocal value. Connectivity never overrides household privacy. The registered worker catalogue is the role source; role definitions, runtime instances, leases, execution, and verified outcomes remain distinct states.
+
 ## Current implementation reality
 
 This document is **not** a declaration that the entire map is implemented, deployed, healthy, or unified across all named systems. The repository, CI, runtime observations, and external system evidence remain the sources of truth for each individual claim. The next implementation transition must specify one capability, one bounded scope, one authority path, one observation path, and one rollback or recovery path.

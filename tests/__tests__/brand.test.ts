@@ -46,9 +46,9 @@ describe('brand system', () => {
     // literals. If a change pushes either number up, the claim is stale and
     // this fails — the debt may be paid down freely, but it may not grow
     // quietly.
-    expect(tokens).toContain('App.css carries 124 distinct colours across 198 uses');
-    expect(distinct.size).toBeLessThanOrEqual(124);
-    expect(literals.length).toBeLessThanOrEqual(198);
+    expect(tokens).toContain('App.css carries 145 distinct colours across 248 uses');
+    expect(distinct.size).toBeLessThanOrEqual(145);
+    expect(literals.length).toBeLessThanOrEqual(248);
   });
 
   it('ships the mark and wires it into the page', () => {

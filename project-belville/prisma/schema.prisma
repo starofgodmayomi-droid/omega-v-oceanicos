@@ -1,0 +1,71 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Clue {
+  id           String       @id @default(cuid())
+  slug         String       @unique
+  title        String
+  summary      String
+  category     String
+  x            Int          @default(80)
+  y            Int          @default(80)
+  decrypted    Boolean      @default(false)
+  cipherText   String
+  decryptedMsg String
+  displayOrder Int          @default(0)
+  outgoing     Connection[] @relation("ConnectionSource")
+  incoming     Connection[] @relation("ConnectionTarget")
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([displayOrder])
+}
+
+model Connection {
+  id           String  @id @default(cuid())
+  sourceClueId String
+  targetClueId String
+  edgeKind     String  @default("YARN") // YARN (#dc2626) | FLOW (#06b6d4)
+  label        String?
+  sourceClue   Clue    @relation("ConnectionSource", fields: [sourceClueId], references: [id], onDelete: Cascade)
+  targetClue   Clue    @relation("ConnectionTarget", fields: [targetClueId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceClueId, targetClueId])
+}
+
+model Artifact {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  type        String   // ZINE | SPECTRUM | TUNER
+  description String
+  payloadJson String
+  simulated   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model TelemetryEvent {
+  id        String   @id @default(cuid())
+  eventType String   // pathfinding_anomaly | boundary_reset | frequency_tick
+  message   String
+  severity  String
+  payload   String
+  simulated Boolean  @default(true)
+  emittedAt DateTime @default(now())
+
+  @@index([emittedAt])
+}
+
+model SimulationState {
+  id        String   @id
+  stability Int      @default(88)
+  awakening Int      @default(14)
+  simulated Boolean  @default(true)
+  updatedAt DateTime @updatedAt
+}

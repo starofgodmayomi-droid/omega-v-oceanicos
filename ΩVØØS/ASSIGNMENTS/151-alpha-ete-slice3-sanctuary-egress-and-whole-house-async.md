@@ -1,0 +1,16 @@
+# Order 151 (Alpha) — ETE Generational House Slice 3 Sanctuary No-Egress & Whole-House Async Convergence
+
+- **Branch:** `agent/antigravity/p23-house-360-expand-coordinates-and-belville-ui`
+- **PR:** `#811`
+- **Domain:** Alpha (`packages/mini`, `apps/api`, `apps/web`, `bin`, `docs`, tests, `kai_ledger.json`)
+
+## Scope
+1. **ETE Generational House Slice 3 — Runtime Sanctuary No-Egress Policy & Audit Store:**
+   - Extended [`packages/mini/src/ete-house.ts`](../../packages/mini/src/ete-house.ts) and [`packages/mini/src/index.ts`](../../packages/mini/src/index.ts) with `ETE_SANCTUARY_ENFORCED_ROUTES` (`composio-gateway`, `connector-github-live`, `reality-browser-public-web`, `external-llm-egress`), `EteSanctuaryEnforcementStatus`, `EteSanctuaryRuntimeSummary`, and optional `sanctuaryRuntime` folding in `summarizeEteHouseContract()`.
+   - Extended [`apps/api/src/ete-consent-store.ts`](../../apps/api/src/ete-consent-store.ts) with SQLite tables `EteSanctuaryPolicy` and `EteSanctuaryAudit`, `defaultSanctuaryEnabled` / `OMEGA_ETE_SANCTUARY_MODE` initialization, persistent `getSanctuaryStatus()`, `listSanctuaryAudit()`, `updateSanctuaryPolicy()` (supporting narrow, visible, host/route-scoped, expiry-aware, auditable emergency exceptions), and `checkOutboundEgress()`.
+2. **Outbound External Egress Boundary Enforcement & Sanctuary API Routes:**
+   - Enforced `checkSanctuaryEgress` across all declared external outbound routes before network calls or DNS lookup: [`apps/api/src/composio-gateway-route.ts`](../../apps/api/src/composio-gateway-route.ts), [`apps/api/src/connector-observation-route.ts`](../../apps/api/src/connector-observation-route.ts), [`apps/api/src/reality-browser-route.ts`](../../apps/api/src/reality-browser-route.ts) (`PUBLIC_WEB` blocked under Sanctuary while `LOCAL_ECOSYSTEM` loopback ports remain allowed), and [`apps/api/src/execute-route.ts`](../../apps/api/src/execute-route.ts) (`external-llm-egress` when non-loopback `useExternalModel: true`).
+   - Registered `GET|POST /v1/house/ete/sanctuary` (plus `/api/v1/house/ete/sanctuary`) and wired `sanctuaryRuntime` into `GET /v1/house/ete` in [`apps/api/src/ete-house-route.ts`](../../apps/api/src/ete-house-route.ts), [`apps/api/src/single-house-body.ts`](../../apps/api/src/single-house-body.ts), [`apps/api/src/index.ts`](../../apps/api/src/index.ts), [`apps/api/src/route-contract.ts`](../../apps/api/src/route-contract.ts), [`apps/api/README.md`](../../apps/api/README.md), and [`docs/spec/ETE-GENERATIONAL-HOUSE.md`](../../docs/spec/ETE-GENERATIONAL-HOUSE.md).
+3. **Whole-House Async Convergence across API, Web UI, and CLI:**
+   - Integrated `eteSummaryProvider` into `GET /v1/house/async` in [`apps/api/src/presence-bridge-route.ts`](../../apps/api/src/presence-bridge-route.ts) without altering `concurrentTasks: 5`.
+   - Updated [`apps/web/src/components/PresenceBridgeModal.tsx`](../../apps/web/src/components/PresenceBridgeModal.tsx) (runtime Sanctuary display, interactive enforce/standby toggle, async sweep ETE status), [`apps/web/src/VibeOS.tsx`](../../apps/web/src/VibeOS.tsx), [`apps/web/src/__tests__/dom/PresenceBridgeModal.test.tsx`](../../apps/web/src/__tests__/dom/PresenceBridgeModal.test.tsx), [`bin/oceanicos.mjs`](../../bin/oceanicos.mjs), and [`tests/integration/ete-house.integration.test.ts`](../../tests/integration/ete-house.integration.test.ts).

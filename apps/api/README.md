@@ -1,6 +1,6 @@
 # @omega-v/api
 
-Fastify HTTP runtime for Ω∞v | OCEANICOS.
+Public contract for the OCEANICOS Fastify runtime. This README describes the currently supported API surface, evidence boundaries, and the local-operating model that the app enforces.
 
 The runtime unit is the MINI kernel — Observe → Verify → Remember — and every
 route below is a bounded way to observe, verify, remember, or ask for
@@ -27,6 +27,18 @@ The default port is `5000`; `PORT` or `API_PORT` overrides it.
 production. Required mode needs distinct `OMEGA_READ_TOKEN` and
 `OMEGA_ADMIN_TOKEN` values. Health remains unauthenticated; GET evidence
 routes use the read token and mutations use the admin token.
+
+Omega command admission fails closed until a trusted server-side evidence
+resolver is configured. Caller-supplied `authority`, `authorityVerified`, and
+`policySatisfied` fields cannot authorize admission. Approval requires admin
+access, the `human-review` policy, and an explicit operator claim. When
+`OMEGA_ADMIN_REQUIRE_ALLOWLIST=on`, the claim must match an entry in
+`OMEGA_ADMIN_OPERATOR_ALLOWLIST`; otherwise a request-body operator name is
+self-reported. The runtime records the server principal separately:
+`admin-bearer` in required mode or `local-development` in local mode. Neither
+the bearer role nor an unallowlisted operator claim proves a human identity.
+Local mode is for development and does not provide authenticated access
+control.
 
 Optional local-job authentication uses `OMEGA_LOCAL_JOB_LEDGER_TOKEN`.
 
@@ -129,6 +141,8 @@ unverified.
 GET  /health
 GET  /v1/kernel/capabilities
 GET  /v1/mood
+GET  /v1/therapeutic/state
+POST /v1/therapeutic/transition
 GET  /v1/ecosystem/status
 POST /v1/attest
 POST /v1/cycle
@@ -146,7 +160,65 @@ GET  /v1/value-navigator/proposals
 GET  /v1/value-navigator/proposals/:proposalId
 POST /v1/value-navigator/proposals
 POST /v1/value-navigator/proposals/:proposalId/observe
+GET  /v1/house/body
+POST /v1/house/body/expand
+GET  /v1/house/sync
+GET  /v1/house/water-sync
+GET  /v1/house/async
+GET  /v1/house/ete
+GET  /v1/house/ete/consents/summary
+GET  /v1/house/ete/consents
+GET  /v1/house/ete/consents/:id/export
+POST /v1/house/ete/consents
+POST /v1/house/ete/consents/:id/revoke
+POST /v1/house/ete/consents/:id/delete
+POST /v1/house/ete/evaluate
+GET  /v1/house/ete/sanctuary
+POST /v1/house/ete/sanctuary
+GET  /v1/house/ete/resources/summary
+GET  /v1/house/ete/resources
+POST /v1/house/ete/resources/observe
+GET  /v1/house/ete/actions/summary
+GET  /v1/house/ete/actions
+GET  /v1/house/ete/actions/:id
+POST /v1/house/ete/actions
+POST /v1/house/ete/actions/:id/approve
+POST /v1/house/ete/actions/:id/override
+POST /v1/house/ete/actions/:id/run
+POST /v1/house/ete/actions/:id/recover
+GET  /v1/house/ete/memories/summary
+GET  /v1/house/ete/memories
+GET  /v1/house/ete/memories/:id/export
+POST /v1/house/ete/memories
+POST /v1/house/ete/memories/:id/correct
+POST /v1/house/ete/memories/:id/withdraw
+POST /v1/house/ete/memories/:id/delete
+GET  /v1/house/ete/bridge/summary
+GET  /v1/house/ete/bridge
+POST /v1/house/ete/bridge
+POST /v1/house/ete/bridge/:id/observe
+POST /v1/house/ete/bridge/:id/disconnect
+POST /v1/house/soul/preflight
+GET  /v1/house/soul/vector
+POST /v1/house/soul/vector
 ```
+
+`POST /v1/therapeutic/transition` records a bounded local transition; it does
+not perform a remote action or independently verify reality. Its optional
+`idempotencyKey` binds the intent, requester, expected outcome, context, and
+supplied observation. An identical retry replays the stored result without
+re-executing the transition. Reusing that key with a different request returns
+`409 OMEGA_IDEMPOTENCY_CONFLICT` without changing the existing command.
+
+`POST /api/execute` uses ELION's local deterministic composer by default. A
+request may include `useExternalModel: true` to opt into the server-configured
+OpenAI-compatible provider; if configured, the complete intent is sent as
+entered, without automatic redaction. KAI's current guard is deterministic
+pattern matching for a limited set of phrases, not a general fraud or crisis
+classifier. No model is contacted when opt-in is absent, the credential is
+missing, or KAI blocks a matching intent. Provider availability and model
+output are not independently validated facts; the output digest verifies text
+integrity only.
 
 Value Navigator proposals always remain `decision: REVIEW`,
 `authorized: false`, and `NOT_EXECUTED`. Observations are supplied by the

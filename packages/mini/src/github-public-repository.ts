@@ -118,22 +118,32 @@ export async function observeGithubPublicRepository(options: {
       },
     );
     if (!response.ok) {
-      return { attempted: true, executed: false, error: `github http ${response.status}` };
+      const status = Number.isInteger(response.status) && response.status >= 100 && response.status <= 599
+        ? Math.trunc(response.status)
+        : 0;
+      return { attempted: true, executed: false, error: `github http ${status}` };
     }
     const payload = (await readBoundedJson(response)) as { full_name?: unknown };
     if (typeof payload.full_name !== 'string' || !payload.full_name.trim()) {
       return { attempted: true, executed: true, error: 'github response missing full_name' };
     }
+    const expectedFullName = `${options.owner}/${options.repo}`;
+    const observedMatchesExpected = payload.full_name.trim().toLowerCase() === expectedFullName.toLowerCase();
     return {
       attempted: true,
       executed: true,
-      actualObservation: githubPublicMetadataObservation(payload.full_name.trim()),
+      actualObservation: observedMatchesExpected
+        ? githubPublicMetadataObservation(expectedFullName)
+        : 'github metadata repository identity mismatch',
     };
   } catch (error) {
+    const message = error instanceof Error && error.message.includes('byte limit')
+      ? error.message
+      : 'github transport request failed';
     return {
       attempted: true,
       executed: false,
-      error: String((error as Error)?.message ?? error),
+      error: message,
     };
   } finally {
     clearTimeout(timer);

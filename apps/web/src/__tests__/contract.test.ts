@@ -33,12 +33,21 @@ describe('web/API contract', () => {
     // API root; the API itself registers no /api routes, so the rewrite is the
     // only thing making the default base work in development.
     expect(viteConfig).toContain("'/api'");
-    expect(viteConfig).toMatch(/rewrite:\s*\(path\)\s*=>\s*path\.replace\(\/\^\\\/api\//);
+    expect(viteConfig).toMatch(/rewrite:\s*\(path\)\s*=>\s*path\.replace\(\/\^\\\/api/);
   });
 
-  it('registers no route under the /api prefix', () => {
-    // If the server ever served /api itself, the dev rewrite would double it.
-    // Keeping the two halves separate is what makes one proxy config enough.
-    expect(routes.filter((route) => route.path.startsWith('/api'))).toEqual([]);
+  it('serves every /api alias at the same path without the prefix', () => {
+    // The API mirrors some routes under /api for callers that reach it
+    // directly. A mirror that exists only with the prefix would 404 for the
+    // client after the dev rewrite strips it, so each one must have a twin.
+    const aliases = routes.filter((route) => route.path.startsWith('/api'));
+    expect(aliases.length).toBeGreaterThan(0);
+    const untwinned = aliases.filter(
+      (alias) =>
+        !routes.some(
+          (route) => route.method === alias.method && route.path === alias.path.replace(/^\/api/, '')
+        )
+    );
+    expect(untwinned.map((route) => `${route.method} ${route.path}`)).toEqual([]);
   });
 });

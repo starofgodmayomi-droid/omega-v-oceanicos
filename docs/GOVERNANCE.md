@@ -35,19 +35,56 @@ credential.
 **Every other write.** These accept requests from anyone who can reach the
 port, regardless of how the three variables are configured:
 
+- `POST /chat`
+- `POST /execute`
+- `POST /kai/memory/:id/reconcile`
+- `POST /taproot/kernel`
 - `POST /v1/attest`
 - `POST /v1/auth/keypair`
+- `POST /v1/belville/artifacts/:slug/inspect`
+- `POST /v1/belville/clues/:id/decrypt`
+- `POST /v1/belville/clues/:id/position`
+- `POST /v1/belville/decode-six`
+- `POST /v1/belville/edges`
+- `POST /v1/belville/reset`
 - `POST /v1/block/sign`
 - `POST /v1/block/verify-signature`
+- `POST /v1/brain/rag/index`
+- `POST /v1/brain/rag/search`
+- `POST /v1/companion/synthesize`
 - `POST /v1/cycle`
 - `POST /v1/ecosystem/body/expand`
+- `POST /v1/ecosystem/equation`
+- `POST /v1/ecosystem/equation/expand`
+- `POST /v1/execute`
+- `POST /v1/house/body/expand`
+- `POST /v1/house/ete/actions`
+- `POST /v1/house/ete/actions/:id/approve`
+- `POST /v1/house/ete/actions/:id/override`
+- `POST /v1/house/ete/actions/:id/recover`
+- `POST /v1/house/ete/actions/:id/run`
+- `POST /v1/house/ete/bridge`
+- `POST /v1/house/ete/bridge/:id/disconnect`
+- `POST /v1/house/ete/bridge/:id/observe`
+- `POST /v1/house/ete/consents`
+- `POST /v1/house/ete/consents/:id/delete`
+- `POST /v1/house/ete/consents/:id/revoke`
+- `POST /v1/house/ete/evaluate`
+- `POST /v1/house/ete/memories`
+- `POST /v1/house/ete/memories/:id/correct`
+- `POST /v1/house/ete/memories/:id/delete`
+- `POST /v1/house/ete/memories/:id/withdraw`
+- `POST /v1/house/ete/resources/observe`
+- `POST /v1/house/ete/sanctuary`
+- `POST /v1/house/fold/expand`
+- `POST /v1/house/soul/preflight`
+- `POST /v1/house/soul/vector`
 - `POST /v1/miner/start`
 - `POST /v1/miner/stop`
 - `POST /v1/mood/codex`
 - `POST /v1/mood/codex/proposal`
-- `POST /v1/pipeline`
-- `POST /v1/value-navigator/proposals`
-- `POST /v1/value-navigator/proposals/:proposalId/observe`
+- `POST /v1/notion/schema-sync`
+- `POST /v1/okun/execute`
 - `POST /v1/omega/commands`
 - `POST /v1/omega/commands/:id/admit`
 - `POST /v1/omega/commands/:id/execute`
@@ -55,15 +92,35 @@ port, regardless of how the three variables are configured:
 - `POST /v1/omega/commands/:id/observe`
 - `POST /v1/omega/commands/:id/reconciliation`
 - `POST /v1/omega/commands/:id/verify-reality`
+- `POST /v1/omega/composio/read`
 - `POST /v1/omega/connectors/observe`
 - `POST /v1/omega/continuum`
 - `POST /v1/omega/coordination/evidence`
 - `POST /v1/omega/oreade/drop`
 - `POST /v1/omega/oreade/proposal`
-- `POST /v1/omega/workers/register`
 - `POST /v1/omega/workers/:workerId/heartbeat`
 - `POST /v1/omega/workers/:workerId/lease`
 - `POST /v1/omega/workers/:workerId/lease/:leaseId/release`
+- `POST /v1/omega/workers/register`
+- `POST /v1/pipeline`
+- `POST /v1/presence/bridge`
+- `POST /v1/presence/continuum-run`
+- `POST /v1/presence/voice-synth`
+- `POST /v1/reality/browser/browse`
+- `POST /v1/reality/browser/intent`
+- `POST /v1/reality/dispatch`
+- `POST /v1/reality/orchestrate`
+- `POST /v1/reality/pipeline/execute`
+- `POST /v1/reality/tools/circuit-breaker`
+- `POST /v1/reality/tools/failsafe`
+- `POST /v1/repo/fold/expand`
+- `POST /v1/senderbox/drafts`
+- `POST /v1/studio/synthesize`
+- `POST /v1/taproot/kernel`
+- `POST /v1/therapeutic/transition`
+- `POST /v1/tokenizer/train`
+- `POST /v1/value-navigator/proposals`
+- `POST /v1/value-navigator/proposals/:proposalId/observe`
 
 A caller who can reach the service can write into the append-only chain,
 submit commands, register workers, and record observations. `POST
@@ -72,7 +129,10 @@ submit commands, register workers, and record observations. `POST
 
 The pre-`/v1` names this list used to carry (`/observe`, `/act`, `/learn`,
 `/complete-loop`, `/dissensus`, `/os/admit`, `/mini/cycle`, `/mini/total`) are
-gone from the router; they are not aliases and cannot be called.
+gone from the router; they are not aliases and cannot be called. The ones that
+remain are listed under the name they answer to: `POST /execute`, `POST /chat`,
+and `POST /taproot/kernel` are pre-`/v1` aliases of the same handlers the
+`/v1` routes run.
 
 This is defensible for a service intended to sit behind a gateway that
 authenticates before it. It is indefensible as an assumption nobody wrote
@@ -133,7 +193,7 @@ When `OMEGA_ADMIN_OPERATOR_ALLOWLIST` is configured, the three persistence/revoc
 
 ## Pipeline admission boundary
 
-`POST /v1/pipeline` is open when auth mode is local. Fields named authorityVerified or policySatisfied inside the request admission object are not authority. If either is present the route returns 400 PIPELINE_ADMISSION_EVIDENCE_NOT_ACCEPTED and does not run. With those fields absent, admission evidence comes only from the server pipelineAdmissionEvidence option supplied to createApp. That option is not read from the request, the environment, or an admin bearer token. When it is absent, the route still compiles and can return a water-flow prefix, then the existing gate returns DENY. The response is halted at ADMIT with haltReason DENIED, authorized false, and no execution, attestation, or reality verification. A thrown or malformed server resolver returns 403 PIPELINE_ADMISSION_EVIDENCE_UNAVAILABLE and does not run. handlerStateAfter does not execute unless that server evidence allows the transition. A dry run is a kernel execution barrier: resolveBoundedWorkerHandler returns DRY_RUN before a caller-supplied handler or the local default handler can run. Compile, validate, admit, and the bounded water-flow prefix still run. A dry run is not an external simulation.
+`POST /v1/pipeline` is open when auth mode is local. Fields named authorityVerified or policySatisfied inside the request admission object are not authority. If either is present the route returns 400 PIPELINE_ADMISSION_EVIDENCE_NOT_ACCEPTED and does not run. With those fields absent, admission evidence comes only from the server pipelineAdmissionEvidence option supplied to createApp. That option is not read from the request, the environment, or an admin bearer token. When it is absent, the route still compiles and can return a water-flow prefix, then the existing gate returns DENY. The response is halted at ADMIT with haltReason DENIED, authorized false, and no execution, attestation, or reality verification. A thrown or malformed server resolver returns 403 PIPELINE_ADMISSION_EVIDENCE_UNAVAILABLE and does not run. The HTTP route does not use caller-supplied `handlerStateAfter`, `handlerConsequence`, or `observedState` as execution or reality evidence. Without a server-owned execution and independent observation adapter, execution and reality attestation remain absent and reality status is `UNKNOWN`, even if request fields match the expected state. A dry run is a kernel execution barrier: `resolveBoundedWorkerHandler` returns DRY_RUN before a caller-supplied handler or the local default handler can run. Compile, validate, admit, and the bounded water-flow prefix still run. A dry run is not an external simulation.
 
 `POST /v1/omega/connectors/observe` follows the same rule for connector admission and execution. Request fields named authorityVerified, policySatisfied, or approvalVerified are not authority. If any of them is present the route returns 400 CONNECTOR_ADMISSION_EVIDENCE_NOT_ACCEPTED and does not observe. A request field named execution is not an observation. If it is present the route returns 400 CONNECTOR_EXECUTION_NOT_ACCEPTED and does not call the admission resolver, the live adapter, or the journal. Admission evidence comes only from the server connectorAdmissionEvidence option passed to createApp. When that option is absent, the route denies admission and does not call a live adapter. The only HTTP execution is the server-side github-public-repository adapter, and only after admission. A degraded local journal still fails before the client-field checks.
 

@@ -42,10 +42,6 @@ const KNOWN_UNRUN: Record<string, string> = {
     'Imports the pre-rename @omega-v/* package names under jest globals; observe→verify→attest is covered by max_compress_stack.e2e.test.ts.',
   'tests/integration/fullstack_e2e.integration.test.ts':
     'Imports 60+ @omega-v/* names that are not workspace members (renamed @oceanicos/*), so it cannot resolve a single import.',
-  'apps/web/src/__tests__/dom/App.test.tsx':
-    'Drives the removed Builder-kernel dashboard (headings and panels that no longer exist anywhere in apps/web/src). CurrentAppShell.test.tsx and the panel suites cover the surface that replaced it.',
-  'apps/web/src/__tests__/dom/runtime-health-panel.test.tsx':
-    'Renders the removed metrics-row / revocation-evidence rows of the old App shell. The surface it measured is gone; runtime evidence is now covered by ObservationStreamPanel and SystemHealthPanel.',
 };
 
 const scripts = (): Record<string, string> =>

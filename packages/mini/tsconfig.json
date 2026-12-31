@@ -29,6 +29,9 @@
     "src/connector-observation-journal.ts",
     "src/github-public-repository.ts",
     "src/total-compress.ts",
-    "src/single-body.ts"
+    "src/single-body.ts",
+    "src/taproot.ts",
+    "src/local-senderbox.ts",
+    "src/okun-os.ts"
   ]
 }

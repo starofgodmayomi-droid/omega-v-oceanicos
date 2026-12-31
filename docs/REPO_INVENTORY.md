@@ -56,7 +56,7 @@ PRESENT ON DISK
 
 The API manifest declares these workspace dependencies. The list alone does not prove each is imported, executed, or exposed as an API capability.
 
-## WORKSPACE-ONLY — workspace member, no direct API dependency (9 packages)
+## WORKSPACE-ONLY — workspace member, no direct API dependency (10 packages)
 
 | Package | Name | Declared role |
 |---|---|---|
@@ -69,6 +69,7 @@ The API manifest declares these workspace dependencies. The list alone does not 
 | `webhook` | `@omega-v/webhook` | Webhooks |
 | `worker` | `@omega-v/worker` | Fail-closed local worker pool |
 | `pipeline` | `@omega-v/pipeline` | Stage graph over the worker pool |
+| `paper-trading` | `@oceanicos/paper-trading` | Deterministic paper-only risk and fill simulation; no broker connectivity |
 
 These packages are explicit workspace members, but are not direct API workspace dependencies. That does not prove whether another package uses them or whether a specific build/test ran.
 
@@ -84,6 +85,7 @@ The following are examples, not an exhaustive package list: `policy`, `registry`
 
 - `@oceanicos/*` — types, observer, verification, remember, mini, attestation.
 - `@omega-v/*` — kernel, oreade, mood, gateway, ir, compiler, evolution, coordination, auth, webhook, worker, pipeline, plus source-only packages.
+- `@oceanicos/paper-trading` — local paper-only simulation; it is not a live trading capability.
 
 Unresolved naming edge. Do not silently rename packages.
 
@@ -91,9 +93,9 @@ Unresolved naming edge. Do not silently rename packages.
 
 | Category | Count | Action |
 |---|---:|---|
-| Workspace members | 20 (18 packages + 2 apps) | Membership only; do not infer capability |
+| Workspace members | 21 (19 packages + 2 apps) | Membership only; do not infer capability |
 | API-declared | 9 packages | Direct manifest dependencies; verify actual use separately |
-| Workspace-only | 9 packages | Not direct API dependencies |
+| Workspace-only | 10 packages | Not direct API dependencies |
 | On-disk, off-workspace | Non-exhaustive | Promote only when earned |
 
 ## Test and CI evidence
@@ -101,6 +103,19 @@ Unresolved naming edge. Do not silently rename packages.
 The root `package.json` maintains explicit file lists for `pnpm test` and `pnpm test:e2e`; do not assume those commands discover arbitrary tests or accept path-filter semantics. `pnpm test:worker` is the focused worker lifecycle command.
 
 At audited main commit `fd4417e73c4aa10cec678d1f09eb6f09a0cffec2`, Verification Pipeline run [37074868414](https://github.com/starofgodmayomi-droid/omega-v-oceanicos/actions/runs/37074868414) completed successfully. Its Node 22.x and 24.x verification jobs, Compose configuration, Windows compatibility, and package/smoke jobs succeeded; artifact publication was skipped. This records CI for that commit only, not deployment or runtime health.
+
+## Root ledgers — two files, not one memory
+
+Observed 2026-11-23 by reading both root files on `main` at `dca47fcc2f3b66d6231ea7183fcb5a5514ffa237`. This records file shape only. It is not a hash-chain verification, not a runtime proof, and not permission to merge or rewrite either file.
+
+| File | What was observed | Do not |
+|---|---|---|
+| `kai_ledger.json` | Swarm receipt array named by `AGENTS.md`. Entry fields include `agent_id`, `branch`, `status`, `files_touched`, and `evidence_hash`. | Treat it as the JSONL hash chain. |
+| `kai-ledger.jsonl` | Separate records with `id`, `index`, `distinction`, `hash`, and `previousHash`. | Merge it into `kai_ledger.json` or delete either history. |
+
+`packages/remember` keeps an in-memory `PluralisticHashChain`. It does not read `kai_ledger.json` or `kai-ledger.jsonl`.
+
+On that checkout the JSONL file had duplicate `index` values and `previousHash` values that did not match the previous line's `hash`. Those counts belong to that reading. Do not "repair" them by rewriting history.
 
 ## Migration path
 

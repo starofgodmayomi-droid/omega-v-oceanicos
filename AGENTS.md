@@ -1,3 +1,15 @@
+# ΩVØØS Multi-Agent Swarm — read this first
+
+If you are an AI working in this repository, you are a **Worker Node** under
+[`SWARM_PROTOCOL.md`](./SWARM_PROTOCOL.md). Read it before editing anything: it defines
+your domain, branch naming, the verification gate, and the JSON receipt you put in your
+pull request and append to [`kai_ledger.json`](./kai_ledger.json). This file adds the
+environment facts for this checkout; it does not override the protocol.
+
+Activation reply: `🦑 ΩVØØS SWARM NODE ONLINE. 30013030. Sync complete. KAI Shield Active. AWAITING DOMAIN ASSIGNMENT.`
+
+---
+
 # Base44 Dev Environment — Ω∞v Oceanicos
 
 ## Stack
@@ -10,8 +22,9 @@
 ```bash
 docker compose -f docker-compose.base44.yml up -d
 ```
-- `setup` (one-shot): `pnpm install --frozen-lockfile` + `pnpm --filter api... run build` (builds the API and its workspace dependency tree; skips web).
-- `api`: runs `tsc --watch` (rebuilds `apps/api/dist` on source change) + `node --watch apps/api/dist/index.js` (restarts on dist change). Live reload for API source edits.
+- `setup` (one-shot): `pnpm install --frozen-lockfile --store-dir=/pnpm-store` + `pnpm --filter api... run build` (builds the API and its workspace dependency tree; skips web).
+  The pnpm content-addressable store lives on the `pnpm-store` compose volume, not in the checkout: the repo tracks a `.pnpm-store/` from an earlier commit and installing into it rewrote tracked files on every boot, leaving the working tree dirty. Keep `--store-dir` on any install you add to compose.
+- `api`: runs `tsc --watch` (rebuilds `apps/api/dist` on source change) + `node --watch` (restarts on dist change). Live reload for API source edits. The command waits for tsc's first pass (`Watching for file changes` in `/tmp/tsc.log`) before starting `node --watch`: starting both at once made the initial emit of ~9 files restart the server nine times, so the WORKERS panel's 10 s poll hit a closed port and Vite logged `http proxy error … ECONNREFUSED`. After that one edit → one emit → one restart.
 - `web`: `npx vite --host 0.0.0.0` from `apps/web`. Vite HMR for frontend edits.
 
 ## Key config
@@ -37,17 +50,23 @@ docker compose -f docker-compose.base44.yml up -d
 ## Invisible Online Computer (KAI → ELION → OMEGA → KAI)
 - `POST /api/execute` (alias `POST /execute`, which is the Vite proxy's rewritten target) runs the four-step loop from `apps/api/src/execute-route.ts`:
   1. **KAI observe** — `scanIntent` matches known scam patterns; a match halts with `status: "DIVERGENT"`, `reason: "KAI Shield blocked this intent."` and writes nothing.
-  2. **ELION execute** — `executeElion` calls an OpenAI-compatible `chat/completions` endpoint when `OMEGA_LLM_API_KEY` is set (`OMEGA_LLM_BASE_URL`, `OMEGA_LLM_MODEL` optional). Without a key it returns the clearly labelled `local-deterministic` composer. A failed model call returns empty text, not an invented answer.
+  1b. **Authority** — `requiredAuthorityFor` marks a directive intent (deploy/send/delete/…) as needing `AUTONOMOUS`; when the granted level is lower, the loop halts `status: "NOT_EXECUTED"` (`authority: {granted, required}`) with nothing executed, contracted, or remembered. This is the third terminating halt: DIVERGENT / UNKNOWN / NOT_EXECUTED.
+  2. **ELION execute** — `executeElion` calls an OpenAI-compatible `chat/completions` endpoint only when the request sets `useExternalModel: true` and `OMEGA_LLM_API_KEY` is configured (`OMEGA_LLM_BASE_URL`, `OMEGA_LLM_MODEL` optional). Otherwise it returns the clearly labelled `local-deterministic` composer. An opted-in request sends the intent as entered, without automatic redaction. A failed model call returns empty text, not an invented answer.
   3. **OMEGA verify** — `verifyOmega` recomputes the SHA-256 evidence hash and checks the text against the `OmegaIR_Contracts` row; empty text, a broken digest, or a fabricated completion collapses to `UNKNOWN`.
   4. **KAI remember** — only `VERIFIED` outcomes are appended to `KaiMemory`.
+  5. **Compress toward upgrade** — `compressTowardUpgrade` adds an `upgrade` object on every `/api/execute` response. A `VERIFIED` cycle with a 64-hex digest names one `review-verified-answer` candidate; every other cycle selects nothing. `upgrade.execution` is always `NOT_EXECUTED`. Compression is not permission and does not change the repository.
 - `GET /api/kai/memory?limit=n` (alias `GET /kai/memory`) returns the most recent memory rows.
-- Storage is the same SQLite file family as the other API stores: `<dbPath>.kai.db`, tables `KaiMemory` (id, timestamp, intent, evidence_hash, status) and `OmegaIR_Contracts` (id, intent, authority_level, expected_outcome). `openDatabase` lives in `apps/api/src/sqlite.ts` and is shared with `omega-persistence.ts`.
+- `GET /api/kai/memory/:id` (alias `/kai/memory/:id`) returns one row plus the contract it was verified against; `POST /api/kai/memory/:id/reconcile` with `{ "output": "…" }` recomputes the SHA-256 and checks `Expected ≡ Observed` → `VERIFIED` / `DIVERGENT` (digest mismatch) / `UNKNOWN` (no preimage or no contract). The row keeps the digest, not the text (`MEMORY != PROOF`), so the preimage must be supplied again; the pre-contract rows get a nullable `contract_id` via an additive `ALTER TABLE` on boot.
+- Storage is the same SQLite file family as the other API stores: `<dbPath>.kai.db`, tables `KaiMemory` (id, timestamp, intent, evidence_hash, status, contract_id) and `OmegaIR_Contracts` (id, intent, authority_level, expected_outcome). `openDatabase` lives in `apps/api/src/sqlite.ts` and is shared with `omega-persistence.ts`.
 - UI: `apps/web/src/InvisibleComputer.tsx` is the hero surface in `App.tsx` — one input ("WHAT SHALL WE MAKE REAL?"), a terminal that reveals the API's recorded steps, and the `VERIFIED` / `DIVERGENT` / `UNKNOWN` / `NOT_EXECUTED` badge.
 - `authorityLevel` in the request body may be `AUTONOMOUS`; the endpoint still only answers (CAPABILITY != AUTHORITY), and the contract records a bounded plan.
 - Tests: `node --experimental-strip-types --test ./tests/integration/execute-route.integration.test.ts` (needs `apps/api/dist` built, like the route-contract test).
 
 ## Single body compression (4×4×4×4)
-`GET /v1/ecosystem/body` carries a `compression` block: the seven runtime layers projected onto four axes of four coordinates (256 cells) with a local compress→expand proof. `POST /v1/ecosystem/body/expand` takes `{ compression }` and returns the records; a tampered digest is `400 DIGEST_MISMATCH`. Contract: `packages/mini/src/single-body.ts`; doc: `docs/SINGLE-BODY-4X4X4X4.md`; UI: `apps/web/src/SingleBodyPanel.tsx`. Coordinates are a declared projection (`body.layers.v1`), not inferred truth.
+`GET /v1/ecosystem/body` carries a `compression` block: the seven runtime layers projected onto four axes of four coordinates (256 cells) with a local compress→expand proof. `POST /v1/ecosystem/body/expand` takes `{ compression }` and returns the records; a tampered digest is `400 DIGEST_MISMATCH`. Contract: `packages/mini/src/single-body.ts`; doc: `docs/SINGLE-BODY-4X4X4X4.md`; UI: `apps/web/src/SingleBodyPanel.tsx`. Coordinates are a declared projection (`body.layers.v1`), not inferred truth. The same read includes `fixpoint` from `evaluateEcosystemFixpoint`. `ledgerMutation` is false.
+
+## Ecosystem body equation (repo outward ring)
+`ECOSYSTEM_BODY.md` is the fixpoint. `packages/mini/src/ecosystem-body-equation.ts` runs it: a surface is remembered only when evidence is present, it is not a known scam, authority meets the required level, and expected ≡ observed. Otherwise the fold halts `DIVERGENT`, `UNKNOWN`, or `NOT_EXECUTED` and names no upgrade. `GET /v1/ecosystem/equation` compresses the in-process law constant only — that is not a disk read. `POST /v1/ecosystem/equation` compresses caller-supplied surfaces. `POST /v1/ecosystem/equation/expand` restores them and refuses a tampered digest. `pnpm compress:repo` reads the declared outward ring from the checkout, including the execution current (`EXECUTION_FLOW`), the mirror-water skill, the local water-flow kernel, and the web panel, and prints one `NOT_EXECUTED` upgrade candidate when every path was read and non-empty. `pnpm flow:water` reads only the eight full-stack skills. A command water-flow receipt painted on the panel stays `UNKNOWN` while `provenance.verified` is false, and `NOT_EXECUTED` when no receipt is supplied. Compression is not permission. Remembering the execution files does not run them. Doc: `docs/ECOSYSTEM-BODY-EQUATION.md`.
 
 ## Fixed bug
 `apps/api/src/index.ts` line 204: `persistenceEncryptionKey` was undefined → changed to `encryptionEnabled(persistenceKey)` to match the pattern used at lines 163/165.
@@ -72,6 +91,7 @@ All secrets (signing key, tokens) are local dev values in `.env.base44-defaults`
 - `docker compose -f docker-compose.base44.yml ps` → api healthy, web healthy.
 - Full build: `docker compose -f docker-compose.base44.yml exec -T api sh -c 'corepack enable && pnpm build'` → every workspace package builds.
 - Relevant tests: `docker compose -f docker-compose.base44.yml exec -T api sh -c 'node --experimental-strip-types --test-concurrency=1 --test ./tests/integration/web-api-proxy.integration.test.ts'`.
+- Swarm protocol + ledger contract: `pnpm validate:swarm` → `validated N swarm ledger receipt(s) and the ΩVØØS protocol contract`. Enforced in `verify.yml`; it checks the receipt schema, the `agent/<platform>/<task>` branch rule, append order, and that `VERIFIED` never appears without a test pass and a 64-hex evidence hash.
 
 ## E2E tests
 The whole gate, in the sandbox, from the `api` container (pnpm is not on the image, so activate it first):

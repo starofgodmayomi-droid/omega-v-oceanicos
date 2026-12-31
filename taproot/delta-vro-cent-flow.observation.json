@@ -1,0 +1,15 @@
+{
+  "id": "taproot.delta-vro-cent-flow",
+  "house": "ΔVRØ HOUSE",
+  "plane": "D2 TAPROOT",
+  "path": "taproot/DeltaVRO_Cent_Flow.mq5",
+  "symbolIntent": "XAUUSD",
+  "accountIntent": "cent",
+  "fileState": "OBSERVED",
+  "sha256": "ad83bbfb28744bb31075133067d3a8fd51fefb614b500c480c045d963e532b27",
+  "brokerRuntime": "UNKNOWN",
+  "mt5Compile": "NOT_EXECUTED",
+  "orderExecution": "NOT_EXECUTED",
+  "ledgerMutation": false,
+  "evidenceBoundary": "The MQL5 source is present in the house checkout. No terminal, broker, or cent account was attached. File presence is not a trade and not a profit claim."
+}

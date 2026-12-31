@@ -25,7 +25,13 @@ describe('governance describes the real surface', () => {
   // Read every `register*Route` module, not only index.ts: the routes moved
   // out of it, and a scan of index.ts alone found zero writes — so this suite
   // silently checked an empty surface while failing its first assertion.
-  const routes = apiRoutes(root).filter((route) => route.method === 'GET' || route.method === 'POST');
+  // `/api/v1/...` is a mirror of the same handler registered without the
+  // prefix (contract.test.ts asserts every mirror has its twin). Listing the
+  // mirrors would double every entry without describing a second surface.
+  const routes = apiRoutes(root).filter(
+    (route) =>
+      (route.method === 'GET' || route.method === 'POST') && !route.path.startsWith('/api/')
+  );
 
   const writes = routes.filter((route) => route.method === 'POST');
 
@@ -36,6 +42,7 @@ describe('governance describes the real surface', () => {
     '/attest/revoke',
     '/persistence/acknowledge',
     '/persistence/reencrypt',
+    '/v1/omega/commands/:id/approve',
     '/jobs',
     '/jobs/:jobId/claim',
     '/jobs/:jobId/complete',
