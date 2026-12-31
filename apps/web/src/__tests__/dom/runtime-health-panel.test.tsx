@@ -95,6 +95,35 @@ describe('runtime health / persistence evidence panel', () => {
             },
           });
         }
+        if (url.endsWith('/v1/house/fold')) {
+          return response({
+            success: true,
+            mode: 'WHOLE_HOUSE_FOLD',
+            status: 'UNKNOWN',
+            entityCount: 1,
+            activePortsCount: 5,
+            totalPorts: 5,
+            ledgerMutation: false,
+            execution: 'NOT_EXECUTED',
+            limbs: [
+              { id: 'presence', status: 'VERIFIED' },
+              { id: 'dependencies', status: 'UNKNOWN' },
+            ],
+            projection360: {
+              notation: '4×4×4×4',
+              capacity: 256,
+              filled: 2,
+              roundTrip: { status: 'VERIFIED', lossless: true },
+            },
+            taproot: {
+              status: 'VERIFIED',
+              halt: null,
+              reason: null,
+              execution: 'NOT_EXECUTED',
+              ledgerMutation: false,
+            },
+          });
+        }
         return response({ error: 'service unavailable' }, 503);
       }),
     });
@@ -124,6 +153,13 @@ describe('runtime health / persistence evidence panel', () => {
     expect(houseCard).toHaveTextContent(
       /ΔVRØ taproot: VERIFIED · execution: NOT_EXECUTED · ledgerMutation: false/i
     );
+
+    const foldCard = await screen.findByLabelText('Whole House Fold Telemetry');
+    expect(foldCard).toHaveTextContent(/Whole-House Fold \(\/v1\/house\/fold\).*UNKNOWN/i);
+    expect(foldCard).toHaveTextContent(/mode: WHOLE_HOUSE_FOLD · entityCount: 1 · ports: 5\/5 · ledgerMutation: false/i);
+    expect(foldCard).toHaveTextContent(/4×4×4×4 projection: 2\/256 · reverse: VERIFIED/i);
+    expect(foldCard).toHaveTextContent(/limbs \(2\): presence=VERIFIED · dependencies=UNKNOWN/i);
+    expect(foldCard).toHaveTextContent(/ΔVRØ taproot: VERIFIED · execution: NOT_EXECUTED/i);
   });
 
   it('keeps absent readiness and persistence evidence UNKNOWN', async () => {
@@ -149,5 +185,7 @@ describe('runtime health / persistence evidence panel', () => {
     expect(screen.getByText('Policy').parentElement).toHaveTextContent('auth: UNKNOWN');
     const houseCard = await screen.findByLabelText('House Body Telemetry');
     expect(houseCard).toHaveTextContent(/House body unavailable .* UNKNOWN/i);
+    const foldCard = await screen.findByLabelText('Whole House Fold Telemetry');
+    expect(foldCard).toHaveTextContent(/Whole-house fold unavailable .* UNKNOWN/i);
   });
 });
