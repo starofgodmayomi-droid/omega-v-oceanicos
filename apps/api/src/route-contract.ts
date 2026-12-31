@@ -18,6 +18,7 @@ export const API_ROUTE_INVENTORY = [
   'GET /v1/local-actions',
   'GET /v1/local-actions/runs',
   'POST /v1/oceanicos/delta',
+  'POST /v1/oceanicos/outbox/guard',
   'GET /v1/ecosystem/body',
   'POST /v1/ecosystem/body/expand',
   'GET /v1/ecosystem/equation',

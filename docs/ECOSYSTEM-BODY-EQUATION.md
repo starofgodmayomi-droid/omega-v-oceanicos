@@ -43,7 +43,8 @@ Code removed from a change must still be explainable as a return to this equatio
 | `GET` | `/v1/ecosystem/equation` | Compresses the in-process law constant only. Disk is not read. The outward ring is listed as `NOT_OBSERVED`. |
 | `POST` | `/v1/ecosystem/equation` | Compresses `{ "surfaces": [ ... ] }`. Caller-supplied `expected` / `observed` are not an independent observation. |
 | `POST` | `/v1/ecosystem/equation/expand` | Restores a body. A bad digest is `400`. |
-| `GET` | `/v1/ecosystem/equation/house` | Observes the ∆VRØ HOUSE surfaces from disk, compresses, expands, and reconciles them. Returns the single `NOT_EXECUTED` upgrade candidate; nothing is upgraded. |
+| `GET` | `/v1/ecosystem/equation/house` | Observes the ∆VRØ HOUSE surfaces from disk, compresses, expands, and reconciles them. Returns the compressed body, the single `NOT_EXECUTED` upgrade candidate, and nothing is upgraded. The body can be expanded losslessly via `POST /v1/ecosystem/equation/expand`. |
+| `POST` | `/v1/oceanicos/outbox/guard` | Runs the ∆VRØ HOUSE async outbox guard (`processAsyncOutboxBatch`) over `{ "items": [...] }`. Decides which items may leave the house; never sends, retries, or mutates an item (`execution: NOT_EXECUTED`). |
 
 The upgrade object on each response stays `NOT_EXECUTED`.
 
