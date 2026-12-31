@@ -25,6 +25,22 @@ sync/async union, the web interface on `:3000`, isolated workers).
 `UNVERIFIED` marks a beat that is declared aspiration and has no observation
 here. The fold never upgrades one into the other.
 
+## The 8B Omi Wave — `Spirit ⊗ Body ⊗ Soul`
+
+Beat 4 names the wave; `meaning.omi` addresses it. Contract:
+`omega.ecosystem.omi.v1`. The three scales fold into the same 4×4×4×4 self
+(`omi.spirit`, `omi.body`, `omi.soul`) and expand back through the same
+`POST /v1/ecosystem/body/expand` route.
+
+| Member | Surface | Boundary | Standing |
+| --- | --- | --- | --- |
+| Spirit | API, Web, CLI, SDK, data, governance, communication | Capability is not authority; execution is not verification. | SUPPORTED |
+| Body | Water, air, energy, food, housing, ecology, city infrastructure | Observe, consent, safety, authorization, and recovery. | UNVERIFIED |
+| Soul | Dignity, belonging, culture, care, intergenerational presence | Participation is voluntary; culture is not inferred fact. | UNVERIFIED |
+
+`SUPPORTED` marks the scale this repository carries a surface for. Body and Soul
+are declared scales with no observation here, and the fold never upgrades them.
+
 ## Read, compress, expand
 
 `GET /v1/ecosystem/body` carries the fold as `meaning`:

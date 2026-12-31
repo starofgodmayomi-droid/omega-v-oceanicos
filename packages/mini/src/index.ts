@@ -142,16 +142,25 @@ export { captureMiniKernelCycle } from './kai-cycle.js';
 export { buildOmegaWaterFlow } from './water-flow.js';
 export {
   attestEcosystemMeaningThroughTaproot,
+  attestOmiWaveThroughTaproot,
   projectEcosystemMeaning,
+  projectOmiWave,
   ECOSYSTEM_MEANING_BEATS,
   ECOSYSTEM_MEANING_CONTRACT,
   ECOSYSTEM_MEANING_ONE_LINE,
+  ECOSYSTEM_OMI_CONTRACT,
+  ECOSYSTEM_OMI_TRIAD,
 } from './ecosystem-meaning.js';
 export type {
   EcosystemMeaning,
   EcosystemMeaningAttestationInput,
   EcosystemMeaningBeat,
   EcosystemMeaningCoordinate,
+  EcosystemOmiCoordinate,
+  EcosystemOmiMember,
+  FoldRoundTrip,
+  OmiWave,
+  OmiWaveAttestationInput,
 } from './ecosystem-meaning.js';
 export { MAX_TOTAL_COMPRESSION_CONTEXT_TOKENS, MAX_TOTAL_COMPRESSION_LEASE_MS, TOTAL_COMPRESSION_PACKAGE_IDS, validateTotalCompressionRequest } from './total-compress.js';
 export {

@@ -202,3 +202,57 @@ test('the ecosystem meaning folds four beats into the same self and expands back
     await app.close();
   }
 });
+
+test('the 8B Omi Wave folds Spirit ⊗ Body ⊗ Soul into the same self and expands back', async () => {
+  const app = createApp(':memory:', false);
+  try {
+    await app.ready();
+    const body = (await app.inject({ method: 'GET', url: '/v1/ecosystem/body' })).json();
+    const omi = body.meaning.omi;
+
+    assert.equal(omi.contract, 'omega.ecosystem.omi.v1');
+    assert.equal(omi.wave, '8B Omi Wave');
+    assert.equal(omi.records, 3);
+    assert.deepEqual(
+      omi.triad.map((member: { id: string }) => member.id),
+      ['omi.spirit', 'omi.body', 'omi.soul'],
+    );
+    assert.equal(omi.roundTrip.status, 'VERIFIED');
+    assert.equal(omi.roundTrip.lossless, true);
+    assert.equal(omi.roundTrip.expanded, 3);
+    assert.match(omi.digest, /^[0-9a-f]{64}$/);
+    assert.equal(omi.coordinates.length, 3);
+    assert.ok(omi.coordinates.every((entry: { address: number[] }) => entry.address.length === 4));
+    // Only the scale this repository carries a surface for is SUPPORTED.
+    assert.deepEqual(
+      omi.coordinates.map((entry: { id: string; evidence: string }) => `${entry.id}=${entry.evidence}`),
+      ['omi.spirit=SUPPORTED', 'omi.body=UNVERIFIED', 'omi.soul=UNVERIFIED'],
+    );
+    assert.equal(omi.taproot.status, 'VERIFIED');
+    assert.equal(omi.taproot.execution, 'NOT_EXECUTED');
+    assert.equal(omi.taproot.ledgerMutation, false);
+
+    const expanded = await app.inject({
+      method: 'POST',
+      url: '/v1/ecosystem/body/expand',
+      payload: { compression: omi.compression },
+    });
+    assert.equal(expanded.statusCode, 200);
+    assert.equal(expanded.json().digestMatches, true);
+    assert.deepEqual(
+      expanded.json().entries.map((entry: { id: string }) => entry.id),
+      ['omi.spirit', 'omi.body', 'omi.soul'],
+    );
+
+    const tampered = JSON.parse(JSON.stringify(omi.compression));
+    tampered.digest = '0'.repeat(64);
+    const refused = await app.inject({
+      method: 'POST',
+      url: '/v1/ecosystem/body/expand',
+      payload: { compression: tampered },
+    });
+    assert.equal(refused.statusCode, 400);
+  } finally {
+    await app.close();
+  }
+});
