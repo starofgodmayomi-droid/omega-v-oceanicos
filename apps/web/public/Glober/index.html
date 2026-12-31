@@ -62,6 +62,9 @@
       .state.unknown {
         color: #f2c46d;
       }
+      .state.divergent {
+        color: #f0a0a0;
+      }
       button {
         border: 1px solid rgba(140, 232, 200, 0.32);
         border-radius: 7px;
@@ -131,7 +134,17 @@
           const state = String(value).toUpperCase();
           element.textContent = detail ? `${state} · ${detail}` : state;
           element.classList.toggle('verified', state === 'VERIFIED');
-          element.classList.toggle('unknown', state !== 'VERIFIED');
+          element.classList.toggle('divergent', state === 'DIVERGENT');
+          element.classList.toggle('unknown', state !== 'VERIFIED' && state !== 'DIVERGENT');
+        };
+
+        const realityWord = (payload) => {
+          const raw = payload && typeof payload.status === 'string' ? payload.status : '';
+          const status = raw.trim().toUpperCase().replace(/\s+/g, '_');
+          if (status === 'VERIFIED' || status === 'DIVERGENT' || status === 'UNKNOWN' || status === 'NOT_EXECUTED') {
+            return status;
+          }
+          return 'UNKNOWN';
         };
 
         const probe = async (path) => {
@@ -159,15 +172,17 @@
           const names = ['spine', 'brain', 'companion', 'rag', 'async', 'continuum'];
           targets.forEach((target, index) => {
             const key = names[index];
-            if (target.status !== 'fulfilled' || !target.value.ok) {
+            if (target.status !== 'fulfilled') {
               setState(key, 'UNKNOWN', 'offline or unavailable');
               return;
             }
             const payload = target.value.payload || {};
-            const state = payload.status === 'VERIFIED' || payload.status === 'ok' || payload.success === true
-              ? 'VERIFIED'
-              : 'UNKNOWN';
-            const detail = payload.model || payload.status || payload.service || '';
+            const state = realityWord(payload);
+            if (!target.value.ok && state === 'UNKNOWN') {
+              setState(key, 'UNKNOWN', 'offline or unavailable');
+              return;
+            }
+            const detail = payload.model || (state === 'UNKNOWN' ? '' : payload.status) || payload.service || '';
             setState(key, state, detail);
           });
 

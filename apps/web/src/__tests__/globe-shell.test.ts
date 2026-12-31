@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
   bindGlobeEvidence,
+  classifyLiveHouseProbe,
   globeRealityKind,
   globeShellCaption,
   globeShellCaptionFromEvidence,
@@ -110,4 +112,21 @@ test('passes live tip evidence through only after /v1 is reachable', () => {
   assert.equal(evidence.status, 'VERIFIED');
   assert.match(globeShellCaptionFromEvidence(evidence), /\/v1 live/);
   assert.match(globeShellCaptionFromEvidence(evidence), /not verification/);
+});
+
+test('a live house probe is not verified by success or an ok status', () => {
+  assert.equal(classifyLiveHouseProbe({ status: 'ok', success: true }), 'UNKNOWN');
+  assert.equal(classifyLiveHouseProbe({ success: true }), 'UNKNOWN');
+  assert.equal(classifyLiveHouseProbe({ status: 'VERIFIED' }), 'VERIFIED');
+  assert.equal(classifyLiveHouseProbe({ status: 'DIVERGENT', success: false }), 'DIVERGENT');
+  assert.equal(classifyLiveHouseProbe({ status: 'not executed' }), 'NOT_EXECUTED');
+  assert.equal(classifyLiveHouseProbe(null), 'UNKNOWN');
+});
+
+test('the Glober house page does not paint success or ok as verified', () => {
+  const page = readFileSync('apps/web/public/Glober/index.html', 'utf8');
+  assert.equal(page.includes('payload.success === true'), false);
+  assert.equal(page.includes("payload.status === 'ok'"), false);
+  assert.match(page, /status === 'DIVERGENT'/);
+  assert.match(page, /status === 'NOT_EXECUTED'/);
 });
