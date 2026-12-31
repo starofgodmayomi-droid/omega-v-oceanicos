@@ -167,7 +167,8 @@ const ORGAN_SPECS: Record<
   'meta-continuum': {
     path: '/v1/continuum/audit',
     format: (payload) => {
-      if (!payload?.success || typeof payload?.continuum !== 'object') return null;
+      const divergent = payload?.status === 'DIVERGENT';
+      if ((!payload?.success && !divergent) || typeof payload?.continuum !== 'object') return null;
       const c = payload.continuum;
       const syn = payload.wholeConversationSynthesis ?? c.wholeConversationSynthesis ?? null;
       const um = syn?.unifiedMeaning ?? null;
@@ -184,7 +185,7 @@ const ORGAN_SPECS: Record<
       return {
         text: `Meta-OS Continuum & Human Root: ${active}/${total} layers · ${receipts} receipts${surfaceText} · FLIP_SWITCH=${String(Boolean(syn?.flipSwitchDefault ?? false))}`,
         verified: isVerified,
-        status: isVerified ? 'VERIFIED' : 'UNKNOWN',
+        status: divergent ? 'DIVERGENT' : isVerified ? 'VERIFIED' : 'UNKNOWN',
         hash: typeof syn?.synthesisDigest === 'string' ? syn.synthesisDigest : null,
       };
     },

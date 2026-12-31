@@ -94,6 +94,7 @@ export type OkunCycleResult = {
     entries: NormalizedOkunLedgerEntry[];
     reason: string | null;
   };
+  criticalCompression: WaterOilCompression;
   artifact: {
     kind: OkunArtifactKind;
     summary: string;
@@ -309,6 +310,109 @@ export function verifyOkunApprovalToken(provided?: string, expected?: string): b
   return timingSafeEqual(expectedDigest, providedDigest);
 }
 
+export type WaterOilReadStatus = 'VERIFIED' | 'OBSERVED' | 'UNKNOWN' | 'DIVERGENT';
+
+export type WaterOilRead = {
+  status?: string;
+  detail?: string;
+};
+
+export type WaterOilCompression = {
+  basins: readonly ['water', 'oil'];
+  status: 'COMPRESSED' | 'UNKNOWN' | 'DIVERGENT';
+  water: WaterOilReadStatus;
+  oil: WaterOilReadStatus;
+  digest: string | null;
+  execution: 'NOT_EXECUTED';
+  moneyIncluded: false;
+  reason: string;
+};
+
+const WATER_OIL_STATUSES = new Set<WaterOilReadStatus>(['VERIFIED', 'OBSERVED', 'UNKNOWN', 'DIVERGENT']);
+const WATER_OIL_DETAIL_LIMIT = 240;
+
+const DECLARED_WATER_OIL_READS = Object.freeze({
+  water: Object.freeze({
+    status: 'OBSERVED',
+    detail: 'Declared Òkun water basin. No field probe is attached to this read.',
+  }),
+  oil: Object.freeze({
+    status: 'OBSERVED',
+    detail: 'Declared Òkun oil basin. No field probe is attached to this read.',
+  }),
+});
+
+function readWaterOilBasin(value: WaterOilRead | null | undefined): { status: WaterOilReadStatus; detail: string } | null {
+  if (!value || typeof value.status !== 'string' || !WATER_OIL_STATUSES.has(value.status as WaterOilReadStatus)) {
+    return null;
+  }
+  if (typeof value.detail !== 'string') return null;
+  const detail = value.detail.trim().slice(0, WATER_OIL_DETAIL_LIMIT);
+  if (!detail) return null;
+  return { status: value.status as WaterOilReadStatus, detail };
+}
+
+/**
+ * Fold the water and oil basins into one local digest.
+ * Money is excluded. A missing, empty, or unknown basin is not filled in.
+ * Compression does not verify either basin and does not grant an action.
+ */
+export function compressWaterAndOil(input?: {
+  water?: WaterOilRead | null;
+  oil?: WaterOilRead | null;
+} | null): WaterOilCompression {
+  const water = readWaterOilBasin(input?.water);
+  const oil = readWaterOilBasin(input?.oil);
+  const base = {
+    basins: ['water', 'oil'] as const,
+    water: water?.status ?? 'UNKNOWN',
+    oil: oil?.status ?? 'UNKNOWN',
+    execution: 'NOT_EXECUTED' as const,
+    moneyIncluded: false as const,
+  };
+  if (!water || !oil) {
+    return {
+      ...base,
+      status: 'UNKNOWN',
+      digest: null,
+      reason: 'Water and oil are both required. A missing basin is not compressed into a stable fold.',
+    };
+  }
+  if (water.status === 'DIVERGENT' || oil.status === 'DIVERGENT') {
+    return {
+      ...base,
+      status: 'DIVERGENT',
+      digest: null,
+      reason: 'A divergent basin stays divergent. Compression does not average it away.',
+    };
+  }
+  if (water.status === 'UNKNOWN' || oil.status === 'UNKNOWN') {
+    return {
+      ...base,
+      status: 'UNKNOWN',
+      digest: null,
+      reason: 'An unknown basin stays unknown. Compression is not a substitute for a read.',
+    };
+  }
+  return {
+    ...base,
+    status: 'COMPRESSED',
+    digest: sha256Hex(JSON.stringify({
+      contract: OKUN_OS_CONTRACT,
+      basins: ['water', 'oil'],
+      water,
+      oil,
+      moneyIncluded: false,
+    })),
+    reason: 'Water and oil folded into one local digest. This is not a verification, a payment, or permission to act.',
+  };
+}
+
+/** Compress the two declared critical basins. The reads are contract labels, not field probes. */
+export function compressDeclaredWaterAndOil(): WaterOilCompression {
+  return compressWaterAndOil(DECLARED_WATER_OIL_READS);
+}
+
 /**
  * Execute the bounded 4-phase Òkun.OS v14.0 runtime loop:
  *   Sync.Wu -> Sync/Kai -> Sync/Compress -> Sync/Drop
@@ -349,6 +453,13 @@ export function evaluateOkunCycle(input: OkunCycleInput, options: OkunCycleOptio
 
   const stamp = `mode: "${mode}" | basin: "${basin}" | domain: "${domain}" | active_ui_cards: 0`;
   const serverTokenConfigured = Boolean(options.expectedApprovalToken?.trim());
+  const criticalCompression = compressWaterAndOil(
+    basin === 'water'
+      ? { water: { status: 'OBSERVED', detail: sanitizedIntent } }
+      : basin === 'oil'
+        ? { oil: { status: 'OBSERVED', detail: sanitizedIntent } }
+        : null,
+  );
   const phases: OkunPhaseTrace[] = [
     {
       phase: 'Sync.Wu',
@@ -385,6 +496,7 @@ export function evaluateOkunCycle(input: OkunCycleInput, options: OkunCycleOptio
       cycleDigest: null,
       tensorChecksumN4: null,
       ledger,
+      criticalCompression,
       artifact: null,
       phases,
       timestamp,
@@ -417,6 +529,7 @@ export function evaluateOkunCycle(input: OkunCycleInput, options: OkunCycleOptio
       cycleDigest: null,
       tensorChecksumN4: null,
       ledger,
+      criticalCompression,
       artifact: null,
       phases,
       timestamp,
@@ -455,6 +568,7 @@ export function evaluateOkunCycle(input: OkunCycleInput, options: OkunCycleOptio
       cycleDigest: null,
       tensorChecksumN4: null,
       ledger,
+      criticalCompression,
       artifact: null,
       phases,
       timestamp,
@@ -497,6 +611,7 @@ export function evaluateOkunCycle(input: OkunCycleInput, options: OkunCycleOptio
       cycleDigest: null,
       tensorChecksumN4: checksumN4,
       ledger,
+      criticalCompression,
       artifact: null,
       phases,
       timestamp,
@@ -518,7 +633,7 @@ export function evaluateOkunCycle(input: OkunCycleInput, options: OkunCycleOptio
   phases.push({
     phase: 'Sync/Compress',
     status: 'VERIFIED',
-    detail: `DAV N=4 checksum ${checksumN4} verified; emitted ${artifactKind} artifact (${cycleDigest.slice(0, 12)}).`,
+    detail: `DAV N=4 checksum ${checksumN4} verified; emitted ${artifactKind} artifact (${cycleDigest.slice(0, 12)}). Water|oil pair is ${criticalCompression.status}; one basin does not stand in for the other.`,
   });
 
   const finalStatus: 'VERIFIED' | 'OBSERVED' = mode === 'simulated' ? 'OBSERVED' : 'VERIFIED';
@@ -548,6 +663,7 @@ export function evaluateOkunCycle(input: OkunCycleInput, options: OkunCycleOptio
     cycleDigest,
     tensorChecksumN4: checksumN4,
     ledger,
+    criticalCompression,
     artifact: {
       kind: artifactKind,
       summary: `[${basin}/${domain}/${mode}] ${sanitizedIntent}`,

@@ -51,7 +51,12 @@ export function HouseSurfaceLoading({ surface }: { surface: LazyHouseSurface }) 
  * is paused in that state.
  */
 export function App() {
-  const [dashboardOpen, setDashboardOpen] = useState(false);
+  // The entity visibility settings page lives inside the dashboard surface, so
+  // a direct #settings link opens that surface instead of the chat.
+  const [dashboardOpen, setDashboardOpen] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return window.location.hash === '#settings';
+  });
   const [belvilleOpen, setBelvilleOpen] = useState(() => {
     if (typeof window === 'undefined') return false;
     return new URLSearchParams(window.location.search).get('terminal') === 'belville';

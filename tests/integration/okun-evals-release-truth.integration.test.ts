@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import test from 'node:test';
-import { REPO_OUTWARD_RING } from '../../packages/mini/dist/index.js';
+import { REPO_OUTWARD_RING, compressWaterAndOil } from '../../packages/mini/dist/index.js';
 import { createApp } from '../../apps/api/dist/index.js';
 import { inspectWorkspaceDependencyGraph } from '../../apps/api/dist/dependency-route.js';
 
@@ -187,6 +187,46 @@ test('Òkun.OS kernel enforces Sync.Wu redaction, idempotency, balanced debit_mi
     assert.equal(initialState.kernel.domains.length, 6);
     assert.equal(initialState.kernel.active_ui_cards, 0);
     assert.equal(initialState.kernel.tensorChecksumN4, 1536);
+    const declared = initialState.criticalCompression;
+    assert.deepEqual(declared.basins, ['water', 'oil']);
+    assert.equal(declared.status, 'COMPRESSED');
+    assert.equal(declared.execution, 'NOT_EXECUTED');
+    assert.equal(declared.moneyIncluded, false);
+    assert.equal(declared.water, 'OBSERVED');
+    assert.equal(declared.oil, 'OBSERVED');
+    assert.match(declared.digest, /^[0-9a-f]{64}$/);
+    assert.equal(declared.digest, compressWaterAndOil({
+      water: { status: 'OBSERVED', detail: 'Declared Òkun water basin. No field probe is attached to this read.' },
+      oil: { status: 'OBSERVED', detail: 'Declared Òkun oil basin. No field probe is attached to this read.' },
+    }).digest);
+
+    const missingOil = compressWaterAndOil({
+      water: { status: 'OBSERVED', detail: 'water read' },
+    });
+    assert.equal(missingOil.status, 'UNKNOWN');
+    assert.equal(missingOil.digest, null);
+    assert.equal(missingOil.oil, 'UNKNOWN');
+
+    const divergentOil = compressWaterAndOil({
+      water: { status: 'OBSERVED', detail: 'water read' },
+      oil: { status: 'DIVERGENT', detail: 'oil read' },
+    });
+    assert.equal(divergentOil.status, 'DIVERGENT');
+    assert.equal(divergentOil.digest, null);
+
+    const unknownWater = compressWaterAndOil({
+      water: { status: 'UNKNOWN', detail: 'water unread' },
+      oil: { status: 'OBSERVED', detail: 'oil read' },
+    });
+    assert.equal(unknownWater.status, 'UNKNOWN');
+    assert.equal(unknownWater.digest, null);
+
+    const verifiedPair = compressWaterAndOil({
+      water: { status: 'VERIFIED', detail: 'water read' },
+      oil: { status: 'VERIFIED', detail: 'oil read' },
+    });
+    assert.equal(verifiedPair.status, 'COMPRESSED');
+    assert.notEqual(verifiedPair.status, 'VERIFIED');
 
     const simRes = await app.inject({
       method: 'POST',
@@ -210,6 +250,9 @@ test('Òkun.OS kernel enforces Sync.Wu redaction, idempotency, balanced debit_mi
     assert.equal(simBody.active_ui_cards, 0);
     assert.equal(simBody.dissolved, true);
     assert.equal(simBody.stamp, 'mode: "simulated" | basin: "water" | domain: "software" | active_ui_cards: 0');
+    assert.equal(simBody.criticalCompression.status, 'UNKNOWN');
+    assert.equal(simBody.criticalCompression.oil, 'UNKNOWN');
+    assert.equal(simBody.criticalCompression.moneyIncluded, false);
 
     const replayBody = (
       await app.inject({

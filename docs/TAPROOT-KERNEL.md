@@ -118,6 +118,46 @@ claims — and the digest is recomputed over exactly that text.
   as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing fold halts at `OBSERVE`.
 - `execution` stays `NOT_EXECUTED` and the ledger is untouched.
 
+## House sync block
+
+`attestHouseSyncThroughTaproot()` in `packages/mini/src/single-body.ts` runs the
+lossless `GET /v1/house/sync` block through the same five steps, and the route
+returns the result as its `taproot` block. The attested projection is the
+block's own report — house status, phase, target, the declared 1% strike, the
+`syncDigest` and `bodyDigest`, the verified/unknown limbs, the 4×4×4×4
+filled/capacity and reverse round trip, and the block's own `ledgerMutation` /
+`execution` — and the digest is recomputed over exactly that text.
+
+- `VERIFIED` means the sync block's projection recomputes to the digest carried
+  with it. It is not a claim that the house is healthy, deployed, or safe.
+- A block without a known house status or a 64-hex `syncDigest` halts at
+  `VERIFY` as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing block halts at
+  `OBSERVE`.
+- `execution` stays `NOT_EXECUTED` and the ledger is untouched.
+
+## Whole-house fold
+
+`GET /v1/house/fold` (alias `/api/v1/house/fold`) runs the whole-house async
+sweep and folds it into one body: the five-port presence sweep, the Companion
+voice bridge, evals and ledger evidence, the workspace dependency scan, the
+`Òkun.OS v14` kernel, the single house body, the Brain·Mind·Soul·Water sync, and
+the ETE house. `foldWholeHouseBody()` in `apps/api/src/single-house-body.ts`
+projects the eight limbs through the same 4×4×4×4 (256-cell) matrix and
+reverse-expands them to prove the round trip.
+
+- A limb is `VERIFIED`, `UNKNOWN`, or `DIVERGENT`; the dependency scan is an
+  `OBSERVATION` limb and never gates the verdict. A rejected task keeps the fold
+  `UNKNOWN`, and any `DIVERGENT` limb makes the fold `DIVERGENT`.
+- `attestWholeHouseFoldThroughTaproot()` in `packages/mini/src/single-body.ts`
+  runs the fold through the same five steps, and the response carries the result
+  as its `taproot` block. A fold without a known status or a 64-hex
+  `wholeHouseDigest` halts at `VERIFY` as `UNKNOWN` (`EVIDENCE_REQUIRED`); a
+  missing fold halts at `OBSERVE`.
+- `POST /v1/house/fold/expand` (alias `/api/v1/house/fold/expand`) restores the
+  folded entries and refuses a tampered digest with `400 INVALID`.
+- `VERIFIED` attests this fold's digest and projection only, not house health.
+  `execution` stays `NOT_EXECUTED` and the ledger is untouched.
+
 ## Whole-house water sync
 
 `attestWaterSyncThroughTaproot()` in `packages/mini/src/single-body.ts` runs the
@@ -212,6 +252,34 @@ digest line.
 - A sweep without a known status or a 64-hex async digest halts at `VERIFY` as
   `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing sweep halts at `OBSERVE`.
 - `execution` stays `NOT_EXECUTED` and the ledger is untouched.
+## Repo / ecosystem fold
+
+`GET /v1/repo/fold` (alias `/api/v1/repo/fold`) folds the declared outward ring
+of this checkout into one body, and `attestRepoFoldThroughTaproot()` in
+`packages/mini/src/single-body.ts` runs that fold through the same five steps,
+returning the result as its `taproot` block. Three statements are kept apart:
+
+- **The equation.** `compressRepoEquation()` reads each declared ring path once
+  and remembers its SHA-256. A missing, empty, escaping, or oversized file halts
+  the fold, so the fold reports `UNKNOWN` rather than inventing evidence.
+- **The souls.** The ring is partitioned by role into `brain` (kernel,
+  contract), `mind` (api, cli, test), and `soul` (web, skill, docs). A soul is
+  `VERIFIED` only when every surface in its group was actually read; otherwise it
+  stays `UNKNOWN`.
+- **The projection.** The same ring is projected through the 4×4×4×4 (256-cell)
+  matrix under `body.souls.v1` and reverse-expanded to prove the round trip.
+
+`GET` also reports `reconciliation`, which re-expands the equation's own memory
+and compares it to the bytes on disk (`Expected ≡ Observed`).
+
+- `POST /v1/repo/fold/expand` (alias `/api/v1/repo/fold/expand`) restores the
+  folded entries and refuses a tampered digest with `400 INVALID`.
+- The root is deployment configuration (`OMEGA_REPO_ROOT`, defaulting to the API
+  process's working directory), never a request parameter: a caller cannot point
+  the ring at an arbitrary directory.
+- `VERIFIED` attests this fold's digest, souls, and projection only — not a
+  deploy, a merge, or permission to upgrade. `execution` stays `NOT_EXECUTED` and
+  the ledger is untouched.
 
 ## Proof boundary
 
