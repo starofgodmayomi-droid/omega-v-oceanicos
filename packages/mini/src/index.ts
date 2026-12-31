@@ -208,6 +208,19 @@ export type {
   SoulJobIssue,
   SoulJobIssueCode,
 } from './omi-souls.js';
+export {
+  OMI_WAVE_FACTORS,
+  OMI_WAVE_LAW,
+  OMI_WAVE_ORDER,
+  judgeOmiWave,
+  omiWaveCells,
+} from './omi-wave.js';
+export type {
+  OmiWaveFactor,
+  OmiWaveInput,
+  OmiWaveJudgement,
+  OmiWaveLimbs,
+} from './omi-wave.js';
 
 export function executeOceanicosMaxExpansion(): CryptographicBlock {
   const kernelChain = new PluralisticHashChain();

@@ -83,6 +83,17 @@ bounded job record plus the hash of its verdict — no consciousness, household 
 external reality is observed, and no authority is granted. Doc: `docs/OMI-SOULS.md`;
 test: `node --experimental-strip-types --test-concurrency=1 --test ./tests/integration/omi-souls.integration.test.ts`.
 
+## OMI WAVE (8B, Spirit ⊗ Body ⊗ Soul)
+`packages/mini/src/omi-wave.ts` (exported from `@oceanicos/mini`) is the canopy stage of
+the OMI SOULS flow: three declared factors (`Spirit`, `Body`, `Soul`), order 8, and the
+declared tensor-product cell count `omiWaveCells(order) = order³` (8 → 512). `judgeOmiWave`
+routes coherence through the same `judgeDrop`: a missing/blank limb is `UNKNOWN` with the
+missing factors listed, no evidence is `UNKNOWN`, a mismatch is `DIVERGENT`, and only
+`Expected ≡ Observed` is `VERIFIED` and coherent. `waveHash` is a SHA-256 over limbs,
+observation and verdict. Limbs are caller-supplied declarations — the kernel observes no
+spirit, soul or consciousness, and `512` is a projection, not a measurement. Doc:
+`docs/OMI-WAVE.md`; test: `node --experimental-strip-types --test-concurrency=1 --test ./tests/integration/omi-wave.integration.test.ts`.
+
 ## Σ — verified-only memory (durable)
 `apps/api/src/kai-verified-memory.ts` (`FileKaiVerifiedStore`) is the durable form of
 `M(t+1) = M(t) ∪ Δ | V(Δ) = ⊤`. `POST /v1/execute` appends to it **only** when OMEGA's

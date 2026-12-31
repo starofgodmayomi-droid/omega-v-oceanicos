@@ -24,6 +24,7 @@ Welcome to the Ω∞v Oceanicos documentation. Start here to understand the proj
 - **[Master handoff](../MASTER_HANDOFF.md)** — preserved KAI/ELION handoff prompt; design and continuity layer, not runtime evidence
 - **[Reality Fixed Point](./REALITY-FIXED-POINT.md)** — the loop as `Y`, its four halts, and the memory rule `M(t+1) = M(t) ∪ Δ | V(Δ) = ⊤`
 - **[OMI Souls](./OMI-SOULS.md)** — the worker·job·builder kernel: `2N⁴(N−1)` tensor declaration, bounded job shape, and Proof-of-Flow receipts
+- **[OMI Wave](./OMI-WAVE.md)** — the 8B canopy kernel, `Spirit ⊗ Body ⊗ Soul`: declared factors, `order³` cell count, and a coherence judgement through the same Ω∞v drop
 - **[Ecosystem Body](../ECOSYSTEM_BODY.md)** — the merged body map: law, layers, observed evidence, explicit absences, and the next important Δ
 
 ---

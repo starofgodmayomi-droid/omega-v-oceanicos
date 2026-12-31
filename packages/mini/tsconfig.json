@@ -30,6 +30,7 @@
     "src/total-compress.ts",
     "src/reality-fixed-point.ts",
     "src/omi-souls.ts",
+    "src/omi-wave.ts",
     "src/single-body.ts"
   ]
 }
