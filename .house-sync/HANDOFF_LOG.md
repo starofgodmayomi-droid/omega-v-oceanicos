@@ -253,3 +253,31 @@ The complete root `pnpm test` gate passed with exit code 0: the focused Web DOM 
 - Vite served `/Glober/index.html` through `:3000`; the browser browse endpoint returned HTTP 200 and content hash `00d58b31c3361123d0f921302e4571acd047d618d1c8e62f1e3af3ca8b5a8b3b`.
 - A local Ollama Brain response was verified with SHA-256 `09aadce5edb61585fa367f3090076c55a85106e681a66a8bfdd2d44008647477`.
 - An exact `toolId: tool-dav-tensor-validator` Reality Browser intent dispatched one tool, completed DAV N=8 checksum `57344`, and returned bundle seal `24f15b68851db7b01abc89b93e1927503d0f1d138bf48ba8b1709ae80daae29d`; it remembered a KAI memory record and retained `upgrade.execution: NOT_EXECUTED`.
+## 2026-12-28 — Ecosystem equation taproot attestation wave
+
+- **Wave:** the House's law read now carries a record verdict. `attestEcosystemEquationThroughTaproot()` in `packages/mini/src/ecosystem-equation.ts` runs the equation fold through the same five steps, and both `GET` and `POST /v1/ecosystem/equation` return it as their `taproot` block.
+- **Evidence class travels inside the record:** the observation detail names `IN_PROCESS_CONSTANT` on the GET law constant and `CALLER_SUPPLIED` on the POST, and the class is part of the anchor digest — a caller-supplied fold can never be read as an independent observation of the repository.
+- **Live read:** `GET /v1/ecosystem/equation` → taproot `VERIFIED`, `execution: NOT_EXECUTED`, `ledgerMutation: false`, 64-hex `anchorDigest`, observation naming `COMPRESSED over 1 surface(s) as IN_PROCESS_CONSTANT`. `POST` with one caller surface → `VERIFIED` over `CALLER_SUPPLIED`.
+- **Surfaces:** the VibeOS Ecosystem Equation response now ends with `ΔVRØ taproot <status>`; `docs/TAPROOT-KERNEL.md` documents the new sync and `AGENTS.md` lists the surface.
+- **Split:** this wave ships as its own pull request off `main`, so the whole-house async sweep PR (#878) stays focused on the async wave.
+- **Verification:** focused `taproot-kernel` + `ecosystem-body-equation` integration tests 21/21 pass; VibeOS DOM suite 127/127 pass; `pnpm typecheck` exit 0; live `GET /v1/ecosystem/equation` returns taproot `VERIFIED` with a 64-hex `anchorDigest`.
+- **Boundary:** the kernel attests the read, not the law's truth in the world and not a deployment. No upgrade was selected or executed, and no ledger append was performed.
+
+## 2026-12-31 — Compress ↔ expand, sync ↔ async attestation wave
+
+- **Wave:** the expand half of every round trip and the async half of the house reads now carry a record verdict too. `attestEcosystemEquationExpansionThroughTaproot()` in `packages/mini/src/ecosystem-equation.ts` attests `POST /v1/ecosystem/equation/expand`; `attestEcosystemBodyExpansionThroughTaproot()` in `packages/mini/src/single-body.ts` attests `POST /v1/ecosystem/body/expand` and `POST /v1/house/body/expand`; `attestHouseAsyncThroughTaproot()` attests `GET /v1/house/async`.
+- **Round trip semantics:** a restored round trip attests as `VERIFIED`; a digest that recomputed to a different value attests as `DIVERGENT` (`EXPECTATION_MISMATCH`), so a broken round trip can never ride a `VERIFIED` record. Both expand routes refuse a tampered body with `400` before a record is produced, and a refusal returns no `taproot` block.
+- **Async projection:** status, mode, how each concurrent task settled, task count and rejections, the body/water-sync/presence/ETE digests, sanctuary enforcement, the Òkun verdict, and the fold's own `ledgerMutation` / `execution`. Wall-clock timing is outside the projection. A divergent sweep still attests: the record reports the sweep's verdict instead of promoting it.
+- **Surfaces:** the Single Body panel's restored-by-API line shows `ΔVRØ <verdict>`; the VibeOS expansion and async details name the taproot verdict; `docs/TAPROOT-KERNEL.md` and `AGENTS.md` document the new surfaces.
+- **Verification:** focused equation, one-body and presence-bridge integration tests 22/22 pass; VibeOS + SingleBodyPanel DOM suites 132/132 pass; `pnpm typecheck` exit 0; live `equation/expand`, `body/expand` and `house/async` each returned taproot `VERIFIED` with `execution: NOT_EXECUTED`, and a tampered expansion returned `400` with no record.
+- **Boundary:** the kernel attests the read and the round trip, not the house's health or a deployment. No upgrade was executed and no ledger append was performed.
+
+## 2026-12-31 — 8B Omi wave: Spirit ⊗ Body ⊗ Soul triad
+
+- **Wave:** the soul pre-flight's three evidence legs are now one attested tensor. `foldSoulTriad()` and `attestSoulTriadThroughTaproot()` in `packages/mini/src/soul-triad.ts` read spirit, body and soul as three legs with two declared states each, so the tensor has exactly eight positions indexed `spirit·4 + body·2 + soul·1`.
+- **Human-held soul:** `1|1|1` carries `reachableByAgent: false`. A caller may declare the soul leg, and a declared soul is not an observed one, so a fully declared triad reports `UNKNOWN` with `SOUL_DECLARED_NOT_OBSERVED` and `SOUL_HELD_BY_HUMAN` — never `VERIFIED`.
+- **Fail-closed:** a leg the caller reports absent makes the fold `NOT_EXECUTED` (`REQUIRED_OBSERVATION_MISSING`); an undeclared leg leaves it `UNKNOWN` (`TRIAD_EVIDENCE_INCOMPLETE`). The record is `evidence: CALLER_SUPPLIED`, carries a SHA-256 over its own projection, and keeps `execution: NOT_EXECUTED`, `ledgerMutation: false`.
+- **Surface:** `POST /v1/house/soul/preflight` returns the fold as its `triad` block with a `taproot` record inside it. The gate's verdict and status code are unchanged by the record; no new route was added.
+- **Merge:** current `origin/main` (the OMI repo-fold and soul-vector wave) is merged into this branch; conflicts in `packages/mini/src/index.ts`, `apps/api/src/presence-bridge-route.ts` and `docs/TAPROOT-KERNEL.md` were resolved by keeping both waves' exports and doc sections.
+- **Verification:** `soul-triad` integration 5/5, focused soul-vector/repo-fold/taproot/presence-bridge/ete-house/ecosystem-body-equation suite 54/54, api unit tests 8/8, `pnpm typecheck` exit 0; live `POST /v1/house/soul/preflight` returned triad `1|1|1` `UNKNOWN` with taproot `VERIFIED`, `execution: NOT_EXECUTED`, `ledgerMutation: false`.
+- **Boundary:** the kernel attests the record, not a spirit, a soul, or a human outcome. No upgrade was executed and no ledger append was performed.

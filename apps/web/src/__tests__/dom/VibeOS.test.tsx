@@ -696,6 +696,7 @@ describe('Vibe OS surface', () => {
             status: 'COMPRESSED',
             digest: '57e64fb1294dc84721425c55353b7aa24a7fb173d28f354fd60c39a7ff28741d',
           },
+          taproot: { status: 'VERIFIED', execution: 'NOT_EXECUTED', ledgerMutation: false, halt: null },
         }),
     });
     const user = userEvent.setup();
@@ -708,6 +709,7 @@ describe('Vibe OS surface', () => {
     expect(await screen.findByText(/Ecosystem Equation observed: omega.ecosystem-body.y.v1/i)).toBeInTheDocument();
     expect(screen.getByText(/COMPRESSED/i)).toBeInTheDocument();
     expect(screen.getByText(/ECOSYSTEM_BODY.md/i)).toBeInTheDocument();
+    expect(screen.getByText(/ΔVRØ taproot VERIFIED\./i)).toBeInTheDocument();
   });
 
   it('observes Therapeutic State Machine and displays calm KAI/ELION/OMEGA harmony', async () => {
@@ -2634,6 +2636,7 @@ describe('Vibe OS surface', () => {
           digest: compressionBody.digest,
           digestMatches: true,
           evidence: 'LOCAL_ROUND_TRIP_ONLY',
+          taproot: { status: 'VERIFIED', halt: null, execution: 'NOT_EXECUTED' },
           upgrade: {
             execution: 'NOT_EXECUTED',
             selected: { id: 'upgrade.57e64fb1294dc847', kind: 'review-verified-repo' },
@@ -2650,7 +2653,7 @@ describe('Vibe OS surface', () => {
     const verifyBtn = await screen.findByRole('button', { name: /Verify Body Equation round-trip expansion/i });
     await user.click(verifyBtn);
 
-    expect(await screen.findByText(/Expanded 1 record\(s\) · digest matched · upgrade NOT_EXECUTED \(upgrade\.57e64fb1294dc847\)/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Expanded 1 record\(s\) · digest matched · ΔVRØ taproot VERIFIED · upgrade NOT_EXECUTED \(upgrade\.57e64fb1294dc847\)/i)).toBeInTheDocument();
   });
 
   it('refuses tampered Body Equation expansion cleanly when /api/v1/ecosystem/equation/expand rejects digest', async () => {

@@ -51,7 +51,7 @@ const keyFor = (layer: string, organ: string, form: string, evidence: string) =>
 
 export function SingleBodyPanel({ body }: Props) {
   const [view, setView] = useState<'compressed' | 'expanded'>('compressed');
-  const [expansion, setExpansion] = useState<{ status: string; entries: CellEntry[] } | null>(null);
+  const [expansion, setExpansion] = useState<{ status: string; entries: CellEntry[]; taproot?: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -87,7 +87,11 @@ export function SingleBodyPanel({ body }: Props) {
       if (!response.ok || payload?.status !== 'EXPANDED') {
         throw new Error(payload?.issues?.[0]?.message || `expansion refused (${response.status})`);
       }
-      setExpansion({ status: payload.status, entries: payload.entries ?? [] });
+      setExpansion({
+        status: payload.status,
+        entries: payload.entries ?? [],
+        taproot: typeof payload.taproot?.status === 'string' ? payload.taproot.status : undefined,
+      });
       setView('expanded');
     } catch (err) {
       setExpansion(null);
@@ -171,7 +175,7 @@ export function SingleBodyPanel({ body }: Props) {
         </button>
         <span className="single-body-digest">
           digest {compression?.digest ? `${compression.digest.slice(0, 16)}…` : 'UNKNOWN'}
-          {expansion ? ' · restored by API' : ' · body read'}
+          {expansion ? ` · restored by API · ΔVRØ ${expansion.taproot ?? 'UNKNOWN'}` : ' · body read'}
         </span>
       </div>
 

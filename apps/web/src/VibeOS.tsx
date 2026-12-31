@@ -1714,7 +1714,7 @@ export function VibeOS({
           digestMatches: true,
           upgradeExecution,
           selectedId,
-          detail: `Expanded ${entriesCount} record(s) · digest matched · upgrade ${upgradeExecution}${selectedId ? ` (${selectedId})` : ''}`,
+          detail: `Expanded ${entriesCount} record(s) · digest matched · ΔVRØ taproot ${payload.taproot?.status ?? 'UNKNOWN'}${payload.taproot?.halt ? ` (halt ${payload.taproot.halt})` : ''} · upgrade ${upgradeExecution}${selectedId ? ` (${selectedId})` : ''}`,
         });
       }
     } catch (error) {
@@ -2228,7 +2228,7 @@ export function VibeOS({
         const digest = parsed.info.digest ? ` · digest ${parsed.info.digest.slice(0, 8)}` : '';
         result = {
           role: 'ai',
-          content: `Ecosystem Equation observed: ${parsed.info.law} (${parsed.info.reality}). Status: ${parsed.info.compressionStatus}${digest}. Equation: "${parsed.info.equation}". Source: ${parsed.info.source}.`,
+          content: `Ecosystem Equation observed: ${parsed.info.law} (${parsed.info.reality}). Status: ${parsed.info.compressionStatus}${digest}. Equation: "${parsed.info.equation}". Source: ${parsed.info.source} · ΔVRØ taproot ${payload.taproot?.status ?? 'UNKNOWN'}${payload.taproot?.halt ? ` (halt ${payload.taproot.halt})` : ''}.`,
           verified: false,
           status: 'OBSERVED',
           detail: 'GET /v1/ecosystem/equation · in-process law constant only; not a deployment claim.',
@@ -4154,7 +4154,7 @@ export function VibeOS({
           status: statusRaw,
           hash: typeof payload.asyncDigest === 'string' ? payload.asyncDigest : undefined,
           engine: 'whole-house-async-sweep',
-          detail: `GET /v1/house/async · Promise.allSettled concurrent fan-out (ledgerMutation: false, execution: ${payload.execution ?? 'NOT_EXECUTED'}).`,
+          detail: `GET /v1/house/async · Promise.allSettled concurrent fan-out (ledgerMutation: false, execution: ${payload.execution ?? 'NOT_EXECUTED'}) · ΔVRØ taproot ${payload.taproot?.status ?? 'UNKNOWN'}${payload.taproot?.halt ? ` (halt ${payload.taproot.halt})` : ''}.`,
         };
       }
     } catch (error) {

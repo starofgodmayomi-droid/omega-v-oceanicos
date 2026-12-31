@@ -6,7 +6,14 @@ import { probeLocalEndpoint, readLiveLedgerSummary } from './continuum-activatio
 import { inspectWorkspaceDependencyGraph } from './dependency-route.js';
 import { readWorkspaceEvalManifestCounts } from './evals-status-route.js';
 import { extractOllamaModelNames, matchesOllamaModel, resolveConfiguredLlm } from './llm-health.js';
-import { attestHouseSyncThroughTaproot, attestSingleHouseBodyThroughTaproot, attestWaterSyncThroughTaproot, OKUN_OS_CONTRACT } from '@oceanicos/mini';
+import {
+  attestEcosystemBodyExpansionThroughTaproot,
+  attestHouseAsyncThroughTaproot,
+  attestHouseSyncThroughTaproot,
+  attestSingleHouseBodyThroughTaproot,
+  attestWaterSyncThroughTaproot,
+  OKUN_OS_CONTRACT,
+} from '@oceanicos/mini';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
 import type { KaiMemoryStore } from './kai-memory.js';
 import {
@@ -827,6 +834,8 @@ export function registerPresenceBridgeRoutes(
       digest: result.digest,
       digestMatches: result.digestMatches,
       evidence: result.evidence,
+      // The expand half of the round trip carries its own ΔVRØ record.
+      taproot: attestEcosystemBodyExpansionThroughTaproot(result),
       ledgerMutation: false as const,
       execution: 'NOT_EXECUTED' as const,
     };
@@ -1091,6 +1100,23 @@ export function registerPresenceBridgeRoutes(
       evals: evalsSummary,
       dependencies: depSummary,
       okun: okunSummary,
+      // The async half of the house reads carries the same ΔVRØ record its sync
+      // counterpart does, so neither mode is attested more strongly than the other.
+      taproot: attestHouseAsyncThroughTaproot({
+        status: overallStatus,
+        mode: 'WHOLE_HOUSE_ASYNC_CONCURRENT_SWEEP',
+        asyncDigest,
+        concurrentTasks: tasks.length,
+        tasks,
+        bodyDigest: singleBody.bodyDigest,
+        waterSyncDigest: waterSync.waterSyncDigest,
+        presenceDigest: snapshot.presenceDigest,
+        eteDigest: eteHouse.eteDigest,
+        sanctuaryEnforcement: eteHouse.sanctuaryRuntime.enforcement,
+        okun: okunSummary,
+        ledgerMutation: false,
+        execution: 'NOT_EXECUTED',
+      }),
       ledgerMutation: false as const,
       execution: 'NOT_EXECUTED' as const,
       evidenceBoundary:

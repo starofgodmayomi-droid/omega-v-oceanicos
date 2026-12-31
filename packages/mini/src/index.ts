@@ -51,6 +51,19 @@ export type {
 export { observeCandidateChange } from './change.js';
 export { admitSoulVectorClaim, readSoulVector, SOUL_VECTOR_BOUNDARY } from './soul-vector.js';
 export type { SoulVectorAdmission, SoulVectorAgent, SoulVectorMirror } from './soul-vector.js';
+export {
+  attestSoulTriadThroughTaproot,
+  foldSoulTriad,
+  SOUL_TRIAD_BOUNDARY,
+  SOUL_TRIAD_STATES,
+} from './soul-triad.js';
+export type {
+  SoulTriadInput,
+  SoulTriadLeg,
+  SoulTriadLegId,
+  SoulTriadRecord,
+  SoulTriadState,
+} from './soul-triad.js';
 export { resolveChangeAdmission } from './admission.js';
 export type { OmegaAdmissionEvidence } from './admission.js';
 export { executeAuthorizedTransition } from './transition.js';
@@ -143,8 +156,16 @@ export type { KaiDrop, KaiSource, KaiStatus } from './kai.js';
 export { captureMiniKernelCycle } from './kai-cycle.js';
 export { buildOmegaWaterFlow } from './water-flow.js';
 export { MAX_TOTAL_COMPRESSION_CONTEXT_TOKENS, MAX_TOTAL_COMPRESSION_LEASE_MS, TOTAL_COMPRESSION_PACKAGE_IDS, validateTotalCompressionRequest } from './total-compress.js';
+export { attestEcosystemEquationThroughTaproot, attestEcosystemEquationExpansionThroughTaproot } from './ecosystem-equation.js';
+export type {
+  EcosystemEquationAttestationInput,
+  EcosystemEquationExpansionAttestationInput,
+  EcosystemEquationSurface,
+} from './ecosystem-equation.js';
 export {
+  attestEcosystemBodyExpansionThroughTaproot,
   attestEcosystemBodyThroughTaproot,
+  attestHouseAsyncThroughTaproot,
   attestHouseSyncThroughTaproot,
   attestRepoFoldThroughTaproot,
   attestSingleHouseBodyThroughTaproot,
@@ -177,6 +198,8 @@ export type {
   SingleBodyRoundTrip,
   SingleBodySpace,
   EcosystemBodyAttestationInput,
+  EcosystemBodyExpansionAttestationInput,
+  HouseAsyncAttestationInput,
   HouseSyncAttestationInput,
   RepoFoldAttestationInput,
   SingleHouseBodyAttestationInput,

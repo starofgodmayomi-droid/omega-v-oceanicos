@@ -195,6 +195,63 @@ exactly that text.
   `VERIFY` as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing fold halts at `OBSERVE`.
 - `execution` stays `NOT_EXECUTED` and the ledger is untouched.
 
+## Ecosystem equation sync
+
+`attestEcosystemEquationThroughTaproot()` in
+`packages/mini/src/ecosystem-equation.ts` runs the equation fold through the same
+five steps, and both `GET` and `POST /v1/ecosystem/equation` return the result as
+their `taproot` block. The attested projection is the fold's own report —
+compression status, evidence class, the surface ids with their role and
+authority/required pair, the halt, and the compression `digest` — and the digest
+is recomputed over exactly that text.
+
+- `VERIFIED` means the fold's projection recomputes to the digest carried with
+  it. It is not a claim that the law holds in the world, that `ECOSYSTEM_BODY.md`
+  was read from disk, or that anything was upgraded.
+- The evidence class travels inside the record. `GET` attests
+  `IN_PROCESS_CONSTANT`; `POST` attests `CALLER_SUPPLIED`, and that class appears
+  in the observation detail and in the anchor digest, so a caller-supplied fold
+  can never be read as an independent observation of the repository.
+- A fold without a known compression status or a 64-hex digest halts at `VERIFY`
+  as `UNKNOWN` (`EVIDENCE_REQUIRED`); a missing fold halts at `OBSERVE`.
+- `execution` stays `NOT_EXECUTED` and the ledger is untouched.
+
+## Expansion round trips
+
+Compressing is only half of a round trip, so both expansion endpoints carry a
+record of their own:
+
+- `attestEcosystemEquationExpansionThroughTaproot()` in
+  `packages/mini/src/ecosystem-equation.ts` attests
+  `POST /v1/ecosystem/equation/expand`. The projection is the restored record
+  count, the expansion status, its evidence class, the halt, the recomputed
+  `digest`, and whether that digest matched the carried one.
+- `attestEcosystemBodyExpansionThroughTaproot()` in
+  `packages/mini/src/single-body.ts` attests `POST /v1/ecosystem/body/expand` and
+  `POST /v1/house/body/expand` the same way.
+
+A restored round trip attests as `VERIFIED`. A digest that recomputed to a
+different value attests as `DIVERGENT` (`EXPECTATION_MISMATCH`), so a broken
+round trip can never ride a `VERIFIED` record. Both routes refuse a tampered body
+with `400` before a record is produced, and a refusal returns no `taproot` block
+— nothing is attested that did not expand.
+
+## Whole-house async sweep
+
+`attestHouseAsyncThroughTaproot()` in `packages/mini/src/single-body.ts` attests
+`GET /v1/house/async`, so the asynchronous half of the house reads carries the
+same record its synchronous counterpart does. The projection is the sweep's own
+report — status, mode, how each concurrent task settled (id, settled, status),
+the task count and rejections, the body/water-sync/presence/ETE digests, the
+sanctuary enforcement, the Òkun verdict, and the fold's own `ledgerMutation` /
+`execution`. Wall-clock timing is deliberately outside the projection: it is a
+property of the machine, not evidence about the house.
+
+- A divergent sweep still attests: the record reports the sweep's own verdict
+  rather than being promoted to `VERIFIED`.
+- A sweep without a known status or a 64-hex `asyncDigest` halts at `VERIFY` as
+  `UNKNOWN` (`EVIDENCE_REQUIRED`).
+
 ## Repo / ecosystem fold
 
 `GET /v1/repo/fold` (alias `/api/v1/repo/fold`) folds the declared outward ring
@@ -223,6 +280,31 @@ and compares it to the bytes on disk (`Expected ≡ Observed`).
 - `VERIFIED` attests this fold's digest, souls, and projection only — not a
   deploy, a merge, or permission to upgrade. `execution` stays `NOT_EXECUTED` and
   the ledger is untouched.
+
+## Spirit ⊗ Body ⊗ Soul triad (8B Omi wave)
+
+`foldSoulTriad()` and `attestSoulTriadThroughTaproot()` in
+`packages/mini/src/soul-triad.ts` read the three evidence legs the soul
+pre-flight already carries. `POST /v1/house/soul/preflight` returns the fold as
+its `triad` block with a `taproot` record inside it; the gate's own verdict and
+status code are unchanged by the record.
+
+- **Eight positions, not one choice.** Three legs with two declared states each
+  give exactly eight positions, indexed `spirit·4 + body·2 + soul·1`
+  (`SOUL_TRIAD_STATES`). The fold names the position the evidence actually
+  occupies (`state.bits`, `state.name`) instead of promoting one.
+- **The soul leg is human-held.** `1|1|1` carries `reachableByAgent: false`: a
+  caller may declare the soul leg, and a declared soul is not an observed one.
+  A fully declared triad therefore reports `UNKNOWN` with
+  `SOUL_DECLARED_NOT_OBSERVED` and `SOUL_HELD_BY_HUMAN`, never `VERIFIED`.
+- **Fail-closed.** A leg the caller reports absent makes the fold
+  `NOT_EXECUTED` (`REQUIRED_OBSERVATION_MISSING`); an undeclared leg leaves it
+  `UNKNOWN` (`TRIAD_EVIDENCE_INCOMPLETE`). The record carries
+  `evidence: CALLER_SUPPLIED`, a SHA-256 over its own projection,
+  `execution: NOT_EXECUTED` and `ledgerMutation: false`.
+- `VERIFIED` on the taproot block means that projection recomputes. It is not a
+  claim about a spirit, a soul, or a human outcome, and no position of the
+  tensor authorizes or executes anything.
 
 ## Proof boundary
 

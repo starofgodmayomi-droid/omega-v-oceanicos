@@ -244,6 +244,13 @@ test('Presence AI routes expose 5-port state, voice fallback synthesis, bounded 
     assert.equal(expandHouseBody.entries[1].id, 'belville');
     assert.equal(expandHouseBody.entries[1].status, 'UNKNOWN');
     assert.equal(expandHouseBody.ledgerMutation, false);
+    // The expand half carries its own ΔVRØ record: the round trip is attested
+    // without executing anything or touching the ledger.
+    assert.equal(expandHouseBody.taproot.status, 'VERIFIED');
+    assert.equal(expandHouseBody.taproot.execution, 'NOT_EXECUTED');
+    assert.equal(expandHouseBody.taproot.ledgerMutation, false);
+    assert.match(expandHouseBody.taproot.anchorDigest, /^[0-9a-f]{64}$/);
+    assert.match(expandHouseBody.taproot.steps[0].detail, /round trip MATCH/);
 
     const tamperedCompression = structuredClone(houseBody.projection360.compression);
     tamperedCompression.cells[0].entries[0].status = 'TAMPERED';
@@ -368,6 +375,14 @@ test('Companion tensor async check fails closed to UNKNOWN when :8088 offline an
     assert.equal(offlineAsync.json().status, 'UNKNOWN');
     assert.equal(offlineAsync.json().voiceBridge.status, 'UNKNOWN');
     assert.equal(offlineAsync.json().voiceBridge.bridgeMode, 'WEB_AUDIO_SYNTH_FALLBACK');
+    // The async sweep carries the same ΔVRØ record its sync counterpart does.
+    const offlineTaproot = offlineAsync.json().taproot;
+    assert.equal(offlineTaproot.status, 'VERIFIED');
+    assert.equal(offlineTaproot.execution, 'NOT_EXECUTED');
+    assert.equal(offlineTaproot.ledgerMutation, false);
+    assert.match(offlineTaproot.anchorDigest, /^[0-9a-f]{64}$/);
+    assert.match(offlineTaproot.steps[0].detail, /ASYNC_CONCURRENT_SWEEP/);
+    assert.match(offlineTaproot.steps[0].detail, /reports UNKNOWN/);
 
     mode = 'mismatch';
     const mismatchAsync = await app.inject({ method: 'GET', url: '/v1/house/async?organ=Human+Root' });
@@ -375,6 +390,10 @@ test('Companion tensor async check fails closed to UNKNOWN when :8088 offline an
     assert.equal(mismatchAsync.json().status, 'DIVERGENT');
     assert.equal(mismatchAsync.json().voiceBridge.status, 'DIVERGENT');
     assert.match(mismatchAsync.json().voiceBridge.reason, /checksum diverged/i);
+    // A divergent sweep still attests: the record reports the sweep's own verdict
+    // rather than being promoted to VERIFIED.
+    assert.equal(mismatchAsync.json().taproot.status, 'VERIFIED');
+    assert.match(mismatchAsync.json().taproot.steps[0].detail, /reports DIVERGENT/);
 
     mode = 'verified';
     const verifiedAsync = await app.inject({ method: 'GET', url: '/v1/house/async?organ=Truth+Weaver' });

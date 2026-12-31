@@ -885,6 +885,13 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
                   {soulResult.reasons && soulResult.reasons.length > 0 ? ` · ${soulResult.reasons.join(', ')}` : ''}
                 </span>
               )}
+              {soulResult?.triad && (
+                <span className="ete-meta-line">
+                  Spirit ⊗ Body ⊗ Soul: <strong>{soulResult.triad.state.bits}</strong>{' '}
+                  {soulResult.triad.state.name} · {soulResult.triad.status}
+                  {soulResult.triad.taproot ? ` · ΔVRØ ${soulResult.triad.taproot.status}` : ''}
+                </span>
+              )}
             </div>
           </form>
         </div>

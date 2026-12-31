@@ -70,6 +70,12 @@ export type SoulPreflightResponse = {
   execution: string;
   ledgerMutation: boolean;
   reasons?: string[];
+  triad?: {
+    status: string;
+    state: { bits: string; name: string; reachableByAgent: boolean };
+    reasons?: string[];
+    taproot?: { status: string };
+  };
 };
 
 export type EteActionItem = {

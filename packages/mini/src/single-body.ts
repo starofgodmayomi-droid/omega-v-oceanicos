@@ -1112,3 +1112,145 @@ export function attestEcosystemBodyThroughTaproot(body: EcosystemBodyAttestation
 
   return runTaprootKernel(surface);
 }
+
+/**
+ * The expansion half of the body round trip (`POST /v1/ecosystem/body/expand`,
+ * `POST /v1/house/body/expand`) as the taproot kernel observes it: what the
+ * expansion restored and whether the digest it recomputed matched the carried
+ * one. A restored round trip attests as VERIFIED; a digest that recomputed to a
+ * different value attests as DIVERGENT (`EXPECTATION_MISMATCH`).
+ */
+export type EcosystemBodyExpansionAttestationInput =
+  | {
+      status?: string | null;
+      entries?: readonly unknown[] | null;
+      digest?: string | null;
+      digestMatches?: boolean | null;
+      evidence?: string | null;
+    }
+  | null
+  | undefined;
+
+export function attestEcosystemBodyExpansionThroughTaproot(
+  expansion: EcosystemBodyExpansionAttestationInput,
+): TaprootVerdict {
+  const record = expansion && typeof expansion === 'object' ? expansion : null;
+  const expansionStatus = taprootText(record?.status, 'UNRECORDED').toUpperCase();
+  const digest = taprootText(record?.digest, '').toLowerCase();
+  const complete = expansionStatus === 'EXPANDED' && TAPROOT_DIGEST_PATTERN.test(digest);
+  const evidenceClass = taprootText(record?.evidence, 'UNRECORDED').toUpperCase();
+  const entries = Array.isArray(record?.entries) ? record.entries.length : 0;
+  const digestMatches = record?.digestMatches === true;
+
+  const projection = complete
+    ? {
+        status: expansionStatus,
+        evidence: evidenceClass,
+        entries,
+        digest,
+        digestMatches,
+      }
+    : null;
+  const observed = projection ? JSON.stringify(projection) : '';
+  const expected = projection ? JSON.stringify({ ...projection, digestMatches: true }) : null;
+  const observationDetail = projection
+    ? `ecosystem body expansion ${digest.slice(0, 12)}… reports ${projection.status} over ${entries} record(s) with round trip ${digestMatches ? 'MATCH' : 'MISMATCH'} as ${evidenceClass}`
+    : 'the expansion carries no EXPANDED status or digest to recompute';
+
+  const surface: TaprootSurface = {
+    claim: 'The fullstack body expansion restores its compressed records and reports its own round trip without inventing a record',
+    observation: record
+      ? { source: 'ecosystem-body-expansion', detail: observationDetail, epistemic: 'FACT' }
+      : null,
+    expectation: expected,
+    observed: observed || null,
+    evidence: observed ? { kind: 'digest', digest: createHash('sha256').update(observed, 'utf8').digest('hex') } : null,
+    authority: { granted: 'READ_ONLY', required: 'READ_ONLY' },
+    action: { declared: 'expand the fullstack body compression' },
+    symbols: ['omi'],
+  };
+
+  return runTaprootKernel(surface);
+}
+
+/**
+ * The whole-house async sweep (`GET /v1/house/async`) as the taproot kernel
+ * observes it: the fold's own report — the overall verdict, how each concurrent
+ * read settled, the digests the sweep carried, and the fold's read-only claims.
+ * Wall-clock timing is deliberately outside the projection: it is a property of
+ * the machine, not evidence about the house.
+ */
+export type HouseAsyncAttestationInput =
+  | {
+      status?: string | null;
+      mode?: string | null;
+      asyncDigest?: string | null;
+      concurrentTasks?: number | null;
+      tasks?: readonly { id?: string | null; settled?: string | null; status?: string | null }[] | null;
+      bodyDigest?: string | null;
+      waterSyncDigest?: string | null;
+      presenceDigest?: string | null;
+      eteDigest?: string | null;
+      sanctuaryEnforcement?: string | null;
+      okun?: { status?: string | null; tensorChecksumN4?: number | null } | null;
+      ledgerMutation?: boolean | null;
+      execution?: string | null;
+    }
+  | null
+  | undefined;
+
+export function attestHouseAsyncThroughTaproot(sweep: HouseAsyncAttestationInput): TaprootVerdict {
+  const record = sweep && typeof sweep === 'object' ? sweep : null;
+  const sweepStatus = taprootText(record?.status, 'UNRECORDED').toUpperCase();
+  const asyncDigest = taprootText(record?.asyncDigest, '').toLowerCase();
+  const complete = TAPROOT_HOUSE_STATUSES.has(sweepStatus) && TAPROOT_DIGEST_PATTERN.test(asyncDigest);
+
+  const tasks = Array.isArray(record?.tasks)
+    ? record.tasks
+        .map(
+          (task) =>
+            `${taprootText(task?.id, 'task')}:${taprootText(task?.settled, 'UNKNOWN').toLowerCase()}:${taprootText(task?.status, 'UNKNOWN').toUpperCase()}`,
+        )
+        .sort()
+    : [];
+  const rejected = tasks.filter((task) => task.includes(':rejected:')).length;
+  const projection = complete
+    ? {
+        status: sweepStatus,
+        mode: taprootText(record?.mode, 'UNRECORDED'),
+        tasks,
+        concurrentTasks: typeof record?.concurrentTasks === 'number' ? record.concurrentTasks : tasks.length,
+        rejected,
+        bodyDigest: typeof record?.bodyDigest === 'string' ? record.bodyDigest : null,
+        waterSyncDigest: typeof record?.waterSyncDigest === 'string' ? record.waterSyncDigest : null,
+        presenceDigest: typeof record?.presenceDigest === 'string' ? record.presenceDigest : null,
+        eteDigest: typeof record?.eteDigest === 'string' ? record.eteDigest : null,
+        sanctuaryEnforcement: taprootText(record?.sanctuaryEnforcement, 'UNKNOWN'),
+        okun: record?.okun
+          ? `${taprootText(record.okun.status, 'UNKNOWN').toUpperCase()}:${typeof record.okun.tensorChecksumN4 === 'number' ? record.okun.tensorChecksumN4 : 'none'}`
+          : null,
+        asyncDigest,
+        ledgerMutation: record?.ledgerMutation === true,
+        execution: taprootText(record?.execution, 'UNKNOWN'),
+      }
+    : null;
+  const observed = projection ? JSON.stringify(projection) : '';
+  const observationDetail = projection
+    ? `whole-house async sweep ${asyncDigest.slice(0, 12)}… reports ${projection.status} over ${projection.concurrentTasks} concurrent task(s), ${rejected} rejected, as ASYNC_CONCURRENT_SWEEP`
+    : 'the sweep carries no known status or async digest to recompute';
+
+  const surface: TaprootSurface = {
+    claim: 'The ΔVRØ HOUSE async sweep settles its concurrent reads in one fold without inventing a task',
+    observation: record
+      ? { source: 'whole-house-async-sweep', detail: observationDetail, epistemic: 'FACT' }
+      : null,
+    expectation: observed || null,
+    observed: observed || null,
+    evidence: observed ? { kind: 'digest', digest: createHash('sha256').update(observed, 'utf8').digest('hex') } : null,
+    authority: { granted: 'READ_ONLY', required: 'READ_ONLY' },
+    action: { declared: 'read the ΔVRØ whole-house async sweep' },
+    symbols: ['omi'],
+  };
+
+  return runTaprootKernel(surface);
+}

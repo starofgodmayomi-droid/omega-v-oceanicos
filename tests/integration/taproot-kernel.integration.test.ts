@@ -6,8 +6,11 @@ import { createApp } from '../../apps/api/dist/index.js';
 import { runTaprootKernel, type TaprootSurface } from '../../packages/mini/src/taproot.ts';
 
 const require = createRequire(import.meta.url);
-const { attestEcosystemBodyThroughTaproot, attestWaterSyncThroughTaproot } = require('../../packages/mini/dist/index.js') as {
+const { attestEcosystemBodyThroughTaproot, attestEcosystemEquationThroughTaproot, attestWaterSyncThroughTaproot } = require(
+  '../../packages/mini/dist/index.js',
+) as {
   attestEcosystemBodyThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestEcosystemBodyThroughTaproot;
+  attestEcosystemEquationThroughTaproot: typeof import('../../packages/mini/src/ecosystem-equation.ts').attestEcosystemEquationThroughTaproot;
   attestWaterSyncThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestWaterSyncThroughTaproot;
 };
 
@@ -274,6 +277,45 @@ test('a water-sync fold with no sync digest halts UNKNOWN and a missing fold hal
   const invalid = attestWaterSyncThroughTaproot({ status: 'UNKNOWN', waterSyncDigest: 'not-a-digest' });
   assert.equal(invalid.status, 'UNKNOWN');
   assert.equal(invalid.halt, 'VERIFY');
+});
+
+test('an ecosystem equation fold attests its own digest, and a fold without one halts UNKNOWN', () => {
+  const fold = {
+    evidence: 'IN_PROCESS_CONSTANT',
+    compression: {
+      status: 'COMPRESSED',
+      memory: [{ id: 'ecosystem-body-equation', role: 'contract', authority: 1, required: 1 }],
+      halt: null,
+      digest: 'b'.repeat(64),
+    },
+  };
+
+  const attested = attestEcosystemEquationThroughTaproot(fold);
+  assert.equal(attested.status, 'VERIFIED');
+  assert.equal(attested.execution, 'NOT_EXECUTED');
+  assert.equal(attested.ledgerMutation, false);
+  assert.match(attested.anchorDigest ?? '', /^[0-9a-f]{64}$/);
+
+  // The evidence class travels inside the record: a caller-supplied fold is
+  // attested as a record of what the caller sent, never as an independent read.
+  const callerSupplied = attestEcosystemEquationThroughTaproot({ ...fold, evidence: 'CALLER_SUPPLIED' });
+  assert.equal(callerSupplied.status, 'VERIFIED');
+  assert.match(callerSupplied.steps[0].detail, /CALLER_SUPPLIED/);
+  assert.notEqual(callerSupplied.anchorDigest, attested.anchorDigest);
+
+  const noDigest = attestEcosystemEquationThroughTaproot({
+    ...fold,
+    compression: { ...fold.compression, digest: null },
+  });
+  assert.equal(noDigest.status, 'UNKNOWN');
+  assert.equal(noDigest.halt, 'VERIFY');
+  assert.equal(noDigest.reason, 'EVIDENCE_REQUIRED');
+  assert.equal(noDigest.ledgerMutation, false);
+
+  const missing = attestEcosystemEquationThroughTaproot(null);
+  assert.equal(missing.status, 'UNKNOWN');
+  assert.equal(missing.halt, 'OBSERVE');
+  assert.equal(missing.ledgerMutation, false);
 });
 
 test('the kernel always records all five steps, halting ones marked not reached', () => {
