@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
+  attestWorkerLeaseThroughTaproot,
   buildOmegaCommand,
   buildOmegaWaterFlow,
   executeAuthorizedTransition,
@@ -273,7 +274,11 @@ export function registerOmegaRoutes(
     return { ...coordinationClient(restarted), close: () => restarted.close() };
   };
 
-  fastify.get('/v1/omega/workers', async () => ({ success: true, workers: listOmegaWorkers(), activeWorkers: store.listWorkers(), limitations: ['coordination is durable on the configured SQLite volume', 'worker output is evidence, not authority', 'cross-host coordination requires a shared filesystem or a future network database'] }));
+  fastify.get('/v1/omega/workers', async () => {
+    const activeWorkers = store.listWorkers();
+    const limitations = ['coordination is durable on the configured SQLite volume', 'worker output is evidence, not authority', 'cross-host coordination requires a shared filesystem or a future network database'];
+    return { success: true, workers: listOmegaWorkers(), activeWorkers, limitations, taproot: attestWorkerLeaseThroughTaproot({ activeWorkers, limitations }) };
+  });
 
   fastify.post('/v1/omega/oreade/drop', {
     config: { rateLimit: { max: 30, timeWindow: '1 minute' } },

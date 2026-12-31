@@ -148,6 +148,34 @@ recorded once. That list is the surface's own memory of successive reads: it is
 not persisted, it is not a chain, and it proves nothing. The API stores no
 anchor history, so a fresh page begins with the single digest it just read.
 
+## Bounded worker lease sync
+
+`attestWorkerLeaseThroughTaproot()` in `packages/mini/src/worker-lease.ts` runs
+the coordination read through the same five steps, and `GET /v1/omega/workers`
+returns the result as its `taproot` block. The attested projection is what the
+read actually carries — instance count, leased count, each worker's
+`workerId`/`status`/`leaseCount`, the read's own limitations, and the liveness
+the read declares — and the digest is recomputed over exactly that text.
+
+- The one check this record makes is legibility and the heartbeat window: a
+  worker whose status is not `OFFLINE` and whose `lastHeartbeatAt` is older than
+  `WORKER_LEASE_HEARTBEAT_WINDOW_MS` (five minutes) is `DIVERGENT` — the declared
+  liveness and the observed clock disagree, so the lease is not evidence of a
+  live worker. An `OFFLINE` worker may keep an old heartbeat without diverging.
+- An instance with no legible id, status, lease count, or heartbeat halts the
+  record at `VERIFY` as `UNKNOWN` (`EVIDENCE_REQUIRED`) instead of attesting a
+  partial projection; a read with no `activeWorkers` array halts there too, and
+  a missing read halts at `OBSERVE`.
+- `execution` stays `NOT_EXECUTED` and the ledger is untouched: a lease is
+  coordination state, not authority to run work, and a `VERIFIED` record says
+  nothing about whether any worker produced anything.
+
+The surface mirrors that record: `apps/web/src/WorkerCoordinationPanel.tsx`
+draws the same five steps, the halt and reason, `execution`, `ledgerMutation`,
+the anchor digest and the boundary, and states the read is unattested when a
+read arrives without a `taproot` block. The panel renders the API's verdict; it
+does not compute one and keeps no anchor history.
+
 ## Proof boundary
 
 `VERIFIED` from this kernel means the payload is internally consistent. It is not

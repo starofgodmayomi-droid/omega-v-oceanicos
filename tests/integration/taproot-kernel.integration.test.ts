@@ -6,8 +6,10 @@ import { createApp } from '../../apps/api/dist/index.js';
 import { runTaprootKernel, type TaprootSurface } from '../../packages/mini/src/taproot.ts';
 
 const require = createRequire(import.meta.url);
-const { attestEcosystemBodyThroughTaproot } = require('../../packages/mini/dist/index.js') as {
+const { attestEcosystemBodyThroughTaproot, attestWorkerLeaseThroughTaproot, WORKER_LEASE_HEARTBEAT_WINDOW_MS } = require('../../packages/mini/dist/index.js') as {
   attestEcosystemBodyThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestEcosystemBodyThroughTaproot;
+  attestWorkerLeaseThroughTaproot: typeof import('../../packages/mini/src/worker-lease.ts').attestWorkerLeaseThroughTaproot;
+  WORKER_LEASE_HEARTBEAT_WINDOW_MS: typeof import('../../packages/mini/src/worker-lease.ts').WORKER_LEASE_HEARTBEAT_WINDOW_MS;
 };
 
 const sha256 = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
@@ -227,6 +229,71 @@ test('an ecosystem body fold with no compression digest halts UNKNOWN and a miss
   const invalid = attestEcosystemBodyThroughTaproot({ status: 'VERIFIED', compression: { status: 'INVALID' } });
   assert.equal(invalid.status, 'UNKNOWN');
   assert.equal(invalid.halt, 'VERIFY');
+});
+
+test('GET /v1/omega/workers carries the same five-step record over its own lease read', async () => {
+  const app = createApp(':memory:', false);
+  try {
+    const response = await app.inject({ method: 'GET', url: '/v1/omega/workers' });
+    const body = response.json();
+
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(body.activeWorkers, []);
+    assert.equal(body.taproot.notation, 'ΔVRØ TAPROOT');
+    assert.equal(body.taproot.status, 'VERIFIED');
+    assert.equal(body.taproot.halt, null);
+    assert.deepEqual(
+      body.taproot.steps.map((step: any) => step.step),
+      ['OBSERVE', 'VERIFY', 'AUTHORIZE', 'EXECUTE', 'REMEMBER']
+    );
+    assert.equal(body.taproot.steps[3].status, 'NOT_EXECUTED');
+    assert.equal(body.taproot.execution, 'NOT_EXECUTED');
+    assert.equal(body.taproot.ledgerMutation, false);
+    assert.match(body.taproot.anchorDigest, /^[0-9a-f]{64}$/);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a worker claiming liveness past its heartbeat window is DIVERGENT, not attested', () => {
+  const now = Date.parse('2026-12-31T18:00:00.000Z');
+  const fresh = new Date(now - 30_000).toISOString();
+  const stale = new Date(now - WORKER_LEASE_HEARTBEAT_WINDOW_MS - 1).toISOString();
+
+  const live = attestWorkerLeaseThroughTaproot(
+    { activeWorkers: [{ workerId: 'builder-a', status: 'BUSY', leaseCount: 1, lastHeartbeatAt: fresh }], limitations: [] },
+    now
+  );
+  assert.equal(live.status, 'VERIFIED');
+  assert.equal(live.execution, 'NOT_EXECUTED');
+  assert.equal(live.ledgerMutation, false);
+  assert.match(live.anchorDigest ?? '', /^[0-9a-f]{64}$/);
+
+  const quiet = attestWorkerLeaseThroughTaproot(
+    { activeWorkers: [{ workerId: 'builder-a', status: 'IDLE', leaseCount: 0, lastHeartbeatAt: stale }] },
+    now
+  );
+  assert.equal(quiet.status, 'DIVERGENT');
+  assert.equal(quiet.halt, 'VERIFY');
+  assert.equal(quiet.reason, 'EXPECTATION_MISMATCH');
+
+  const offline = attestWorkerLeaseThroughTaproot(
+    { activeWorkers: [{ workerId: 'builder-a', status: 'OFFLINE', leaseCount: 0, lastHeartbeatAt: stale }] },
+    now
+  );
+  assert.equal(offline.status, 'VERIFIED');
+
+  const illegible = attestWorkerLeaseThroughTaproot(
+    { activeWorkers: [{ workerId: 'builder-a', status: 'DREAMING', leaseCount: 0, lastHeartbeatAt: fresh }] },
+    now
+  );
+  assert.equal(illegible.status, 'UNKNOWN');
+  assert.equal(illegible.halt, 'VERIFY');
+  assert.equal(illegible.reason, 'EVIDENCE_REQUIRED');
+
+  const missing = attestWorkerLeaseThroughTaproot(null, now);
+  assert.equal(missing.status, 'UNKNOWN');
+  assert.equal(missing.halt, 'OBSERVE');
 });
 
 test('the kernel always records all five steps, halting ones marked not reached', () => {

@@ -172,6 +172,8 @@ export type {
   SingleHouseBodyAttestationInput,
 } from './single-body.js';
 export type { TotalCompressionIssueCode, TotalCompressionPackage, TotalCompressionRequest, TotalCompressionScope, TotalCompressionValidationIssue, TotalCompressionValidationResult } from './total-compress.js';
+export { attestWorkerLeaseThroughTaproot, WORKER_LEASE_HEARTBEAT_WINDOW_MS } from './worker-lease.js';
+export type { WorkerLeaseAttestationInput, WorkerLeaseReadEntry } from './worker-lease.js';
 export {
   LocalSenderbox,
   LOCAL_SENDERBOX_DELIVERY,
