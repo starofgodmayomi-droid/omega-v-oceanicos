@@ -6,7 +6,7 @@ import { probeLocalEndpoint, readLiveLedgerSummary } from './continuum-activatio
 import { inspectWorkspaceDependencyGraph } from './dependency-route.js';
 import { readWorkspaceEvalManifestCounts } from './evals-status-route.js';
 import { extractOllamaModelNames, matchesOllamaModel, resolveConfiguredLlm } from './llm-health.js';
-import { attestSingleHouseBodyThroughTaproot, attestWaterSyncThroughTaproot, OKUN_OS_CONTRACT } from '@oceanicos/mini';
+import { attestHouseSyncThroughTaproot, attestSingleHouseBodyThroughTaproot, attestWaterSyncThroughTaproot, OKUN_OS_CONTRACT } from '@oceanicos/mini';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
 import type { KaiMemoryStore } from './kai-memory.js';
 import {
@@ -14,6 +14,7 @@ import {
   foldBrainMindSoulWaterSync,
   foldEteHouseBody,
   foldSingleHouseBody,
+  foldWholeHouseBody,
   formatOceanicosSyncBlock,
 } from './single-house-body.js';
 import {
@@ -839,12 +840,16 @@ export function registerPresenceBridgeRoutes(
     const snapshot = await collectHousePresenceSnapshot(probeFn);
     const body = foldSingleHouseBody(snapshot);
     const query = (request?.query ?? {}) as Record<string, unknown>;
+    const sync = formatOceanicosSyncBlock(body, {
+      intent: typeof query.intent === 'string' ? query.intent : undefined,
+      nextStrike: typeof query.strike === 'string' ? query.strike : undefined,
+      ledgerCount: snapshot.ledger.count,
+    });
     return {
-      ...formatOceanicosSyncBlock(body, {
-        intent: typeof query.intent === 'string' ? query.intent : undefined,
-        nextStrike: typeof query.strike === 'string' ? query.strike : undefined,
-        ledgerCount: snapshot.ledger.count,
-      }),
+      ...sync,
+      // The same five-step ΔVRØ record verdict the Taproot panel serves, attested
+      // over this lossless sync block. It stays NOT_EXECUTED and mutates nothing.
+      taproot: attestHouseSyncThroughTaproot(sync),
       observedAt: new Date().toISOString(),
     };
   };
@@ -875,14 +880,8 @@ export function registerPresenceBridgeRoutes(
     fastify.get(path, houseWaterSyncHandler);
   }
 
-  const houseAsyncHandler = async (request: any) => {
+  const runWholeHouseSweep = async (organ: VoiceOrganSpec, intent: string) => {
     const startedAt = Date.now();
-    const query = (request?.query ?? {}) as Record<string, unknown>;
-    const organ = typeof query.organ === 'string' ? resolveVoiceOrgan(query.organ) : VOICE_BRIDGE_ORGANS[0];
-    const intent =
-      typeof query.intent === 'string' && query.intent.trim().length > 0
-        ? query.intent.trim().slice(0, 500)
-        : 'Concurrent asynchronous sweep across the entire AVRØ HOUSE ecosystem';
 
     const timedTask = async <T>(name: string, fn: () => Promise<T>) => {
       const t0 = Date.now();
@@ -1019,6 +1018,48 @@ export function registerPresenceBridgeRoutes(
     };
     const asyncDigest = sha256Hex(JSON.stringify(asyncPayload));
 
+    return {
+      status: overallStatus,
+      intent,
+      organ,
+      tasks,
+      activePortsCount: snapshot.activePortsCount,
+      totalPorts: snapshot.totalPorts,
+      snapshot,
+      voiceBridge: companionVoice,
+      evals: evalsSummary,
+      dependencies: depSummary,
+      okun: okunSummary,
+      singleBody,
+      waterSync,
+      eteHouse,
+      wallClockMs,
+      asyncDigest,
+    };
+  };
+
+  const houseAsyncHandler = async (request: any) => {
+    const query = (request?.query ?? {}) as Record<string, unknown>;
+    const organ = typeof query.organ === 'string' ? resolveVoiceOrgan(query.organ) : VOICE_BRIDGE_ORGANS[0];
+    const intent =
+      typeof query.intent === 'string' && query.intent.trim().length > 0
+        ? query.intent.trim().slice(0, 500)
+        : 'Concurrent asynchronous sweep across the entire AVRØ HOUSE ecosystem';
+    const {
+      tasks,
+      snapshot,
+      voiceBridge: companionVoice,
+      evals: evalsSummary,
+      dependencies: depSummary,
+      okun: okunSummary,
+      singleBody,
+      waterSync,
+      eteHouse,
+      status: overallStatus,
+      wallClockMs,
+      asyncDigest,
+    } = await runWholeHouseSweep(organ, intent);
+
     onEvent?.('HOUSE_ASYNC_SWEEP', {
       organ: organ.id,
       frequencyHz: organ.frequencyHz,
@@ -1060,6 +1101,33 @@ export function registerPresenceBridgeRoutes(
 
   for (const path of ['/v1/house/async', '/api/v1/house/async']) {
     fastify.get(path, houseAsyncHandler);
+  }
+
+  const houseFoldHandler = async (request: any) => {
+    const query = (request?.query ?? {}) as Record<string, unknown>;
+    const organ = typeof query.organ === 'string' ? resolveVoiceOrgan(query.organ) : VOICE_BRIDGE_ORGANS[0];
+    const intent =
+      typeof query.intent === 'string' && query.intent.trim().length > 0
+        ? query.intent.trim().slice(0, 500)
+        : 'Fold the whole AVRØ HOUSE sweep into one attested body';
+    const sweep = await runWholeHouseSweep(organ, intent);
+    return {
+      ...foldWholeHouseBody(sweep),
+      sweep: {
+        asyncDigest: sweep.asyncDigest,
+        wallClockMs: sweep.wallClockMs,
+        concurrentTasks: sweep.tasks.length,
+      },
+      observedAt: new Date().toISOString(),
+    };
+  };
+
+  for (const path of ['/v1/house/fold', '/api/v1/house/fold']) {
+    fastify.get(path, houseFoldHandler);
+  }
+
+  for (const path of ['/v1/house/fold/expand', '/api/v1/house/fold/expand']) {
+    fastify.post(path, houseBodyExpandHandler);
   }
 
   const continuumRunHandler = async (request: any, reply: any) => {
