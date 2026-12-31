@@ -96,6 +96,44 @@ review of the verified repo memory at evidence hash `f192e677…5e75`, covering 
 `upgrade.execution` stays `NOT_EXECUTED`. `COMPRESSED` and `EXPANDED` mean every
 folded file was read inside the repo and was non-empty; compression is not permission.
 
+## What the local brain says to compress next — 2026-12-31
+
+Asked, not assumed. `pnpm ask:brain` (`scripts/ask-brain-compress-next.ts`, logic in
+`scripts/lib/brain-compress-next.ts`) reads the House's own compression state — 1 325
+tracked paths, of which 24 are named but not folded because each is above the 256 KB
+observation ceiling — and puts one bounded question to the local brain at `:11434`:
+which of those should the House compress next, and why.
+
+Observed on 2026-12-31 in the Base44 sandbox:
+
+| Surface | Observation |
+| ------- | ----------- |
+| `GET :5000/v1/llm/health` | `503`, `provider=external-disabled`, `error=EXTERNAL_MODEL_DISABLED` — the designed fail-closed answer when no local model is configured. The local brain is not part of the compose stack. |
+| `pnpm ask:brain` (no brain) | `status=UNREACHABLE`, `provenance=NONE`, `answer=null`, `error=ENOTFOUND`, exit 0 — an absent brain is a state, not an error |
+| `pnpm ask:brain` (temporary `ollama/ollama` + `qwen2.5:0.5b`, started for this observation only, then removed) | `status=ANSWERED`, `provenance=LOCAL_OLLAMA`, `verified=false`, `permission=NOT_EXECUTED` |
+
+The answer it gave, verbatim:
+
+> The House should compress the "skills/omega-full-stack-max/references/project-belville-character-reference.png"
+> file next. This file contains the character reference image for the Belville character,
+> which is a key part of the project. Compressing this file will reduce its size, making
+> it more suitable for storage and retrieval.
+
+That path is one of the 24 named-not-folded surfaces (804 KB, role `skill`), so the brain
+picked from the House's own list rather than inventing a target. Its reason is its own
+reading: it took "compress" to mean shrinking a file, while the House's compression is
+folding bytes into one body and reconciling them back. An answer is not evidence and not
+permission — `verified` stays `false`, `permission` stays `NOT_EXECUTED`, and nothing was
+folded, written, or upgraded by asking. The named path stays where it was: above the
+observation ceiling, named, not folded.
+
+The same fail-closed path is covered by
+`tests/integration/brain-compress-next.integration.test.ts` (4 tests): no brain listening,
+an answering brain recorded verbatim and still unverified, a brain with no model installed,
+and the question naming only what was not folded. The report is JSON on stdout; use
+`pnpm --silent ask:brain` when reading it with a parser, since pnpm prints its own banner
+on stdout otherwise.
+
 ## Last recorded full repository gate — 2026-12-27
 
 Source: archive `CONVERSATION_MAX_COMPRESSED.md` §33, "Local Brain and
