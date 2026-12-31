@@ -53,6 +53,13 @@ A skill that also exists under `.claude/skills/` is a published twin. The water 
 | `GET` | `/v1/ecosystem/equation` | Compresses the in-process law constant only. Disk is not read. The outward ring is listed as `NOT_OBSERVED`. |
 | `POST` | `/v1/ecosystem/equation` | Compresses `{ "surfaces": [ ... ] }`. Caller-supplied `expected` / `observed` are not an independent observation. |
 | `POST` | `/v1/ecosystem/equation/expand` | Restores a body. A bad digest is `400`. |
+| `GET` | `/v1/ecosystem/repo` | Awaits a read of the declared outward ring from the checkout (`OMEGA_REPO_ROOT`, else the process working directory), compresses it, expands it, and reconciles the expanded hashes against disk. `reconciliation: VERIFIED` is a hash comparison of this checkout, not a deployment claim. |
+| `POST` | `/v1/ecosystem/repo/expand` | Restores a supplied body and reconciles it against disk asynchronously. A tampered digest is `400 INVALID`; changed bytes on disk are `DIVERGENT`, not `VERIFIED`. |
+
+`GET /v1/ecosystem/repo` and `POST /v1/ecosystem/repo/expand` use the async twins
+`observeOutwardFilesAsync` and `reconcileOutwardExpansionAsync`, which keep the same
+containment and size bounds as the synchronous pair so a server event loop is not held
+while the ring is read. `pnpm compress:repo` still runs the synchronous path.
 
 The upgrade object on each response stays `NOT_EXECUTED`.
 

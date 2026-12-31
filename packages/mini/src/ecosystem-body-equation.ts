@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { closeSync, constants, fstatSync, openSync, readSync, realpathSync } from 'node:fs';
+import { open as openAsync, realpath as realpathAsync } from 'node:fs/promises';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 
 /**
@@ -711,6 +712,119 @@ export function reconcileOutwardExpansion(
   let compared = 0;
   for (const entry of expansion.entries) {
     const bytes = readInside(root, entry.path);
+    if (!bytes) {
+      issues.push(issue('INVALID_PATH', entry.path, 'path could not be read inside the repo root'));
+      continue;
+    }
+    compared += 1;
+    const hash = sha256(bytes);
+    if (hash !== entry.observed) {
+      issues.push(issue('DIGEST_MISMATCH', entry.path, 'file bytes no longer match the remembered hash'));
+    }
+  }
+  const missing = issues.some((item) => item.code === 'INVALID_PATH');
+  const divergent = issues.some((item) => item.code === 'DIGEST_MISMATCH');
+  const status = divergent ? 'DIVERGENT' : missing ? 'UNKNOWN' : 'VERIFIED';
+  return { status, compared, issues: Object.freeze(issues) };
+}
+
+const readInsideAsync = async (root: string, relPath: string): Promise<Buffer | null> => {
+  if (!safePath(relPath)) return null;
+  let rootReal: string;
+  try {
+    rootReal = await realpathAsync(root);
+  } catch {
+    return null;
+  }
+  const target = resolve(rootReal, relPath);
+  const rel = relative(rootReal, target);
+  if (rel.startsWith(`..${sep}`) || rel === '..' || isAbsolute(rel)) return null;
+  let real: string;
+  try {
+    real = await realpathAsync(target);
+  } catch {
+    return null;
+  }
+  const relReal = relative(rootReal, real);
+  if (relReal.startsWith(`..${sep}`) || relReal === '..' || isAbsolute(relReal)) return null;
+  let handle: Awaited<ReturnType<typeof openAsync>>;
+  try {
+    handle = await openAsync(real, constants.O_RDONLY);
+  } catch {
+    return null;
+  }
+  try {
+    const info = await handle.stat();
+    if (!info.isFile() || info.size < 1 || info.size > MAX_OBSERVED_FILE_BYTES) return null;
+    const buf = Buffer.allocUnsafe(info.size);
+    let offset = 0;
+    while (offset < info.size) {
+      const { bytesRead } = await handle.read(buf, offset, info.size - offset, offset);
+      if (bytesRead === 0) break;
+      offset += bytesRead;
+    }
+    return offset > 0 ? buf.subarray(0, offset) : null;
+  } catch {
+    return null;
+  } finally {
+    await handle.close().catch(() => undefined);
+  }
+};
+
+/**
+ * Async twin of `observeOutwardFiles`: same containment and size bounds, same
+ * Evidence = ∅ rule, but the reads are awaited so a server event loop is not
+ * held while the ring is read. It does not write.
+ */
+export async function observeOutwardFilesAsync(
+  root: string,
+  ring: readonly OutwardSurface[],
+): Promise<{ readonly surfaces: readonly RepoSurfaceObservation[] }> {
+  const surfaces = await Promise.all(ring.map(async (surface) => {
+    const bytes = await readInsideAsync(root, surface.path);
+    if (!bytes) {
+      return Object.freeze({
+        ...surface,
+        evidence: null,
+        scam: false,
+        authority: 1,
+        required: 1,
+        expected: '',
+        observed: '',
+      });
+    }
+    const hash = sha256(bytes);
+    return Object.freeze({
+      ...surface,
+      evidence: `filesystem:${bytes.length}`,
+      scam: false,
+      authority: 1,
+      required: 1,
+      expected: hash,
+      observed: hash,
+    });
+  }));
+  return { surfaces: Object.freeze(surfaces) };
+}
+
+/** Async twin of `reconcileOutwardExpansion`: re-read each expanded path and compare its hash. */
+export async function reconcileOutwardExpansionAsync(
+  root: string,
+  expansion: EquationExpansion,
+): Promise<OutwardReconciliation> {
+  if (expansion.status !== 'EXPANDED') {
+    return {
+      status: 'INVALID',
+      compared: 0,
+      issues: Object.freeze([
+        issue('INVALID_COMPRESSED_BODY', '$', 'only an expanded body can be reconciled'),
+      ]),
+    };
+  }
+  const issues: EquationIssue[] = [];
+  let compared = 0;
+  for (const entry of expansion.entries) {
+    const bytes = await readInsideAsync(root, entry.path);
     if (!bytes) {
       issues.push(issue('INVALID_PATH', entry.path, 'path could not be read inside the repo root'));
       continue;

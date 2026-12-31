@@ -260,7 +260,9 @@ export {
   compressRepoTowardUpgrade,
   expandRepoEquation,
   observeOutwardFiles,
+  observeOutwardFilesAsync,
   reconcileOutwardExpansion,
+  reconcileOutwardExpansionAsync,
 } from './ecosystem-body-equation.js';
 export type {
   EquationBody,

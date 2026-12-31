@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { LocalEmbeddingMemory, MAX_PROOF_OF_WORK_ATTEMPTS, RememberEngine } from '@oceanicos/remember';
-import { attestEcosystemBodyThroughTaproot, FileConnectorObservationStore, FileValueNavigatorStore, LocalSenderbox, MiniKernel, buildOmegaWaterFlow, compressRepoEquation, compressRepoTowardUpgrade, compressSingleBody, evaluateEcosystemFixpoint, executeAuthorizedTransition, expandRepoEquation, expandSingleBody, ECOSYSTEM_BODY_EQUATION_ID, ECOSYSTEM_BODY_EQUATION_SOURCE, ECOSYSTEM_BODY_REALITY, EQUATION_LAW_OBSERVATION, EQUATION_TEXT, REPO_OUTWARD_RING, listOmegaWorkers, resolveChangeAdmission, verifyExecutedReality, trainBPE, mergesToArray, OCEANIC_LIVING_CHARTER_CORE_TEXT } from '@oceanicos/mini';
+import { attestEcosystemBodyThroughTaproot, FileConnectorObservationStore, FileValueNavigatorStore, LocalSenderbox, MiniKernel, buildOmegaWaterFlow, compressRepoEquation, compressRepoTowardUpgrade, compressSingleBody, evaluateEcosystemFixpoint, executeAuthorizedTransition, expandRepoEquation, expandSingleBody, ECOSYSTEM_BODY_EQUATION_ID, ECOSYSTEM_BODY_EQUATION_SOURCE, ECOSYSTEM_BODY_REALITY, EQUATION_LAW_OBSERVATION, EQUATION_TEXT, REPO_OUTWARD_RING, observeOutwardFilesAsync, reconcileOutwardExpansionAsync, listOmegaWorkers, resolveChangeAdmission, verifyExecutedReality, trainBPE, mergesToArray, OCEANIC_LIVING_CHARTER_CORE_TEXT } from '@oceanicos/mini';
 import type { SingleBodyEntry } from '@oceanicos/mini';
 import { AsymmetricValidationGuard, DeclarativeVerificationEngine, MultiRegionMeshConvergence } from '@oceanicos/verification';
 import { ObserverEngine } from '@oceanicos/observer';
@@ -825,6 +825,51 @@ export function createApp(
         halt: null,
         digest: expanded.digest,
       }),
+    };
+  });
+  // Whole-repo ring read from disk asynchronously: the sync CLI proves the same
+  // round trip locally, this lets the running House observe its own checkout.
+  const repoRoot = () => process.env.OMEGA_REPO_ROOT?.trim() || process.cwd();
+  fastify.get('/v1/ecosystem/repo', async () => {
+    const root = repoRoot();
+    const observed = await observeOutwardFilesAsync(root, REPO_OUTWARD_RING);
+    const compression = compressRepoEquation(observed.surfaces);
+    const expansion = compression.body ? expandRepoEquation(compression.body) : null;
+    const reconciliation = expansion ? await reconcileOutwardExpansionAsync(root, expansion) : null;
+    return {
+      success: compression.status !== 'INVALID',
+      law: ECOSYSTEM_BODY_EQUATION_ID,
+      source: ECOSYSTEM_BODY_EQUATION_SOURCE,
+      reality: ECOSYSTEM_BODY_REALITY,
+      evaluatedAt: new Date().toISOString(),
+      evidence: 'FILESYSTEM_ASYNC_READ',
+      evidenceBoundary: 'This awaited a read of each declared outward path from disk and compared hashes. It is not a deploy, a merge, or permission to upgrade. upgrade.execution stays NOT_EXECUTED.',
+      ring: REPO_OUTWARD_RING.length,
+      status: compression.status,
+      digest: compression.body?.digest ?? null,
+      remembered: compression.body?.memory.length ?? 0,
+      halt: compression.body?.halt ?? null,
+      upgrade: compression.upgrade,
+      reconciliation: reconciliation?.status ?? null,
+      issues: compression.issues,
+    };
+  });
+  fastify.post('/v1/ecosystem/repo/expand', { preHandler: requireReadAccess }, async (request: any, reply) => {
+    const body = request.body && typeof request.body === 'object' && !Array.isArray(request.body) ? request.body as Record<string, unknown> : {};
+    const expanded = expandRepoEquation(body.compression ?? body);
+    if (expanded.status !== 'EXPANDED') {
+      return reply.status(400).send({ success: false, status: 'INVALID', issues: expanded.issues });
+    }
+    const reconciliation = await reconcileOutwardExpansionAsync(repoRoot(), expanded);
+    return {
+      success: true,
+      status: reconciliation.status,
+      entries: expanded.entries.length,
+      digest: expanded.digest,
+      digestMatches: expanded.digestMatches,
+      reconciliation,
+      evidence: 'FILESYSTEM_ASYNC_READ',
+      evidenceBoundary: 'Reconciliation re-read each expanded path from disk. A VERIFIED result is a hash comparison of this checkout, not a deployment claim.',
     };
   });
   fastify.get('/v1/mood', async () => {
