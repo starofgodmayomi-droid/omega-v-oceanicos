@@ -15,9 +15,16 @@ export type ElionResult = {
 
 const DEFAULT_MODEL_BASE_URL = 'https://api.openai.com/v1';
 const DEFAULT_MODEL = 'gpt-4o-mini';
-// CPU inference is the local default: qwen2.5:3b generates at ~6 tokens/s on
-// four cores, so the budget has to cover a few hundred tokens, not one.
+// CPU inference is the local default: llama3.1:8b generates at ~3.4 tokens/s on
+// four cores, so the token budget IS the latency. 200 tokens is ~60 s, inside
+// the timeout; a larger cap would just let the request hit the timeout instead.
 const MODEL_TIMEOUT_MS = 120_000;
+const DEFAULT_MAX_TOKENS = 200;
+
+function maxTokens(): number {
+  const parsed = Number.parseInt(process.env.OMEGA_LLM_MAX_TOKENS?.trim() ?? '', 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_MAX_TOKENS;
+}
 
 /**
  * ELION's local composer. Used when no model credential is configured, and
@@ -71,12 +78,14 @@ export async function executeElion(
       body: JSON.stringify({
         model,
         temperature: 0.2,
-        max_tokens: 700,
+        max_tokens: maxTokens(),
         messages: [
           { role: 'system', content: KAI_SYSTEM_PROMPT },
           {
             role: 'user',
-            content: `Authority level: ${authorityLevel}\nIntent: ${intent.trim()}`,
+            // Brevity is latency on CPU: an 8B model at ~3.4 tokens/s pays ~18 s
+            // for every 60 extra words, and the preamble was pure cost.
+            content: `Authority level: ${authorityLevel}\nAnswer in at most 120 words. No preamble, no restating the authority level.\nIntent: ${intent.trim()}`,
           },
         ],
       }),
