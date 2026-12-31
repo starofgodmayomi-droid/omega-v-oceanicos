@@ -20,6 +20,7 @@ type LocalWave = {
 type TaprootMirror =
   | { status: 'CHECKING' }
   | { status: 'UNKNOWN'; detail: string }
+  | { status: 'DIVERGENT'; detail: string; declaredHash: string; recomputedHash: string }
   | {
       status: 'VERIFIED';
       kernel: string;
@@ -92,12 +93,21 @@ async function readTaprootState(): Promise<TaprootMirror> {
     method: 'GET',
     headers: { accept: 'application/json' },
   });
-  const payload: unknown = await response.json();
+  const payload: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const reason =
       isRecord(payload) && typeof payload.error === 'string'
         ? payload.error
         : `HTTP_${response.status}`;
+    // A mismatch the API observed is not the same as a state nobody could read.
+    if (response.status === 422 && isRecord(payload) && payload.status === 'DIVERGENT') {
+      return {
+        status: 'DIVERGENT',
+        detail: reason,
+        declaredHash: typeof payload.expected_hash === 'string' ? payload.expected_hash : '',
+        recomputedHash: typeof payload.observed_hash === 'string' ? payload.observed_hash : '',
+      };
+    }
     throw new Error(reason);
   }
 
@@ -206,7 +216,7 @@ export function OneUIMirrorPortal() {
                   ? 'CHECKING'
                   : taproot.status === 'VERIFIED'
                     ? 'VERIFIED · LOCAL HANDOFF'
-                    : `UNKNOWN · ${taproot.detail}`}
+                    : `${taproot.status} · ${taproot.detail}`}
               </strong>
             </div>
           </article>
@@ -282,6 +292,23 @@ export function OneUIMirrorPortal() {
                 </div>
               </div>
               <p className="oneui-taproot-note">{taproot.boundary}</p>
+            </>
+          ) : taproot.status === 'DIVERGENT' ? (
+            <>
+              <p className="oneui-taproot-note">
+                Declared hash does not match the recomputed hash · {taproot.detail}. The handoff is
+                not shown as verified.
+              </p>
+              <div className="oneui-taproot-grid">
+                <div className="oneui-taproot-cell">
+                  <span>DECLARED HASH</span>
+                  <code>{taproot.declaredHash || 'NOT REPORTED'}</code>
+                </div>
+                <div className="oneui-taproot-cell">
+                  <span>RECOMPUTED HASH</span>
+                  <code>{taproot.recomputedHash || 'NOT REPORTED'}</code>
+                </div>
+              </div>
             </>
           ) : (
             <p className="oneui-taproot-note">

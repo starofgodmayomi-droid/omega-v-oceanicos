@@ -82,6 +82,9 @@ Aliases: `/api/v1/taproot/kernel` (what the Vite dev server proxies) and
 
 `GET /v1/taproot/cent-flow` reads `taproot/DeltaVRO_Cent_Flow.mq5` and attests
 that the file digest matches `taproot/delta-vro-cent-flow.observation.json`.
+It answers 200 only when both that digest and the embedded handoff are
+`VERIFIED`; a mismatch in either is 422 `DIVERGENT`, and an unreadable or
+malformed one is 503 `UNKNOWN`.
 `VERIFIED` on that record means the sentence recomputes. `orderExecution` and
 `mt5Compile` stay `NOT_EXECUTED`. The route does not attach a broker.
 

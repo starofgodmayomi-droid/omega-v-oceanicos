@@ -298,6 +298,11 @@
   color: #00e5ff;
 }
 
+.oneui-taproot-status-divergent {
+  border-color: rgba(255, 183, 3, 0.5);
+  color: #ffb703;
+}
+
 .oneui-taproot-status-unknown {
   border-color: rgba(255, 77, 109, 0.36);
   color: #ff9aab;

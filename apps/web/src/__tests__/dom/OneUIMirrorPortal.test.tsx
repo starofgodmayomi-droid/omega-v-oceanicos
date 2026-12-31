@@ -128,6 +128,43 @@ describe('One UI Mirror-Water local preview', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('shows DIVERGENT with both hashes when a refresh reports a hash mismatch', async () => {
+    let tampered = false;
+    installFetch({
+      '/api/v1/taproot/state': () =>
+        tampered
+          ? json(
+              {
+                success: false,
+                status: 'DIVERGENT',
+                error: 'STATE_HASH_MISMATCH',
+                expected_hash: 'c'.repeat(64),
+                observed_hash: 'd'.repeat(64),
+                declared_state: { active_vector: 'tampered-vector' },
+                execution: 'NOT_EXECUTED',
+                ledgerMutation: false,
+              },
+              { status: 422 },
+            )
+          : json(taprootState('a'.repeat(64))),
+    });
+    const user = userEvent.setup();
+    render(<OneUIMirrorPortal />);
+
+    const taproot = screen.getByRole('region', { name: 'Taproot read-only mirror' });
+    expect(await within(taproot).findByText('aaaaaaaaaaaaaaaa…')).toBeInTheDocument();
+    tampered = true;
+    await user.click(screen.getByRole('button', { name: 'Refresh Taproot handoff' }));
+
+    expect(await within(taproot).findByText('DIVERGENT')).toBeInTheDocument();
+    expect(screen.getByText('DIVERGENT · STATE_HASH_MISMATCH')).toBeInTheDocument();
+    expect(within(taproot).getByText('c'.repeat(64))).toBeInTheDocument();
+    expect(within(taproot).getByText('d'.repeat(64))).toBeInTheDocument();
+    expect(within(taproot).queryByText('VERIFIED')).not.toBeInTheDocument();
+    expect(within(taproot).queryByText('tampered-vector')).not.toBeInTheDocument();
+    expect(within(taproot).queryByText('aaaaaaaaaaaaaaaa…')).not.toBeInTheDocument();
+  });
+
   it('does not promote a malformed successful response to VERIFIED', async () => {
     installFetch({
       '/api/v1/taproot/state': () =>

@@ -223,6 +223,21 @@ test('a missing or malformed handoff file answers 503 UNKNOWN on both state and 
   }
 });
 
+test('a file missing from the checkout taproot directory never falls back to a stale build copy', () => {
+  const root = mkdtempSync(join(tmpdir(), 'omega-taproot-stale-'));
+  const checkout = join(root, 'taproot');
+  const built = join(root, 'dist-taproot');
+  mkdirSync(checkout);
+  mkdirSync(built);
+  writeFileSync(join(built, 'state.json'), JSON.stringify(readCommittedHandoff()));
+  try {
+    assert.equal(resolveTaprootFile('state.json', [checkout, built]), null);
+    assert.equal(resolveTaprootFile('state.json', [join(root, 'absent'), built]), join(built, 'state.json'));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('packaged API dist includes taproot assets and resolves them without a checkout root', async () => {
   for (const filename of ['state.json', 'DeltaVRO_Cent_Flow.mq5', 'delta-vro-cent-flow.observation.json']) {
     const repoCopy = readFileSync(new URL(`../../taproot/${filename}`, import.meta.url), 'utf8');

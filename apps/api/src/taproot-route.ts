@@ -48,16 +48,19 @@ export function taprootCandidateDirs(
   ];
 }
 
-/** Resolves a Taproot artifact across the candidate runtime directories. */
+/**
+ * Resolves a Taproot artifact from the first candidate directory that exists.
+ * A file missing there stays missing: falling through to the copy a past build
+ * left in `dist` would report a stale handoff as VERIFIED.
+ */
 export function resolveTaprootFile(
   filename: string,
   candidateDirs: readonly string[] = taprootCandidateDirs()
 ): string | null {
-  for (const dir of candidateDirs) {
-    const candidate = path.join(dir, filename);
-    if (existsSync(candidate)) return candidate;
-  }
-  return null;
+  const dir = candidateDirs.find((candidate) => existsSync(candidate));
+  if (!dir) return null;
+  const file = path.join(dir, filename);
+  return existsSync(file) ? file : null;
 }
 
 function readCentFlowAttestation() {
