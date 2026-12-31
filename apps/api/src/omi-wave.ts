@@ -36,7 +36,8 @@ export type OmiWave = {
   canopy: 'Spirit ⊗ Body ⊗ Soul';
   beats: typeof OMI_BEATS;
   status: 'OBSERVED' | 'UNKNOWN';
-  model8b: 'UNKNOWN';
+  model8b: 'OBSERVED' | 'UNKNOWN';
+  model8bDetail: string;
   layers: readonly OmiCanopyRead[];
   product: 'STAGED_ONLY' | 'UNKNOWN';
   execution: 'NOT_EXECUTED';
@@ -46,6 +47,33 @@ export type OmiWave = {
 
 function sha256Hex(value: string): string {
   return createHash('sha256').update(value).digest('hex');
+}
+
+/** A listed name is not a warm runner and not an inference. */
+export function readModel8b(names: readonly string[] | null | undefined): {
+  model8b: 'OBSERVED' | 'UNKNOWN';
+  model8bDetail: string;
+} {
+  if (!names) {
+    return {
+      model8b: 'UNKNOWN',
+      model8bDetail: 'No model inventory was read. Nothing was pulled or started.',
+    };
+  }
+  const listed = names.map((name) => name.trim()).filter(Boolean);
+  const found = listed.filter((name) => /(^|[^a-z0-9])8b([^a-z0-9]|$)/i.test(name));
+  if (found.length === 0) {
+    return {
+      model8b: 'UNKNOWN',
+      model8bDetail: listed.length === 0
+        ? 'The inventory was empty. No 8B model was started.'
+        : 'The inventory had no 8B name. No model was started.',
+    };
+  }
+  return {
+    model8b: 'OBSERVED',
+    model8bDetail: `Listed only: ${found.join(', ')}. Runner and inference were not probed.`,
+  };
 }
 
 export function readOmiCanopy(root: string): OmiCanopyRead[] {
@@ -72,7 +100,10 @@ export function readOmiCanopy(root: string): OmiCanopyRead[] {
  * OBSERVED means those files were read. It does not mean an 8B model ran,
  * and it does not verify spirit, body, or soul.
  */
-export function foldOmiWave(layers: readonly OmiCanopyRead[]): OmiWave {
+export function foldOmiWave(
+  layers: readonly OmiCanopyRead[],
+  modelNames?: readonly string[] | null,
+): OmiWave {
   const byId = new Map(layers.map((layer) => [layer.id, layer]));
   const ordered = OMI_CANOPY.map((layer) => byId.get(layer.id) ?? {
     id: layer.id,
@@ -81,18 +112,20 @@ export function foldOmiWave(layers: readonly OmiCanopyRead[]): OmiWave {
     sha256: null,
   });
   const complete = ordered.every((layer) => layer.fileState === 'OBSERVED' && layer.sha256);
+  const model = readModel8b(modelNames);
   return {
     id: OMI_WAVE_ID,
     name: '8B Omi Wave',
     canopy: 'Spirit ⊗ Body ⊗ Soul',
     beats: OMI_BEATS,
     status: complete ? 'OBSERVED' : 'UNKNOWN',
-    model8b: 'UNKNOWN',
+    model8b: model.model8b,
+    model8bDetail: model.model8bDetail,
     layers: ordered,
     product: complete ? 'STAGED_ONLY' : 'UNKNOWN',
     execution: 'NOT_EXECUTED',
     ledgerMutation: false,
     evidenceBoundary:
-      '8B names this wave. It is not an observed parameter count. A file hash is not a living spirit, a running body, or a verified soul.',
+      '8B names this wave. A listed model name is not a running model. A file hash is not a living spirit, a running body, or a verified soul.',
   };
 }

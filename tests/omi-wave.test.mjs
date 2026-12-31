@@ -37,3 +37,19 @@ test('three present files are observed and still not an 8B model', () => {
   assert.equal(wave.layers.every((layer) => layer.fileState === 'OBSERVED' && layer.sha256?.length === 64), true);
   assert.equal(wave.execution, 'NOT_EXECUTED');
 });
+
+test('an 8B name in an inventory is listed, not started', () => {
+  const absent = foldOmiWave([], null);
+  assert.equal(absent.model8b, 'UNKNOWN');
+  assert.match(absent.model8bDetail, /Nothing was pulled or started/);
+
+  const other = foldOmiWave([], ['qwen2.5:0.5b']);
+  assert.equal(other.model8b, 'UNKNOWN');
+  assert.match(other.model8bDetail, /no 8B name/);
+
+  const listed = foldOmiWave([], ['llama3:8b']);
+  assert.equal(listed.model8b, 'OBSERVED');
+  assert.match(listed.model8bDetail, /llama3:8b/);
+  assert.match(listed.model8bDetail, /not probed/);
+  assert.equal(listed.execution, 'NOT_EXECUTED');
+});
