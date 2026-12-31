@@ -120,12 +120,19 @@ export type SoulHarmonicGateResult = {
 
 /**
  * Admission-only middleware contract for a proposed macro action.
- * It never grants authority or executes a transition.
+ * A form that passes the local thresholds is still caller-declared. The gate
+ * returns UNKNOWN for that case. It does not observe the soul, and it never
+ * executes a transition.
  */
 export function soulHarmonicGate(input: HarmonicPreflightInput): SoulHarmonicGateResult {
   const preflight = evaluateHarmonicPreflight(input);
   if (preflight.status === 'ALLOW') {
-    return { status: 'VERIFIED', execution: 'NOT_EXECUTED', ledgerMutation: false, reasons: [] };
+    return {
+      status: 'UNKNOWN',
+      execution: 'NOT_EXECUTED',
+      ledgerMutation: false,
+      reasons: ['CALLER_DECLARED_NOT_SOUL_EVIDENCE'],
+    };
   }
   if (preflight.status === 'BLOCK_DIVERGENT') {
     return { status: 'DIVERGENT', execution: 'NOT_EXECUTED', ledgerMutation: false, reasons: preflight.reasons };

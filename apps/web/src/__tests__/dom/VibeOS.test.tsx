@@ -3344,12 +3344,52 @@ describe('Vibe OS surface', () => {
     ).not.toBeInTheDocument();
 
     await enterDivineMirror(user);
-    await user.click(screen.getByRole('button', { name: /Toggle hidden organs/i }));
+    await user.click(await screen.findByRole('button', { name: /Toggle hidden organs/i }));
     await user.click(screen.getByRole('menuitem', { name: /Meta-OS Continuum & Human Root/i }));
 
     expect(
       await screen.findByText(/Meta-OS Continuum & Human Root: 10\/10 layers · 147 receipts · 18\/18 surfaces · FLIP_SWITCH=false/i)
     ).toBeInTheDocument();
+  });
+
+  it('keeps a divergent continuum audit divergent', async () => {
+    installFetch({
+      '/api/v1/continuum/audit': () =>
+        json({
+          success: false,
+          status: 'DIVERGENT',
+          continuum: { convergence: 'DEGRADED', totalLayers: 10, activeLayers: 8 },
+        }),
+    });
+    render(<VibeOS active={true} />);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Meta-OS Continuum status').querySelector('strong')).toHaveTextContent('DIVERGENT');
+    });
+    const pill = screen.getByLabelText('Meta-OS Continuum status');
+    expect(pill).toHaveTextContent('8/10 layers');
+    expect(pill).not.toHaveTextContent('Continuum audit unavailable.');
+  });
+
+  it('keeps a divergent continuum audit divergent in the mirror', async () => {
+    installFetch({
+      '/api/v1/continuum/audit': () =>
+        json({
+          success: false,
+          status: 'DIVERGENT',
+          continuum: { convergence: 'DEGRADED', totalLayers: 10, activeLayers: 8 },
+          wholeConversationSynthesis: { ledgerSummary: { count: 3 }, flipSwitchDefault: false },
+        }),
+    });
+    const user = userEvent.setup();
+    render(<VibeOS active={false} />);
+
+    await enterDivineMirror(user);
+    await user.click(await screen.findByRole('button', { name: /Toggle hidden organs/i }));
+    await user.click(screen.getByRole('menuitem', { name: /Meta-OS Continuum & Human Root/i }));
+
+    expect(await screen.findByText(/Meta-OS Continuum & Human Root: 8\/10 layers · 3 receipts/i)).toBeInTheDocument();
+    expect(screen.getByText('DIVERGENT · KAI Shield Halt')).toBeInTheDocument();
   });
 
   it('keeps Meta-OS Continuum status UNKNOWN when /api/v1/continuum/audit fails closed', async () => {
