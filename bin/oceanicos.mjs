@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { inspectAndInstallLocalPc } from '../scripts/install-local-pc.mjs';
 
 const require = createRequire(import.meta.url);
 const __filename = fileURLToPath(import.meta.url);
@@ -406,6 +407,8 @@ async function handleHouse(argsAfterCommand) {
   const waveFlag = argsAfterCommand.includes('--wave');
   const flowFlag = argsAfterCommand.includes('--flow');
   const pcFlag = argsAfterCommand.includes('--pc');
+  const pcBrowseFlag = argsAfterCommand.includes('--pc-browse');
+  const dockerFlag = argsAfterCommand.includes('--docker');
   const llmOnly = argsAfterCommand.includes('--llm');
   const ragStatusOnly = argsAfterCommand.includes('--rag-status');
   const ragIndexOnly = argsAfterCommand.includes('--rag-index');
@@ -414,11 +417,33 @@ async function handleHouse(argsAfterCommand) {
   const okunFlag = argsAfterCommand.includes('--okun');
   const chatFlag = argsAfterCommand.includes('--chat');
   let browseUrl = null;
+  let pcPath = null;
+  let queryText = null;
   let organ = 'Soul AI';
   const promptParts = [];
 
   for (let i = 0; i < argsAfterCommand.length; i += 1) {
     const token = argsAfterCommand[i];
+    if (token === '--docker') {
+      continue;
+    }
+    if (token === '--pc-browse') {
+      if (i + 1 < argsAfterCommand.length && !argsAfterCommand[i + 1].startsWith('--')) {
+        pcPath = argsAfterCommand[i + 1];
+        i += 1;
+      }
+      continue;
+    }
+    if (token === '--pc-path' && i + 1 < argsAfterCommand.length) {
+      pcPath = argsAfterCommand[i + 1];
+      i += 1;
+      continue;
+    }
+    if (token === '--query' && i + 1 < argsAfterCommand.length) {
+      queryText = argsAfterCommand[i + 1];
+      i += 1;
+      continue;
+    }
     if (
       token === '--json' ||
       token === '--ollama' ||
@@ -595,6 +620,24 @@ async function handleHouse(argsAfterCommand) {
           return null;
         }
       })();
+      const probeTool = (cmd, cmdArgs) => {
+        try {
+          return (
+            execFileSync(cmd, cmdArgs, {
+              encoding: 'utf8',
+              timeout: 1200,
+              stdio: ['ignore', 'pipe', 'ignore'],
+              windowsHide: true,
+            })
+              .trim()
+              .split(/\r?\n/)[0] || null
+          );
+        } catch {
+          return null;
+        }
+      };
+      const dockerVersion = probeTool('docker', ['--version']);
+      const ollamaCli = probeTool('ollama', ['--version']);
       payload = {
         mode: 'pc',
         repoRoot: rootDir,
@@ -604,10 +647,13 @@ async function handleHouse(argsAfterCommand) {
         execution: 'NOT_EXECUTED',
         ledgerMutation: false,
         gpuName,
+        ollamaCli,
+        dockerCli: dockerVersion,
         assets: {
           apiDistBuilt: existsSync(path.join(rootDir, 'apps/api/dist/index.js')),
           companionScript: existsSync(path.join(rootDir, 'companion/python/main.py')),
           belvilleBuilt: existsSync(path.join(rootDir, 'project-belville/.next/BUILD_ID')),
+          dockerLocalBrainCompose: existsSync(path.join(rootDir, 'docker-compose.local-brain.yml')),
         },
         ports: {
           web3000,
@@ -617,12 +663,49 @@ async function handleHouse(argsAfterCommand) {
           ollama11434: ollamaTags,
         },
       };
+    } else if (dockerFlag) {
+      const runFixed = (cmd, cmdArgs, timeoutMs = 2000) => {
+        try {
+          const out = execFileSync(cmd, cmdArgs, {
+            cwd: rootDir,
+            encoding: 'utf8',
+            timeout: timeoutMs,
+            stdio: ['ignore', 'pipe', 'pipe'],
+            windowsHide: true,
+          }).trim();
+          return { ok: true, output: out.split(/\r?\n/)[0] || 'ok' };
+        } catch (err) {
+          return {
+            ok: false,
+            output: err instanceof Error ? err.message.split(/\r?\n/)[0] : 'unavailable',
+          };
+        }
+      };
+      const dockerCli = runFixed('docker', ['--version']);
+      const composeCli = runFixed('docker', ['compose', 'version']);
+      const localBrainConfig = runFixed('docker', ['compose', '-f', 'docker-compose.local-brain.yml', 'config', '--quiet'], 4000);
+      const daemonInfo = runFixed('docker', ['info', '--format', '{{.ServerVersion}}'], 2500);
+      payload = {
+        mode: 'docker',
+        repoRoot: rootDir,
+        composeFile: 'docker-compose.local-brain.yml',
+        composeFileExists: existsSync(path.join(rootDir, 'docker-compose.local-brain.yml')),
+        dockerCli: dockerCli.ok ? dockerCli.output : null,
+        composeCli: composeCli.ok ? composeCli.output : null,
+        localBrainConfigValid: localBrainConfig.ok,
+        daemonStatus: daemonInfo.ok ? 'ONLINE' : 'UNKNOWN',
+        daemonVersion: daemonInfo.ok ? daemonInfo.output : null,
+        execution: 'NOT_EXECUTED',
+        ledgerMutation: false,
+      };
     } else if (flowFlag) {
       const flowIntent = intent || 'Synchronize local PC brain, house async sweep, and Omi prism';
       try {
         const flow = await omegaRequest('/v1/house/flow', 'POST', {
+          source: 'pc-cli',
           intent: flowIntent,
           ...(browseUrl ? { browseUrl } : {}),
+          ...(pcPath ? { pcPath } : {}),
           useExternalModel,
           channels: {
             flow: 'pc-terminal',
@@ -631,7 +714,7 @@ async function handleHouse(argsAfterCommand) {
             resonance: 'air-gapped',
             origin: 'air-gapped',
           },
-        }, useExternalModel ? 35_000 : 20_000);
+        }, useExternalModel ? 55_000 : 20_000);
         payload = {
           mode: 'flow',
           source: 'LIVE_API',
@@ -654,6 +737,43 @@ async function handleHouse(argsAfterCommand) {
             g0Prism: prism,
             vr0Stage: staged,
           },
+        };
+      }
+    } else if (pcBrowseFlag) {
+      const targetRel = pcPath || intent || '.';
+      try {
+        const browse = await omegaRequest(
+          '/v1/house/pc/browse',
+          'POST',
+          { path: targetRel, ...(queryText ? { query: queryText } : {}) },
+          10_000,
+        );
+        payload = {
+          mode: 'pc-browse',
+          source: 'LIVE_API',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          browse,
+        };
+      } catch (error) {
+        let offlineBrowse;
+        const distBrowsePath = path.join(rootDir, 'apps', 'api', 'dist', 'pc-browse-route.js');
+        if (existsSync(distBrowsePath)) {
+          const { executePcBrowse } = await import(distBrowsePath);
+          offlineBrowse = await executePcBrowse(targetRel, queryText, { repoRoot: rootDir });
+        } else {
+          offlineBrowse = {
+            ok: false,
+            status: 'UNKNOWN',
+            code: 'PC_BROWSE_DIST_UNBUILT',
+            message: 'Run pnpm build before offline --pc-browse.',
+          };
+        }
+        payload = {
+          mode: 'pc-browse',
+          source: 'LOCAL_CHECKOUT',
+          liveError: error instanceof Error ? error.message : 'HOUSE_API_UNREACHABLE',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          browse: offlineBrowse,
         };
       }
     } else if (vaultFlag) {
@@ -996,6 +1116,50 @@ async function handleSync(argsAfterCommand) {
   }
 }
 
+async function handleInstall(argsAfterCommand) {
+  const jsonFlag = argsAfterCommand.includes('--json') || args.includes('--json');
+  const apply = argsAfterCommand.includes('--apply');
+  let targetDir;
+  let customRoot;
+  for (let i = 0; i < argsAfterCommand.length; i += 1) {
+    if (argsAfterCommand[i] === '--target' && i + 1 < argsAfterCommand.length) {
+      targetDir = argsAfterCommand[i + 1];
+      i += 1;
+    } else if (argsAfterCommand[i] === '--root' && i + 1 < argsAfterCommand.length) {
+      customRoot = argsAfterCommand[i + 1];
+      i += 1;
+    }
+  }
+  try {
+    const report = inspectAndInstallLocalPc({
+      rootDir: customRoot || rootDir,
+      targetDir,
+      apply,
+    });
+    if (jsonFlag) {
+      console.log(JSON.stringify(report, null, 2));
+    } else {
+      console.log(`OCEANICOS PC Install (${report.contract})`);
+      console.log(`Repo Root : ${report.repoRoot}`);
+      console.log(`Shim Dir  : ${report.targetDir}`);
+      console.log(`Applied   : ${report.applied ? 'YES' : 'NO (dry-run; pass --apply)'}`);
+      console.log(`Tools     : node=${report.runtime.nodeVersion} ollama=${report.runtime.ollamaVersion ?? 'missing'} docker=${report.runtime.dockerVersion ?? 'missing'}`);
+    }
+    return 0;
+  } catch (error) {
+    const errPayload = {
+      success: false,
+      error: error instanceof Error ? error.message : String(error),
+    };
+    if (jsonFlag) {
+      console.log(JSON.stringify(errPayload, null, 2));
+    } else {
+      console.error(errPayload.error);
+    }
+    return 1;
+  }
+}
+
 function handleHelp() {
   printBanner();
   console.log(`
@@ -1003,7 +1167,8 @@ ${ANSI.bold}USAGE:${ANSI.reset}
   node bin/oceanicos.mjs <command> [options]
 
 ${ANSI.bold}COMMANDS:${ANSI.reset}
-  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --pc, --flow [--ollama] [--browse URL], --chat [--ollama], --async, --okun, --body [--expand], --water, --omi, --vault, --wave, --llm, --rag-status, --rag-index TEXT, --rag-search QUERY
+  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --pc, --docker, --pc-browse [PATH] [--query Q], --flow [--ollama] [--browse URL] [--pc-path PATH], --chat [--ollama], --async, --okun, --body [--expand], --water, --omi, --vault, --wave, --llm, --rag-status, --rag-index TEXT, --rag-search QUERY
+  ${ANSI.green}install${ANSI.reset}     Inspect or install local PC CLI shims (oceanicos, oceanicos.cmd, oceanicos-app.cmd). Flags: --pc, --apply, --target DIR, --root DIR
   ${ANSI.green}sync${ANSI.reset}        Emit lossless # OCEANICOS::SYNC [ENTITY] teleportation snapshot (live or offline UNKNOWN)
   ${ANSI.green}dav${ANSI.reset}         Compute & verify local 4D hypercube DAV tensor invariants (N=4, 6, 8) offline
   ${ANSI.green}status${ANSI.reset}      Show system health, telemetry, genesis anchor, and live API status
@@ -1059,6 +1224,9 @@ switch (command) {
     break;
   case 'sync':
     process.exitCode = await handleSync(args.slice(1));
+    break;
+  case 'install':
+    process.exitCode = await handleInstall(args.slice(1));
     break;
   case 'help':
   case '--help':

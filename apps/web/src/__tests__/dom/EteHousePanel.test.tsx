@@ -689,12 +689,60 @@ describe('💧 ∆VRØ House panel', () => {
     expect(within(listAfterStage).getByText('VERIFIED')).toBeInTheDocument();
   });
 
-  it('executes Run Total Async+Sync Flow from the workbench panel', async () => {
+  it('executes Run Total Async+Sync Flow, PC Workspace Browse, and Flow Mirror from the workbench panel', async () => {
     installFetch({
+      '/api/v1/house/flow/history': () =>
+        json({
+          success: true,
+          count: 1,
+          execution: 'NOT_EXECUTED',
+          flows: [
+            {
+              id: 'flow-pc-1',
+              source: 'pc-cli',
+              intent: 'Sync local PC terminal directly to Web OS',
+              status: 'VERIFIED',
+              wallClockMs: 14,
+              portsActive: 5,
+              portsTotal: 5,
+              brainStatus: 'VERIFIED',
+              brainEngine: 'ollama',
+              vaultEntryId: 'vr0-flow-pc',
+              browseUrl: null,
+              pcPath: 'docs',
+              evidenceHashPrefix: 'b'.repeat(12),
+              observedAt: '2026-12-31T08:00:00.000Z',
+            },
+          ],
+        }),
+      '/api/v1/house/pc/browse': () =>
+        json({
+          success: true,
+          kind: 'directory',
+          relativePath: 'docs',
+          totalEntries: 1,
+          execution: 'NOT_EXECUTED',
+          machine: {
+            platform: 'win32',
+            arch: 'x64',
+            nodeVersion: 'v26.13.1',
+            repoName: 'omega-v-oceanicos-omi-work',
+            dockerComposeLocalBrain: true,
+            apiDistBuilt: true,
+            companionScript: true,
+            ollamaCli: 'ollama version 0.40.22',
+            dockerCli: 'Docker version 29.7.2',
+          },
+          entries: [
+            { name: 'G0-NULL-SPACE-OMI-PRISM.md', path: 'docs/G0-NULL-SPACE-OMI-PRISM.md', type: 'file', sizeBytes: 4200 },
+          ],
+        }),
       '/api/v1/house/flow': () =>
         json({
           success: true,
           version: 'omega.house-total-flow.v1',
+          flowId: 'flow-ui-1',
+          source: 'web-ui',
           status: 'VERIFIED',
           wallClockMs: 12,
           intent: 'Stage bounded Version Zero canopy delta locally',
@@ -720,9 +768,15 @@ describe('💧 ∆VRØ House panel', () => {
     const user = userEvent.setup();
     render(<EteHousePanel onClose={() => {}} />);
     await user.click(screen.getByRole('tab', { name: 'VRØ Vault & 11:11' }));
-    await user.click(screen.getByRole('button', { name: 'Run Total Async+Sync Flow' }));
 
-    expect(screen.getByText(/ports=5\/5/)).toBeInTheDocument();
+    expect(await screen.findByText('flow-pc-1')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Browse PC Repo' }));
+    expect(await screen.findByText('docs/G0-NULL-SPACE-OMI-PRISM.md')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Run Total Async+Sync Flow' }));
+    expect(screen.getAllByText(/ports=5\/5/).length).toBeGreaterThanOrEqual(2);
+    expect(await screen.findByText('flow-ui-1')).toBeInTheDocument();
     expect(screen.getByText('vr0-flow-1')).toBeInTheDocument();
   });
 });

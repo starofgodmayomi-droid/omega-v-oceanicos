@@ -232,6 +232,8 @@ export type HouseTotalFlowResponse = {
   version: string;
   status: string;
   wallClockMs: number;
+  flowId?: string;
+  source?: string;
   intent: string;
   flipSwitch: boolean;
   execution: string;
@@ -241,6 +243,16 @@ export type HouseTotalFlowResponse = {
     presence?: { status?: string; activePortsCount?: number; totalPorts?: number };
     localBrain?: { status?: string; model?: string; modelPresent?: boolean | null };
     companion?: { status?: string; verified?: boolean; companionOnline?: boolean };
+    pc?: {
+      status?: string;
+      kind?: string;
+      relativePath?: string;
+      repoName?: string;
+      totalEntries?: number | null;
+      contentHash?: string | null;
+      code?: string;
+      message?: string;
+    } | null;
     browse?: { status?: string; url?: string; title?: string; httpStatus?: number; code?: string } | null;
   };
   g0Prism?: OmiPrismEvaluateResponse;
@@ -254,6 +266,59 @@ export type HouseTotalFlowResponse = {
   };
   vaultEntry?: VroVaultEntryView | null;
   canopy?: { status: string; transport: string; externalNetworkSent: boolean };
+};
+
+export type HouseTotalFlowHistoryEntry = {
+  id: string;
+  source: string;
+  intent: string;
+  status: string;
+  wallClockMs: number;
+  portsActive: number;
+  portsTotal: number;
+  brainStatus: string;
+  brainEngine: string;
+  vaultEntryId: string | null;
+  browseUrl: string | null;
+  pcPath: string | null;
+  evidenceHashPrefix: string | null;
+  observedAt: string;
+};
+
+export type HouseFlowHistoryResponse = {
+  success?: boolean;
+  count?: number;
+  flows?: HouseTotalFlowHistoryEntry[];
+  execution?: string;
+};
+
+export type PcBrowseResponse = {
+  success?: boolean;
+  kind?: 'directory' | 'file';
+  relativePath?: string;
+  totalEntries?: number;
+  omittedProtectedCount?: number;
+  contentHash?: string;
+  preview?: string | null;
+  g0Filter?: string;
+  execution?: string;
+  machine?: {
+    platform: string;
+    arch: string;
+    nodeVersion: string;
+    repoName: string;
+    dockerComposeLocalBrain: boolean;
+    apiDistBuilt: boolean;
+    companionScript: boolean;
+    ollamaCli: string | null;
+    dockerCli: string | null;
+  };
+  entries?: Array<{
+    name: string;
+    path: string;
+    type: 'file' | 'directory';
+    sizeBytes: number | null;
+  }>;
 };
 
 export type EteActionItem = {

@@ -38,11 +38,32 @@ import {
   VOICE_BRIDGE_ORGANS,
   type PresenceRouteOptions,
 } from './presence-bridge-route.js';
+import { executePcBrowse, type PcBrowseResult, type PcBrowseRouteOptions } from './pc-browse-route.js';
 import { executeBoundedBrowse, type BoundedBrowseResult } from './reality-browser-route.js';
 import { foldBrainMindSoulWaterSync, foldSingleHouseBody } from './single-house-body.js';
 import type { VroVaultRecord, VroVaultStore } from './vro-vault-store.js';
 
 export const HOUSE_TOTAL_FLOW_VERSION = 'omega.house-total-flow.v1' as const;
+const MAX_RECENT_FLOWS = 20;
+
+export type HouseFlowSource = 'pc-cli' | 'web-ui' | 'api';
+
+export type HouseTotalFlowHistoryEntry = {
+  readonly id: string;
+  readonly source: HouseFlowSource;
+  readonly intent: string;
+  readonly status: 'VERIFIED' | 'UNKNOWN' | 'DIVERGENT' | 'NOT_EXECUTED';
+  readonly wallClockMs: number;
+  readonly portsActive: number;
+  readonly portsTotal: number;
+  readonly brainStatus: 'VERIFIED' | 'UNKNOWN';
+  readonly brainEngine: string;
+  readonly vaultEntryId: string | null;
+  readonly browseUrl: string | null;
+  readonly pcPath: string | null;
+  readonly evidenceHashPrefix: string | null;
+  readonly observedAt: string;
+};
 
 type JsonError = (reply: any, status: number, error: string, extra?: Record<string, unknown>) => unknown;
 
@@ -55,6 +76,7 @@ function parseObject(body: unknown): Record<string, unknown> | null {
 export type HouseTotalFlowOptions = {
   presenceOptions?: PresenceRouteOptions;
   browserFetch?: typeof fetch;
+  pcOptions?: PcBrowseRouteOptions;
   onEvent?: (event: string, data: Record<string, unknown>) => void;
 };
 
@@ -67,6 +89,8 @@ export function registerHouseTotalFlowRoutes(
 ): void {
   const probeFn = options.presenceOptions?.probeUrl;
   const companionFetch = options.presenceOptions?.companionFetch;
+  const recentFlows: HouseTotalFlowHistoryEntry[] = [];
+  let flowCounter = 0;
 
   const totalFlowHandler = async (request: any, reply: any) => {
     const startedAt = Date.now();
@@ -112,12 +136,27 @@ export function registerHouseTotalFlowRoutes(
       });
     }
 
+    const pcPath = typeof body.pcPath === 'string' ? body.pcPath.trim() : '';
+    if (pcPath.length > 260) {
+      return jsonError(reply, 400, 'INVALID_PC_BROWSE_PATH', {
+        detail: 'pcPath must not exceed 260 characters.',
+      });
+    }
+
+    const sourceRaw = typeof body.source === 'string' ? body.source.trim() : '';
+    const flowSource: HouseFlowSource =
+      sourceRaw === 'pc-cli' || sourceRaw === 'web-ui' ? sourceRaw : 'api';
+
     const useExternalModel = body.useExternalModel === true;
     const stageInVault = body.stageInVault !== false;
     const sanctuary = consentStore.getSanctuaryStatus();
 
     const channels = parseObject(body.channels) as G0NullSpaceChannelsInput | null;
-    const surfacePaths = Array.isArray(body.surfacePaths) ? body.surfacePaths : undefined;
+    const requestedSurfacePaths = Array.isArray(body.surfacePaths) ? [...body.surfacePaths] : [];
+    if (pcPath) {
+      requestedSurfacePaths.push(pcPath);
+    }
+    const surfacePaths = requestedSurfacePaths.length > 0 ? requestedSurfacePaths : undefined;
     const payloadObj = parseObject(body.payload);
 
     // 1. Run G_Ø + Omi Prism pre-gate BEFORE external browse/LLM side effects
@@ -183,6 +222,7 @@ export function registerHouseTotalFlowRoutes(
             checkSanctuaryEgress: (req) => consentStore.checkOutboundEgress(req),
           })
         : Promise.resolve(null),
+      pcPath ? executePcBrowse(pcPath, undefined, options.pcOptions) : Promise.resolve(null),
     ]);
 
     const snapshot =
@@ -227,6 +267,18 @@ export function registerHouseTotalFlowRoutes(
             }
           : null;
 
+    const rawPcResult: PcBrowseResult | null =
+      settled[4].status === 'fulfilled'
+        ? settled[4].value
+        : pcPath
+          ? {
+              ok: false,
+              statusCode: 400,
+              code: 'INVALID_PC_BROWSE_PATH',
+              message: settled[4].reason instanceof Error ? settled[4].reason.message : 'PC browse failed',
+            }
+          : null;
+
     // 3. Synchronous Body + Water Fold
     const singleBody = foldSingleHouseBody(snapshot);
     const waterSync = foldBrainMindSoulWaterSync(singleBody, { intent, organ: VOICE_BRIDGE_ORGANS[0] });
@@ -236,8 +288,12 @@ export function registerHouseTotalFlowRoutes(
       rawBrowseResult && rawBrowseResult.ok
         ? `[Browse ${rawBrowseResult.scope}: ${rawBrowseResult.entry.url} | Title: ${rawBrowseResult.title} | SHA256: ${rawBrowseResult.entry.contentHash.slice(0, 12)}]\n${rawBrowseResult.excerpt.slice(0, 600)}\n\n`
         : '';
+    const pcContext =
+      rawPcResult && rawPcResult.ok
+        ? `[PC Workspace ${rawPcResult.kind}: ${rawPcResult.relativePath} | Repo: ${rawPcResult.machine.repoName}${rawPcResult.contentHash ? ` | SHA256: ${rawPcResult.contentHash.slice(0, 12)}` : ` | Entries: ${rawPcResult.totalEntries ?? 0}`}]\n`
+        : '';
     const enrichedPrompt =
-      `${browseContext}[House Ports ${snapshot.activePortsCount}/${snapshot.totalPorts} | DAV N=8=${snapshot.davInvariants.n8 ?? 'ERR'} | Omi Vectors=${g0Prism.vectors.length}]\nIntent: ${intent}`;
+      `${browseContext}${pcContext}[House Ports ${snapshot.activePortsCount}/${snapshot.totalPorts} | DAV N=8=${snapshot.davInvariants.n8 ?? 'ERR'} | Omi Vectors=${g0Prism.vectors.length}]\nIntent: ${intent}`;
 
     const elionAuthority = deriveAuthorityLevel(authority);
     const elion = await executeElion(enrichedPrompt, elionAuthority, useExternalModel);
@@ -303,22 +359,54 @@ export function registerHouseTotalFlowRoutes(
       rawBrowseResult && rawBrowseResult.ok && rawBrowseResult.scope === 'PUBLIC_WEB',
     );
     const wallClockMs = Math.max(0, Date.now() - startedAt);
+    const observedAt = new Date().toISOString();
+
+    flowCounter += 1;
+    const historyEntry: HouseTotalFlowHistoryEntry = {
+      id: `flow-${flowCounter}`,
+      source: flowSource,
+      intent,
+      status: overallStatus,
+      wallClockMs,
+      portsActive: snapshot.activePortsCount,
+      portsTotal: snapshot.totalPorts,
+      brainStatus,
+      brainEngine: elion.engine,
+      vaultEntryId: vaultEntry?.id ?? null,
+      browseUrl: rawBrowseResult?.ok ? rawBrowseResult.entry.url : browseUrl || null,
+      pcPath: rawPcResult?.ok ? rawPcResult.relativePath : pcPath || null,
+      evidenceHashPrefix: elion.output && evidenceHash ? evidenceHash.slice(0, 12) : null,
+      observedAt,
+    };
+    recentFlows.unshift(historyEntry);
+    if (recentFlows.length > MAX_RECENT_FLOWS) {
+      recentFlows.length = MAX_RECENT_FLOWS;
+    }
 
     options.onEvent?.('HOUSE_TOTAL_FLOW', {
       actionId: 'house-total-flow',
+      flowId: historyEntry.id,
+      source: flowSource,
+      intent: intent.slice(0, 140),
       status: overallStatus,
       engine: elion.engine,
       provenance: elion.provenance,
       vectors: g0Prism.vectors.length,
+      portsActive: snapshot.activePortsCount,
+      portsTotal: snapshot.totalPorts,
       vaultEntryId: vaultEntry?.id ?? null,
+      pcPath: rawPcResult?.ok ? rawPcResult.relativePath : undefined,
       url: rawBrowseResult?.ok ? rawBrowseResult.entry.url : browseUrl || undefined,
       httpStatus: rawBrowseResult?.ok ? rawBrowseResult.entry.httpStatus : undefined,
       hashPrefix: evidenceHash ? evidenceHash.slice(0, 12) : undefined,
+      observedAt,
     });
 
     return reply.status(200).send({
       success: overallStatus !== 'DIVERGENT',
       version: HOUSE_TOTAL_FLOW_VERSION,
+      flowId: historyEntry.id,
+      source: flowSource,
       status: overallStatus,
       wallClockMs,
       intent,
@@ -343,6 +431,23 @@ export function registerHouseTotalFlowRoutes(
           companionSha256: companionHealth.companionSha256,
           reason: companionHealth.reason,
         },
+        pc: rawPcResult
+          ? rawPcResult.ok
+            ? {
+                status: 'OBSERVED' as const,
+                kind: rawPcResult.kind,
+                relativePath: rawPcResult.relativePath,
+                repoName: rawPcResult.machine.repoName,
+                totalEntries: rawPcResult.totalEntries ?? null,
+                contentHash: rawPcResult.contentHash ?? null,
+                preview: rawPcResult.preview ? rawPcResult.preview.slice(0, 500) : null,
+              }
+            : {
+                status: rawPcResult.g0Violation ? ('NOT_EXECUTED' as const) : ('UNKNOWN' as const),
+                code: rawPcResult.code,
+                message: rawPcResult.message,
+              }
+          : null,
         browse: rawBrowseResult
           ? rawBrowseResult.ok
             ? {
@@ -386,11 +491,25 @@ export function registerHouseTotalFlowRoutes(
       },
       evidenceBoundary:
         'Total flow executes bounded read-only async probes, opt-in local Ollama (:11434) or deterministic composition, SSRF-hardened browsing, G_Ø null-space filtering, and VRØ Vault STAGED_ONLY persistence without mutating kai_ledger.json.',
-      observedAt: new Date().toISOString(),
+      observedAt,
     });
   };
 
   for (const path of ['/v1/house/flow', '/api/v1/house/flow']) {
     fastify.post(path, totalFlowHandler);
+  }
+
+  for (const historyPath of ['/v1/house/flow/history', '/api/v1/house/flow/history']) {
+    fastify.get(historyPath, async (_request, reply) => {
+      return reply.status(200).send({
+        success: true,
+        version: HOUSE_TOTAL_FLOW_VERSION,
+        count: recentFlows.length,
+        flows: recentFlows,
+        flipSwitch: FLIP_SWITCH_ARMED,
+        execution: 'NOT_EXECUTED' as const,
+        ledgerMutation: false as const,
+      });
+    });
   }
 }

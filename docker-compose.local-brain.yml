@@ -1,0 +1,115 @@
+# Local-first Full-Stack Brain & Vector Mesh for OCEANICOS Ω∞v
+# Usage:
+#   docker compose -f docker-compose.local-brain.yml up -d
+# Optional first-time model pull inside containerized Ollama:
+#   docker compose -f docker-compose.local-brain.yml --profile pull up ollama-pull
+# Production deployment contract remains in docker-compose.yml (untouched).
+
+name: omega-v-local-brain
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "127.0.0.1:${OMEGA_OLLAMA_PORT:-11434}:11434"
+    volumes:
+      - ollama_brain_data:/root/.ollama
+    environment:
+      - OLLAMA_HOST=0.0.0.0:11434
+      - OLLAMA_KEEP_ALIVE=10m
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    restart: unless-stopped
+
+  ollama-pull:
+    image: ollama/ollama:latest
+    profiles: ["pull"]
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        ollama pull ${OMEGA_LLM_MODEL:-qwen2.5:0.5b}
+        ollama pull ${OMEGA_EMBEDDING_MODEL:-nomic-embed-text}
+    restart: "no"
+
+  qdrant:
+    image: qdrant/qdrant:v1.11.0
+    ports:
+      - "127.0.0.1:${OMEGA_QDRANT_PORT:-6333}:6333"
+    volumes:
+      - qdrant_brain_data:/qdrant/storage
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: api
+    ports:
+      - "127.0.0.1:${OMEGA_API_PORT:-5000}:5000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - PORT=5000
+      - NODE_ENV=development
+      - OMEGA_AUTH_MODE=local
+      - OMEGA_PERSISTENCE=${OMEGA_PERSISTENCE:-off}
+      - OMEGA_ALLOW_UNSIGNED_CYCLE=${OMEGA_ALLOW_UNSIGNED_CYCLE:-true}
+      - OMEGA_DB_PATH=/app/data/oceanicos.db
+      - OMEGA_LLM_PROVIDER=${OMEGA_LLM_PROVIDER:-ollama}
+      - OMEGA_LLM_BASE_URL=${OMEGA_LLM_BASE_URL:-http://ollama:11434/v1}
+      - OMEGA_LLM_MODEL=${OMEGA_LLM_MODEL:-qwen2.5:0.5b}
+      - OMEGA_EMBEDDING_MODEL=${OMEGA_EMBEDDING_MODEL:-nomic-embed-text}
+      - OMEGA_RAG_ENABLED=${OMEGA_RAG_ENABLED:-true}
+      - QDRANT_URL=http://qdrant:6333
+      - FLIP_SWITCH=false
+    volumes:
+      - api_brain_data:/app/data
+    depends_on:
+      ollama:
+        condition: service_started
+      qdrant:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:5000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: web
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:5000}
+    ports:
+      - "127.0.0.1:${OMEGA_WEB_PORT:-3000}:3000"
+    environment:
+      - VITE_API_URL=${VITE_API_URL:-http://localhost:5000}
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:3000"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  ollama_brain_data:
+  qdrant_brain_data:
+  api_brain_data:

@@ -59,6 +59,7 @@ import { registerOmiNullSpaceRoutes } from './omi-null-space-route.js';
 import { VroVaultStore } from './vro-vault-store.js';
 import { registerVroVaultRoutes } from './vro-vault-route.js';
 import { registerHouseTotalFlowRoutes } from './house-total-flow-route.js';
+import { registerPcBrowseRoutes } from './pc-browse-route.js';
 import { expandCompressedSingleBodyPayload, foldEteHouseBody } from './single-house-body.js';
 import { registerTaprootRoutes } from './taproot-route.js';
 import { registerNotionUnificationRoutes } from './notion-route.js';
@@ -587,6 +588,7 @@ export function createApp(
     browserFetch: options.browserFetch,
     onEvent: broadcastHouseEvent,
   });
+  registerPcBrowseRoutes(fastify, eteConsentStore, jsonError);
 
   fastify.get('/health', async (_request, reply) => {
     let ledgerIntegrity;

@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { summarizeHouseStreamEvent } from '../lib/stream-events';
 import {
   eteQuery,
   requestEteJson,
@@ -10,7 +11,11 @@ import {
   type EteResourceObservationItem,
   type EteSanctuaryAuditItem,
   type EteSanctuaryState,
+  type HouseFlowHistoryResponse,
+  type HouseTotalFlowHistoryEntry,
   type HouseTotalFlowResponse,
+  type PcBrowseResponse,
+  eteApiPath,
   type OmiPrismEvaluateResponse,
   type OmiPrismLawResponse,
   type OmiWaveSimulationResponse,
@@ -154,8 +159,73 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
   const [waveRounds, setWaveRounds] = useState('4');
   const [waveSim, setWaveSim] = useState<OmiWaveSimulationResponse | null>(null);
   const [flowBrowseUrl, setFlowBrowseUrl] = useState('');
+  const [flowPcPath, setFlowPcPath] = useState('docs');
   const [flowUseOllama, setFlowUseOllama] = useState(false);
   const [totalFlowResult, setTotalFlowResult] = useState<HouseTotalFlowResponse | null>(null);
+  const [flowHistory, setFlowHistory] = useState<HouseTotalFlowHistoryEntry[]>([]);
+  const [pcBrowseResult, setPcBrowseResult] = useState<PcBrowseResponse | null>(null);
+  const [liveFlowPulse, setLiveFlowPulse] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (activeTab !== 'vro-vault') return;
+    let active = true;
+
+    void requestEteJson<HouseFlowHistoryResponse>('/v1/house/flow/history').then((res) => {
+      if (active && res.ok && Array.isArray(res.data.flows)) {
+        setFlowHistory(res.data.flows);
+      }
+    });
+
+    if (typeof EventSource === 'undefined') {
+      return () => {
+        active = false;
+      };
+    }
+
+    let source: EventSource;
+    try {
+      source = new EventSource(eteApiPath('/v1/stream'));
+    } catch {
+      return () => {
+        active = false;
+      };
+    }
+
+    source.onmessage = (evt) => {
+      if (!active) return;
+      const summary = summarizeHouseStreamEvent(evt.data);
+      if (!summary || summary.event !== 'HOUSE_TOTAL_FLOW') return;
+      setLiveFlowPulse(summary.summary);
+      try {
+        const envelope = JSON.parse(String(evt.data ?? '{}')) as { data?: Record<string, unknown> };
+        const d = envelope.data ?? {};
+        const entry: HouseTotalFlowHistoryEntry = {
+          id: typeof d.flowId === 'string' ? d.flowId : `live-${Date.now()}`,
+          source: typeof d.source === 'string' ? d.source : 'api',
+          intent: typeof d.intent === 'string' ? d.intent : summary.summary,
+          status: typeof d.status === 'string' ? d.status : 'UNKNOWN',
+          wallClockMs: 0,
+          portsActive: typeof d.portsActive === 'number' ? d.portsActive : 0,
+          portsTotal: typeof d.portsTotal === 'number' ? d.portsTotal : 5,
+          brainStatus: typeof d.engine === 'string' ? 'VERIFIED' : 'UNKNOWN',
+          brainEngine: typeof d.engine === 'string' ? d.engine : 'unknown',
+          vaultEntryId: typeof d.vaultEntryId === 'string' ? d.vaultEntryId : null,
+          browseUrl: typeof d.url === 'string' ? d.url : null,
+          pcPath: typeof d.pcPath === 'string' ? d.pcPath : null,
+          evidenceHashPrefix: typeof d.hashPrefix === 'string' ? d.hashPrefix : null,
+          observedAt: typeof d.observedAt === 'string' ? d.observedAt : new Date().toISOString(),
+        };
+        setFlowHistory((prev) => [entry, ...prev.filter((item) => item.id !== entry.id)].slice(0, 20));
+      } catch {
+        // Ignore malformed SSE payload
+      }
+    };
+
+    return () => {
+      active = false;
+      source.close();
+    };
+  }, [activeTab]);
 
   const notifyRefreshOverview = async () => {
     await onRefreshOverview?.();
@@ -787,14 +857,55 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
       });
     });
 
+  const handleBrowsePcWorkspace = () =>
+    void runActionWithFeedback(async () => {
+      const targetPath = flowPcPath.trim() || '.';
+      const res = await requestEteJson<PcBrowseResponse>('/v1/house/pc/browse', {
+        method: 'POST',
+        body: { path: targetPath },
+      });
+      if (!res.ok) {
+        setFeedback({
+          tone: 'error',
+          message: `PC Browse ${res.error} (HTTP ${res.status}): ${res.detail}`,
+        });
+        return;
+      }
+      setPcBrowseResult(res.data);
+      setFeedback({
+        tone: 'ok',
+        message: `PC Browse ${res.data.kind} (${res.data.relativePath}) · G_Ø enforced · execution=${res.data.execution}`,
+      });
+    });
+
+  const handleRefreshFlowHistory = () =>
+    void runActionWithFeedback(async () => {
+      const res = await requestEteJson<HouseFlowHistoryResponse>('/v1/house/flow/history');
+      if (!res.ok) {
+        setFeedback({
+          tone: 'error',
+          message: `Flow Mirror ${res.error} (HTTP ${res.status}): ${res.detail}`,
+        });
+        return;
+      }
+      const flows = Array.isArray(res.data.flows) ? res.data.flows : [];
+      setFlowHistory(flows);
+      setFeedback({
+        tone: 'ok',
+        message: `PC↔Web Flow Mirror synchronized (${flows.length} recorded flow(s)) · execution=${res.data.execution ?? 'NOT_EXECUTED'}`,
+      });
+    });
+
   const handleRunTotalFlow = () =>
     void runActionWithFeedback(async () => {
       const res = await requestEteJson<HouseTotalFlowResponse>('/v1/house/flow', {
         method: 'POST',
         body: {
+          source: 'web-ui',
           intent: vroIntent,
           expected: vroExpected,
           ...(flowBrowseUrl.trim() ? { browseUrl: flowBrowseUrl.trim() } : {}),
+          ...(flowPcPath.trim() ? { pcPath: flowPcPath.trim() } : {}),
           useExternalModel: flowUseOllama,
           channels: {
             flow: 'lagos-local-mesh',
@@ -813,6 +924,23 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
         return;
       }
       setTotalFlowResult(res.data);
+      const createdFlow: HouseTotalFlowHistoryEntry = {
+        id: res.data.flowId ?? `ui-${Date.now()}`,
+        source: res.data.source ?? 'web-ui',
+        intent: res.data.intent,
+        status: res.data.status,
+        wallClockMs: 0,
+        portsActive: res.data.asyncLanes?.presence?.activePortsCount ?? 0,
+        portsTotal: res.data.asyncLanes?.presence?.totalPorts ?? 5,
+        brainStatus: res.data.brain?.status ?? 'UNKNOWN',
+        brainEngine: res.data.brain?.engine ?? 'none',
+        vaultEntryId: res.data.vaultEntry?.id ?? null,
+        browseUrl: res.data.asyncLanes?.browse?.url ?? (flowBrowseUrl.trim() || null),
+        pcPath: res.data.asyncLanes?.pc?.relativePath ?? (flowPcPath.trim() || null),
+        evidenceHashPrefix: res.data.brain?.evidenceHash ? res.data.brain.evidenceHash.slice(0, 12) : null,
+        observedAt: new Date().toISOString(),
+      };
+      setFlowHistory((prev) => [createdFlow, ...prev.filter((item) => item.id !== createdFlow.id)].slice(0, 20));
       if (res.data.vaultEntry) {
         setVroEntries((prev) => [
           res.data.vaultEntry!,
@@ -1547,6 +1675,14 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
                 onChange={(e) => setFlowBrowseUrl(e.target.value)}
               />
             </label>
+            <label>
+              <span>Optional PC Repo Path (G_Ø Contained)</span>
+              <input
+                value={flowPcPath}
+                placeholder="docs"
+                onChange={(e) => setFlowPcPath(e.target.value)}
+              />
+            </label>
             <label className="ete-checkbox">
               <input
                 type="checkbox"
@@ -1562,8 +1698,19 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
               <button type="button" className="ete-btn" disabled={busy} onClick={() => void handleRunTotalFlow()}>
                 Run Total Async+Sync Flow
               </button>
+              <button type="button" className="ete-btn" disabled={busy} onClick={() => void handleBrowsePcWorkspace()}>
+                Browse PC Repo
+              </button>
+              <button type="button" className="ete-btn" disabled={busy} onClick={() => void handleRefreshFlowHistory()}>
+                Refresh Flow Mirror
+              </button>
             </div>
           </form>
+          {liveFlowPulse && (
+            <p className="ete-meta-line">
+              Live Stream Pulse: <strong>{liveFlowPulse}</strong>
+            </p>
+          )}
           {totalFlowResult && (
             <p className="ete-meta-line">
               Total Flow: <strong>{totalFlowResult.status}</strong> · ports=
@@ -1574,6 +1721,38 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
               <strong>{totalFlowResult.canopy?.status ?? 'STAGED_ONLY'}</strong> · execution=
               <strong>{totalFlowResult.execution}</strong>
             </p>
+          )}
+          {pcBrowseResult && (
+            <div>
+              <p className="ete-meta-line">
+                PC Repo (<strong>{pcBrowseResult.machine?.repoName ?? 'workspace'}</strong>):{' '}
+                <strong>{pcBrowseResult.relativePath}</strong> ({pcBrowseResult.kind}) · ollama=
+                <strong>{pcBrowseResult.machine?.ollamaCli ?? 'offline/missing'}</strong> · docker=
+                <strong>{pcBrowseResult.machine?.dockerCli ?? 'missing'}</strong> · composeLocalBrain=
+                <strong>{String(pcBrowseResult.machine?.dockerComposeLocalBrain ?? false)}</strong>
+              </p>
+              {Array.isArray(pcBrowseResult.entries) && pcBrowseResult.entries.length > 0 && (
+                <ul className="ete-record-list">
+                  {pcBrowseResult.entries.slice(0, 12).map((item) => (
+                    <li key={item.path} className="ete-record-item">
+                      <strong>{item.path}</strong> · {item.type}
+                      {typeof item.sizeBytes === 'number' ? ` · ${item.sizeBytes}B` : ''}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+          {flowHistory.length > 0 && (
+            <ul className="ete-record-list" aria-label="PC to Web Live Flow Mirror">
+              {flowHistory.slice(0, 8).map((flowItem) => (
+                <li key={flowItem.id} className="ete-record-item">
+                  <strong>{flowItem.id}</strong> [{flowItem.source}] ·{' '}
+                  <span className="ete-badge">{flowItem.status}</span> · ports={flowItem.portsActive}/
+                  {flowItem.portsTotal} · {flowItem.brainEngine} · {flowItem.intent}
+                </li>
+              ))}
+            </ul>
           )}
           {vroEntries.length > 0 && (
             <ul className="ete-record-list">

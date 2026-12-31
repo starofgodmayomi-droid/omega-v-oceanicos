@@ -57,7 +57,11 @@ Before staging in Canopy (`transport: 'NONE'`, `status: 'STAGED_ONLY'`), `comput
 ## 5. Total Async + Sync Full-Stack Flow (`omega.house-total-flow.v1`)
 
 - **API (`apps/api/src/house-total-flow-route.ts`):** `POST /v1/house/flow` (and `/api/v1/house/flow`) binds `KAI Shield` + `G_Ø` Lock + concurrent `Promise.allSettled` async fan-out (5-port presence, `:11434` Ollama brain health, `:8088` companion tensor, optional SSRF/Sanctuary-gated `executeBoundedBrowse`) + opt-in ELION/OMEGA inference + `VroVaultStore` staging (`STAGED_ONLY`, `NOT_EXECUTED`) + live `/v1/stream` SSE event `HOUSE_TOTAL_FLOW` for Web OS mirroring.
-- **CLI & Dev Orchestrator (`bin/oceanicos.mjs`, `bin/dev-server.mjs`):**
-  - `node bin/oceanicos.mjs house --pc [--json]` reads local PC runtime, GPU (`nvidia-smi`), built assets, and 5-port status without exposing environment secrets.
-  - `node bin/oceanicos.mjs house --flow <intent> [--ollama] [--browse <url>] [--json]` executes `POST /v1/house/flow` live (or fails closed offline via `LOCAL_CHECKOUT`).
+- **CLI & Dev Orchestrator (`bin/oceanicos.mjs`, `bin/dev-server.mjs`, `scripts/install-local-pc.mjs`):**
+  - `node bin/oceanicos.mjs house --pc [--json]` reads local PC runtime, GPU (`nvidia-smi`), Docker CLI, built assets, and 5-port status without exposing environment secrets.
+  - `node bin/oceanicos.mjs house --docker [--json]` inspects `docker-compose.local-brain.yml` syntax and local Docker daemon reachability (`ONLINE` vs `UNKNOWN`).
+  - `node bin/oceanicos.mjs house --pc-browse [relPath] [--query text] [--json]` calls `POST /v1/house/pc/browse` (`GET|POST /v1/house/pc/browse`) with strict canonical repo containment and `G_Ø` null-space filtering (`taproot/`, `kai_ledger*`, `.env*`, `.omega/`, `*.pem/*.key/*.db` rejected `422 DIVERGENT`).
+  - `node bin/oceanicos.mjs house --flow <intent> [--ollama] [--browse <url>] [--pc-path <relPath>] [--json]` executes `POST /v1/house/flow` (`source: 'pc-cli'`, 55s Ollama timeout) live, appends to `GET /v1/house/flow/history`, and streams `HOUSE_TOTAL_FLOW` over `/v1/stream` to the Web OS `VRØ Vault & 11:11` Live Flow Mirror.
+  - `node bin/oceanicos.mjs install --pc [--apply] [--target <dir>] [--json]` (alias `pnpm install:pc`) inspects or writes local PC CLI shims (`oceanicos.cmd`, `oceanicos.ps1`, `oceanicos-app.cmd`, `oceanicos`).
+  - `docker compose -f docker-compose.local-brain.yml up -d` brings up the local-dev full-stack brain (`ollama` `:11434`, `qdrant` `:6333`, `api` `:5000`, `web` `:3000`, plus optional `host.docker.internal:11434` host GPU Ollama binding) without modifying production `docker-compose.yml`.
   - `bin/dev-server.mjs` routes runtime SQLite/JSONL state cleanly under `logs/oceanicos.db` and resolves Windows `ollama.exe` cleanly so booting all House services leaves git status clean.
