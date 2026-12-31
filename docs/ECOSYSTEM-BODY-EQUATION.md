@@ -34,7 +34,7 @@ Code removed from a change must still be explainable as a return to this equatio
 
 ## Outward ring
 
-`REPO_OUTWARD_RING` is the declared expansion: contract, kernel, API, web, CLI, docs, and the verified-upgrade skill. The list is not evidence. `pnpm compress:repo` is the observation.
+`REPO_OUTWARD_RING` is the declared expansion: contract, kernel, API, web, CLI, docs, and the verified-upgrade skill. It includes the KAI×ELION×OMEGA loop (`apps/api/src/execute-route.ts`) and the Evolution Law (`packages/mini/src/evolution.ts`), so an edit to either one changes the fold. The list is not evidence. `pnpm compress:repo` is the observation.
 
 ## API
 
