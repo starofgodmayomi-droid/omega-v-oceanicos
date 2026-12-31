@@ -60,13 +60,29 @@ The outward-ring digest is the same one recorded on 2026-12-28 for commit
 `5eab2adc`, so the House compressed to the same self on the same bytes.
 
 The same equation over the **whole tracked House**, not only the declared ring:
-`pnpm compress:house` (`scripts/compress-whole-house.ts`) hashes every readable
+`pnpm compress:house` (`scripts/compress-whole-house.ts`, lane logic in
+`scripts/lib/whole-house.ts`) hashes every readable
 tracked file into a lane of at most 64 surfaces (`MAX_EQUATION_SURFACES`), folds and
 expands each lane, then folds the lane digests into one body. On this checkout it
-read 1 297 of 1 321 tracked paths in 21 lanes, every lane `COMPRESSED` and reconciled
+read 1 301 of 1 325 tracked paths in 21 lanes, every lane `COMPRESSED` and reconciled
 `VERIFIED`, body `status=COMPRESSED`, digest
-`652ca39ca66f8d04398a20e4b34efd4db84dd7efd93d552f8201257b39f84be7`, 21 lane digests
+`f192e677b07c5e75e22fec169fb6c702d66f0c2d39b77e00ce55f94e1e222dc7`, 21 lane digests
 remembered, `issues=[]`.
+
+The same lanes run in two modes and must agree. `--mode=sync` folds one lane at a
+time; `--mode=async` interleaves lanes through the bounded parallel runtime
+(`runBoundedParallel`) and reads files asynchronously. Both modes hashed the same
+files in the same order and reported the same 21 lane digests and the same House
+digest, so the mode changes scheduling, not the body.
+
+Expansion is the same module in reverse. `pnpm compress:house --bodies=<path>` writes
+a receipt (House body plus lane bodies), and `pnpm expand:house <receipt>
+[--mode=sync|async]` (`scripts/expand-whole-house.ts`) expands the House body to its
+lane digests, each lane body to its file entries, and re-reads every entry from the
+checkout: 21 of 21 lanes digest-matched and 1 301 files reconciled, in both modes. A
+lane digest that does not match its lane body is refused — exit 2 with
+`DIGEST_MISMATCH` — so expansion is a check, not a rubber stamp. The round trip is
+covered by `tests/integration/whole-house-lanes.integration.test.ts`.
 
 The 24 tracked files above the 256 KB observation ceiling
 (`MAX_OBSERVED_FILE_BYTES`) were not folded; the run names them rather than dropping
@@ -75,10 +91,10 @@ assets. A digest names one state, so this record's own commit changes it: re-run
 command instead of trusting the number.
 
 The upgrade the whole-House compression names asks for exactly one thing: a human
-review of the verified repo memory at evidence hash `652ca39c…4be7`, covering those
+review of the verified repo memory at evidence hash `f192e677…5e75`, covering those
 21 lane digests. It does not ask for, and does not authorize, an execution —
-`upgrade.execution` stays `NOT_EXECUTED`. `COMPRESSED` means every folded file was
-read and non-empty; compression is not permission.
+`upgrade.execution` stays `NOT_EXECUTED`. `COMPRESSED` and `EXPANDED` mean every
+folded file was read inside the repo and was non-empty; compression is not permission.
 
 ## Last recorded full repository gate — 2026-12-27
 

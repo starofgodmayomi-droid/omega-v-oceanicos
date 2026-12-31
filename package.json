@@ -35,6 +35,7 @@
     "totality": "node scripts/oceanicos-totality.mjs",
     "compress:repo": "node --experimental-strip-types scripts/compress-repo-equation.ts",
     "compress:house": "node --experimental-strip-types scripts/compress-whole-house.ts",
+    "expand:house": "node --experimental-strip-types scripts/expand-whole-house.ts",
     "flow:water": "node --experimental-strip-types scripts/compress-full-stack-water.ts",
     "verify:full": "pnpm run totality",
     "smoke:api": "pnpm build && node scripts/smoke-api.cjs",

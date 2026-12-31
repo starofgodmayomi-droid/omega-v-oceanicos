@@ -6,178 +6,109 @@
  * most 64 surfaces, each lane is folded and expanded back, and the lane digests are
  * folded into one body. Files above MAX_OBSERVED_FILE_BYTES are named, never dropped.
  *
+ * Two execution modes fold the same lanes: `sync` (one lane at a time) and `async`
+ * (lanes interleaved through the bounded parallel runtime). Both hash the same files
+ * in the same order, so both must report the same lane digests and House digest.
+ *
+ *   node scripts/compress-whole-house.ts [root] [--mode=sync|async] [--concurrency=N] [--bodies=<path>]
+ *
+ * --bodies writes the receipt that scripts/expand-whole-house.ts reverses.
+ *
  * COMPRESSED means this process read each folded file inside the repo and the bytes
  * were non-empty. It is not a deploy, a merge, or permission to upgrade:
  * upgrade.execution stays NOT_EXECUTED.
  */
-import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { writeFileSync } from 'node:fs';
 import {
-  compressRepoEquation,
-  expandRepoEquation,
   MAX_EQUATION_SURFACES,
   MAX_OBSERVED_FILE_BYTES,
-  type RepoOutwardRole,
-} from '../packages/mini/src/ecosystem-body-equation.ts';
+  compressHouse,
+  foldLanes,
+  foldLanesAsync,
+  observeSurfaces,
+  observeSurfacesAsync,
+  planLanes,
+  type WholeHouseMode,
+  type WholeHouseReceipt,
+} from './lib/whole-house.ts';
 
-const root = process.argv[2] ?? process.cwd();
-
-const CONTRACT_FILES =
-  /^(ECOSYSTEM_BODY|CHARTER|SWARM_PROTOCOL|AGENTS|CLAUDE|OMEGA_UPGRADE_MAX_COMPRESS|SECURITY|LICENSE|MANIFEST)\.md$/;
-
-const roleFor = (path: string): RepoOutwardRole => {
-  if (CONTRACT_FILES.test(path)) return 'contract';
-  if (path.startsWith('packages/')) return 'kernel';
-  if (path.startsWith('apps/api/')) return 'api';
-  if (path.startsWith('apps/web/')) return 'web';
-  if (path.startsWith('bin/') || path.startsWith('scripts/')) return 'cli';
-  if (path.startsWith('skills/') || path.startsWith('.claude/skills/')) return 'skill';
-  if (path.startsWith('tests/') || path.includes('__tests__') || /\.test\.[cm]?[jt]sx?$/.test(path)) {
-    return 'test';
+const args = process.argv.slice(2);
+const flags = new Map<string, string>();
+const positional: string[] = [];
+for (const arg of args) {
+  if (arg.startsWith('--')) {
+    const [key, value = 'true'] = arg.slice(2).split('=');
+    flags.set(key, value);
+  } else {
+    positional.push(arg);
   }
-  return 'docs';
-};
-
-const sha256 = (bytes: Buffer): string => createHash('sha256').update(bytes).digest('hex');
-
-const trackedFiles = (): string[] =>
-  execFileSync('git', ['-C', root, 'ls-files', '-z'], { maxBuffer: 64 * 1024 * 1024 })
-    .toString('utf8')
-    .split('\0')
-    .filter(Boolean)
-    .sort();
-
-type Surface = {
-  id: string;
-  path: string;
-  role: RepoOutwardRole;
-  evidence: string | null;
-  scam: boolean;
-  authority: number;
-  required: number;
-  expected: string;
-  observed: string;
-};
-
-const observed: Surface[] = [];
-const unreadable: Array<{ path: string; reason: string }> = [];
-const overCeiling: Array<{ path: string; bytes: number }> = [];
-const ids = new Set<string>();
-
-const idFor = (path: string): string => {
-  const base = path.toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^[-.]+/, '').slice(0, 58);
-  let id = /^[a-z0-9]/.test(base) ? base : `f-${base}`;
-  let suffix = 2;
-  while (ids.has(id)) {
-    id = `${base.slice(0, 54)}-${suffix++}`;
-  }
-  ids.add(id);
-  return id;
-};
-
-for (const path of trackedFiles()) {
-  let size = 0;
-  try {
-    size = statSync(join(root, path)).size;
-  } catch {
-    unreadable.push({ path, reason: 'missing' });
-    continue;
-  }
-  if (size < 1) {
-    unreadable.push({ path, reason: 'empty' });
-    continue;
-  }
-  if (size > MAX_OBSERVED_FILE_BYTES) {
-    overCeiling.push({ path, bytes: size });
-    continue;
-  }
-  const bytes = readFileSync(join(root, path));
-  const hash = sha256(bytes);
-  observed.push({
-    id: idFor(path),
-    path,
-    role: roleFor(path),
-    evidence: `filesystem:${bytes.length}`,
-    scam: false,
-    authority: 1,
-    required: 1,
-    expected: hash,
-    observed: hash,
-  });
 }
 
-const lanes: Surface[][] = [];
-for (let index = 0; index < observed.length; index += MAX_EQUATION_SURFACES) {
-  lanes.push(observed.slice(index, index + MAX_EQUATION_SURFACES));
+const root = positional[0] ?? process.cwd();
+const mode: WholeHouseMode = flags.get('mode') === 'async' ? 'async' : 'sync';
+const concurrency = Number(flags.get('concurrency') ?? 4);
+if (!Number.isInteger(concurrency) || concurrency < 1) {
+  process.stderr.write('--concurrency must be a positive integer\n');
+  process.exit(2);
 }
+const bodiesPath = flags.get('bodies') ?? null;
 
-const laneReports = lanes.map((lane, index) => {
-  const compression = compressRepoEquation(lane);
-  const expansion = compression.body ? expandRepoEquation(compression.body) : null;
-  let reconciliation = 'INVALID';
-  if (expansion && expansion.status === 'EXPANDED') {
-    reconciliation = expansion.entries.every((entry) => {
-      try {
-        return sha256(readFileSync(join(root, entry.path))) === entry.observed;
-      } catch {
-        return false;
-      }
-    })
-      ? 'VERIFIED'
-      : 'DIVERGENT';
-  }
-  return {
-    lane: index,
-    files: lane.length,
-    first: lane[0]?.path ?? null,
-    last: lane[lane.length - 1]?.path ?? null,
-    status: compression.status,
-    digest: compression.body?.digest ?? null,
-    reconciliation,
+const main = async (): Promise<void> => {
+  const observation =
+    mode === 'async' ? await observeSurfacesAsync(root) : observeSurfaces(root);
+  const lanes = planLanes(observation.surfaces);
+  const folds =
+    mode === 'async'
+      ? await foldLanesAsync(lanes, { root, concurrency })
+      : foldLanes(lanes, root);
+
+  const laneReports = folds.map((fold) => fold.report);
+  const house = compressHouse(laneReports);
+
+  const report = {
+    root,
+    law: 'ECOSYSTEM_BODY.md',
+    mode,
+    concurrency: mode === 'async' ? concurrency : 1,
+    tracked: observation.tracked,
+    folded: observation.surfaces.length,
+    lanes: laneReports.length,
+    laneCapacity: MAX_EQUATION_SURFACES,
+    fileCeilingBytes: MAX_OBSERVED_FILE_BYTES,
+    overCeiling: observation.overCeiling,
+    unreadable: observation.unreadable,
+    laneReports,
+    status: house.status,
+    digest: house.body?.digest ?? null,
+    remembered: house.body?.memory.length ?? 0,
+    halt: house.body?.halt ?? null,
+    upgrade: house.upgrade,
+    issues: house.issues,
+    receiptPath: bodiesPath,
+    evidenceBoundary:
+      'COMPRESSED means every folded file was read inside the repo and was non-empty; files above the observation ceiling are named, not folded. It is not a deploy, a merge, or permission to upgrade. upgrade.execution stays NOT_EXECUTED.',
   };
-});
 
-const laneSurfaces: Surface[] = laneReports.map((report) => ({
-  id: `lane-${String(report.lane).padStart(2, '0')}`,
-  path: `lanes/${String(report.lane).padStart(2, '0')}.body`,
-  role: 'contract',
-  evidence: report.digest ? `lanes:${report.files}` : null,
-  scam: false,
-  authority: 1,
-  required: 1,
-  expected: report.digest ?? '',
-  observed: report.digest ?? '',
-}));
+  if (bodiesPath && house.body) {
+    const receipt: WholeHouseReceipt = {
+      mode,
+      body: house.body,
+      laneBodies: folds.map((fold) => fold.body),
+    };
+    writeFileSync(bodiesPath, `${JSON.stringify(receipt, null, 2)}\n`);
+  }
 
-const house = compressRepoEquation(laneSurfaces);
+  process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
 
-const report = {
-  root,
-  law: 'ECOSYSTEM_BODY.md',
-  tracked: observed.length + overCeiling.length + unreadable.length,
-  folded: observed.length,
-  lanes: laneReports.length,
-  laneCapacity: MAX_EQUATION_SURFACES,
-  fileCeilingBytes: MAX_OBSERVED_FILE_BYTES,
-  overCeiling,
-  unreadable,
-  laneReports,
-  status: house.status,
-  digest: house.body?.digest ?? null,
-  remembered: house.body?.memory.length ?? 0,
-  halt: house.body?.halt ?? null,
-  upgrade: house.upgrade,
-  issues: house.issues,
-  evidenceBoundary:
-    'COMPRESSED means every folded file was read inside the repo and was non-empty; files above the observation ceiling are named, not folded. It is not a deploy, a merge, or permission to upgrade. upgrade.execution stays NOT_EXECUTED.',
+  const reconciled = laneReports.every(
+    (lane) => lane.status === 'COMPRESSED' && lane.reconciliation === 'VERIFIED',
+  );
+  if (house.status === 'COMPRESSED' && reconciled) process.exit(0);
+  if (house.status === 'INVALID' || house.body?.halt) process.exit(2);
+  process.exit(1);
 };
 
-process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
-const reconciled = laneReports.every(
-  (lane) => lane.status === 'COMPRESSED' && lane.reconciliation === 'VERIFIED',
-);
-if (house.status === 'COMPRESSED' && reconciled) process.exit(0);
-if (house.status === 'INVALID' || house.body?.halt) process.exit(2);
-process.exit(1);
+main().catch((error) => {
+  process.stderr.write(`${error instanceof Error ? error.stack ?? error.message : String(error)}\n`);
+  process.exit(2);
+});
