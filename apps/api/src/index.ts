@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { LocalEmbeddingMemory, MAX_PROOF_OF_WORK_ATTEMPTS, RememberEngine } from '@oceanicos/remember';
-import { attestEcosystemBodyThroughTaproot, FileConnectorObservationStore, FileValueNavigatorStore, LocalSenderbox, MiniKernel, buildOmegaWaterFlow, compressRepoEquation, compressRepoTowardUpgrade, compressSingleBody, evaluateEcosystemFixpoint, executeAuthorizedTransition, expandRepoEquation, expandSingleBody, ECOSYSTEM_BODY_EQUATION_ID, ECOSYSTEM_BODY_EQUATION_SOURCE, ECOSYSTEM_BODY_REALITY, EQUATION_LAW_OBSERVATION, EQUATION_TEXT, REPO_OUTWARD_RING, listOmegaWorkers, resolveChangeAdmission, verifyExecutedReality, trainBPE, mergesToArray, OCEANIC_LIVING_CHARTER_CORE_TEXT } from '@oceanicos/mini';
+import { attestEcosystemBodyThroughTaproot, attestOmiWaveThroughTaproot, compressOmiWave, FileConnectorObservationStore, FileValueNavigatorStore, LocalSenderbox, MiniKernel, buildOmegaWaterFlow, compressRepoEquation, compressRepoTowardUpgrade, compressSingleBody, evaluateEcosystemFixpoint, executeAuthorizedTransition, expandRepoEquation, expandSingleBody, ECOSYSTEM_BODY_EQUATION_ID, ECOSYSTEM_BODY_EQUATION_SOURCE, ECOSYSTEM_BODY_REALITY, EQUATION_LAW_OBSERVATION, EQUATION_TEXT, REPO_OUTWARD_RING, listOmegaWorkers, resolveChangeAdmission, verifyExecutedReality, trainBPE, mergesToArray, OCEANIC_LIVING_CHARTER_CORE_TEXT } from '@oceanicos/mini';
 import type { SingleBodyEntry } from '@oceanicos/mini';
 import { AsymmetricValidationGuard, DeclarativeVerificationEngine, MultiRegionMeshConvergence } from '@oceanicos/verification';
 import { ObserverEngine } from '@oceanicos/observer';
@@ -743,9 +743,45 @@ export function createApp(
         }
         : { status: 'INVALID', issues: compression.issues },
     };
+    // 8B omi wave: the same fold projected onto spirit ⊗ body ⊗ soul and
+    // compressed into eight bands. The axes are a declared projection of reads
+    // that already exist here; the soul axis carries no signed delta because
+    // this route observes no time series, so ∂Soul/∂t stays NOT_OBSERVED.
+    const wave = compressOmiWave({
+      spirit: {
+        status: fixpoint.status,
+        source: 'ecosystem-fixpoint',
+        detail: fixpoint.halt
+          ? `fixpoint halted at ${fixpoint.reason}`
+          : `fixpoint ${fixpoint.status} over ${fixpoint.memory.length} remembered step(s)`,
+        digest: createHash('sha256').update(JSON.stringify(fixpoint)).digest('hex'),
+      },
+      body: {
+        status: compression.status === 'COMPRESSED' ? 'VERIFIED' : 'UNKNOWN',
+        source: 'single-body-compression',
+        detail: compression.status === 'COMPRESSED'
+          ? `${compression.body.count} record(s) in ${compression.body.filled}/${compression.body.space.capacity} cells`
+          : 'the compression carries no body',
+        digest: compression.status === 'COMPRESSED' ? compression.body.digest : null,
+      },
+      soul: {
+        status: capability.humanAuthorizationRequired ? 'SUPPORTED' : 'UNKNOWN',
+        source: 'kernel-governance',
+        detail: `human authorization ${capability.humanAuthorizationRequired ? 'required' : 'not required'} · ledger ${ledgerIntact ? 'intact' : 'divergent'}`,
+        digest: createHash('sha256').update(JSON.stringify({
+          humanAuthorizationRequired: capability.humanAuthorizationRequired,
+          ledgerIntact,
+          failClosed: true,
+        })).digest('hex'),
+      },
+    });
     // The same five-step ΔVRØ record verdict the Taproot panel serves, attested
     // over this fold's own report. It mutates nothing and stays NOT_EXECUTED.
-    return { ...bodyReport, taproot: attestEcosystemBodyThroughTaproot(bodyReport) };
+    return {
+      ...bodyReport,
+      taproot: attestEcosystemBodyThroughTaproot(bodyReport),
+      wave: { ...wave, taproot: attestOmiWaveThroughTaproot(wave) },
+    };
   });
   fastify.post('/v1/ecosystem/body/expand', { preHandler: requireReadAccess }, async (request: any, reply) => {
     const result = expandCompressedSingleBodyPayload(request.body);

@@ -176,6 +176,42 @@ the anchor digest and the boundary, and states the read is unattested when a
 read arrives without a `taproot` block. The panel renders the API's verdict; it
 does not compute one and keeps no anchor history.
 
+## 8B omi wave — spirit ⊗ body ⊗ soul
+
+`compressOmiWave()` and `attestOmiWaveThroughTaproot()` in
+`packages/mini/src/omi-wave.ts` project one bounded read onto three axes —
+`spirit` (the meaning the fold carries, expected ≡ observed), `body` (the
+runtime that actually runs), `soul` (dignity that does not decrease,
+∂Soul/∂t ≥ 0) — and eight bands, the stages of the water of reality
+(`REALITY → … → RETURN`). 8 bands × 3 axes = 24 cells, and the wave digest is
+recomputed over exactly those cells and the axis states.
+
+`GET /v1/ecosystem/body` carries the result as its `wave` block, with its own
+`taproot` record. The axes are a declared projection (`omi.wave.v1`) of reads
+that route already performs: `spirit` from the ecosystem fixpoint, `body` from
+the 4×4×4×4 compression, `soul` from the kernel's governance boundary and the
+ledger integrity. No axis is read from disk for this block.
+
+- An axis is `OBSERVED` only when its read carries a known status and a 64-hex
+  digest (Omi: evidence with no digest cannot pass). A missing or digestless
+  axis is `UNKNOWN`, not assumed.
+- `DIVERGENT` comes from a `DIVERGENT` status or a negative soul delta. The
+  wave's own record declares dignity non-decreasing, so an observed soul delta
+  below zero halts at `VERIFY` as `DIVERGENT` (`EXPECTATION_MISMATCH`).
+- `FLOWING` means all three axes were legible and none contradicted itself. It
+  is not a claim that the house is healthy, that work circulated, or that
+  anything was deployed.
+- The soul axis carries `delta: null` on this read because the route observes no
+  time series, so the panel states ∂Soul/∂t as **not observed** rather than
+  inventing a derivative.
+- `execution` stays `NOT_EXECUTED` and the ledger is untouched.
+
+The surface mirrors the wave in `apps/web/src/SingleBodyPanel.tsx`: the badge,
+the eight band rows of three pips each, each axis's state and detail, the soul
+derivative line, the wave's own record, and the wave boundary. It states the
+wave is unattested when a read arrives without a `wave` block, and it renders
+the API's verdict without computing one.
+
 ## Proof boundary
 
 `VERIFIED` from this kernel means the payload is internally consistent. It is not

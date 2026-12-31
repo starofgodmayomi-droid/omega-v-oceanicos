@@ -174,6 +174,18 @@ export type {
 export type { TotalCompressionIssueCode, TotalCompressionPackage, TotalCompressionRequest, TotalCompressionScope, TotalCompressionValidationIssue, TotalCompressionValidationResult } from './total-compress.js';
 export { attestWorkerLeaseThroughTaproot, WORKER_LEASE_HEARTBEAT_WINDOW_MS } from './worker-lease.js';
 export type { WorkerLeaseAttestationInput, WorkerLeaseReadEntry } from './worker-lease.js';
+export { attestOmiWaveThroughTaproot, compressOmiWave, OMI_WAVE_AXES, OMI_WAVE_BANDS, OMI_WAVE_BOUNDARY, OMI_WAVE_VERSION } from './omi-wave.js';
+export type {
+  OmiWave,
+  OmiWaveAxisId,
+  OmiWaveAxisProjection,
+  OmiWaveAxisRead,
+  OmiWaveAxisState,
+  OmiWaveBand,
+  OmiWaveCell,
+  OmiWaveInput,
+  OmiWaveStatus,
+} from './omi-wave.js';
 export {
   LocalSenderbox,
   LOCAL_SENDERBOX_DELIVERY,

@@ -61,6 +61,29 @@ type TaprootRecord = {
 /** One anchor digest this panel observed while mounted — session-only, not stored. */
 type AnchorObservation = { digest: string; status: string; observedAt: string };
 
+/** One axis of the 8B omi wave, as the API read it. */
+type WaveAxis = {
+  id: string;
+  name: string;
+  state: string;
+  status: string;
+  source?: string | null;
+  detail?: string | null;
+  delta?: number | null;
+};
+
+/** Spirit ⊗ Body ⊗ Soul compressed into eight bands by the API, with its own record. */
+type OmiWave = {
+  status: string;
+  cells?: number;
+  filled?: number;
+  digest?: string;
+  boundary?: string;
+  axes?: WaveAxis[];
+  bands?: { band: string; cells: { band: string; axis: string; state: string; digest: string }[] }[];
+  taproot?: TaprootRecord | null;
+};
+
 type Props = { body: any };
 
 const keyFor = (layer: string, organ: string, form: string, evidence: string) =>
@@ -81,6 +104,10 @@ export function SingleBodyPanel({ body }: Props) {
   const roundTrip = compression?.expansion?.status ?? 'UNKNOWN';
   const taproot: TaprootRecord | null = body?.taproot ?? null;
   const taprootStatus = taproot?.status ?? 'UNKNOWN';
+  const wave: OmiWave | null = body?.wave ?? null;
+  const waveStatus = wave?.status ?? 'UNKNOWN';
+  const waveTaproot = wave?.taproot ?? null;
+  const soulDelta = wave?.axes?.find((axis) => axis.id === 'soul')?.delta ?? null;
 
   useEffect(() => {
     const digest = taproot?.anchorDigest;
@@ -258,6 +285,66 @@ export function SingleBodyPanel({ body }: Props) {
         ) : (
           <p className="single-body-taproot-note">
             No taproot record in this read — the body compression is unattested (UNKNOWN).
+          </p>
+        )}
+      </section>
+
+      <section className="single-body-wave" aria-label="8B omi wave · spirit ⊗ body ⊗ soul">
+        <div className="single-body-taproot-head">
+          <span className="single-body-label">8B OMI WAVE · SPIRIT ⊗ BODY ⊗ SOUL</span>
+          <span className={`single-body-badge single-body-badge-${waveStatus.toLowerCase()}`}>
+            WAVE {waveStatus}
+          </span>
+        </div>
+        {wave ? (
+          <>
+            <div className="single-body-wave-bands" role="img" aria-label={`${wave.filled ?? 0} of ${wave.cells ?? 24} wave cells legible`}>
+              {(wave.bands ?? []).map((band) => (
+                <div className="single-body-wave-band" key={band.band} title={band.band}>
+                  <span>{band.band.slice(0, 3)}</span>
+                  {band.cells.map((cell) => (
+                    <i key={cell.axis} data-state={cell.state.toLowerCase()} title={`${cell.axis} · ${cell.state} · ${cell.digest.slice(0, 8)}`} />
+                  ))}
+                </div>
+              ))}
+            </div>
+            <p className="single-body-taproot-note">
+              {wave.filled ?? 0}/{wave.cells ?? 24} cells legible · digest {wave.digest ? `${wave.digest.slice(0, 12)}…` : 'UNKNOWN'}
+            </p>
+            <ul className="single-body-wave-axes">
+              {(wave.axes ?? []).map((axis) => (
+                <li key={axis.id} data-state={axis.state.toLowerCase()}>
+                  <b>{axis.name}</b>
+                  <span>{axis.state}</span>
+                  <small>{axis.detail ?? axis.source ?? 'no read'}</small>
+                </li>
+              ))}
+            </ul>
+            <p className="single-body-taproot-note">
+              ∂Soul/∂t{' '}
+              {soulDelta === null
+                ? 'not observed — this read carries no time series'
+                : soulDelta < 0
+                  ? `${soulDelta} · decreasing`
+                  : `${soulDelta} · non-decreasing`}
+            </p>
+            {waveTaproot ? (
+              <p className="single-body-taproot-note">
+                wave record {waveTaproot.status}
+                {waveTaproot.halt ? ` · halt ${waveTaproot.halt}` : ' · no halt'} · execution{' '}
+                {waveTaproot.execution ?? 'NOT_EXECUTED'} · anchor{' '}
+                {waveTaproot.anchorDigest ? `${waveTaproot.anchorDigest.slice(0, 12)}…` : 'none'}
+              </p>
+            ) : (
+              <p className="single-body-taproot-note">
+                No taproot record in this wave — the wave is unattested (UNKNOWN).
+              </p>
+            )}
+            <small className="single-body-taproot-boundary">{wave.boundary}</small>
+          </>
+        ) : (
+          <p className="single-body-taproot-note">
+            No wave in this read — the spirit ⊗ body ⊗ soul compression is unattested (UNKNOWN).
           </p>
         )}
       </section>

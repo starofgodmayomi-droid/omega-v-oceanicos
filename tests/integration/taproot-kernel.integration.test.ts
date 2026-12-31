@@ -6,9 +6,17 @@ import { createApp } from '../../apps/api/dist/index.js';
 import { runTaprootKernel, type TaprootSurface } from '../../packages/mini/src/taproot.ts';
 
 const require = createRequire(import.meta.url);
-const { attestEcosystemBodyThroughTaproot, attestWorkerLeaseThroughTaproot, WORKER_LEASE_HEARTBEAT_WINDOW_MS } = require('../../packages/mini/dist/index.js') as {
+const {
+  attestEcosystemBodyThroughTaproot,
+  attestOmiWaveThroughTaproot,
+  attestWorkerLeaseThroughTaproot,
+  compressOmiWave,
+  WORKER_LEASE_HEARTBEAT_WINDOW_MS,
+} = require('../../packages/mini/dist/index.js') as {
   attestEcosystemBodyThroughTaproot: typeof import('../../packages/mini/src/single-body.ts').attestEcosystemBodyThroughTaproot;
+  attestOmiWaveThroughTaproot: typeof import('../../packages/mini/src/omi-wave.ts').attestOmiWaveThroughTaproot;
   attestWorkerLeaseThroughTaproot: typeof import('../../packages/mini/src/worker-lease.ts').attestWorkerLeaseThroughTaproot;
+  compressOmiWave: typeof import('../../packages/mini/src/omi-wave.ts').compressOmiWave;
   WORKER_LEASE_HEARTBEAT_WINDOW_MS: typeof import('../../packages/mini/src/worker-lease.ts').WORKER_LEASE_HEARTBEAT_WINDOW_MS;
 };
 
@@ -304,4 +312,99 @@ test('the kernel always records all five steps, halting ones marked not reached'
     verdict.steps.slice(1).map((step) => step.status),
     ['NOT_EXECUTED', 'NOT_EXECUTED', 'NOT_EXECUTED', 'NOT_EXECUTED']
   );
+});
+
+const LEGIBLE_AXES = {
+  spirit: { status: 'VERIFIED', source: 'ecosystem-fixpoint', detail: 'expected ≡ observed', digest: 'a'.repeat(64) },
+  body: { status: 'VERIFIED', source: 'single-body-compression', detail: '7 records in 7/256 cells', digest: 'b'.repeat(64) },
+  soul: { status: 'SUPPORTED', source: 'kernel-governance', detail: 'human authorization required', digest: 'c'.repeat(64), delta: null },
+};
+
+test('the 8B omi wave compresses spirit ⊗ body ⊗ soul into eight bands', () => {
+  const wave = compressOmiWave(LEGIBLE_AXES);
+  assert.equal(wave.version, 'omi.wave.v1');
+  assert.equal(wave.status, 'FLOWING');
+  assert.equal(wave.cells, 24);
+  assert.equal(wave.filled, 24);
+  assert.equal(wave.bands.length, 8);
+  assert.deepEqual(
+    wave.bands.map((band) => band.band),
+    ['REALITY', 'ATTENTION', 'INTENTION', 'ACTION', 'CONSEQUENCE', 'OBSERVATION', 'LEARNING', 'RETURN']
+  );
+  assert.deepEqual(wave.axes.map((axis) => axis.state), ['OBSERVED', 'OBSERVED', 'OBSERVED']);
+  assert.match(wave.digest, /^[0-9a-f]{64}$/);
+  assert.equal(wave.execution, 'NOT_EXECUTED');
+  assert.equal(wave.ledgerMutation, false);
+
+  const partial = compressOmiWave({ ...LEGIBLE_AXES, soul: null });
+  assert.equal(partial.status, 'UNKNOWN');
+  assert.equal(partial.filled, 16);
+
+  const noDigest = compressOmiWave({ ...LEGIBLE_AXES, body: { ...LEGIBLE_AXES.body, digest: 'not-a-digest' } });
+  assert.equal(noDigest.axes.find((axis) => axis.id === 'body')?.state, 'UNKNOWN');
+  assert.equal(noDigest.status, 'UNKNOWN');
+
+  const decreasing = compressOmiWave({ ...LEGIBLE_AXES, soul: { ...LEGIBLE_AXES.soul, delta: -0.4 } });
+  assert.equal(decreasing.status, 'DIVERGENT');
+  assert.equal(decreasing.axes.find((axis) => axis.id === 'soul')?.state, 'DIVERGENT');
+});
+
+test('the omi wave is attested by the same five-step record and refuses a decreasing soul', () => {
+  const verified = attestOmiWaveThroughTaproot(compressOmiWave(LEGIBLE_AXES));
+  assert.equal(verified.status, 'VERIFIED');
+  assert.equal(verified.halt, null);
+  assert.equal(verified.execution, 'NOT_EXECUTED');
+  assert.equal(verified.ledgerMutation, false);
+  assert.equal(verified.steps.length, 5);
+  assert.equal(verified.steps[3].status, 'NOT_EXECUTED');
+  assert.match(verified.anchorDigest ?? '', /^[0-9a-f]{64}$/);
+
+  const decreasing = attestOmiWaveThroughTaproot(
+    compressOmiWave({ ...LEGIBLE_AXES, soul: { ...LEGIBLE_AXES.soul, delta: -0.4 } })
+  );
+  assert.equal(decreasing.status, 'DIVERGENT');
+  assert.equal(decreasing.halt, 'VERIFY');
+  assert.equal(decreasing.reason, 'EXPECTATION_MISMATCH');
+  assert.equal(decreasing.execution, 'NOT_EXECUTED');
+
+  const missing = attestOmiWaveThroughTaproot(null);
+  assert.equal(missing.status, 'UNKNOWN');
+  assert.equal(missing.halt, 'OBSERVE');
+  assert.equal(missing.ledgerMutation, false);
+
+  const noDigest = attestOmiWaveThroughTaproot({ ...compressOmiWave(LEGIBLE_AXES), digest: '' });
+  assert.equal(noDigest.status, 'UNKNOWN');
+  assert.equal(noDigest.halt, 'VERIFY');
+  assert.equal(noDigest.reason, 'EVIDENCE_REQUIRED');
+});
+
+test('GET /v1/ecosystem/body serves the 8B omi wave with its own taproot record', async () => {
+  const app = createApp(':memory:', false);
+  try {
+    const response = await app.inject({ method: 'GET', url: '/v1/ecosystem/body' });
+    const body = response.json();
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(body.wave.version, 'omi.wave.v1');
+    assert.equal(body.wave.cells, 24);
+    assert.equal(body.wave.bands.length, 8);
+    assert.deepEqual(
+      body.wave.axes.map((axis: any) => axis.id),
+      ['spirit', 'body', 'soul']
+    );
+    // Only legible axes fill cells: no axis is assumed, and no derivative of
+    // dignity is claimed when the read carries no time series.
+    const legible = body.wave.axes.filter((axis: any) => axis.state !== 'UNKNOWN').length;
+    assert.equal(body.wave.filled, legible * 8);
+    assert.equal(body.wave.axes.find((axis: any) => axis.id === 'soul').delta, null);
+    assert.match(body.wave.digest, /^[0-9a-f]{64}$/);
+    assert.equal(body.wave.taproot.status, 'VERIFIED');
+    assert.equal(body.wave.taproot.halt, null);
+    assert.equal(body.wave.taproot.execution, 'NOT_EXECUTED');
+    assert.equal(body.wave.taproot.ledgerMutation, false);
+    assert.equal(body.wave.taproot.steps.length, 5);
+    assert.match(body.wave.taproot.anchorDigest, /^[0-9a-f]{64}$/);
+  } finally {
+    await app.close();
+  }
 });

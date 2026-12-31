@@ -2785,6 +2785,14 @@ body {
   border-color: rgba(239, 68, 68, 0.44);
   color: var(--omega-dissent);
 }
+.single-body-badge-flowing {
+  border-color: rgba(6, 182, 212, 0.44);
+  color: var(--omega-current);
+}
+.single-body-badge-unknown {
+  border-color: rgba(148, 163, 184, 0.3);
+  color: var(--omega-unknown);
+}
 .single-body-equation {
   display: flex;
   flex-wrap: wrap;
@@ -3016,6 +3024,73 @@ body {
   color: var(--omega-unknown);
   font: 8px var(--font-mono);
   opacity: 0.8;
+}
+.single-body-wave {
+  margin-top: 10px;
+  padding: 9px 10px;
+  border: 1px solid rgba(34, 211, 238, 0.16);
+  border-radius: 10px;
+  background: rgba(8, 20, 34, 0.5);
+}
+.single-body-wave-bands {
+  display: grid;
+  gap: 3px;
+  margin-top: 8px;
+}
+.single-body-wave-band {
+  display: grid;
+  grid-template-columns: 30px repeat(3, 1fr);
+  align-items: center;
+  gap: 4px;
+}
+.single-body-wave-band span {
+  color: var(--omega-unknown);
+  font: 8px var(--font-mono);
+  letter-spacing: 0.08em;
+}
+.single-body-wave-band i {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+}
+.single-body-wave-band i[data-state="observed"] { background: var(--omega-current); }
+.single-body-wave-band i[data-state="divergent"] { background: var(--omega-dissent); }
+.single-body-wave-axes {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.single-body-wave-axes li {
+  display: grid;
+  grid-template-columns: 52px 74px 1fr;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 6px;
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.4);
+}
+.single-body-wave-axes b {
+  color: var(--omega-foam-muted);
+  font: 9px var(--font-mono);
+  letter-spacing: 0.06em;
+}
+.single-body-wave-axes span {
+  color: var(--omega-unknown);
+  font: 8px var(--font-mono);
+  letter-spacing: 0.08em;
+}
+.single-body-wave-axes li[data-state="observed"] span { color: var(--omega-current); }
+.single-body-wave-axes li[data-state="divergent"] span { color: var(--omega-dissent); }
+.single-body-wave-axes small {
+  color: var(--omega-unknown);
+  font: 8px var(--font-mono);
+  opacity: 0.8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .single-body-taproot-history-note {
   display: block;
