@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
@@ -31,14 +31,46 @@ import {
 
 const sha256Hex = (value: string): string => createHash('sha256').update(value, 'utf8').digest('hex');
 
+const TAPROOT_MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
+
+/**
+ * Candidate directories containing bundled Taproot assets: checkout root
+ * first, then packaged `dist/taproot`, then the current working directory.
+ */
+export function taprootCandidateDirs(
+  moduleDir: string = TAPROOT_MODULE_DIR,
+  cwd: string = process.cwd()
+): string[] {
+  return [
+    path.resolve(moduleDir, '../../../taproot'),
+    path.resolve(moduleDir, 'taproot'),
+    path.resolve(cwd, 'taproot'),
+  ];
+}
+
+/** Resolves a Taproot artifact across the candidate runtime directories. */
+export function resolveTaprootFile(
+  filename: string,
+  candidateDirs: readonly string[] = taprootCandidateDirs()
+): string | null {
+  for (const dir of candidateDirs) {
+    const candidate = path.join(dir, filename);
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
 function readCentFlowAttestation() {
-  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
   let fileText: string | null = null;
   let declaredSha256: string | null = null;
   try {
-    fileText = readFileSync(path.join(root, 'taproot', 'DeltaVRO_Cent_Flow.mq5'), 'utf8');
-    const observation = JSON.parse(readFileSync(path.join(root, 'taproot', 'delta-vro-cent-flow.observation.json'), 'utf8'));
-    declaredSha256 = typeof observation?.sha256 === 'string' ? observation.sha256 : null;
+    const sourcePath = resolveTaprootFile('DeltaVRO_Cent_Flow.mq5');
+    const observationPath = resolveTaprootFile('delta-vro-cent-flow.observation.json');
+    if (sourcePath && observationPath) {
+      fileText = readFileSync(sourcePath, 'utf8');
+      const observation = JSON.parse(readFileSync(observationPath, 'utf8'));
+      declaredSha256 = typeof observation?.sha256 === 'string' ? observation.sha256 : null;
+    }
   } catch {
     fileText = null;
     declaredSha256 = null;
@@ -151,18 +183,16 @@ export function verifyTaprootHandoffState(parsed: unknown): TaprootHandoffRead {
   return { status: 'VERIFIED', state, expected_hash, observed_hash };
 }
 
-const DEFAULT_HANDOFF_STATE_PATH = path.join(
-  path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..'),
-  'taproot',
-  'state.json'
-);
-
 /** Reads `taproot/state.json` and verifies its declared digest. */
-export function readTaprootHandoffState(
-  statePath: string = process.env.OMEGA_TAPROOT_STATE_PATH?.trim() || DEFAULT_HANDOFF_STATE_PATH
-): TaprootHandoffRead {
+export function readTaprootHandoffState(statePath?: string): TaprootHandoffRead {
+  const configured =
+    typeof statePath === 'string' ? statePath : process.env.OMEGA_TAPROOT_STATE_PATH?.trim();
+  const resolvedPath = configured ? configured : resolveTaprootFile('state.json');
+  if (!resolvedPath) {
+    return { status: 'UNKNOWN', state: null, reason: 'STATE_FILE_UNREADABLE' };
+  }
   try {
-    const parsed = JSON.parse(readFileSync(statePath, 'utf8')) as unknown;
+    const parsed = JSON.parse(readFileSync(resolvedPath, 'utf8')) as unknown;
     return verifyTaprootHandoffState(parsed);
   } catch {
     return { status: 'UNKNOWN', state: null, reason: 'STATE_FILE_UNREADABLE' };
@@ -286,13 +316,30 @@ export function registerTaprootRoutes(fastify: FastifyInstance): void {
     const attestation = readCentFlowAttestation();
     const handoff = readTaprootHandoffState();
     const observedAt = new Date().toISOString();
-    if (handoff.status === 'DIVERGENT') {
+    if (attestation.status === 'DIVERGENT' || handoff.status === 'DIVERGENT') {
       return reply.status(422).send({
         success: false,
         notation: TAPROOT_NOTATION,
         ...attestation,
         status: 'DIVERGENT',
-        error: 'STATE_HASH_MISMATCH',
+        error: handoff.status === 'DIVERGENT' ? 'STATE_HASH_MISMATCH' : attestation.reason ?? 'CENT_FLOW_DIVERGENT',
+        centFlowStatus: attestation.status,
+        handoff,
+        observed_at: observedAt,
+        boundary: 'File presence is not a trade. orderExecution stays NOT_EXECUTED.',
+      });
+    }
+    if (attestation.fileState === 'UNKNOWN' || attestation.status !== 'VERIFIED' || handoff.status !== 'VERIFIED') {
+      return reply.status(503).send({
+        success: false,
+        notation: TAPROOT_NOTATION,
+        ...attestation,
+        status: 'UNKNOWN',
+        error:
+          handoff.status !== 'VERIFIED'
+            ? 'HANDOFF_STATE_UNAVAILABLE'
+            : attestation.reason ?? 'CENT_FLOW_SOURCE_UNOBSERVED',
+        reason: handoff.status !== 'VERIFIED' ? handoff.reason : attestation.reason,
         centFlowStatus: attestation.status,
         handoff,
         observed_at: observedAt,
@@ -300,7 +347,7 @@ export function registerTaprootRoutes(fastify: FastifyInstance): void {
       });
     }
     return reply.status(200).send({
-      success: attestation.fileState !== 'UNKNOWN',
+      success: true,
       notation: TAPROOT_NOTATION,
       ...attestation,
       handoff,

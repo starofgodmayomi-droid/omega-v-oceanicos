@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { createApp } from '../../apps/api/dist/index.js';
-import { verifyTaprootHandoffState } from '../../apps/api/src/taproot-route.ts';
+import {
+  resolveTaprootFile,
+  taprootCandidateDirs,
+  verifyTaprootHandoffState,
+} from '../../apps/api/src/taproot-route.ts';
 import { runTaprootKernel, type TaprootSurface } from '../../packages/mini/src/taproot.ts';
 
 const require = createRequire(import.meta.url);
@@ -172,7 +176,10 @@ test('a handoff whose declared hash does not match fails closed on both state an
   }
 });
 
-test('a missing handoff file answers 503 UNKNOWN instead of a verdict', async () => {
+test('a missing or malformed handoff file answers 503 UNKNOWN on both state and cent-flow routes', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'omega-taproot-handoff-invalid-'));
+  const malformedPath = join(dir, 'state.json');
+  writeFileSync(malformedPath, JSON.stringify({ kernel: 'WRONG' }));
   const previous = process.env.OMEGA_TAPROOT_STATE_PATH;
   process.env.OMEGA_TAPROOT_STATE_PATH = join(tmpdir(), 'omega-taproot-handoff-absent', 'state.json');
   const app = createApp(':memory:', false);
@@ -185,10 +192,69 @@ test('a missing handoff file answers 503 UNKNOWN instead of a verdict', async ()
     assert.equal(body.reason, 'STATE_FILE_UNREADABLE');
     assert.equal(body.execution, 'NOT_EXECUTED');
     assert.equal(body.ledgerMutation, false);
+
+    const centFlowMissing = await app.inject({ method: 'GET', url: '/v1/taproot/cent-flow' });
+    const centFlowMissingBody = centFlowMissing.json();
+    assert.equal(centFlowMissing.statusCode, 503);
+    assert.equal(centFlowMissingBody.success, false);
+    assert.equal(centFlowMissingBody.status, 'UNKNOWN');
+    assert.equal(centFlowMissingBody.error, 'HANDOFF_STATE_UNAVAILABLE');
+    assert.equal(centFlowMissingBody.reason, 'STATE_FILE_UNREADABLE');
+    assert.equal(centFlowMissingBody.handoff.status, 'UNKNOWN');
+    assert.equal(centFlowMissingBody.orderExecution, 'NOT_EXECUTED');
+    assert.equal(centFlowMissingBody.ledgerMutation, false);
+
+    process.env.OMEGA_TAPROOT_STATE_PATH = malformedPath;
+    const centFlowMalformed = await app.inject({ method: 'GET', url: '/api/v1/taproot/cent-flow' });
+    const centFlowMalformedBody = centFlowMalformed.json();
+    assert.equal(centFlowMalformed.statusCode, 503);
+    assert.equal(centFlowMalformedBody.success, false);
+    assert.equal(centFlowMalformedBody.status, 'UNKNOWN');
+    assert.equal(centFlowMalformedBody.error, 'HANDOFF_STATE_UNAVAILABLE');
+    assert.equal(centFlowMalformedBody.reason, 'STATE_SCHEMA_INVALID');
+    assert.equal(centFlowMalformedBody.handoff.status, 'UNKNOWN');
+    assert.equal(centFlowMalformedBody.orderExecution, 'NOT_EXECUTED');
+    assert.equal(centFlowMalformedBody.ledgerMutation, false);
   } finally {
     await app.close();
     if (previous === undefined) delete process.env.OMEGA_TAPROOT_STATE_PATH;
     else process.env.OMEGA_TAPROOT_STATE_PATH = previous;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('packaged API dist includes taproot assets and resolves them without a checkout root', async () => {
+  for (const filename of ['state.json', 'DeltaVRO_Cent_Flow.mq5', 'delta-vro-cent-flow.observation.json']) {
+    const repoCopy = readFileSync(new URL(`../../taproot/${filename}`, import.meta.url), 'utf8');
+    const distCopy = readFileSync(new URL(`../../apps/api/dist/taproot/${filename}`, import.meta.url), 'utf8');
+    assert.equal(distCopy, repoCopy);
+  }
+
+  const bundleRoot = mkdtempSync(join(tmpdir(), 'omega-taproot-bundle-'));
+  const bundleDist = join(bundleRoot, 'api', 'dist');
+  const bundleTaproot = join(bundleDist, 'taproot');
+  mkdirSync(bundleTaproot, { recursive: true });
+  for (const filename of ['state.json', 'DeltaVRO_Cent_Flow.mq5', 'delta-vro-cent-flow.observation.json']) {
+    copyFileSync(
+      new URL(`../../apps/api/dist/taproot/${filename}`, import.meta.url),
+      join(bundleTaproot, filename)
+    );
+  }
+
+  try {
+    const resolvedState = resolveTaprootFile('state.json', taprootCandidateDirs(bundleDist, bundleRoot));
+    assert.equal(resolvedState, join(bundleTaproot, 'state.json'));
+    const resolvedSource = resolveTaprootFile(
+      'DeltaVRO_Cent_Flow.mq5',
+      taprootCandidateDirs(bundleDist, bundleRoot)
+    );
+    assert.equal(resolvedSource, join(bundleTaproot, 'DeltaVRO_Cent_Flow.mq5'));
+    const parsedPackaged = JSON.parse(readFileSync(resolvedState!, 'utf8'));
+    const handoff = verifyTaprootHandoffState(parsedPackaged);
+    assert.equal(handoff.status, 'VERIFIED');
+    assert.equal(handoff.status === 'VERIFIED' ? handoff.observed_hash : null, handoffDigestOf(readCommittedHandoff()));
+  } finally {
+    rmSync(bundleRoot, { recursive: true, force: true });
   }
 });
 
