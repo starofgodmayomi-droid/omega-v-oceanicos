@@ -66,6 +66,8 @@ export const API_ROUTE_INVENTORY = [
   'POST /api/v1/house/fold/expand',
   'GET /v1/house/omi-wave',
   'GET /api/v1/house/omi-wave',
+  'GET /v1/house/omi-soul-kernel',
+  'GET /api/v1/house/omi-soul-kernel',
   'GET /v1/repo/fold',
   'GET /api/v1/repo/fold',
   'POST /v1/repo/fold/expand',

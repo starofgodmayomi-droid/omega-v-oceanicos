@@ -4292,6 +4292,24 @@
       "tests_passed": true,
       "evidence_hash": "11d48e009b92abef7bac9abe306fefbdfdfcce0b10e3cabfb238bdcb969c3470",
       "next_delta": "The web door is source-wired. A browser was not opened and no model was started. Do not make ?omi=1 the default landing page from this pass."
+    },
+    {
+      "timestamp": "2026-12-31T23:19:46Z",
+      "agent_id": "grok",
+      "branch": "agent/grok/omi-kernel",
+      "status": "VERIFIED",
+      "files_touched": [
+        "apps/api/src/omi-soul-kernel.ts",
+        "apps/api/src/omi-soul-kernel-route.ts",
+        "apps/api/src/index.ts",
+        "apps/api/src/route-contract.ts",
+        "tests/omi-soul-kernel.test.mjs",
+        "tests/integration/omi-soul-kernel.integration.test.ts",
+        "kai_ledger.json"
+      ],
+      "tests_passed": true,
+      "evidence_hash": "43d04458bfa7c961d426de22d6212c7baa403185ec00aa7489ec8c6b91d89d9c",
+      "next_delta": "Human-review the Omi soul kernel projection. Unread steps stay UNKNOWN. Five observed reads are still not execution. Full pnpm test and pnpm dev:house were not run. Do not merge from this node."
     }
   ]
 }
