@@ -288,6 +288,17 @@ The complete root `pnpm test` gate passed with exit code 0: the focused Web DOM 
 - `POST /v1/ecosystem/body/expand` returns a `taproot` block over the expansion: a restored body with matching digest is `VERIFIED`, and a refusal (`INVALID`, e.g. a tampered digest) is `DIVERGENT` at `VERIFY`.
 - Tests: `taproot-kernel.integration.test.ts` covers both attestations (VERIFIED, lossy DIVERGENT, missing-evidence UNKNOWN, refused expansion DIVERGENT); `one-body-ecosystem.integration.test.ts` asserts both routes' `taproot` blocks.
 - No ledger entry, execution, external call, deployment, or physical action was performed by the kernel.
+
+## 2026-12-31 — Ecosystem equation compress/expand taproot sync (wave 5)
+
+- Added `attestEcosystemEquationCompressionThroughTaproot()` and `attestEcosystemEquationExpansionThroughTaproot()` in `packages/mini/src/ecosystem-equation-compression.ts`, exported from `@oceanicos/mini`.
+- `GET /v1/ecosystem/equation` now returns a `taproot` block over the in-process law fold: status, evidence label (`IN_PROCESS_CONSTANT`), law, memory count, body digest, any halt, and the round trip's status/entries/digest-match claims. The round trip is recomputed at attestation time by expanding the returned body.
+- A body that says `COMPRESSED` or `HALTED` but does not expand back to the memory it carries halts `DIVERGENT` at `VERIFY` (`EXPECTATION_MISMATCH`); a compression without a 64-hex digest or a memory list halts `UNKNOWN` (`EVIDENCE_REQUIRED`).
+- `POST /v1/ecosystem/equation` returns the same block for caller-supplied surfaces (evidence label `CALLER_SUPPLIED`). A fold that halts on a surface is reported faithfully — the halt sits inside the attested projection and the record is still `VERIFIED` — while a refused input (HTTP 400) has no body to recompute and stays `UNKNOWN` at `VERIFY`.
+- `POST /v1/ecosystem/equation/expand` returns a `taproot` block over the expansion: a restored body with matching digest is `VERIFIED`, and a refusal (`INVALID`, e.g. a tampered digest or memory entry) is `DIVERGENT` at `VERIFY`.
+- The Outward Ring panel in `apps/web/src/VibeOS.tsx` shows the compression's verdict as a `TAPROOT` badge and appends the expansion's verdict to the round-trip line.
+- Tests: `taproot-kernel.integration.test.ts` covers both attestations (VERIFIED, faithful HALTED, tampered-memory DIVERGENT, missing-evidence UNKNOWN, refused expansion DIVERGENT); the new `ecosystem-equation-route.integration.test.ts` asserts all three routes' `taproot` blocks; `VibeOS.test.tsx` asserts both badges.
+- No ledger entry, execution, external call, deployment, or physical action was performed by the kernel.
 - Tests: `taproot-kernel.integration.test.ts` covers the water attestation (VERIFIED, faithful DIVERGENT, missing-evidence UNKNOWN); `presence-bridge.integration.test.ts` asserts the route's `taproot` block; the House CLI test asserts the payload carries it.
 - No ledger entry, execution, external call, deployment, or physical action was performed by the kernel.
 - Tests: `taproot-kernel.integration.test.ts` covers the async attestation (VERIFIED, faithful DIVERGENT, missing-evidence UNKNOWN); `presence-bridge.integration.test.ts` asserts the route's `taproot` block for UNKNOWN, DIVERGENT and VERIFIED sweeps; the House CLI test asserts the payload carries it.

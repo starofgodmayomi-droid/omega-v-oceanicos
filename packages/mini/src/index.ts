@@ -179,6 +179,14 @@ export type {
   EcosystemBodyCompressionAttestationInput,
   EcosystemBodyExpansionAttestationInput,
 } from './ecosystem-body-compression.js';
+export {
+  attestEcosystemEquationCompressionThroughTaproot,
+  attestEcosystemEquationExpansionThroughTaproot,
+} from './ecosystem-equation-compression.js';
+export type {
+  EcosystemEquationCompressionAttestationInput,
+  EcosystemEquationExpansionAttestationInput,
+} from './ecosystem-equation-compression.js';
 export { attestWholeHouseWaterSyncThroughTaproot } from './house-water-sync.js';
 export type {
   WholeHouseWaterSyncAttestationInput,

@@ -11,6 +11,8 @@ import type { SingleBodyEntry } from '@oceanicos/mini';
 import {
   attestEcosystemBodyCompressionThroughTaproot,
   attestEcosystemBodyExpansionThroughTaproot,
+  attestEcosystemEquationCompressionThroughTaproot,
+  attestEcosystemEquationExpansionThroughTaproot,
 } from '@oceanicos/mini';
 import { AsymmetricValidationGuard, DeclarativeVerificationEngine, MultiRegionMeshConvergence } from '@oceanicos/verification';
 import { ObserverEngine } from '@oceanicos/observer';
@@ -799,6 +801,13 @@ export function createApp(
         admission: 'NOT_OBSERVED',
         verdict: 'UNKNOWN',
       })),
+      // The same five-step ΔVRØ record verdict the Taproot panel serves, attested
+      // over this compression and its own expand round trip.
+      taproot: attestEcosystemEquationCompressionThroughTaproot({
+        status: compression.status,
+        evidence: 'IN_PROCESS_CONSTANT',
+        body: compression.body,
+      }),
     };
   });
   fastify.post('/v1/ecosystem/equation', { preHandler: requireReadAccess }, async (request: any, reply) => {
@@ -808,7 +817,18 @@ export function createApp(
     }
     const compression = compressRepoEquation(body.surfaces);
     if (compression.status === 'INVALID') {
-      return reply.status(400).send({ success: false, status: 'INVALID', issues: compression.issues, upgrade: compression.upgrade });
+      // A refused compression leaves nothing to recompute: the record stays UNKNOWN.
+      return reply.status(400).send({
+        success: false,
+        status: 'INVALID',
+        issues: compression.issues,
+        upgrade: compression.upgrade,
+        taproot: attestEcosystemEquationCompressionThroughTaproot({
+          status: compression.status,
+          evidence: 'CALLER_SUPPLIED',
+          body: null,
+        }),
+      });
     }
     return {
       success: true,
@@ -817,13 +837,24 @@ export function createApp(
       evidenceBoundary: 'Caller-supplied expected and observed values are not an independent observation of the repository.',
       compression: compression.body,
       upgrade: compression.upgrade,
+      taproot: attestEcosystemEquationCompressionThroughTaproot({
+        status: compression.status,
+        evidence: 'CALLER_SUPPLIED',
+        body: compression.body,
+      }),
     };
   });
   fastify.post('/v1/ecosystem/equation/expand', { preHandler: requireReadAccess }, async (request: any, reply) => {
     const body = request.body && typeof request.body === 'object' && !Array.isArray(request.body) ? request.body as Record<string, unknown> : {};
     const expanded = expandRepoEquation(body.compression ?? body);
     if (expanded.status !== 'EXPANDED') {
-      return reply.status(400).send({ success: false, status: 'INVALID', issues: expanded.issues });
+      return reply.status(400).send({
+        success: false,
+        status: 'INVALID',
+        issues: expanded.issues,
+        // A refused expansion is DIVERGENT: the compressed body does not restore itself.
+        taproot: attestEcosystemEquationExpansionThroughTaproot(expanded),
+      });
     }
     return {
       success: true,
@@ -833,6 +864,7 @@ export function createApp(
       digest: expanded.digest,
       digestMatches: expanded.digestMatches,
       evidence: expanded.evidence,
+      taproot: attestEcosystemEquationExpansionThroughTaproot(expanded),
       upgrade: compressRepoTowardUpgrade(expanded.halt ? null : {
         law: ECOSYSTEM_BODY_EQUATION_ID,
         source: ECOSYSTEM_BODY_EQUATION_SOURCE,

@@ -213,6 +213,9 @@ type EquationObservationInfo = {
   upgradeExecution: string;
   compression: unknown | null;
   outward: EquationOutwardSurface[];
+  taprootStatus: string;
+  taprootHalt: string | null;
+  taprootDigest: string | null;
 };
 
 type EquationExpansionState = {
@@ -222,6 +225,7 @@ type EquationExpansionState = {
   upgradeExecution: string;
   selectedId: string | null;
   detail: string;
+  taprootStatus: string;
 };
 
 type CallerFoldResult = {
@@ -247,6 +251,8 @@ function parseEquationObservation(payload: any): {
       }))
     : [];
   const upgradeExecution = String(payload.upgrade?.execution ?? 'NOT_EXECUTED');
+  const taproot = payload.taproot ?? {};
+  const taprootStatus = String(taproot.status ?? 'UNKNOWN');
   const law = String(payload.law);
   return {
     observation: {
@@ -263,6 +269,9 @@ function parseEquationObservation(payload: any): {
       upgradeExecution,
       compression: payload.compression ?? null,
       outward,
+      taprootStatus,
+      taprootHalt: typeof taproot.halt === 'string' ? taproot.halt : null,
+      taprootDigest: typeof taproot.anchorDigest === 'string' ? taproot.anchorDigest : null,
     },
   };
 }
@@ -1688,6 +1697,7 @@ export function VibeOS({
           upgradeExecution: 'NOT_EXECUTED',
           selectedId: null,
           detail: `Expansion refused · ${issueMsg}`,
+          taprootStatus: String(payload?.taproot?.status ?? 'UNKNOWN'),
         });
       } else {
         const entriesCount = Array.isArray(payload.entries) ? payload.entries.length : 0;
@@ -1700,6 +1710,7 @@ export function VibeOS({
           upgradeExecution,
           selectedId,
           detail: `Expanded ${entriesCount} record(s) · digest matched · upgrade ${upgradeExecution}${selectedId ? ` (${selectedId})` : ''}`,
+          taprootStatus: String(payload?.taproot?.status ?? 'UNKNOWN'),
         });
       }
     } catch (error) {
@@ -1710,6 +1721,7 @@ export function VibeOS({
         upgradeExecution: 'NOT_EXECUTED',
         selectedId: null,
         detail: `POST /v1/ecosystem/equation/expand unavailable${error instanceof Error ? ` · ${error.message}` : ''}`,
+        taprootStatus: 'UNKNOWN',
       });
     } finally {
       setExpandingEquation(false);
@@ -5357,6 +5369,17 @@ export function VibeOS({
                   OUTWARD RING · {equationInfo?.law ?? 'omega.ecosystem-body.y.v1'} · {equationInfo?.source ?? 'ECOSYSTEM_BODY.md'}
                 </span>
                 <div className="vibe-equation-actions">
+                  <span
+                    className={`vibe-taproot-badge vibe-taproot-badge--${(equationInfo?.taprootStatus ?? 'UNKNOWN').toLowerCase()}`}
+                    aria-label="Ecosystem equation taproot verdict"
+                    title={
+                      equationInfo?.taprootHalt
+                        ? `taproot halted at ${equationInfo.taprootHalt}`
+                        : `taproot record ${equationInfo?.taprootDigest?.slice(0, 16) ?? 'UNKNOWN'}`
+                    }
+                  >
+                    TAPROOT {equationInfo?.taprootStatus ?? 'UNKNOWN'}
+                  </span>
                   <span className="vibe-current-note">
                     {equationInfo?.reality ?? 'Expected ≡ Observed'} · upgrade.execution: {equationInfo?.upgradeExecution ?? 'NOT_EXECUTED'}
                   </span>
@@ -5376,7 +5399,10 @@ export function VibeOS({
                   <strong className={`vibe-status-value vibe-status-value--${equationExpansion.status === 'EXPANDED' ? 'verified' : equationExpansion.status === 'INVALID' ? 'divergent' : 'unknown'}`}>
                     {equationExpansion.status}
                   </strong>{' '}
-                  <span>{equationExpansion.detail}</span>
+                  <span>{equationExpansion.detail}</span>{' '}
+                  <span className={`vibe-taproot-badge vibe-taproot-badge--${equationExpansion.taprootStatus.toLowerCase()}`}>
+                    TAPROOT {equationExpansion.taprootStatus}
+                  </span>
                 </p>
               )}
               {equationInfo && equationInfo.outward.length > 0 ? (

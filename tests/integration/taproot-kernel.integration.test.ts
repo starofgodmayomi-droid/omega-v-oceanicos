@@ -9,6 +9,11 @@ import {
   attestEcosystemBodyCompressionThroughTaproot,
   attestEcosystemBodyExpansionThroughTaproot,
 } from '../../packages/mini/dist/ecosystem-body-compression.js';
+import {
+  attestEcosystemEquationCompressionThroughTaproot,
+  attestEcosystemEquationExpansionThroughTaproot,
+} from '../../packages/mini/dist/ecosystem-equation-compression.js';
+import { compressRepoEquation, expandRepoEquation } from '../../packages/mini/dist/ecosystem-body-equation.js';
 
 const sha256 = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
 
@@ -366,4 +371,102 @@ test('the kernel always records all five steps, halting ones marked not reached'
     verdict.steps.slice(1).map((step) => step.status),
     ['NOT_EXECUTED', 'NOT_EXECUTED', 'NOT_EXECUTED', 'NOT_EXECUTED']
   );
+});
+
+const outwardSurface = (overrides: Record<string, unknown> = {}) => ({
+  id: 'body-law',
+  path: 'ECOSYSTEM_BODY.md',
+  role: 'contract',
+  evidence: 'fixpoint read from the checkout',
+  scam: false,
+  authority: 1,
+  required: 1,
+  expected: 'Expected ≡ Observed',
+  observed: 'Expected ≡ Observed',
+  ...overrides,
+});
+
+test('the ecosystem equation compression attests its own expand round trip', () => {
+  const compression = compressRepoEquation([outwardSurface()]);
+  assert.equal(compression.status, 'COMPRESSED');
+  assert.ok(compression.body);
+
+  const verdict = attestEcosystemEquationCompressionThroughTaproot({
+    status: compression.status,
+    evidence: 'CALLER_SUPPLIED',
+    body: compression.body,
+  });
+  assert.equal(verdict.status, 'VERIFIED');
+  assert.equal(verdict.halt, null);
+  assert.equal(verdict.execution, 'NOT_EXECUTED');
+  assert.equal(verdict.ledgerMutation, false);
+  assert.equal(verdict.steps.length, 5);
+  assert.equal(verdict.steps.find((step) => step.step === 'EXECUTE')?.status, 'NOT_EXECUTED');
+  assert.match(String(verdict.anchorDigest), /^[0-9a-f]{64}$/);
+
+  // A halted fold is reported faithfully: the record attests the read, not the health.
+  const halted = compressRepoEquation([
+    outwardSurface(),
+    outwardSurface({ id: 'divergent-surface', path: 'docs/DIVERGENT.md', expected: 'a', observed: 'b' }),
+  ]);
+  assert.equal(halted.status, 'HALTED');
+  const haltedVerdict = attestEcosystemEquationCompressionThroughTaproot({
+    status: halted.status,
+    evidence: 'CALLER_SUPPLIED',
+    body: halted.body,
+  });
+  assert.equal(haltedVerdict.status, 'VERIFIED');
+  assert.match(String(haltedVerdict.anchorDigest), /^[0-9a-f]{64}$/);
+  assert.notEqual(haltedVerdict.anchorDigest, verdict.anchorDigest);
+
+  // A body whose memory no longer restores itself contradicts its own digest.
+  const tampered = JSON.parse(JSON.stringify(compression.body));
+  tampered.memory[0].observed = 'a different observation';
+  const lossy = attestEcosystemEquationCompressionThroughTaproot({
+    status: 'COMPRESSED',
+    evidence: 'CALLER_SUPPLIED',
+    body: tampered,
+  });
+  assert.equal(lossy.status, 'DIVERGENT');
+  assert.equal(lossy.halt, 'VERIFY');
+  assert.equal(lossy.reason, 'EXPECTATION_MISMATCH');
+  assert.equal(lossy.anchorDigest, null);
+
+  // A refused compression leaves nothing to recompute.
+  const incomplete = attestEcosystemEquationCompressionThroughTaproot({
+    status: 'INVALID',
+    evidence: 'CALLER_SUPPLIED',
+    body: null,
+  });
+  assert.equal(incomplete.status, 'UNKNOWN');
+  assert.equal(incomplete.halt, 'VERIFY');
+  assert.equal(incomplete.reason, 'EVIDENCE_REQUIRED');
+});
+
+test('the ecosystem equation expansion attests restored records and refuses a lossy one', () => {
+  const compression = compressRepoEquation([outwardSurface()]);
+  assert.ok(compression.body);
+  const expansion = expandRepoEquation(compression.body);
+  assert.equal(expansion.status, 'EXPANDED');
+
+  const restored = attestEcosystemEquationExpansionThroughTaproot(expansion);
+  assert.equal(restored.status, 'VERIFIED');
+  assert.equal(restored.halt, null);
+  assert.equal(restored.execution, 'NOT_EXECUTED');
+  assert.match(String(restored.anchorDigest), /^[0-9a-f]{64}$/);
+
+  const tampered = JSON.parse(JSON.stringify(compression.body));
+  tampered.digest = '0'.repeat(64);
+  const refused = expandRepoEquation(tampered);
+  assert.equal(refused.status, 'INVALID');
+  const refusedVerdict = attestEcosystemEquationExpansionThroughTaproot(refused);
+  assert.equal(refusedVerdict.status, 'DIVERGENT');
+  assert.equal(refusedVerdict.halt, 'VERIFY');
+  assert.equal(refusedVerdict.reason, 'EXPECTATION_MISMATCH');
+  assert.equal(refusedVerdict.anchorDigest, null);
+
+  const unknown = attestEcosystemEquationExpansionThroughTaproot({});
+  assert.equal(unknown.status, 'UNKNOWN');
+  assert.equal(unknown.halt, 'VERIFY');
+  assert.equal(unknown.reason, 'EVIDENCE_REQUIRED');
 });

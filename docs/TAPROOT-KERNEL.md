@@ -183,6 +183,34 @@ recomputed over exactly that text.
   directions. `VERIFIED` means the compressed body expands back to itself; it is
   not a claim about the ecosystem's health or deployment.
 
+## Ecosystem equation compression and expansion
+
+`attestEcosystemEquationCompressionThroughTaproot()` and
+`attestEcosystemEquationExpansionThroughTaproot()` in
+`packages/mini/src/ecosystem-equation-compression.ts` run both directions of the
+`ECOSYSTEM_BODY.md` outward-ring equation through the same five steps.
+
+- `GET /v1/ecosystem/equation` returns a `taproot` block over the in-process law
+  fold: its status, evidence label (`IN_PROCESS_CONSTANT`), law, memory count,
+  body digest, any halt, and the round trip's own status/entries/digest-match
+  claims. The round trip is recomputed at attestation time by expanding the
+  returned body. A body that says `COMPRESSED` or `HALTED` but does not expand
+  back to the memory it carries halts `DIVERGENT` at `VERIFY`
+  (`EXPECTATION_MISMATCH`); without a 64-hex digest or a memory list it halts
+  `UNKNOWN` (`EVIDENCE_REQUIRED`).
+- `POST /v1/ecosystem/equation` returns the same block for caller-supplied
+  surfaces (evidence label `CALLER_SUPPLIED`). A fold that halts on a surface is
+  reported faithfully — the halt verdict sits inside the attested projection and
+  the record is still `VERIFIED` — while a refused input (`INVALID`, HTTP 400)
+  has no body to recompute and stays `UNKNOWN` at `VERIFY`.
+- `POST /v1/ecosystem/equation/expand` returns a `taproot` block over the
+  expansion itself: a restored body with matching digest is `VERIFIED`; a refusal
+  (`INVALID`, e.g. a tampered digest or memory entry) is `DIVERGENT` at `VERIFY`.
+- `execution` stays `NOT_EXECUTED` and the ledger is untouched in both
+  directions. `VERIFIED` means the compressed ring expands back to itself; it is
+  not a claim about the repository's health, the outward ring's admission, or
+  deployment.
+
 ## Proof boundary
 
 `VERIFIED` from this kernel means the payload is internally consistent. It is not

@@ -397,6 +397,29 @@
   gap: 8px;
 }
 
+.vibe-taproot-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--vibe-line);
+  border-radius: 999px;
+  color: var(--vibe-unknown);
+  font: 9px 'DM Mono', ui-monospace, monospace;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.vibe-taproot-badge--verified {
+  border-color: rgba(140, 232, 200, 0.44);
+  color: var(--vibe-observed);
+}
+
+.vibe-taproot-badge--divergent,
+.vibe-taproot-badge--not_executed {
+  border-color: rgba(239, 68, 68, 0.44);
+  color: var(--vibe-divergent);
+}
+
 .vibe-equation-roundtrip {
   margin: 0 0 8px;
   padding: 6px 8px;

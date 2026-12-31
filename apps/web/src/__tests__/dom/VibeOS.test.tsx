@@ -2561,6 +2561,7 @@ describe('Vibe OS surface', () => {
             digest: '57e64fb1294dc84721425c55353b7aa24a7fb173d28f354fd60c39a7ff28741d',
           },
           upgrade: { execution: 'NOT_EXECUTED' },
+          taproot: { status: 'VERIFIED', halt: null, anchorDigest: 'a'.repeat(64) },
           outward: [
             { id: 'body-law', path: 'ECOSYSTEM_BODY.md', role: 'contract', admission: 'NOT_OBSERVED', verdict: 'UNKNOWN' },
             { id: 'single-body', path: 'packages/mini/src/single-body.ts', role: 'kernel', admission: 'NOT_OBSERVED', verdict: 'UNKNOWN' },
@@ -2588,6 +2589,7 @@ describe('Vibe OS surface', () => {
     expect(panel).toHaveTextContent('apps/web/src/SingleBodyPanel.tsx');
     expect(panel).toHaveTextContent('upgrade.execution: NOT_EXECUTED');
     expect(panel).toHaveTextContent('contract: 1');
+    expect(screen.getByLabelText('Ecosystem equation taproot verdict')).toHaveTextContent('TAPROOT VERIFIED');
 
     await user.click(toggleBtn);
     expect(screen.queryByRole('region', { name: /Outward Ring equation panel/i })).not.toBeInTheDocument();
@@ -2634,6 +2636,7 @@ describe('Vibe OS surface', () => {
           digest: compressionBody.digest,
           digestMatches: true,
           evidence: 'LOCAL_ROUND_TRIP_ONLY',
+          taproot: { status: 'VERIFIED', halt: null, anchorDigest: 'b'.repeat(64) },
           upgrade: {
             execution: 'NOT_EXECUTED',
             selected: { id: 'upgrade.57e64fb1294dc847', kind: 'review-verified-repo' },
@@ -2651,6 +2654,7 @@ describe('Vibe OS surface', () => {
     await user.click(verifyBtn);
 
     expect(await screen.findByText(/Expanded 1 record\(s\) · digest matched · upgrade NOT_EXECUTED \(upgrade\.57e64fb1294dc847\)/i)).toBeInTheDocument();
+    expect(screen.getByText('TAPROOT VERIFIED')).toBeInTheDocument();
   });
 
   it('refuses tampered Body Equation expansion cleanly when /api/v1/ecosystem/equation/expand rejects digest', async () => {
