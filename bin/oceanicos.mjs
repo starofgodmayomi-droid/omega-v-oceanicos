@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { okunCompressLine } from './okun-compress-line.mjs';
 
 const require = createRequire(import.meta.url);
 const __filename = fileURLToPath(import.meta.url);
@@ -402,6 +403,7 @@ async function handleHouse(argsAfterCommand) {
   const ragSearchOnly = argsAfterCommand.includes('--rag-search');
   const asyncFlag = argsAfterCommand.includes('--async');
   const okunFlag = argsAfterCommand.includes('--okun');
+  const compressFlag = argsAfterCommand.includes('--compress');
   const chatFlag = argsAfterCommand.includes('--chat');
   let browseUrl = null;
   let organ = 'Soul AI';
@@ -422,6 +424,7 @@ async function handleHouse(argsAfterCommand) {
       token === '--rag-search' ||
       token === '--async' ||
       token === '--okun' ||
+      token === '--compress' ||
       token === '--chat'
     ) {
       continue;
@@ -459,6 +462,24 @@ async function handleHouse(argsAfterCommand) {
     } else if (asyncFlag) {
       const asyncSweep = await omegaRequest('/v1/house/async', 'GET', undefined, 25_000);
       payload = { mode: 'async', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, asyncSweep };
+    } else if (compressFlag) {
+      let compress;
+      try {
+        compress = await omegaRequest('/v1/okun/compress', 'GET');
+      } catch (error) {
+        compress = {
+          success: false,
+          status: 'UNKNOWN',
+          water: 'UNKNOWN',
+          oil: 'UNKNOWN',
+          execution: 'NOT_EXECUTED',
+          moneyIncluded: false,
+          ledgerMutation: false,
+          digest: null,
+          error: error instanceof Error ? error.message : 'OKUN_COMPRESS_UNAVAILABLE',
+        };
+      }
+      payload = { mode: 'compress', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, compress };
     } else if (okunFlag) {
       if (intent) {
         const okun = await omegaRequest('/v1/okun/execute', 'POST', {
@@ -586,7 +607,9 @@ async function handleHouse(argsAfterCommand) {
 
     if (jsonFlag) {
       console.log(JSON.stringify(payload, null, 2));
-      return payload.mode === 'body' && payload.houseBody?.status === 'DIVERGENT' ? 1 : 0;
+      const divergent = (payload.mode === 'body' && payload.houseBody?.status === 'DIVERGENT')
+        || (payload.mode === 'compress' && payload.compress?.status === 'DIVERGENT');
+      return divergent ? 1 : 0;
     }
 
     printBanner();
@@ -648,7 +671,14 @@ async function handleHouse(argsAfterCommand) {
         console.log(`  Okun.OS  : ${ANSI.cyan}${k.contract ?? 'okun.os.v14'}${ANSI.reset} · Status: ${o.status ?? 'UNKNOWN'} · Checksum N=4: ${k.tensorChecksumN4 ?? 'ERR'}`);
         console.log(`  Memory   : total=${mem.memoryCount ?? 0} ledger=${mem.ledgerEntryCount ?? 0} idempotency=${mem.idempotencyCount ?? 0}`);
         console.log(`  Roots    : ${Array.isArray(k.trilingualParity) ? k.trilingualParity.join(' | ') : ''}`);
+        console.log(`  ${okunCompressLine(o.criticalCompression).line}`);
       }
+    } else if (payload.mode === 'compress') {
+      const line = okunCompressLine(payload.compress);
+      console.log(`  ${line.line}`);
+      console.log(`  Write    : ledgerMutation=${payload.compress?.ledgerMutation === true} · execution=${line.execution}`);
+      if (payload.compress?.error) console.log(`  Error    : ${payload.compress.error}`);
+      if (line.digest) console.log(`  Digest   : ${ANSI.dim}${line.digest}${ANSI.reset}`);
     } else if (payload.mode === 'chat') {
       const c = payload.chat;
       console.log(`  Chat OS  : ${ANSI.cyan}${c.engine ?? 'local-deterministic'}${ANSI.reset} (${c.provenance ?? 'UNKNOWN'})`);
@@ -704,7 +734,7 @@ async function handleHouse(argsAfterCommand) {
         console.log(`\n${payload.execution.output ?? ''}\n`);
       }
     }
-    return 0;
+    return payload.mode === 'compress' && payload.compress?.status === 'DIVERGENT' ? 1 : 0;
   } catch (err) {
     const offlinePayload = {
       status: 'UNKNOWN',
@@ -782,7 +812,7 @@ ${ANSI.bold}USAGE:${ANSI.reset}
   node bin/oceanicos.mjs <command> [options]
 
 ${ANSI.bold}COMMANDS:${ANSI.reset}
-  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --chat [--ollama], --async, --okun, --body [--expand], --water, --llm, --rag-status, --rag-index TEXT, --rag-search QUERY
+  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --chat [--ollama], --async, --okun, --compress, --body [--expand], --water, --llm, --rag-status, --rag-index TEXT, --rag-search QUERY
   ${ANSI.green}sync${ANSI.reset}        Emit lossless # OCEANICOS::SYNC [ENTITY] teleportation snapshot (live or offline UNKNOWN)
   ${ANSI.green}dav${ANSI.reset}         Compute & verify local 4D hypercube DAV tensor invariants (N=4, 6, 8) offline
   ${ANSI.green}status${ANSI.reset}      Show system health, telemetry, genesis anchor, and live API status
