@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import {
   attestEteHouseThroughTaproot,
+  attestWholeHouseFoldThroughTaproot,
   buildOmegaWaterFlow,
   compressSingleBody,
   expandSingleBody,
@@ -156,13 +157,23 @@ export function expandCompressedSingleBodyPayload(rawBody: unknown): ExpandedSin
   };
 }
 
+type ProjectableLimb = {
+  id: string;
+  kind: string;
+  label: string;
+  status: HouseLimbStatus;
+};
+
 /**
- * Forward-compress the 8 live House limbs into the 4×4×4×4 (256-cell) Single Body matrix
+ * Forward-compress a set of live House limbs into the 4×4×4×4 (256-cell) Single Body matrix
  * and reverse-expand them via `expandSingleBody` to verify lossless order & verbatim status.
  */
-export function projectSingleHouse360(limbs: readonly HouseLimb[]): SingleHouseProjection360 {
+export function projectHouse360(
+  limbs: readonly ProjectableLimb[],
+  coordinateMap: Record<string, { layer: SingleBodyLayer; organ: SingleBodyOrgan; form: SingleBodyForm }>,
+): SingleHouseProjection360 {
   const entries: SingleBodyEntry[] = limbs.map((limb) => {
-    const coords = LIMB_COORDINATES[limb.id] ?? { layer: 'system', organ: 'verify', form: 'runtime' };
+    const coords = coordinateMap[limb.id] ?? { layer: 'system', organ: 'verify', form: 'runtime' };
     return {
       id: limb.id,
       name: limb.label,
@@ -235,6 +246,10 @@ export function projectSingleHouse360(limbs: readonly HouseLimb[]): SingleHouseP
     evidence: 'LOCAL_REPRESENTATION',
     projectionBoundary: 'Coordinates declare one local projection of live House limbs; never inferred deployment truth.',
   };
+}
+
+export function projectSingleHouse360(limbs: readonly HouseLimb[]): SingleHouseProjection360 {
+  return projectHouse360(limbs, LIMB_COORDINATES);
 }
 
 /**
@@ -602,5 +617,192 @@ export function foldEteHouseBody(
     // The same five-step ΔVRØ record verdict the Taproot panel serves, attested
     // over this fold. It stays NOT_EXECUTED and mutates nothing.
     taproot: attestEteHouseThroughTaproot(summary),
+  };
+}
+
+export type WholeHouseLimbKind = 'SWEEP' | 'BODY' | 'OBSERVATION';
+
+export type WholeHouseLimb = {
+  id: string;
+  kind: WholeHouseLimbKind;
+  label: string;
+  status: HouseLimbStatus;
+  detail: string;
+};
+
+export type WholeHouseTaskSummary = {
+  id: string;
+  settled: string;
+  status: string;
+  elapsedMs: number | null;
+  detail: string;
+};
+
+export type WholeHouseFoldInput = {
+  status: string;
+  intent: string;
+  organ: { id: string; frequencyHz: number };
+  tasks: readonly WholeHouseTaskSummary[];
+  activePortsCount: number;
+  totalPorts: number;
+  singleBody: {
+    status: string;
+    bodyDigest: string;
+    presenceDigest: string;
+    entityCount: number;
+    synchronization: { verifiedLimbs: readonly string[]; unknownLimbs: readonly string[] };
+  };
+  waterSync: { status: string; waterSyncDigest: string; water: { stagesCount: number } };
+  eteHouse: { status: string; eteDigest: string; sanctuaryRuntime: { enforcement: string } };
+  voiceBridge: { status: string; verified: boolean; bridgeMode: string; companionOnline: boolean };
+  evals: { ledger: { status: string; count: number } };
+  dependencies: { total: number; built: number; workspace: number; stub: number } | null;
+  okun: { status: string; tensorChecksumN4: number | null };
+};
+
+const WHOLE_HOUSE_COORDINATES: Record<
+  string,
+  { layer: SingleBodyLayer; organ: SingleBodyOrgan; form: SingleBodyForm }
+> = {
+  presence: { layer: 'reality', organ: 'sense', form: 'runtime' },
+  'voice-bridge': { layer: 'system', organ: 'express', form: 'runtime' },
+  evals: { layer: 'evidence', organ: 'verify', form: 'contract' },
+  dependencies: { layer: 'evidence', organ: 'remember', form: 'contract' },
+  okun: { layer: 'system', organ: 'verify', form: 'contract' },
+  'single-body': { layer: 'authority', organ: 'remember', form: 'boundary' },
+  'water-sync': { layer: 'system', organ: 'express', form: 'intent' },
+  'ete-house': { layer: 'authority', organ: 'verify', form: 'boundary' },
+};
+
+/**
+ * Fold one whole-house async sweep into one body: every settled task, the folded
+ * single body, the Brain·Mind·Soul·Water sync, and the ETE house. Observation-only
+ * limbs (the dependency scan) never gate the verdict; a rejected task keeps the
+ * fold UNKNOWN. The fold executes nothing and writes no ledger.
+ */
+export function foldWholeHouseBody(input: WholeHouseFoldInput) {
+  const presenceTask = input.tasks.find((task) => task.id === 'presence');
+  const limbs: WholeHouseLimb[] = [
+    {
+      id: 'presence',
+      kind: 'SWEEP',
+      label: 'Five-port presence sweep',
+      status: presenceTask ? asLimbStatus(presenceTask.status) : 'UNKNOWN',
+      detail: `${input.activePortsCount}/${input.totalPorts} ports online · presence ${input.singleBody.presenceDigest.slice(0, 12)}…`,
+    },
+    {
+      id: 'voice-bridge',
+      kind: 'SWEEP',
+      label: 'Companion voice bridge',
+      status: asLimbStatus(input.voiceBridge.status),
+      detail: `${input.voiceBridge.bridgeMode} · companion ${input.voiceBridge.companionOnline ? 'online' : 'offline'}`,
+    },
+    {
+      id: 'evals',
+      kind: 'SWEEP',
+      label: 'Evals & ledger evidence',
+      status: asLimbStatus(input.evals.ledger.status),
+      detail: `${input.evals.ledger.count} ledger receipts`,
+    },
+    {
+      id: 'dependencies',
+      kind: 'OBSERVATION',
+      label: 'Workspace dependency scan',
+      status: 'UNKNOWN',
+      detail: input.dependencies
+        ? `${input.dependencies.total} packages observed (${input.dependencies.built} built / ${input.dependencies.workspace} workspace / ${input.dependencies.stub} stub)`
+        : 'dependency scan did not settle',
+    },
+    {
+      id: 'okun',
+      kind: 'SWEEP',
+      label: 'Òkun.OS v14 kernel',
+      status: asLimbStatus(input.okun.status),
+      detail: `DAV N4 checksum ${input.okun.tensorChecksumN4 ?? 'UNKNOWN'}`,
+    },
+    {
+      id: 'single-body',
+      kind: 'BODY',
+      label: 'Single house body',
+      status: asLimbStatus(input.singleBody.status),
+      detail: `entityCount ${input.singleBody.entityCount} · body ${input.singleBody.bodyDigest.slice(0, 12)}…`,
+    },
+    {
+      id: 'water-sync',
+      kind: 'BODY',
+      label: 'Brain · Mind · Soul · Water sync',
+      status: asLimbStatus(input.waterSync.status),
+      detail: `${input.waterSync.water.stagesCount}-stage flow · ${input.waterSync.waterSyncDigest.slice(0, 12)}…`,
+    },
+    {
+      id: 'ete-house',
+      kind: 'BODY',
+      label: 'ETE generational house',
+      status: asLimbStatus(input.eteHouse.status),
+      detail: `Sanctuary ${input.eteHouse.sanctuaryRuntime.enforcement} · ${input.eteHouse.eteDigest.slice(0, 12)}…`,
+    },
+  ];
+
+  const verdictLimbs = limbs.filter((limb) => limb.kind !== 'OBSERVATION');
+  const divergent =
+    asLimbStatus(input.status) === 'DIVERGENT' || limbs.some((limb) => limb.status === 'DIVERGENT');
+  const allTasksSettled = input.tasks.length > 0 && input.tasks.every((task) => task.settled === 'fulfilled');
+  const status: HouseLimbStatus = divergent
+    ? 'DIVERGENT'
+    : allTasksSettled && verdictLimbs.length > 0 && verdictLimbs.every((limb) => limb.status === 'VERIFIED')
+      ? 'VERIFIED'
+      : 'UNKNOWN';
+
+  const projection360 = projectHouse360(limbs, WHOLE_HOUSE_COORDINATES);
+
+  const core = {
+    identity: SINGLE_HOUSE_IDENTITY,
+    mode: 'WHOLE_HOUSE_FOLD' as const,
+    intent: input.intent,
+    organ: input.organ,
+    entityCount: 1 as const,
+    status,
+    activePortsCount: input.activePortsCount,
+    totalPorts: input.totalPorts,
+    tasks: input.tasks.map((task) => ({
+      id: task.id,
+      settled: task.settled,
+      status: asLimbStatus(task.status),
+      elapsedMs: task.elapsedMs,
+      detail: task.detail,
+    })),
+    limbs,
+    synchronization: {
+      mode: 'WHOLE_HOUSE_FOLD' as const,
+      claim:
+        'The whole-house sweep is one declared body. Observation-only limbs never gate the verdict, and offline limbs stay UNKNOWN.',
+      verifiedLimbs: limbs.filter((limb) => limb.status === 'VERIFIED').map((limb) => limb.id),
+      unknownLimbs: limbs.filter((limb) => limb.status === 'UNKNOWN').map((limb) => limb.id),
+      divergentLimbs: limbs.filter((limb) => limb.status === 'DIVERGENT').map((limb) => limb.id),
+      observationLimbs: limbs.filter((limb) => limb.kind === 'OBSERVATION').map((limb) => limb.id),
+      aligned: status === 'VERIFIED' && verdictLimbs.every((limb) => limb.status === 'VERIFIED'),
+    },
+    projection360,
+    digests: {
+      singleBody: input.singleBody.bodyDigest,
+      waterSync: input.waterSync.waterSyncDigest,
+      ete: input.eteHouse.eteDigest,
+      presence: input.singleBody.presenceDigest,
+    },
+    ledgerMutation: false as const,
+    execution: 'NOT_EXECUTED' as const,
+  };
+
+  const fold = {
+    success: status !== 'DIVERGENT',
+    ...core,
+    wholeHouseDigest: sha256Hex(JSON.stringify(core)),
+    evidenceBoundary:
+      'The whole-house fold compresses the async sweep into one local body. It is not a production-health claim, executes nothing, and does not write the ledger.',
+  };
+
+  return {
+    ...fold,
+    taproot: attestWholeHouseFoldThroughTaproot(fold),
   };
 }
