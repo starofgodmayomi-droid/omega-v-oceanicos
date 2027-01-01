@@ -505,4 +505,21 @@ describe('Ω connector observation path', () => {
       rmSync(directory, { recursive: true, force: true });
     }
   });
+
+  it('does not persist untrusted remote full_name text when GitHub identity mismatches', async () => {
+    const result = await observeGithubPublicRepository({
+      owner: 'starofgodmayomi-droid',
+      repo: 'omega-v-oceanicos',
+      timeoutMs: 5000,
+      fetchImpl: async () =>
+        new Response(JSON.stringify({ full_name: 'attacker/unexpected\npayload' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+    });
+    assert.equal(result.attempted, true);
+    assert.equal(result.executed, true);
+    assert.equal(result.actualObservation, 'github metadata repository identity mismatch');
+    assert.ok(!String(result.actualObservation).includes('attacker/unexpected'));
+  });
 });

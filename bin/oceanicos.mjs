@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -11,7 +12,7 @@ const rootDir = path.resolve(__dirname, '..');
 
 // Dynamically import compiled workspace packages
 let ObserverEngine, observePlanetaryBase;
-let verifyPlanetarySovereignty, AsymmetricValidationGuard, MultiRegionMeshConvergence;
+let createTensorDav, verifyPlanetarySovereignty, AsymmetricValidationGuard, MultiRegionMeshConvergence;
 let PluralisticHashChain, RememberEngine;
 let executeOceanicosMaxExpansion, MiniKernel;
 let AttestationService;
@@ -22,6 +23,7 @@ try {
   observePlanetaryBase = observerPkg.observePlanetaryBase;
 
   const verifPkg = require(path.join(rootDir, 'packages/verification/dist/index.js'));
+  createTensorDav = verifPkg.createTensorDav;
   verifyPlanetarySovereignty = verifPkg.verifyPlanetarySovereignty;
   AsymmetricValidationGuard = verifPkg.AsymmetricValidationGuard;
   MultiRegionMeshConvergence = verifPkg.MultiRegionMeshConvergence;
@@ -37,7 +39,7 @@ try {
   try {
     const attestPkg = require(path.join(rootDir, 'packages/attestation/dist/index.js'));
     AttestationService = attestPkg.AttestationService;
-  } catch {}
+  } catch { }
 } catch (err) {
   console.error('[\x1b[31mERROR\x1b[0m] Oceanicos packages must be compiled before running CLI:');
   console.error(err.message);
@@ -60,11 +62,43 @@ const ANSI = {
   red: '\x1b[31m',
 };
 
-async function omegaRequest(pathname, method = 'GET', body) {
+function localLedgerCount() {
+  try {
+    const parsed = JSON.parse(readFileSync(path.join(rootDir, 'kai_ledger.json'), 'utf8'));
+    return Array.isArray(parsed.entries) ? parsed.entries.length : null;
+  } catch {
+    return null;
+  }
+}
+
+function localHouseBody() {
+  const house = require(path.join(rootDir, 'apps/api/dist/single-house-body.js'));
+  const dav4 = createTensorDav(4);
+  const dav6 = createTensorDav(6);
+  const dav8 = createTensorDav(8);
+  const verified = dav4.status === 'VERIFIED'
+    && dav4.payload?.invariants?.checksum === 1536
+    && dav6.status === 'VERIFIED'
+    && dav6.payload?.invariants?.checksum === 12960
+    && dav8.status === 'VERIFIED'
+    && dav8.payload?.invariants?.checksum === 57344;
+  return house.foldOfflineHouseBody({
+    davInvariants: {
+      verified,
+      n4: dav4.status === 'VERIFIED' ? dav4.payload.invariants.checksum : null,
+      n6: dav6.status === 'VERIFIED' ? dav6.payload.invariants.checksum : null,
+      n8: dav8.status === 'VERIFIED' ? dav8.payload.invariants.checksum : null,
+    },
+    ledgerCount: localLedgerCount(),
+  });
+}
+
+async function omegaRequest(pathname, method = 'GET', body, timeoutMs = 20_000) {
   const response = await fetch(`${apiBase}${pathname}`, {
     method,
     headers: body ? { 'content-type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const payload = await response.json();
   if (!response.ok) throw new Error(payload.error || `Ω API request failed (${response.status})`);
@@ -244,7 +278,7 @@ async function handleStream() {
                 `@ ${data.block.timestamp}`
               );
             }
-          } catch {}
+          } catch { }
         }
       }
     }
@@ -315,6 +349,432 @@ async function handleAttest() {
   console.log(`  Attested At    : ${attestation.attestedAt}\n`);
 }
 
+async function handleDav(argsAfterCommand) {
+  const jsonFlag = argsAfterCommand.includes('--json') || args.includes('--json');
+  const numericArg = argsAfterCommand.find((item) => ['4', '6', '8'].includes(item));
+  const size = numericArg ? Number(numericArg) : 8;
+  const tensor = createTensorDav(size);
+  const output = {
+    success: tensor.status === 'VERIFIED',
+    status: tensor.status,
+    size,
+    expectedFormula: '2 * N^4 * (N - 1)',
+    invariants: tensor.payload?.invariants ?? null,
+    origin: tensor.payload?.values?.[0]?.[0] ?? null,
+    sha256: tensor.sha256 ?? null,
+  };
+  if (jsonFlag) {
+    console.log(JSON.stringify(output, null, 2));
+    return output.success ? 0 : 1;
+  }
+  printBanner();
+  console.log(`\n${ANSI.bold}=== ANTIGRAVITY DAV 4D HYPERCUBE (N=${size}) ===${ANSI.reset}\n`);
+  console.log(`  Status   : ${output.success ? `${ANSI.green}VERIFIED${ANSI.reset}` : `${ANSI.red}${output.status}${ANSI.reset}`}`);
+  console.log(`  Formula  : ${ANSI.cyan}T[i,j,k,l] = i + j + k + l -> sum = ${output.invariants?.checksum ?? 'UNKNOWN'}${ANSI.reset}`);
+  console.log(`  Origin   : ${output.origin}`);
+  console.log(`  SHA-256  : ${ANSI.dim}${output.sha256 ?? 'none'}${ANSI.reset}\n`);
+  return output.success ? 0 : 1;
+}
+
+function printProjection360(p) {
+  if (!p) return;
+  const rt = p.roundTrip?.status ?? 'UNKNOWN';
+  console.log(
+    `  [360° 4⁴]: ${p.records ?? 0} limbs · ${p.filled ?? 0}/${p.capacity ?? 256} cells · reverse=${rt} (lossless=${Boolean(p.roundTrip?.lossless)}) · ${ANSI.dim}${p.compressionDigest ?? 'none'}${ANSI.reset}`,
+  );
+  if (Array.isArray(p.coordinates)) {
+    for (const coord of p.coordinates) {
+      const addr = Array.isArray(coord.address) ? `[${coord.address.join(',')}]` : '';
+      console.log(`    [coord] ${coord.id} -> ${coord.key} ${addr} (${coord.status})`);
+    }
+  }
+}
+
+async function handleHouse(argsAfterCommand) {
+  const jsonFlag = argsAfterCommand.includes('--json') || args.includes('--json');
+  const useExternalModel = argsAfterCommand.includes('--ollama');
+  const bodyOnly = argsAfterCommand.includes('--body');
+  const expandFlag = argsAfterCommand.includes('--expand');
+  const waterOnly = argsAfterCommand.includes('--water');
+  const llmOnly = argsAfterCommand.includes('--llm');
+  const ragStatusOnly = argsAfterCommand.includes('--rag-status');
+  const ragIndexOnly = argsAfterCommand.includes('--rag-index');
+  const ragSearchOnly = argsAfterCommand.includes('--rag-search');
+  const asyncFlag = argsAfterCommand.includes('--async');
+  const okunFlag = argsAfterCommand.includes('--okun');
+  const chatFlag = argsAfterCommand.includes('--chat');
+  let browseUrl = null;
+  let organ = 'Soul AI';
+  const promptParts = [];
+
+  for (let i = 0; i < argsAfterCommand.length; i += 1) {
+    const token = argsAfterCommand[i];
+    if (
+      token === '--json' ||
+      token === '--ollama' ||
+      token === '--pidgin' ||
+      token === '--body' ||
+      token === '--expand' ||
+      token === '--water' ||
+      token === '--llm' ||
+      token === '--rag-status' ||
+      token === '--rag-index' ||
+      token === '--rag-search' ||
+      token === '--async' ||
+      token === '--okun' ||
+      token === '--chat'
+    ) {
+      continue;
+    }
+    if (token === '--browse' && i + 1 < argsAfterCommand.length) {
+      browseUrl = argsAfterCommand[i + 1];
+      i += 1;
+      continue;
+    }
+    if (token === '--organ' && i + 1 < argsAfterCommand.length) {
+      organ = argsAfterCommand[i + 1];
+      i += 1;
+      continue;
+    }
+    promptParts.push(token);
+  }
+  const intent = promptParts.join(' ').trim();
+  const dav8 = createTensorDav(8);
+
+  try {
+    let payload;
+    if (browseUrl) {
+      const browseRes = await omegaRequest('/v1/reality/browser/browse', 'POST', { url: browseUrl });
+      const intentRes = intent
+        ? await omegaRequest('/v1/reality/browser/intent', 'POST', {
+          intent,
+          url: browseRes.entry?.url ?? browseUrl,
+          pageTitle: browseRes.title ?? '',
+          pageDigest: browseRes.entry?.contentHash ?? null,
+          pageExcerpt: browseRes.excerpt ?? '',
+          useExternalModel,
+        })
+        : null;
+      payload = { mode: 'browse', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, browse: browseRes, execution: intentRes };
+    } else if (asyncFlag) {
+      const asyncSweep = await omegaRequest('/v1/house/async', 'GET', undefined, 25_000);
+      payload = { mode: 'async', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, asyncSweep };
+    } else if (okunFlag) {
+      if (intent) {
+        const okun = await omegaRequest('/v1/okun/execute', 'POST', {
+          intent,
+          basin: 'water',
+          domain: 'software',
+          mode: 'verified_local',
+        }, 20_000);
+        payload = { mode: 'okun', action: 'execute', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, okun };
+      } else {
+        const okun = await omegaRequest('/v1/okun/state', 'GET');
+        payload = { mode: 'okun', action: 'state', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, okun };
+      }
+    } else if (chatFlag) {
+      const chatIntent = intent || 'Check the whole house across all 5 ports and summarize live verified capabilities.';
+      const chat = await omegaRequest(
+        '/chat',
+        'POST',
+        useExternalModel ? { intent: chatIntent, useExternalModel: true } : { intent: chatIntent },
+        useExternalModel ? 45_000 : 20_000,
+      );
+      payload = { mode: 'chat', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, chat };
+    } else if (waterOnly) {
+      const waterRes = await omegaRequest(
+        `/v1/house/water-sync${intent ? `?intent=${encodeURIComponent(intent)}` : ''}`,
+        'GET',
+      );
+      payload = { mode: 'water', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, waterSync: waterRes };
+    } else if (llmOnly) {
+      const llmRes = await fetch(`${apiBase}/v1/llm/health`, {
+        signal: AbortSignal.timeout(5_000),
+      });
+      const llmHealth = await llmRes.json();
+      payload = {
+        mode: 'llm',
+        dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+        llmHealth: { ...llmHealth, httpStatus: llmRes.status },
+      };
+    } else if (ragStatusOnly) {
+      const ragStatus = await omegaRequest('/v1/brain/rag/status', 'GET');
+      payload = {
+        mode: 'rag-status',
+        dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+        ragStatus,
+      };
+    } else if (ragIndexOnly) {
+      if (!intent) throw new Error('house --rag-index requires text to remember');
+      let ragIndex;
+      try {
+        ragIndex = await omegaRequest('/v1/brain/rag/index', 'POST', { text: intent });
+      } catch (error) {
+        ragIndex = {
+          success: false,
+          status: 'UNKNOWN',
+          execution: 'NOT_EXECUTED',
+          ledgerMutation: false,
+          error: error instanceof Error ? error.message : 'RAG_INDEX_UNAVAILABLE',
+        };
+      }
+      payload = {
+        mode: 'rag-index',
+        dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+        ragIndex,
+      };
+    } else if (ragSearchOnly) {
+      if (!intent) throw new Error('house --rag-search requires a query');
+      let ragSearch;
+      try {
+        ragSearch = await omegaRequest('/v1/brain/rag/search', 'POST', { query: intent, limit: 5 });
+      } catch (error) {
+        ragSearch = {
+          success: false,
+          status: 'UNKNOWN',
+          execution: 'NOT_EXECUTED',
+          ledgerMutation: false,
+          error: error instanceof Error ? error.message : 'RAG_SEARCH_UNAVAILABLE',
+        };
+      }
+      payload = {
+        mode: 'rag-search',
+        dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+        ragSearch,
+      };
+    } else if (intent) {
+      const bridgeRes = await omegaRequest('/v1/presence/bridge', 'POST', {
+        intent,
+        organ,
+        useExternalModel,
+      }, useExternalModel ? 35_000 : 20_000);
+      payload = { mode: 'bridge', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, bridge: bridgeRes };
+    } else if (bodyOnly) {
+      try {
+        const houseBody = await omegaRequest('/v1/house/body', 'GET');
+        let apiReverseExpand = null;
+        if (expandFlag) {
+          apiReverseExpand = await omegaRequest('/v1/house/body/expand', 'POST', {
+            compression: houseBody.projection360?.compression ?? null,
+          });
+        }
+        payload = {
+          mode: 'body',
+          source: 'LIVE_API',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          houseBody,
+          ...(expandFlag ? { apiReverseExpand } : {}),
+        };
+      } catch (error) {
+        const houseBody = localHouseBody();
+        payload = {
+          mode: 'body',
+          source: 'LOCAL_CHECKOUT',
+          liveError: error instanceof Error ? error.message : 'HOUSE_API_UNREACHABLE',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          houseBody,
+        };
+      }
+    } else {
+      const continuumRes = await omegaRequest('/v1/presence/continuum-run', 'POST', {
+        intent: 'CLI 5-phase House continuum check',
+        organ,
+        useExternalModel,
+      }, useExternalModel ? 35_000 : 20_000);
+      payload = { mode: 'continuum', dav8Checksum: dav8.payload?.invariants?.checksum ?? null, continuum: continuumRes };
+    }
+
+    if (jsonFlag) {
+      console.log(JSON.stringify(payload, null, 2));
+      return payload.mode === 'body' && payload.houseBody?.status === 'DIVERGENT' ? 1 : 0;
+    }
+
+    printBanner();
+    console.log(`\n${ANSI.bold}=== ANTIGRAVITY TERMINAL · HOUSE COCKPIT (${apiBase}) ===${ANSI.reset}\n`);
+    console.log(`  DAV N=8  : ${ANSI.green}${dav8.payload?.invariants?.checksum}${ANSI.reset} (verified=${dav8.status})`);
+    if (payload.mode === 'continuum') {
+      const c = payload.continuum;
+      console.log(`  Status   : ${c.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${c.status}${ANSI.reset} · Digest: ${ANSI.dim}${c.runDigest}${ANSI.reset}`);
+      for (const p of c.phases ?? []) {
+        console.log(`  [${p.order}] ${p.name}: ${p.status} — ${p.detail}`);
+      }
+    } else if (payload.mode === 'bridge') {
+      const b = payload.bridge;
+      console.log(`  Action   : ${b.actionId} · Status: ${b.status} · Engine: ${b.engine ?? 'none'} (${b.provenance ?? 'N/A'})`);
+      console.log(`  Hash     : ${ANSI.dim}${b.hash ?? 'null'}${ANSI.reset}`);
+      if (b.modelError) {
+        console.log(`  ModelErr : ${ANSI.yellow}${b.modelError}${ANSI.reset}`);
+      }
+      console.log(`\n${b.output ?? b.reason ?? b.modelError ?? 'NO_OUTPUT'}\n`);
+    } else if (payload.mode === 'async') {
+      const a = payload.asyncSweep;
+      console.log(`  Mode     : ${ANSI.cyan}${a.mode ?? 'WHOLE_HOUSE_ASYNC'}${ANSI.reset} · ${a.concurrentTasks ?? 0} parallel tasks (${a.wallClockMs ?? 0}ms)`);
+      console.log(`  Status   : ${a.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${a.status}${ANSI.reset} · Ports: ${a.presence?.activePortsCount ?? 0}/5 · Digest: ${ANSI.dim}${a.asyncDigest}${ANSI.reset}`);
+      for (const task of a.tasks ?? []) {
+        console.log(`  [${task.status}] ${task.id}: ${task.elapsedMs}ms (${task.settled ? 'settled' : 'rejected'})`);
+      }
+      if (a.eteHouse) {
+        const sr = a.eteHouse.sanctuaryRuntime ?? {};
+        const rv = a.eteHouse.resourceVisibility ?? {};
+        const ag = a.eteHouse.actionGovernance ?? null;
+        const gm = a.eteHouse.generationalMemory ?? null;
+        const cb = a.eteHouse.civicBridge ?? null;
+        const actionSuffix = ag
+          ? ` · Actions=${ag.status ?? 'UNKNOWN'} (proposed=${ag.proposed ?? 0} approved=${ag.approved ?? 0} overridden=${ag.overridden ?? 0} safeFailed=${ag.safeFailed ?? 0} recovered=${ag.recovered ?? 0}) · physicalControl=${a.eteHouse.physicalControl ?? 'NOT_EXECUTED'}`
+          : '';
+        const memorySuffix = gm
+          ? ` · Memories=${gm.status ?? 'UNKNOWN'} (active=${gm.active ?? 0} corrected=${gm.corrected ?? 0} withdrawn=${gm.withdrawn ?? 0} deleted=${gm.deleted ?? 0})`
+          : '';
+        const bridgeSuffix = cb
+          ? ` · Bridge=${cb.status ?? 'UNKNOWN'} (queued=${cb.queuedLocal ?? 0} observed=${cb.observed ?? 0} disconnected=${cb.disconnected ?? 0})`
+          : '';
+        console.log(
+          `  ETE House: ${a.eteHouse.status} · Sanctuary=${sr.enforcement ?? 'UNKNOWN'} (blocked=${sr.blockedAttemptsCount ?? 0}) · Consent=${a.eteHouse.consentRegistryStatus ?? 'UNKNOWN'} · Resources=${rv.status ?? 'UNKNOWN'} (fresh=${rv.fresh ?? 0} stale=${rv.stale ?? 0} divergent=${rv.divergent ?? 0})${actionSuffix}${memorySuffix}${bridgeSuffix}`,
+        );
+      }
+      printProjection360(a.singleBody?.projection360);
+    } else if (payload.mode === 'okun') {
+      const o = payload.okun;
+      if (payload.action === 'execute') {
+        console.log(`  Okun.OS  : ${ANSI.cyan}${o.contract ?? 'okun.os.v14'}${ANSI.reset} · ${o.basin}/${o.domain} · Mode: ${o.mode}`);
+        console.log(`  Status   : ${o.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${o.status}${ANSI.reset} · Replayed=${Boolean(o.replayed)} · Gate=${o.gate ?? 'none'}`);
+        console.log(`  Stage    : ${o.artifact?.kind ?? 'none'} · Checksum N=4: ${o.tensorChecksumN4 ?? 1536}`);
+        if (o.artifact?.summary) {
+          console.log(`\n${o.artifact.summary}\n`);
+        }
+      } else {
+        const k = o.kernel ?? {};
+        const mem = o.olokunMemory ?? {};
+        console.log(`  Okun.OS  : ${ANSI.cyan}${k.contract ?? 'okun.os.v14'}${ANSI.reset} · Status: ${o.status ?? 'UNKNOWN'} · Checksum N=4: ${k.tensorChecksumN4 ?? 'ERR'}`);
+        console.log(`  Memory   : total=${mem.memoryCount ?? 0} ledger=${mem.ledgerEntryCount ?? 0} idempotency=${mem.idempotencyCount ?? 0}`);
+        console.log(`  Roots    : ${Array.isArray(k.trilingualParity) ? k.trilingualParity.join(' | ') : ''}`);
+      }
+    } else if (payload.mode === 'chat') {
+      const c = payload.chat;
+      console.log(`  Chat OS  : ${ANSI.cyan}${c.engine ?? 'local-deterministic'}${ANSI.reset} (${c.provenance ?? 'UNKNOWN'})`);
+      console.log(`  Status   : ${c.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${c.status}${ANSI.reset} · Hash: ${ANSI.dim}${c.evidence_hash ?? 'null'}${ANSI.reset}`);
+      for (const s of c.steps ?? []) {
+        console.log(`  [${s.actor}] ${s.phase}: ${s.status} — ${s.detail}`);
+      }
+      console.log(`\n${c.response ?? c.reason ?? c.model_error ?? 'NO_OUTPUT'}\n`);
+    } else if (payload.mode === 'water') {
+      const w = payload.waterSync;
+      console.log(`  Entity   : ${ANSI.cyan}${w.identity?.house ?? 'ΔVRØ HOUSE'}${ANSI.reset} · ${w.mode}`);
+      console.log(`  Status   : ${w.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${w.status}${ANSI.reset} · Digest: ${ANSI.dim}${w.waterSyncDigest}${ANSI.reset}`);
+      console.log(`  Write    : ledgerMutation=${w.ledgerMutation} · execution=${w.execution}`);
+      for (const o of w.organs ?? []) {
+        console.log(`  [${o.status}] ${o.id.toUpperCase()}: ${o.detail}`);
+      }
+      console.log(`  [WATER]  : ${w.water?.law} · ${w.water?.stagesCount} stages (incompressibility=${w.water?.properties?.incompressibility})`);
+      printProjection360(w.projection360);
+    } else if (payload.mode === 'llm') {
+      const l = payload.llmHealth;
+      console.log(`  Brain    : ${ANSI.cyan}${l.model ?? 'UNKNOWN'}${ANSI.reset} (${l.provider ?? 'UNKNOWN'})`);
+      console.log(`  Status   : ${l.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${l.status ?? 'UNKNOWN'}${ANSI.reset} · ${l.detail ?? l.error ?? 'unprobed'}`);
+      console.log(`  Models   : installed=${JSON.stringify(l.installedModels ?? [])} · warm=${JSON.stringify(l.warmModels ?? [])}`);
+      console.log(`  Flags    : modelPresent=${String(l.modelPresent ?? null)} · runnerLoaded=${String(l.runnerLoaded ?? null)}`);
+      if (l.lastObservation) {
+        console.log(`  LastRun  : ${l.lastObservation.status} · ${l.lastObservation.error ?? 'ok'} @ ${l.lastObservation.observedAt}`);
+      }
+    } else if (payload.mode === 'body') {
+      const house = payload.houseBody;
+      console.log(`  Source   : ${payload.source === 'LIVE_API' ? ANSI.green : ANSI.yellow}${payload.source ?? 'UNKNOWN'}${ANSI.reset}`);
+      console.log(`  Entity   : ${ANSI.cyan}${house.identity?.house ?? 'ΔVRØ HOUSE'}${ANSI.reset} · count ${house.entityCount}`);
+      console.log(`  Status   : ${house.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${house.status}${ANSI.reset} · Digest: ${ANSI.dim}${house.bodyDigest}${ANSI.reset}`);
+      console.log(`  Write    : ledgerMutation=${house.ledgerMutation} · execution=${house.execution}`);
+      printProjection360(house.projection360);
+      if (payload.apiReverseExpand) {
+        const exp = payload.apiReverseExpand;
+        console.log(
+          `  [EXPAND] : status=${exp.status} · entries=${Array.isArray(exp.entries) ? exp.entries.length : 0} · digestMatches=${Boolean(exp.digestMatches)}`,
+        );
+      }
+      for (const limb of house.limbs ?? []) {
+        console.log(`  [${limb.status}] ${limb.id}: ${limb.detail}`);
+      }
+      const unknown = house.synchronization?.unknownLimbs ?? [];
+      if (unknown.length > 0) {
+        console.log(`  UNKNOWN  : ${unknown.join(', ')} (not invented as online)`);
+      }
+    } else {
+      console.log(`  Browse   : ${payload.browse.title} (${payload.browse.entry?.httpStatus ?? 'UNKNOWN'})`);
+      console.log(`  Hash     : ${ANSI.dim}${payload.browse.entry?.contentHash ?? 'none'}${ANSI.reset}`);
+      if (payload.execution) {
+        console.log(`  Intent   : ${payload.execution.status} · Engine: ${payload.execution.engine}`);
+        console.log(`\n${payload.execution.output ?? ''}\n`);
+      }
+    }
+    return 0;
+  } catch (err) {
+    const offlinePayload = {
+      status: 'UNKNOWN',
+      error: err instanceof Error ? err.message : 'HOUSE_API_UNREACHABLE',
+      apiBase,
+      dav8: {
+        status: dav8.status,
+        checksum: dav8.payload?.invariants?.checksum ?? null,
+        sha256: dav8.sha256 ?? null,
+      },
+      hint: 'Start all House ports with `pnpm dev:house`.',
+    };
+    if (jsonFlag) {
+      console.log(JSON.stringify(offlinePayload, null, 2));
+    } else {
+      console.error(`${ANSI.yellow}[UNKNOWN] House API unreachable at ${apiBase}: ${offlinePayload.error}${ANSI.reset}`);
+      console.log(`Offline DAV N=8 invariant verified locally: ${offlinePayload.dav8.checksum} (${offlinePayload.dav8.status}).`);
+      console.log('Start all ports with: pnpm dev:house');
+    }
+    return 1;
+  }
+}
+
+async function handleSync(argsAfterCommand) {
+  const jsonFlag = argsAfterCommand.includes('--json') || args.includes('--json');
+  const intent = argsAfterCommand.filter((item) => item !== '--json' && item !== '--pidgin').join(' ').trim();
+  const dav8 = createTensorDav(8);
+
+  try {
+    const query = intent ? `?intent=${encodeURIComponent(intent)}` : '';
+    const syncPayload = await omegaRequest(`/v1/house/sync${query}`, 'GET');
+    if (jsonFlag) {
+      console.log(JSON.stringify(syncPayload, null, 2));
+      return syncPayload.success ? 0 : 1;
+    }
+    console.log('```text');
+    console.log(syncPayload.syncBlock);
+    console.log('```');
+    console.log(`\nSYNC_DIGEST: ${syncPayload.syncDigest}`);
+    return syncPayload.success ? 0 : 1;
+  } catch (err) {
+    const fallbackBlock = [
+      '# OCEANICOS::SYNC [ENTITY]',
+      `INTENT: ${intent || 'Preserve ΔVRØ HOUSE × OCEANICOS state while API spine is unreachable.'}`,
+      'PHASE: Debug',
+      'STACK: Node.js 22+, Fastify :5000 (UNKNOWN), Vite/React :3000, Python :8088, Ollama :11434, pnpm',
+      `ANCHORS: ΔVRØ HOUSE (UNKNOWN); DAV N=8=${dav8.payload?.invariants?.checksum ?? 'ERR'}; API_UNREACHABLE=${apiBase}`,
+      'AVOID: Claiming online 5-port runtime while spine is offline',
+      'TARGET: API_UNREACHABLE:5000',
+      '1%_STRIKE: pnpm dev:house',
+      'BOOT: Reply "OceanicOS synced. Executing [pnpm dev:house]." and start the runtime before re-syncing.',
+    ].join('\n');
+    const offline = {
+      success: false,
+      status: 'UNKNOWN',
+      error: err instanceof Error ? err.message : 'HOUSE_API_UNREACHABLE',
+      syncBlock: fallbackBlock,
+      dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+    };
+    if (jsonFlag) {
+      console.log(JSON.stringify(offline, null, 2));
+    } else {
+      console.log('```text');
+      console.log(fallbackBlock);
+      console.log('```');
+    }
+    return 1;
+  }
+}
+
 function handleHelp() {
   printBanner();
   console.log(`
@@ -322,6 +782,9 @@ ${ANSI.bold}USAGE:${ANSI.reset}
   node bin/oceanicos.mjs <command> [options]
 
 ${ANSI.bold}COMMANDS:${ANSI.reset}
+  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --chat [--ollama], --async, --okun, --body [--expand], --water, --llm, --rag-status, --rag-index TEXT, --rag-search QUERY
+  ${ANSI.green}sync${ANSI.reset}        Emit lossless # OCEANICOS::SYNC [ENTITY] teleportation snapshot (live or offline UNKNOWN)
+  ${ANSI.green}dav${ANSI.reset}         Compute & verify local 4D hypercube DAV tensor invariants (N=4, 6, 8) offline
   ${ANSI.green}status${ANSI.reset}      Show system health, telemetry, genesis anchor, and live API status
   ${ANSI.green}cycle${ANSI.reset}       Execute and cryptographically commit a new consensus block (PoW)
   ${ANSI.green}offline${ANSI.reset}     Run a local MINI Observe → Verify → Remember cycle with network disabled
@@ -366,6 +829,15 @@ switch (command) {
     break;
   case 'omega':
     await handleOmega(args.slice(1));
+    break;
+  case 'dav':
+    process.exitCode = await handleDav(args.slice(1));
+    break;
+  case 'house':
+    process.exitCode = await handleHouse(args.slice(1));
+    break;
+  case 'sync':
+    process.exitCode = await handleSync(args.slice(1));
     break;
   case 'help':
   case '--help':

@@ -100,6 +100,17 @@ This documentation set is intentionally explicit about what is implemented, what
   handoff, and what must be observed again.
 - **[Oceanicos Total Continuum](../skills/oceanicos-total-continuum/SKILL.md)**
   — one finite pass inside this public repository, then only an observed handoff.
+- **[ΔVRØ HOUSE × OCEANICOS](../skills/dvro-house-oceanicos/SKILL.md)**
+  — the house vessel beside the verification method. Design language is not proof.
+- **[Bounded repository transition](../skills/omega-bounded-repository-transition/SKILL.md)**
+  — pin the commit, inspect the spine, and keep the report outside execution.
+- **[Omega sovereign](../skills/omega-sovereign/SKILL.md)**
+  — human authority stays with the person; the skill does not grant it.
+- **[Unified Entity DAV](../skills/unified-entity-dav/SKILL.md)**
+  — the tensor method for the entity surface already in this repository.
+- **[Ω∞v entity full stack](../skills/omega-entity-full-stack/SKILL.md)**
+  — evidence-bound intent, continuity, repository work, and one finite next Δ.
+  The file is the contract. It is not evidence that a session loaded it.
 - **[Whole ecosystem reality compression](./upgrades/WHOLE_ECOSYSTEM_REALITY_COMPRESSION_2026-10-04.md)**
   — source-labeled translation of the supplied Ω∞v architecture into repository
   boundaries and explicit unknowns.
@@ -139,6 +150,7 @@ remain on the [roadmap](./ROADMAP.md).
 
 ### Specifications
 
+- **[ETE Generational House](./spec/ETE-GENERATIONAL-HOUSE.md)** — household-scale sanctuary specialization, Body/Spirit/Soul and 💧∆VRØ organs, 14D coordinate bridge, and consent/safety boundaries (architectural spec + Slice 1 read-only contract; household state remains `UNKNOWN`)
 - **[Operational Protocol Specification](./spec/OCEANICOS-OPERATIONAL-PROTOCOL.md)** — how a bounded Drop moves from intent through authority, execution, observation, reconciliation, and provenance
 - **[Error Handling and Conflict Resolution](./spec/OCEANICOS-CONFLICT-RESOLUTION.md)** — how failures, dissent, uncertainty, retries, and rollback remain evidence-bound
 - **[Commitment of Flow](./spec/OCEANICOS-COMMITMENT-OF-FLOW.md)** — participant rights, responsibilities, consent boundaries, and non-authority commitments

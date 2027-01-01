@@ -8,6 +8,8 @@ jest.setTimeout(30000);
 
 // Suppress console errors in tests (optional)
 const originalError = console.error;
+const sanitizeLogArg = (value: unknown): unknown =>
+  typeof value === 'string' ? value.replace(/[\r\n\x00-\x1f\x7f]/g, ' ') : value;
 beforeAll(() => {
   console.error = (...args: unknown[]): void => {
     if (
@@ -16,7 +18,7 @@ beforeAll(() => {
     ) {
       return;
     }
-    originalError.call(console, ...args);
+    originalError.apply(console, args.map(sanitizeLogArg));
   };
 });
 

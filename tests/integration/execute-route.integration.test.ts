@@ -19,6 +19,7 @@ test('POST /api/execute runs KAI → ELION → OMEGA → KAI and returns the evi
     assert.equal(response.statusCode, 200);
     assert.equal(body.status, 'VERIFIED');
     assert.equal(body.engine, 'local-deterministic');
+    assert.equal(body.provenance, 'LOCAL_DETERMINISTIC');
     assert.match(body.evidence_hash, /^[0-9a-f]{64}$/);
     assert.equal(body.evidence_hash, sha256(body.response));
     assert.ok(body.response.includes('Explain how evidence-bound verification works'));
@@ -67,7 +68,7 @@ test('POST /execute (the Vite proxy target) answers identically', async () => {
   }
 });
 
-test('external model execution requires explicit request opt-in and KAI screening runs first', async () => {
+test('external model execution is denied before any network request and KAI screening still runs first', async () => {
   const previousKey = process.env.OMEGA_LLM_API_KEY;
   const previousBaseUrl = process.env.OMEGA_LLM_BASE_URL;
   const originalFetch = globalThis.fetch;
@@ -96,6 +97,7 @@ test('external model execution requires explicit request opt-in and KAI screenin
       payload: { intent: 'Explain a safe local test' },
     });
     assert.equal(local.json().engine, 'local-deterministic');
+    assert.equal(local.json().provenance, 'LOCAL_DETERMINISTIC');
     assert.equal(providerCalls.length, 0, 'configured credentials alone must not trigger egress');
 
     const optedIn = await app.inject({
@@ -103,11 +105,11 @@ test('external model execution requires explicit request opt-in and KAI screenin
       url: '/api/execute',
       payload: { intent: 'Explain a safe external test', useExternalModel: true },
     });
-    assert.equal(optedIn.json().engine, 'llm:gpt-4o-mini');
-    assert.equal(providerCalls.length, 1);
-    assert.equal(providerCalls[0].url, 'https://provider.invalid/v1/chat/completions');
-    assert.equal(providerCalls[0].authorization, 'Bearer test-only-key');
-    assert.ok(providerCalls[0].prompt.includes('Explain a safe external test'));
+    assert.equal(optedIn.json().status, 'UNKNOWN');
+    assert.equal(optedIn.json().engine, 'external-disabled');
+    assert.equal(optedIn.json().provenance, 'EXTERNAL_MODEL');
+    assert.equal(optedIn.json().model_error, 'EXTERNAL_MODEL_DISABLED');
+    assert.equal(providerCalls.length, 0);
 
     const blocked = await app.inject({
       method: 'POST',
@@ -115,7 +117,7 @@ test('external model execution requires explicit request opt-in and KAI screenin
       payload: { intent: 'Urgent send money now for guaranteed returns', useExternalModel: true },
     });
     assert.equal(blocked.json().status, 'DIVERGENT');
-    assert.equal(providerCalls.length, 1, 'KAI screening must block before provider egress');
+    assert.equal(providerCalls.length, 0, 'KAI screening and local-only policy must block provider egress');
   } finally {
     await app.close();
     globalThis.fetch = originalFetch;
@@ -147,6 +149,46 @@ test('KAI Shield halts a fraud pattern with DIVERGENT and remembers nothing', as
     assert.equal(body.upgrade.execution, 'NOT_EXECUTED');
     assert.ok(body.matched_patterns.length > 0);
     assert.deepEqual(body.steps.map((step: any) => step.actor), ['KAI']);
+
+    const memory = await app.inject({ method: 'GET', url: '/api/kai/memory' });
+    assert.equal(memory.json().total, 0);
+  } finally {
+    await app.close();
+  }
+});
+
+test('KAI Shield blocks compatibility-normalized fraud intent before execution', async () => {
+  const app = createApp(':memory:', false);
+  const intent = 'ＵＲＧＥＮＴ: ｓｅｎｄ ｍｏｎｅｙ for guaranteed returns';
+  try {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/execute',
+      payload: { intent },
+    });
+    const body = response.json();
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(body.status, 'DIVERGENT');
+    assert.equal(body.response, null);
+    assert.equal(body.evidence_hash, null);
+    assert.ok(body.matched_patterns.includes('artificial urgency'));
+    assert.deepEqual(body.steps.map((step: any) => `${step.actor}:${step.phase}`), ['KAI:OBSERVE']);
+
+    const transition = await app.inject({
+      method: 'POST',
+      url: '/v1/therapeutic/transition',
+      payload: { intent },
+    });
+    const transitionBody = transition.json();
+    assert.equal(transition.statusCode, 200);
+    assert.equal(transitionBody.status, 'DIVERGENT');
+    assert.equal(transitionBody.commandId, null);
+    assert.equal(transitionBody.evidence.commandStatus, 'NOT_CREATED');
+    assert.equal(transitionBody.transition.elion.status, 'NOT_EXECUTED');
+
+    const commands = await app.inject({ method: 'GET', url: '/v1/omega/commands' });
+    assert.equal(commands.json().commands.length, 0);
 
     const memory = await app.inject({ method: 'GET', url: '/api/kai/memory' });
     assert.equal(memory.json().total, 0);
@@ -469,4 +511,287 @@ test('compression names one unexecuted upgrade only for a verified digest', () =
   assert.equal(unknown.cycleStatus, 'UNKNOWN');
   assert.equal(unknown.selected, null);
   assert.equal(unknown.execution, 'NOT_EXECUTED');
+});
+
+test('ELION connects to local Ollama on port 11434 when configured without requiring external api key', async () => {
+  const previousBaseUrl = process.env.OMEGA_LLM_BASE_URL;
+  const previousProvider = process.env.OMEGA_LLM_PROVIDER;
+  const previousKey = process.env.OMEGA_LLM_API_KEY;
+  const originalFetch = globalThis.fetch;
+  const providerCalls: Array<{ url: string; authorization: string | null }> = [];
+
+  delete process.env.OMEGA_LLM_API_KEY;
+  process.env.OMEGA_LLM_BASE_URL = 'http://localhost:11434/v1';
+  process.env.OMEGA_LLM_PROVIDER = 'ollama';
+
+  globalThis.fetch = async (input, init) => {
+    providerCalls.push({
+      url: String(input),
+      authorization: new Headers(init?.headers).get('authorization'),
+    });
+    return new Response(
+      JSON.stringify({
+        choices: [{ message: { content: 'Local Ollama bounded response.' } }],
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } }
+    );
+  };
+
+  const app = createApp(':memory:', false);
+  try {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/execute',
+      payload: { intent: 'Test local Ollama integration', useExternalModel: true },
+    });
+    const body = response.json();
+    assert.equal(body.status, 'VERIFIED');
+    assert.equal(body.engine, 'llm:qwen2.5:0.5b');
+    assert.equal(body.provenance, 'LOCAL_OLLAMA');
+    assert.equal(providerCalls.length, 1);
+    assert.equal(providerCalls[0].url, 'http://localhost:11434/v1/chat/completions');
+    assert.equal(providerCalls[0].authorization, 'Bearer ollama');
+  } finally {
+    process.env.OMEGA_LLM_BASE_URL = previousBaseUrl;
+    process.env.OMEGA_LLM_PROVIDER = previousProvider;
+    if (previousKey !== undefined) process.env.OMEGA_LLM_API_KEY = previousKey;
+    else delete process.env.OMEGA_LLM_API_KEY;
+    globalThis.fetch = originalFetch;
+    await app.close();
+  }
+});
+
+test('Spine API exposes the tensor-only companion surface', async () => {
+  const app = createApp(':memory:', false);
+  try {
+    const voiceRes = await app.inject({
+      method: 'GET',
+      url: '/v1/companion/voice',
+    });
+    assert.equal(voiceRes.statusCode, 404);
+    assert.equal(voiceRes.json().error, 'NOT_FOUND');
+
+    const tensorRes = await app.inject({
+      method: 'GET',
+      url: '/v1/companion/tensor/4',
+    });
+    assert.ok(tensorRes.statusCode === 200 || tensorRes.statusCode === 503);
+    if (tensorRes.statusCode === 200) {
+      assert.equal(tensorRes.json().size, 4);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+test('Spine API gateways LLM health probe on port 11434', async () => {
+  const app = createApp(':memory:', false);
+  try {
+    const llmRes = await app.inject({
+      method: 'GET',
+      url: '/v1/llm/health',
+    });
+    assert.ok(llmRes.statusCode === 200 || llmRes.statusCode === 503);
+    const body = llmRes.json();
+    if (llmRes.statusCode === 200) {
+      assert.equal(body.status, 'VERIFIED');
+      assert.equal(body.success, true);
+      assert.ok(body.model);
+    } else {
+      assert.equal(body.status, 'UNKNOWN');
+      assert.equal(body.success, false);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+test('House Intelligence routes greetings, mood/flow, DAV math, browser, Belville, and page context concisely', async () => {
+  const app = createApp(':memory:', false);
+  try {
+    const cases = [
+      { intent: 'Hello House, wetin dey?', expected: /House Intelligence is awake across all 5 ports/i },
+      { intent: 'Check brain mind soul water flow sync status', expected: /Brain·Mind·Soul·Water Sync.*\/v1\/house\/water-sync/is },
+      { intent: 'Verify DAV tensor hypercube invariant 57344', expected: /2N\^4\(N-1\).*57,344/is },
+      { intent: 'How do I browse web net URLs safely?', expected: /SSRF pinning/i },
+      { intent: 'Explain Belville and AVRØ HOUSE meaning', expected: /@avrohouse\.ng/i },
+      {
+        intent: '[Reality Browser Target: https://example.com/ | Title: Example | Digest: none]\nExcerpt: Example Domain body.\n\nIntent: Summarize target',
+        expected: /Target: Example \(https:\/\/example\.com\/\).*Intent: Summarize target/s,
+      },
+    ];
+
+    for (const item of cases) {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/execute',
+        payload: { intent: item.intent },
+      });
+      assert.equal(response.statusCode, 200);
+      const body = response.json();
+      assert.equal(body.status, 'VERIFIED');
+      assert.equal(body.engine, 'local-deterministic');
+      assert.match(body.response, item.expected);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+test('ELION aborts stalled local Ollama requests at bounded deadline and collapses to UNKNOWN', async () => {
+  const previousBaseUrl = process.env.OMEGA_LLM_BASE_URL;
+  const previousProvider = process.env.OMEGA_LLM_PROVIDER;
+  const previousTimeout = process.env.OMEGA_LLM_TIMEOUT_MS;
+  const originalFetch = globalThis.fetch;
+
+  process.env.OMEGA_LLM_BASE_URL = 'http://127.0.0.1:11434/v1';
+  process.env.OMEGA_LLM_PROVIDER = 'ollama';
+  process.env.OMEGA_LLM_TIMEOUT_MS = '80';
+
+  let aborted = false;
+  globalThis.fetch = (_input, init) =>
+    new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => {
+        aborted = true;
+        reject(new Error('Aborted by deadline'));
+      });
+    });
+
+  const app = createApp(':memory:', false);
+  const started = Date.now();
+  try {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/execute',
+      payload: { intent: 'Test bounded deadline under stall', useExternalModel: true },
+    });
+    const elapsedMs = Date.now() - started;
+    assert.equal(response.statusCode, 200);
+    const body = response.json();
+    assert.equal(body.status, 'UNKNOWN');
+    assert.equal(body.provenance, 'LOCAL_OLLAMA');
+    assert.equal(aborted, true);
+    assert.ok(elapsedMs < 3000, `expected bounded deadline exit under 3000ms, got ${elapsedMs}ms`);
+  } finally {
+    process.env.OMEGA_LLM_BASE_URL = previousBaseUrl;
+    process.env.OMEGA_LLM_PROVIDER = previousProvider;
+    if (previousTimeout !== undefined) process.env.OMEGA_LLM_TIMEOUT_MS = previousTimeout;
+    else delete process.env.OMEGA_LLM_TIMEOUT_MS;
+    globalThis.fetch = originalFetch;
+    await app.close();
+  }
+});
+
+test('/v1/llm/health reports installed/warm Ollama runner state, missing model fail-closed, and latest observation', async () => {
+  const previousBaseUrl = process.env.OMEGA_LLM_BASE_URL;
+  const previousProvider = process.env.OMEGA_LLM_PROVIDER;
+  const previousModel = process.env.OMEGA_LLM_MODEL;
+  const originalFetch = globalThis.fetch;
+
+  process.env.OMEGA_LLM_BASE_URL = 'http://127.0.0.1:11434/v1';
+  process.env.OMEGA_LLM_PROVIDER = 'ollama';
+  process.env.OMEGA_LLM_MODEL = 'qwen2.5:0.5b';
+
+  let tagsPayload: { models: Array<{ name: string }> } = { models: [] };
+  let psPayload: { models: Array<{ name: string }> } = { models: [] };
+
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url === 'http://127.0.0.1:11434') {
+      return new Response('Ollama is running', { status: 200 });
+    }
+    if (url === 'http://127.0.0.1:11434/api/tags') {
+      return new Response(JSON.stringify(tagsPayload), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    if (url === 'http://127.0.0.1:11434/api/ps') {
+      return new Response(JSON.stringify(psPayload), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    if (url === 'http://127.0.0.1:11434/v1/chat/completions') {
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content: 'Warm local Ollama runner verified cleanly.' } }] }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    }
+    throw new Error(`Unexpected URL: ${url}`);
+  };
+
+  const app = createApp(':memory:', false);
+  try {
+    // 1. Missing configured model fails closed with 503 UNKNOWN and records prior timeout observation.
+    const missingRes = await app.inject({ method: 'GET', url: '/v1/llm/health' });
+    assert.equal(missingRes.statusCode, 503);
+    const missingBody = missingRes.json();
+    assert.equal(missingBody.status, 'UNKNOWN');
+    assert.equal(missingBody.error, 'MODEL_NOT_INSTALLED');
+    assert.equal(missingBody.modelPresent, false);
+    assert.equal(missingBody.lastObservation?.status, 'UNKNOWN');
+
+    // 2. Installed + warm runner + successful execution surfaces clean VERIFIED telemetry.
+    tagsPayload = { models: [{ name: 'qwen2.5:0.5b' }] };
+    psPayload = { models: [{ name: 'qwen2.5:0.5b' }] };
+    const execRes = await app.inject({
+      method: 'POST',
+      url: '/api/execute',
+      payload: { intent: 'Verify warm Brain telemetry', useExternalModel: true },
+    });
+    assert.equal(execRes.statusCode, 200);
+    assert.equal(execRes.json().status, 'VERIFIED');
+
+    const warmRes = await app.inject({ method: 'GET', url: '/v1/llm/health' });
+    assert.equal(warmRes.statusCode, 200);
+    const warmBody = warmRes.json();
+    assert.equal(warmBody.status, 'VERIFIED');
+    assert.equal(warmBody.modelPresent, true);
+    assert.equal(warmBody.runnerLoaded, true);
+    assert.deepEqual(warmBody.warmModels, ['qwen2.5:0.5b']);
+    assert.equal(warmBody.lastObservation?.status, 'VERIFIED');
+    assert.equal(warmBody.lastObservation?.error, null);
+    assert.match(warmBody.detail, /warm runner/i);
+  } finally {
+    process.env.OMEGA_LLM_BASE_URL = previousBaseUrl;
+    process.env.OMEGA_LLM_PROVIDER = previousProvider;
+    if (previousModel !== undefined) process.env.OMEGA_LLM_MODEL = previousModel;
+    else delete process.env.OMEGA_LLM_MODEL;
+    globalThis.fetch = originalFetch;
+    await app.close();
+  }
+});
+
+test('/v1/llm/health denies external providers without issuing a network probe', async () => {
+  const previousBaseUrl = process.env.OMEGA_LLM_BASE_URL;
+  const previousProvider = process.env.OMEGA_LLM_PROVIDER;
+  const originalFetch = globalThis.fetch;
+  let providerCalls = 0;
+
+  process.env.OMEGA_LLM_BASE_URL = 'https://provider.invalid/v1';
+  process.env.OMEGA_LLM_PROVIDER = 'openai-compatible';
+  globalThis.fetch = (async () => {
+    providerCalls += 1;
+    throw new Error('external probe must not execute');
+  }) as typeof fetch;
+
+  const app = createApp(':memory:', false);
+  try {
+    const response = await app.inject({ method: 'GET', url: '/v1/llm/health' });
+    const body = response.json();
+    assert.equal(response.statusCode, 503);
+    assert.equal(body.success, false);
+    assert.equal(body.status, 'UNKNOWN');
+    assert.equal(body.provider, 'external-disabled');
+    assert.equal(body.error, 'EXTERNAL_MODEL_DISABLED');
+    assert.equal(providerCalls, 0);
+  } finally {
+    if (previousBaseUrl === undefined) delete process.env.OMEGA_LLM_BASE_URL;
+    else process.env.OMEGA_LLM_BASE_URL = previousBaseUrl;
+    if (previousProvider === undefined) delete process.env.OMEGA_LLM_PROVIDER;
+    else process.env.OMEGA_LLM_PROVIDER = previousProvider;
+    globalThis.fetch = originalFetch;
+    await app.close();
+  }
 });

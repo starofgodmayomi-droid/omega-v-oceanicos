@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import pkg from '../../packages/remember/dist/index.js';
+const { LocalEmbeddingMemory } = pkg as typeof import('../../packages/remember/dist/index.js');
+
+test('local embedding memory appends, hashes, replays, and ranks vectors', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'oceanicos-rag-'));
+  const path = join(dir, 'embeddings.jsonl');
+  try {
+    const vectors: Record<string, number[]> = {
+      water: [1, 0],
+      river: [0.9, 0.1],
+      night: [0, 1],
+    };
+    const mockFetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as { input: string };
+      const embedding = vectors[body.input] ?? [0.5, 0.5];
+      return new Response(JSON.stringify({ embeddings: [embedding] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }) as typeof fetch;
+
+    const memory = new LocalEmbeddingMemory(path, {
+      origin: 'http://127.0.0.1:11434',
+      model: 'nomic-embed-text',
+      fetchImpl: mockFetch,
+    });
+    await memory.append('water');
+    await memory.append('night');
+
+    const results = await memory.search('river', 2);
+    assert.equal(results.length, 2);
+    assert.equal(results[0].text, 'water');
+    assert.equal(memory.verifyIntegrity().valid, true);
+    assert.equal(memory.verifyIntegrity().height, 2);
+    assert.match(readFileSync(path, 'utf8'), /"sha256":"[0-9a-f]{64}"/);
+
+    const replay = new LocalEmbeddingMemory(path, {
+      origin: 'http://127.0.0.1:11434',
+      model: 'nomic-embed-text',
+      fetchImpl: mockFetch,
+    });
+    assert.equal(replay.verifyIntegrity().valid, true);
+    assert.equal(replay.all().length, 2);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -277,3 +277,4 @@ export class RememberEngine {
 }
 
 export * from './ledger.js';
+export * from './local-embedding-memory.js';

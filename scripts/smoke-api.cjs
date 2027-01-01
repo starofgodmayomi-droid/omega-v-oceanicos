@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 const { spawn } = require('node:child_process');
+const { randomBytes } = require('node:crypto');
 const http = require('node:http');
 const net = require('node:net');
 const { resolve } = require('node:path');
@@ -7,6 +8,13 @@ const { resolve } = require('node:path');
 const root = resolve(__dirname, '..');
 const apiRoot = resolve(root, 'apps/api');
 const requestedPort = Number(process.env.SMOKE_API_PORT || 0);
+// Hermetic smoke only: never inherit or commit a reusable production signing secret.
+const smokeSigningKey = randomBytes(32).toString('hex');
+const sanitizeLogText = (value) => String(value ?? '').replace(/[\r\n\x00-\x1f\x7f]/g, ' ');
+const streamErrorCode = (error) =>
+  error && typeof error.code === 'string' && /^[A-Z0-9_]+$/.test(error.code)
+    ? error.code
+    : 'STREAM_ERROR';
 
 const reservePort = (preferred) => new Promise((resolvePort, rejectPort) => {
   const probe = net.createServer();
@@ -43,9 +51,10 @@ const wait = (milliseconds) => new Promise((resolveWait) => setTimeout(resolveWa
         NODE_ENV: 'development',
         PORT: String(port),
         API_PORT: String(port),
+        OMEGA_DB_PATH: ':memory:',
         OMEGA_AUTH_MODE: 'local',
         OMEGA_ALLOW_UNSIGNED_CYCLE: 'true',
-        OMEGA_SIGNING_KEY: process.env.OMEGA_SIGNING_KEY || 'local-smoke-signing-key-2026-strong',
+        OMEGA_SIGNING_KEY: smokeSigningKey,
         OMEGA_PERSISTENCE: 'off',
       },
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -121,16 +130,21 @@ const wait = (milliseconds) => new Promise((resolveWait) => setTimeout(resolveWa
             try {
               events.push(JSON.parse(line.slice(6)).event);
               finish();
-            } catch (error) {
+            } catch {
               clearTimeout(timer);
-              rejectStream(error);
+              rejectStream(new Error('Invalid SSE frame payload'));
             }
           }
         });
-        res.on('error', (error) => { clearTimeout(timer); rejectStream(error); });
+        res.on('error', (error) => {
+          clearTimeout(timer);
+          rejectStream(new Error(`SSE response error: ${streamErrorCode(error)}`));
+        });
       });
       req.on('error', (error) => {
-        if (error.code !== 'ECONNRESET') rejectStream(error);
+        if (error?.code !== 'ECONNRESET') {
+          rejectStream(new Error(`SSE request error: ${streamErrorCode(error)}`));
+        }
       });
       req.end();
     });
@@ -162,6 +176,15 @@ const wait = (milliseconds) => new Promise((resolveWait) => setTimeout(resolveWa
     if (mood.status !== 200 || mood.body.status !== 'MAX GOOD-O') {
       throw new Error(`Mood contract failed with HTTP ${mood.status}`);
     }
+    const continuumAudit = await request('GET', '/v1/continuum/audit');
+    if (
+      continuumAudit.status !== 200 ||
+      continuumAudit.body.status !== 'VERIFIED' ||
+      continuumAudit.body.wholeConversationSynthesis?.unifiedMeaning?.observedSurfaces?.allPresent !== true ||
+      continuumAudit.body.wholeConversationSynthesis?.davInvariants?.n4 !== 1536
+    ) {
+      throw new Error(`Continuum audit contract failed with HTTP ${continuumAudit.status}`);
+    }
     const streamEvents = openStream();
     await wait(150);
     const secondCycle = await request('POST', '/v1/cycle', {});
@@ -174,18 +197,23 @@ const wait = (milliseconds) => new Promise((resolveWait) => setTimeout(resolveWa
       ledger: tip.body.status,
       mood: mood.body.status,
       ecosystemBody: { version: body.body.bodyVersion, status: body.body.status, layers: expectedLayers },
+      continuumAudit: {
+        status: continuumAudit.body.status,
+        surfaces: continuumAudit.body.wholeConversationSynthesis.unifiedMeaning.observedSurfaces,
+        runtimeGates: continuumAudit.body.wholeConversationSynthesis.unifiedMeaning.runtimeGates,
+      },
       telemetry: { endpoint: '/v1/stream', events },
       verified: true,
     }, null, 2));
     stop(0);
   } catch (error) {
-    console.error(error instanceof Error ? error.message : error);
-    console.error(output);
+    console.error(sanitizeLogText(error instanceof Error ? error.message : error));
+    console.error(sanitizeLogText(output));
     stop(1);
   }
   api?.on('exit', (code) => {
     if (code && code !== 0) {
-      console.error(`API exited with code ${code}.\n${output}`);
+      console.error(`API exited with code ${Number(code)}. ${sanitizeLogText(output)}`);
       process.exitCode = 1;
     }
   });

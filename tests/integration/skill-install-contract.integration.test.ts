@@ -16,6 +16,12 @@ const loadable = [
   'lucid-continuum',
   'oceanicos-total-continuum',
   'kaixelionxomega',
+  'dvro-house-oceanicos',
+  'omega-bounded-repository-transition',
+  'omega-sovereign',
+  'unified-entity-dav',
+  'omega-repository-continuation',
+  'full-stack-verified-systems-operator',
 ] as const;
 
 test('published Oceanicos skill contracts validate', () => {
@@ -23,7 +29,7 @@ test('published Oceanicos skill contracts validate', () => {
     cwd: root,
     encoding: 'utf8',
   });
-  assert.match(output, /validated 15 Oceanicos skill contracts/);
+  assert.match(output, /validated 22 Oceanicos skill contracts/);
 });
 
 test('CI runs the skill contract check', () => {
@@ -63,4 +69,22 @@ test('published and installed Oceanicos skills are the same bytes', () => {
     assert.equal(existsSync(installed), true, installed);
     assert.equal(readFileSync(published).equals(readFileSync(installed)), true, skill);
   }
+});
+
+test('installed delta-vro-house and omega-full-stack-max skill packs include valid contracts', () => {
+  for (const [dir, name] of [
+    ['delta-vro-house', 'delta-vro-house'],
+    ['omega-full-stack-max', 'omega-full-stack-max'],
+  ] as const) {
+    const skillPath = join(root, 'skills', dir, 'SKILL.md');
+    assert.equal(existsSync(skillPath), true, skillPath);
+    const content = readFileSync(skillPath, 'utf8');
+    assert.equal(content.startsWith('---\n'), true, dir);
+    assert.match(content, new RegExp(`^name:\\s*${name}\\s*$`, 'm'));
+    assert.match(content, /^description:\s*\S/m);
+  }
+  assert.equal(
+    existsSync(join(root, 'skills', 'omega-full-stack-max', 'references', 'project-belville-app-contract.md')),
+    true,
+  );
 });

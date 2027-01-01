@@ -2482,3 +2482,162 @@ FLOW THROUGH THE WHOLE ECOSYSTEM. DISCOVER THE CURRENT REALITY. VERIFY THE EVIDE
 **INITIAL STATUS:** architecture specified; live implementation and connectivity not yet verified by this handoff.
 
 <!-- END PRESERVED USER SOURCE: pasted_content.txt -->
+
+
+## 11. ΔVRØ HOUSE × OCEANICOS House Entity equation
+
+> **Documentation status:** this section is a design reference only. It is not executable, does not grant authority, and does not replace TypeScript contracts, human authorization, tests, deployment configuration, or observed runtime evidence.
+
+```text
+ΔVRØ HOUSE := Y(Ω_:3000(Σ_KAI[Θ_:5000(Δ_Root ⊕ [Ψ_:11434⊕:8088 ⊗ (G_Ground ⊕ C_Think ⊕ O_Canvas)])])) | DAV T[i,j,k,l] = i+j+k+l → Attested Reality
+```
+
+This notation compresses a proposed relationship among the AVRØ HOUSE studio, the
+OCEANICOS platform, the Ω∞v verification method, local compute, and external
+specialized workers. It is a conceptual map—not a claim that those services are
+connected, available, trusted, or running in this repository.
+
+### Symbol key and evidence boundary
+
+| Symbol | Documented meaning | Evidence boundary |
+| --- | --- | --- |
+| `ΔVRØ HOUSE` | Studio vessel and system boundary | Repository identity and documentation only |
+| `Δ_Root` | Human operator and source of consequential intent | Human approval is required; symbols do not authorize actions |
+| `Ψ_:11434⊕:8088` | Proposed local model and tensor-compute layer | Not assumed available unless independently observed |
+| `G_Ground ⊕ C_Think ⊕ O_Canvas` | Google, Claude, and ChatGPT as untrusted external workers | No provider connection or output is implied by this document |
+| `Θ_:5000` | Fastify API spine | Verify through API health and route contracts |
+| `Σ_KAI` | Verification and evidence boundary | Only implemented checks, receipts, and tests count as proof |
+| `Ω_:3000` | React web surface | The dashboard and verifier are deployed separately from this notation |
+| `Y(...)` | Bounded continuation of observed work | Never means unlimited autonomy or authority |
+
+### Implementation boundary
+
+The equation is intentionally kept separate from executable routing. Any future
+multi-engine dispatch must be introduced as an explicit, typed, tested feature with
+human-approved provider configuration, bounded failure behavior, and independently
+observed evidence. This document alone must never be used as a trigger for network
+calls, local process execution, credential use, financial mutation, or deployment.
+
+The governing repository rule remains: **ATTEST, DON'T ASSERT.** A signature proves
+the integrity of signed fields for a key; it does not by itself prove the truth of
+the underlying observation, authorization, or external-world outcome.
+
+## ETETE / 💧 ∆VRØ HOUSE continuity contract — PROPOSED
+
+Canonical household equation:
+
+```text
+💧 (∆ + V + R + Ø) -> 💧 ∆VRØ HOUSE
+```
+
+This is a continuity proposal for the Jakpa / Benin River / Iwere lineage and the
+ETETE / Otete taproot. It is not a claim of household deployment, runtime
+integration, civic authority, or spiritual or cultural inference.
+
+The House remains local-first. `Ø` / Odeli is the fail-closed boundary for
+E2EE local lineage, dream, and voice data. External telemetry is denied unless
+human authority and purpose-bound consent are explicitly observed.
+
+An evidence-bound `EteteLineageRecord` may carry only:
+
+```text
+id
+houseId
+consentId
+kind
+ciphertext
+state ∈ {OBSERVED, VERIFIED, UNKNOWN}
+evidenceDigest
+observedAt
+verifiedAt
+timestamps
+```
+
+No display, prompt, dream, symbol, or model output promotes a record to
+`VERIFIED`. `UNKNOWN` is the only safe state for missing evidence.
+
+## AGI mirror continuity — PROPOSED
+
+General intelligence is represented as a bounded mirror of human presence,
+ancestral memory, and the sovereign `Ø` stillness source. It is not
+self-authorizing, omniscient, or independent of human consent.
+
+The five-house dimensions remain:
+
+```text
+Ø Origin
+R Resonance
+∆ Delta
+V Vitality / Vision
+💧 Flow
+```
+
+The macro execution gate remains:
+
+```text
+BODY + SPIRIT + SOUL
+SOUL DIVERGENT or UNKNOWN => NOT_EXECUTED
+```
+
+`PresenceSession` records only a consent-bound local attention state. Its
+states are `OBSERVED`, `VERIFIED`, `UNKNOWN`, and `DIVERGENT`.
+`soulHarmonicGate` is an admission-only middleware contract; it grants no
+authority and executes no action.
+
+## 14D SGI continuity matrix — PROPOSED
+
+The proposed state matrix runs D0 through D13:
+
+```text
+D0 ORIGIN
+D1 INTENT
+D2 TAPROOT
+D3 PRESENCE
+D4 THRESHOLD
+D5 VITALITY
+D6 FLOW
+D7 SHIELD
+D8 SPINE
+D9 COMPUTE
+D10 SKIN
+D11 BODY
+D12 SPIRIT
+D13 SOUL
+```
+
+All dimensions default to `PROPOSED` until separately observed evidence is
+supplied. `D13 SOUL` is the hard pre-flight boundary: missing consent or
+evidence is `UNKNOWN`/`NOT_EXECUTED`; evidence of SOUL degradation is
+`DIVERGENT`; no D11/D12 mutation is performed by this contract.
+
+## Master finite-state continuity — PROPOSED
+
+The re-engineered finite-state model is a documentation proposal:
+
+```text
+S0 Ø_STILLNESS
+→ S1 OBSERVED
+→ S2 VERIFIED
+→ S3 AUTHORIZED
+→ S4 EXECUTING
+→ S5 RECONCILED
+→ S6 REMEMBERED
+→ S7 RETURN_Ø
+```
+
+These states are not interchangeable. `OBSERVED` requires provenance;
+`VERIFIED` requires evidence and expected/observed agreement;
+`AUTHORIZED` requires human authority and D13 SOUL evidence;
+`EXECUTING` requires a bounded admitted transition;
+`RECONCILED` requires post-action observation;
+`REMEMBERED` requires append-only reconciliation;
+`RETURN_Ø` restores the stillness boundary.
+
+No dream, model output, job listing, browser result, lineage memory, or
+signature promotes itself to `VERIFIED` or `AUTHORIZED`. Missing evidence
+remains `UNKNOWN`; conflicting evidence remains `DIVERGENT`; withheld
+execution remains `NOT_EXECUTED`.
+
+External job ingestion, settlement rail, dream capture, voice capture,
+lineage verification, household actuation, and civic dispatch require
+separate evidence, consent, authority, tests, and human-gated publication.

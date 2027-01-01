@@ -84,10 +84,13 @@ describe('startup banner', () => {
     expect(registered.length).toBeGreaterThan(20);
   });
 
+  const escapeRegExp = (value: string): string =>
+    value.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+
   it.each(registered.map((route) => [`${route.method} ${route.path}`, route.method, route.path]))(
     'advertises %s',
     (_label, method, path) => {
-      expect(banner).toMatch(new RegExp(`${method}\\s+${path.replace(/\//g, '\\/')}(\\s|')`));
+      expect(banner).toMatch(new RegExp(`${escapeRegExp(method)}\\s+${escapeRegExp(path)}(\\s|')`));
     }
   );
 

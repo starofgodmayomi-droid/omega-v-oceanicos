@@ -21,6 +21,14 @@ Code removed from a change must still be explainable as a return to this equatio
 
 `packages/mini/src/ecosystem-body-equation.ts`
 
+The public equation response also carries the user-supplied symbolic law:
+
+```text
+1 = GOD. Good - O = God. 1 = 1 = 1 = 1
+```
+
+This is preserved as `SYMBOLIC_LAW_TEXT` and displayed as symbolic intent. It is not evidence of cosmology, consciousness, authority, ownership, deployment, or capability; the executable evidence law remains `Expected ≡ Observed`.
+
 - `compressRepoEquation(surfaces)` folds a bounded list (at most 64) in order.
   - `VERIFIED` appends `Hash(x)` to memory.
   - `DIVERGENT`, `UNKNOWN`, and `NOT_EXECUTED` halt. The verified prefix is kept. Nothing after the halt is remembered.
@@ -34,7 +42,9 @@ Code removed from a change must still be explainable as a return to this equatio
 
 ## Outward ring
 
-`REPO_OUTWARD_RING` is the declared expansion: contract, kernel, API, web, CLI, docs, and the verified-upgrade skill. The list is not evidence. `pnpm compress:repo` is the observation.
+`REPO_OUTWARD_RING` is the declared expansion: contract, kernel, API, the execution current, web, CLI, docs, and `FULL_STACK_WATER`. `EXECUTION_FLOW` is the action path in order: fixpoint, pipeline kernel, pipeline route, the KAI/ELION/OMEGA loop, the execute route, the command route, and the Invisible Computer panel. The water is the eight full-stack skills in flow order, from the companion through computer mode. The same ring also remembers the mirror-water skill, `packages/mini/src/water-flow.ts`, and `apps/web/src/WaterFlowPanel.tsx`. Those three are the local water runtime. The list is not evidence. `pnpm compress:repo` observes the ring, including the execution current. `pnpm flow:water` observes only the skill current. Both leave `upgrade.execution` at `NOT_EXECUTED`. A command receipt painted on the panel stays `UNKNOWN` unless its provenance says verified, and a verified local flag stays `DIVERGENT`. Remembering a file is not running it.
+
+A skill that also exists under `.claude/skills/` is a published twin. The water test fails if those bytes drift. A skill with no twin is not invented one.
 
 ## API
 
