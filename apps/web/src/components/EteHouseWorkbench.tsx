@@ -1029,12 +1029,14 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
 
   const handleRunTotalFlow = () =>
     void runActionWithFeedback(async () => {
+      const parsedPhase = Number(biomimeticPhase);
       const res = await requestEteJson<HouseTotalFlowResponse>('/v1/house/flow', {
         method: 'POST',
         body: {
           source: 'web-ui',
           intent: vroIntent,
           expected: vroExpected,
+          ...(Number.isFinite(parsedPhase) ? { phase_t: parsedPhase } : {}),
           ...(flowBrowseUrl.trim() ? { browseUrl: flowBrowseUrl.trim() } : {}),
           ...(flowPcPath.trim() ? { pcPath: flowPcPath.trim() } : {}),
           useExternalModel: flowUseOllama,
@@ -1055,6 +1057,9 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
         return;
       }
       setTotalFlowResult(res.data);
+      if (res.data.biomimetic) {
+        setBiomimeticWater(res.data.biomimetic);
+      }
       const createdFlow: HouseTotalFlowHistoryEntry = {
         id: res.data.flowId ?? `ui-${Date.now()}`,
         source: res.data.source ?? 'web-ui',
@@ -1998,6 +2003,9 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
               {totalFlowResult.brain?.engine ?? 'none'}) · canopy=
               <strong>{totalFlowResult.canopy?.status ?? 'STAGED_ONLY'}</strong> · execution=
               <strong>{totalFlowResult.execution}</strong>
+              {totalFlowResult.biomimetic
+                ? ` · biomimetic=${totalFlowResult.biomimetic.status} (${totalFlowResult.biomimetic.nautilus.stage} Ease=${totalFlowResult.biomimetic.nautilus.ease})`
+                : ''}
             </p>
           )}
           {pcBrowseResult && (

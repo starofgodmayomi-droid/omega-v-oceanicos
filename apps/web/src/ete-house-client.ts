@@ -384,6 +384,7 @@ export type HouseTotalFlowResponse = {
     browse?: { status?: string; url?: string; title?: string; httpStatus?: number; code?: string } | null;
   };
   g0Prism?: OmiPrismEvaluateResponse;
+  biomimetic?: BiomimeticWaterResponse | null;
   brain?: {
     status: string;
     engine: string;

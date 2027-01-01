@@ -17,6 +17,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import {
+  evaluateBiomimeticWaterBody,
   evaluateG0OmiPrism,
   FLIP_SWITCH_ARMED,
   MAX_OMI_INTENT_LENGTH,
@@ -336,6 +337,51 @@ export function registerHouseTotalFlowRoutes(
       }
     }
 
+    const webPort = snapshot.ports.find((p) => p.id === 'web');
+    const apiPort = snapshot.ports.find((p) => p.id === 'api');
+    const vaultSummaryAfter = vaultStore.summary();
+    const latestVerifiedEntry = vaultStore
+      .list(20)
+      .find((entry) => entry.status === 'VERIFIED');
+    const biomimetic = await evaluateBiomimeticWaterBody({
+      intent,
+      phase_t: body.phase_t,
+      ...(typeof body.observed === 'string'
+        ? {
+            expected: body.expected,
+            observed: body.observed,
+            observationSource: body.observationSource === 'independent' ? 'independent' : 'caller',
+          }
+        : {}),
+      sanctuaryEnforcement: sanctuary.enforcement,
+      abundanceRequested: body.abundanceRequested === true,
+      channels,
+      surfacePaths,
+      payload: payloadObj,
+      triSurfacePorts: {
+        web3000: Boolean(webPort?.online),
+        api5000: apiPort ? Boolean(apiPort.online) : true,
+        companion8088: Boolean(companionHealth.companionOnline),
+      },
+      anglerfishBrain: {
+        ollama11434Online: llmHealth.payload.status === 'VERIFIED',
+        models: llmHealth.payload.installedModels ?? [],
+      },
+      coralReef: {
+        entriesTotal: vaultSummaryAfter.total,
+        verifiedCount: vaultSummaryAfter.verified,
+        chainValid: vaultSummaryAfter.chain.valid,
+        tipHash: vaultSummaryAfter.chain.tipHash,
+        latestVerifiedCheckpoint: latestVerifiedEntry
+          ? {
+              id: latestVerifiedEntry.id,
+              sequence: latestVerifiedEntry.sequence,
+              entryHash: latestVerifiedEntry.entryHash,
+            }
+          : null,
+      },
+    });
+
     const browseStatus =
       !rawBrowseResult
         ? ('SKIPPED' as const)
@@ -346,7 +392,9 @@ export function registerHouseTotalFlowRoutes(
             : ('UNKNOWN' as const);
 
     const overallStatus =
-      companionHealth.status === 'DIVERGENT' || singleBody.status === 'DIVERGENT'
+      companionHealth.status === 'DIVERGENT' ||
+      singleBody.status === 'DIVERGENT' ||
+      biomimetic.status === 'DIVERGENT'
         ? ('DIVERGENT' as const)
         : snapshot.activePortsCount === snapshot.totalPorts &&
             brainStatus === 'VERIFIED' &&
@@ -395,6 +443,9 @@ export function registerHouseTotalFlowRoutes(
       portsActive: snapshot.activePortsCount,
       portsTotal: snapshot.totalPorts,
       vaultEntryId: vaultEntry?.id ?? null,
+      biomimeticStatus: biomimetic.status,
+      biomimeticStage: biomimetic.nautilus.stage,
+      biomimeticHashPrefix: biomimetic.receipt.evidence_hash.slice(0, 12),
       pcPath: rawPcResult?.ok ? rawPcResult.relativePath : undefined,
       url: rawBrowseResult?.ok ? rawBrowseResult.entry.url : browseUrl || undefined,
       httpStatus: rawBrowseResult?.ok ? rawBrowseResult.entry.httpStatus : undefined,
@@ -474,6 +525,7 @@ export function registerHouseTotalFlowRoutes(
         waterSyncDigest: waterSync.waterSyncDigest,
       },
       g0Prism,
+      biomimetic,
       brain: {
         status: brainStatus,
         engine: elion.engine,

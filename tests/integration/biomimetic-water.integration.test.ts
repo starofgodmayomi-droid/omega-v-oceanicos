@@ -173,6 +173,18 @@ test('GET/POST /v1/house/biomimetic and CLI --biomimetic keep offline ports UNKN
     assert.equal(liveCli.biomimetic.nautilus.stage, 'BLOOM');
     assert.equal(liveCli.biomimetic.execution, 'NOT_EXECUTED');
 
+    // Top-level `oceanicos omi` command works directly as alias for house --biomimetic
+    const { stdout: omiAliasRaw } = await execFileAsync(
+      process.execPath,
+      [CLI_PATH, 'omi', '--phase', '0.65', '--json', 'Top level omi flow check'],
+      { env: { ...process.env, OMEGA_API_URL: apiUrl } },
+    );
+    const omiAlias = JSON.parse(omiAliasRaw);
+    assert.equal(omiAlias.mode, 'biomimetic');
+    assert.equal(omiAlias.source, 'LIVE_API');
+    assert.equal(omiAlias.biomimetic.nautilus.stage, 'BLOOM');
+    assert.equal(omiAlias.biomimetic.receipt.entity, BIOMIMETIC_ENTITY_ID);
+
     // Non-JSON text CLI formatter must render cleanly without crashing on browse fallback
     const { stdout: liveTextOut } = await execFileAsync(
       process.execPath,

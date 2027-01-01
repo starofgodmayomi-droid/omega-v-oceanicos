@@ -1317,6 +1317,7 @@ ${ANSI.bold}USAGE:${ANSI.reset}
 
 ${ANSI.bold}COMMANDS:${ANSI.reset}
   ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --pc, --docker, --pc-browse [PATH] [--query Q], --compress [--expand-body], --biomimetic [--phase T] [--expected TEXT --observed TEXT --source independent|caller] [--stage-coral], --flow [--ollama] [--browse URL] [--pc-path PATH], --chat [--ollama], --async, --okun, --body [--expand], --water, --omi, --vault, --wave [--four-beat], --llm, --rag-status, --rag-index TEXT, --rag-search QUERY
+  ${ANSI.green}omi${ANSI.reset}         Run Oceanic Biomimetic & Water Intelligence FSM loop directly (alias for house --biomimetic)
   ${ANSI.green}install${ANSI.reset}     Inspect or install local PC CLI shims (oceanicos, oceanicos.cmd, oceanicos-app.cmd). Flags: --pc, --apply, --target DIR, --root DIR
   ${ANSI.green}sync${ANSI.reset}        Emit lossless # OCEANICOS::SYNC [ENTITY] teleportation snapshot (live or offline UNKNOWN)
   ${ANSI.green}dav${ANSI.reset}         Compute & verify local 4D hypercube DAV tensor invariants (N=4, 6, 8) offline
@@ -1370,6 +1371,9 @@ switch (command) {
     break;
   case 'house':
     process.exitCode = await handleHouse(args.slice(1));
+    break;
+  case 'omi':
+    process.exitCode = await handleHouse(['--biomimetic', ...args.slice(1)]);
     break;
   case 'sync':
     process.exitCode = await handleSync(args.slice(1));

@@ -44,6 +44,7 @@
     "test:coverage": "pnpm build && rm -rf coverage && mkdir -p coverage && node --experimental-strip-types --experimental-test-coverage --test-concurrency=1 --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --test ./tests/integration/max_compress_stack.e2e.test.ts ./tests/integration/connector_admission.integration.test.ts ./tests/integration/connector_observation.integration.test.ts ./tests/integration/worker-lifecycle.integration.test.ts ./tests/integration/causal-memory.integration.test.ts ./tests/integration/api-pipeline-causal.integration.test.ts ./tests/integration/api-cors-auth.integration.test.ts ./tests/integration/navigator_api.integration.test.ts ./tests/integration/omega_reality_verification.test.ts ./tests/integration/omega_distributed_coordination.test.ts ./tests/integration/oceanicos_operational_protocol.test.ts ./tests/integration/revocation-persistence.integration.test.ts ./tests/integration/remember_ledger_integrity.e2e.test.ts ./tests/integration/value_navigator_api.integration.test.ts",
     "cli": "node bin/oceanicos.mjs",
     "oceanicos": "node bin/oceanicos.mjs",
+    "omi": "node bin/oceanicos.mjs omi",
     "start:api": "pnpm --filter api run start",
     "start:web": "pnpm --filter web run start",
     "dev": "node bin/dev-server.mjs",
