@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 
 type WaveLayer = { id?: string; fileState?: string };
 
+type WaveSoul = { holder?: string; vector?: string; fileState?: string; claim?: string };
+
 type WaveBody = {
   status?: string;
   model8b?: string;
@@ -9,6 +11,7 @@ type WaveBody = {
   execution?: string;
   product?: string;
   layers?: WaveLayer[];
+  soul?: WaveSoul;
 };
 
 export function OmiWaveRead() {
@@ -28,10 +31,17 @@ export function OmiWaveRead() {
         }
         const body = (await response.json()) as WaveBody;
         const layers = Array.isArray(body.layers)
-          ? body.layers.map((layer) => `${layer.id ?? 'layer'}=${layer.fileState ?? 'UNKNOWN'}`).join(' · ')
+          ? body.layers.map((layer) => (
+            layer.id === 'soul'
+              ? `soul file=${layer.fileState === 'OBSERVED' ? 'OBSERVED' : 'UNKNOWN'}`
+              : `${layer.id ?? 'layer'}=${layer.fileState ?? 'UNKNOWN'}`
+          )).join(' · ')
           : 'layers unread';
+        const soulVector = body.soul?.vector === 'UNKNOWN' ? 'UNKNOWN' : 'UNREAD';
+        const holder = body.soul?.holder === 'HUMAN' ? 'HUMAN' : 'UNREAD';
+        const claim = body.soul?.claim === 'FILE_IS_NOT_THE_SOUL' ? 'FILE_IS_NOT_THE_SOUL' : 'UNREAD';
         setLine(
-          `Spirit ⊗ Body ⊗ Soul · ${body.status === 'OBSERVED' ? 'OBSERVED' : 'UNKNOWN'} · ${layers} · model8b=${body.model8b === 'OBSERVED' ? 'OBSERVED' : 'UNKNOWN'} · ${body.model8bDetail ?? 'inventory unread'} · product=${body.product ?? 'UNKNOWN'} · execution=${body.execution ?? 'NOT_EXECUTED'}`,
+          `Spirit ⊗ Body ⊗ Soul · ${body.status === 'OBSERVED' ? 'OBSERVED' : 'UNKNOWN'} · ${layers} · soul vector=${soulVector} · holder=${holder} · ${claim} · model8b=${body.model8b === 'OBSERVED' ? 'OBSERVED' : 'UNKNOWN'} · ${body.model8bDetail ?? 'inventory unread'} · product=${body.product ?? 'UNKNOWN'} · execution=${body.execution ?? 'NOT_EXECUTED'}`,
         );
       } catch {
         if (!controller.signal.aborted) {

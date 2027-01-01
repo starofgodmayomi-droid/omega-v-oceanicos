@@ -17,6 +17,10 @@ test('a missing canopy file keeps the 8B Omi wave unknown', () => {
   assert.equal(wave.beats.length, 8);
   assert.equal(wave.status, 'UNKNOWN');
   assert.equal(wave.model8b, 'UNKNOWN');
+  assert.equal(wave.soul.holder, 'HUMAN');
+  assert.equal(wave.soul.vector, 'UNKNOWN');
+  assert.equal(wave.soul.fileState, 'OBSERVED');
+  assert.equal(wave.soul.claim, 'FILE_IS_NOT_THE_SOUL');
   assert.equal(wave.product, 'UNKNOWN');
   assert.equal(wave.execution, 'NOT_EXECUTED');
   assert.equal(wave.ledgerMutation, false);
@@ -34,6 +38,9 @@ test('three present files are observed and still not an 8B model', () => {
   assert.equal(wave.status, 'OBSERVED');
   assert.equal(wave.product, 'STAGED_ONLY');
   assert.equal(wave.model8b, 'UNKNOWN');
+  assert.equal(wave.soul.fileState, 'OBSERVED');
+  assert.equal(wave.soul.vector, 'UNKNOWN');
+  assert.equal(wave.soul.holder, 'HUMAN');
   assert.equal(wave.layers.every((layer) => layer.fileState === 'OBSERVED' && layer.sha256?.length === 64), true);
   assert.equal(wave.execution, 'NOT_EXECUTED');
 });
@@ -41,6 +48,9 @@ test('three present files are observed and still not an 8B model', () => {
 test('an 8B name in an inventory is listed, not started', () => {
   const absent = foldOmiWave([], null);
   assert.equal(absent.model8b, 'UNKNOWN');
+  assert.equal(absent.soul.vector, 'UNKNOWN');
+  assert.equal(absent.soul.fileState, 'UNKNOWN');
+  assert.equal(absent.soul.claim, 'FILE_IS_NOT_THE_SOUL');
   assert.match(absent.model8bDetail, /Nothing was pulled or started/);
 
   const other = foldOmiWave([], ['qwen2.5:0.5b']);
