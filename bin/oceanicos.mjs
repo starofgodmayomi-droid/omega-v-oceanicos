@@ -390,6 +390,36 @@ function printProjection360(p) {
   }
 }
 
+async function readLocalOmiWave() {
+  const { spawnSync } = await import('node:child_process');
+  const script = `
+    import { foldOmiWave, readOmiCanopy } from ${JSON.stringify(path.join(rootDir, 'apps/api/src/omi-wave.ts'))};
+    const wave = foldOmiWave(readOmiCanopy(${JSON.stringify(rootDir)}));
+    process.stdout.write(JSON.stringify(wave));
+  `;
+  const probe = spawnSync(
+    process.execPath,
+    ['--experimental-strip-types', '--input-type=module', '-e', script],
+    { encoding: 'utf8', cwd: rootDir },
+  );
+  if (probe.status !== 0 || !probe.stdout) {
+    return {
+      id: 'omi.wave.8b',
+      name: '8B Omi Wave',
+      status: 'UNKNOWN',
+      model8b: 'UNKNOWN',
+      model8bDetail: 'Local canopy read failed. No model was started.',
+      layers: [],
+      product: 'UNKNOWN',
+      execution: 'NOT_EXECUTED',
+      ledgerMutation: false,
+      evidenceBoundary: 'The local read failed. This is not a running model.',
+      error: (probe.stderr || '').trim() || 'OMI_READ_FAILED',
+    };
+  }
+  return JSON.parse(probe.stdout);
+}
+
 async function handleHouse(argsAfterCommand) {
   const jsonFlag = argsAfterCommand.includes('--json') || args.includes('--json');
   const useExternalModel = argsAfterCommand.includes('--ollama');
@@ -403,6 +433,21 @@ async function handleHouse(argsAfterCommand) {
   const asyncFlag = argsAfterCommand.includes('--async');
   const okunFlag = argsAfterCommand.includes('--okun');
   const chatFlag = argsAfterCommand.includes('--chat');
+  const omiOnly = argsAfterCommand.includes('--omi');
+  if (omiOnly) {
+    const wave = await readLocalOmiWave();
+    if (jsonFlag) {
+      console.log(JSON.stringify(wave, null, 2));
+    } else {
+      const layers = Array.isArray(wave.layers)
+        ? wave.layers.map((layer) => `${layer.id}=${layer.fileState}`).join(' · ')
+        : 'layers unread';
+      console.log(`[${wave.status}] 8B Omi Wave · ${layers} · model8b=${wave.model8b} · product=${wave.product} · execution=${wave.execution}`);
+      console.log(wave.evidenceBoundary);
+      console.log('No model was started.');
+    }
+    return 0;
+  }
   let browseUrl = null;
   let organ = 'Soul AI';
   const promptParts = [];
@@ -782,7 +827,7 @@ ${ANSI.bold}USAGE:${ANSI.reset}
   node bin/oceanicos.mjs <command> [options]
 
 ${ANSI.bold}COMMANDS:${ANSI.reset}
-  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --chat [--ollama], --async, --okun, --body [--expand], --water, --llm, --rag-status, --rag-index TEXT, --rag-search QUERY
+  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --chat [--ollama], --async, --okun, --body [--expand], --water, --llm, --omi, --rag-status, --rag-index TEXT, --rag-search QUERY
   ${ANSI.green}sync${ANSI.reset}        Emit lossless # OCEANICOS::SYNC [ENTITY] teleportation snapshot (live or offline UNKNOWN)
   ${ANSI.green}dav${ANSI.reset}         Compute & verify local 4D hypercube DAV tensor invariants (N=4, 6, 8) offline
   ${ANSI.green}status${ANSI.reset}      Show system health, telemetry, genesis anchor, and live API status
