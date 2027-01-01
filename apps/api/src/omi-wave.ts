@@ -30,6 +30,13 @@ export type OmiCanopyRead = {
   sha256: string | null;
 };
 
+export type OmiSoulRead = {
+  holder: 'HUMAN';
+  vector: 'UNKNOWN';
+  fileState: 'OBSERVED' | 'UNKNOWN';
+  claim: 'FILE_IS_NOT_THE_SOUL';
+};
+
 export type OmiWave = {
   id: typeof OMI_WAVE_ID;
   name: '8B Omi Wave';
@@ -39,6 +46,7 @@ export type OmiWave = {
   model8b: 'OBSERVED' | 'UNKNOWN';
   model8bDetail: string;
   layers: readonly OmiCanopyRead[];
+  soul: OmiSoulRead;
   product: 'STAGED_ONLY' | 'UNKNOWN';
   execution: 'NOT_EXECUTED';
   ledgerMutation: false;
@@ -113,6 +121,7 @@ export function foldOmiWave(
   });
   const complete = ordered.every((layer) => layer.fileState === 'OBSERVED' && layer.sha256);
   const model = readModel8b(modelNames);
+  const soulLayer = ordered.find((layer) => layer.id === 'soul');
   return {
     id: OMI_WAVE_ID,
     name: '8B Omi Wave',
@@ -122,6 +131,12 @@ export function foldOmiWave(
     model8b: model.model8b,
     model8bDetail: model.model8bDetail,
     layers: ordered,
+    soul: {
+      holder: 'HUMAN',
+      vector: 'UNKNOWN',
+      fileState: soulLayer?.fileState === 'OBSERVED' ? 'OBSERVED' : 'UNKNOWN',
+      claim: 'FILE_IS_NOT_THE_SOUL',
+    },
     product: complete ? 'STAGED_ONLY' : 'UNKNOWN',
     execution: 'NOT_EXECUTED',
     ledgerMutation: false,
