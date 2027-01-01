@@ -54,7 +54,7 @@ test('compressFourPillarContinuum and expandFourPillarContinuum unify Meaning, O
     assert.equal(expanded.digestMatches, true);
     assert.equal(expanded.execution, 'NOT_EXECUTED');
     assert.equal(expanded.grouped.pillars.length, 4);
-    assert.equal(expanded.grouped.conversationWaves.length, 7);
+    assert.equal(expanded.grouped.conversationWaves.length, 8);
     assert.ok(expanded.grouped.soulAgents.length >= 4);
   }
 

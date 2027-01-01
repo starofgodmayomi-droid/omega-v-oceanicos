@@ -16,7 +16,7 @@ const rootDir = path.resolve(__dirname, '..');
 let ObserverEngine, observePlanetaryBase;
 let createTensorDav, verifyPlanetarySovereignty, AsymmetricValidationGuard, MultiRegionMeshConvergence;
 let PluralisticHashChain, RememberEngine;
-let executeOceanicosMaxExpansion, MiniKernel, evaluateG0OmiPrism, verifyG0NullSpaceLaws, simulateBoundedOmiWave, evaluateFourBeatOmiWave, stageVroDelta, compressFourPillarContinuum, expandFourPillarContinuum;
+let executeOceanicosMaxExpansion, MiniKernel, evaluateG0OmiPrism, verifyG0NullSpaceLaws, simulateBoundedOmiWave, evaluateFourBeatOmiWave, stageVroDelta, compressFourPillarContinuum, expandFourPillarContinuum, evaluateBiomimeticWaterBody;
 let AttestationService;
 
 try {
@@ -44,6 +44,7 @@ try {
   stageVroDelta = miniPkg.stageVroDelta;
   compressFourPillarContinuum = miniPkg.compressFourPillarContinuum;
   expandFourPillarContinuum = miniPkg.expandFourPillarContinuum;
+  evaluateBiomimeticWaterBody = miniPkg.evaluateBiomimeticWaterBody;
 
   try {
     const attestPkg = require(path.join(rootDir, 'packages/attestation/dist/index.js'));
@@ -409,6 +410,7 @@ async function handleHouse(argsAfterCommand) {
   const vaultFlag = argsAfterCommand.includes('--vault');
   const waveFlag = argsAfterCommand.includes('--wave');
   const fourBeatFlag = argsAfterCommand.includes('--four-beat');
+  const biomimeticFlag = argsAfterCommand.includes('--biomimetic');
   const flowFlag = argsAfterCommand.includes('--flow');
   const pcFlag = argsAfterCommand.includes('--pc');
   const pcBrowseFlag = argsAfterCommand.includes('--pc-browse');
@@ -425,12 +427,18 @@ async function handleHouse(argsAfterCommand) {
   let browseUrl = null;
   let pcPath = null;
   let queryText = null;
+  let phaseValue = null;
   let organ = 'Soul AI';
   const promptParts = [];
 
   for (let i = 0; i < argsAfterCommand.length; i += 1) {
     const token = argsAfterCommand[i];
-    if (token === '--docker' || token === '--compress' || token === '--expand-body' || token === '--four-beat') {
+    if (token === '--docker' || token === '--compress' || token === '--expand-body' || token === '--four-beat' || token === '--biomimetic') {
+      continue;
+    }
+    if (token === '--phase' && i + 1 < argsAfterCommand.length) {
+      phaseValue = Number(argsAfterCommand[i + 1]);
+      i += 1;
       continue;
     }
     if (token === '--pc-browse') {
@@ -850,6 +858,32 @@ async function handleHouse(argsAfterCommand) {
           vroVault,
         };
       }
+    } else if (biomimeticFlag) {
+      const bioBody = {
+        ...(intent ? { intent } : {}),
+        ...(Number.isFinite(phaseValue) ? { phase_t: phaseValue } : {}),
+      };
+      try {
+        const biomimetic = await omegaRequest('/v1/house/biomimetic', 'POST', bioBody, 10_000);
+        payload = {
+          mode: 'biomimetic',
+          source: 'LIVE_API',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          biomimetic,
+        };
+      } catch (error) {
+        const biomimetic = await evaluateBiomimeticWaterBody({
+          ...bioBody,
+          sanctuaryEnforcement: 'UNKNOWN',
+        });
+        payload = {
+          mode: 'biomimetic',
+          source: 'LOCAL_CHECKOUT',
+          liveError: error instanceof Error ? error.message : 'HOUSE_API_UNREACHABLE',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          biomimetic,
+        };
+      }
     } else if (waveFlag) {
       if (fourBeatFlag) {
         try {
@@ -1242,7 +1276,7 @@ ${ANSI.bold}USAGE:${ANSI.reset}
   node bin/oceanicos.mjs <command> [options]
 
 ${ANSI.bold}COMMANDS:${ANSI.reset}
-  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --pc, --docker, --pc-browse [PATH] [--query Q], --compress [--expand-body], --flow [--ollama] [--browse URL] [--pc-path PATH], --chat [--ollama], --async, --okun, --body [--expand], --water, --omi, --vault, --wave [--four-beat], --llm, --rag-status, --rag-index TEXT, --rag-search QUERY
+  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --pc, --docker, --pc-browse [PATH] [--query Q], --compress [--expand-body], --biomimetic [--phase T], --flow [--ollama] [--browse URL] [--pc-path PATH], --chat [--ollama], --async, --okun, --body [--expand], --water, --omi, --vault, --wave [--four-beat], --llm, --rag-status, --rag-index TEXT, --rag-search QUERY
   ${ANSI.green}install${ANSI.reset}     Inspect or install local PC CLI shims (oceanicos, oceanicos.cmd, oceanicos-app.cmd). Flags: --pc, --apply, --target DIR, --root DIR
   ${ANSI.green}sync${ANSI.reset}        Emit lossless # OCEANICOS::SYNC [ENTITY] teleportation snapshot (live or offline UNKNOWN)
   ${ANSI.green}dav${ANSI.reset}         Compute & verify local 4D hypercube DAV tensor invariants (N=4, 6, 8) offline

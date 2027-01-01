@@ -145,6 +145,17 @@ export const CONVERSATION_CONTINUUM_WAVES: readonly ContinuumConversationWaveSpe
     form: 'boundary',
     defaultEvidence: 'SUPPORTED',
   },
+  {
+    id: 'wave-biomimetic-water-intelligence',
+    wave: 'Wave 7 · Oceanic Biomimetic Water Intelligence (10 Animal Intelligences × Water Matrix × Nautilus Ease(t))',
+    pillar: 'OCEANICOS',
+    summary: 'Executable Shark/Dolphin/Octopus/Whale/Mantis/Nautilus/Jellyfish/Coral/Anglerfish/Ray FSM + incompressible water receipt.',
+    surfaces: ['packages/mini/src/biomimetic-water.ts', 'apps/api/src/biomimetic-water-route.ts', 'apps/web/src/components/EteHouseWorkbench.tsx'],
+    layer: 'system',
+    organ: 'sense',
+    form: 'runtime',
+    defaultEvidence: 'VERIFIED',
+  },
 ]);
 
 export interface FourPillarNotionSnapshot {

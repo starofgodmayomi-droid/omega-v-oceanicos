@@ -19,7 +19,7 @@
 
 ---
 
-## 2. Distilled Conversation Waves (PR #898 → Wave 6)
+## 2. Distilled Conversation Waves (PR #898 → Wave 7)
 
 1. **Wave 0 — Taproot Handoff & Attestation (`PR #898` / `#903`)**: Reconciled `agent/antigravity/pr-898-taproot-handoff-reconcile`, establishing `runTaprootKernel` and clean `OPEN / MERGEABLE` PR hygiene.
 2. **Wave 1 — `G_Ø` Null-Space Lock & Omi Orthogonal Prism**: Added `packages/mini/src/omi-null-space.ts`, `/v1/house/omi-prism`, `G_Ø Prism (V₁–V₄)` UI tab, and `oceanicos house --omi`.
@@ -28,6 +28,7 @@
 5. **Wave 4 — Docker Local Brain, Bounded PC Browse & Global CLI Shims**: Created `docker-compose.local-brain.yml`, `.env.local-brain.example`, `/v1/house/pc/browse`, `scripts/install-local-pc.mjs`, and Windows `oceanicos.cmd` shims.
 6. **Wave 5 — Four-Pillar Compression & Expansion (`omega.four-pillar-continuum.v1`)**: Unified all four pillars into `compressFourPillarContinuum` / `expandFourPillarContinuum` across `GET|POST /v1/house/continuum/compress`, `POST /v1/house/continuum/expand`, UI controls in `EteHouseWorkbench`, and CLI `oceanicos house --compress` / `--expand-body`.
 7. **Wave 6 — Four-Beat Engine & `Spirit ⊗ Body ⊗ Soul` (`omega.omi-four-beat-wave.v1`)**: Added `evaluateFourBeatOmiWave` + `OmiWaveTriadDimensions` (`Spirit ⊗ Body ⊗ Soul`), `GET|POST /v1/house/omi-wave/four-beat`, optional `STAGED_ONLY` Proof-of-Flow VRØ receipts, Web UI `Run Four-Beat Omi Wave`, and CLI `oceanicos house --wave --four-beat`.
+8. **Wave 7 — Oceanic Biomimetic Water Intelligence (`omega.biomimetic-water.v1`)**: Added `packages/mini/src/biomimetic-water.ts` (`10` Ocean Animal Intelligences × `4` Hydrodynamic Water Physics Laws × Nautilus `Ease(t) = (1 - cos(t·π))/2` × `8` Octopus `Promise.allSettled` Arms × `888Hz` 4-Layer Bridge), `GET|POST /v1/house/biomimetic`, Web UI `Run Biomimetic Water Loop`, and CLI `oceanicos house --biomimetic [--phase 0.65]`.
 
 ---
 
@@ -65,4 +66,5 @@ SYSTEM DIRECTIVE · 1 = ECOSYSTEM (🌊ΔVRØ // AI/OS · Ω∞v OCEANICOS)
 - Local PC shim installer & environment audit: `pnpm install:pc` (or `node scripts/install-local-pc.mjs --apply --json`)
 - Four-pillar compress + expand: `oceanicos house --compress --expand-body --json` (HTTP `GET|POST /v1/house/continuum/compress` + `POST /v1/house/continuum/expand`)
 - Four-Beat `Spirit ⊗ Body ⊗ Soul` wave: `oceanicos house --wave --four-beat --json` (HTTP `GET|POST /v1/house/omi-wave/four-beat`)
+- Biomimetic Water Intelligence loop: `oceanicos house --biomimetic --phase 0.65 --json` (HTTP `GET|POST /v1/house/biomimetic`)
 - Total async + sync flow: `oceanicos house --flow "<intent>" --ollama --browse http://127.0.0.1:3000/ --pc-path docs --json`

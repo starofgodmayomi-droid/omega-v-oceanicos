@@ -264,6 +264,58 @@ export type FourBeatOmiWaveResponse = {
   globalScaleBoundary: string;
 };
 
+export type BiomimeticWaterResponse = {
+  success: boolean;
+  version: string;
+  checksum: string;
+  status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN';
+  reasonCode: string;
+  reason: string;
+  flipSwitch: boolean;
+  execution: string;
+  externalPayments: string;
+  ledgerMutation: boolean;
+  intent: string;
+  nautilus: {
+    formula: string;
+    phase_t: number;
+    ease: number;
+    stage: string;
+    interpretation: string;
+  };
+  octopusArms: Array<{
+    arm: number;
+    channel: string;
+    role: string;
+    status: string;
+    digestPrefix: string;
+  }>;
+  dolphinPod: {
+    echoMatchesSource: boolean | null;
+    web3000Online: boolean | null;
+    api5000Online: boolean | null;
+    companion8088Online: boolean | null;
+    dav8Checksum: number | null;
+  };
+  abundance888Hz: {
+    active: boolean;
+    frequencyHz: number;
+    layers: string[];
+    externalPayments: string;
+  };
+  receipt: {
+    entity: string;
+    biomimetic_organ: string;
+    status: string;
+    water_state: string;
+    phase_t: string;
+    evidence_hash: string;
+    action: string;
+    next_delta: string;
+  };
+  evidenceBoundary: string;
+};
+
 export type HouseTotalFlowResponse = {
   success: boolean;
   version: string;

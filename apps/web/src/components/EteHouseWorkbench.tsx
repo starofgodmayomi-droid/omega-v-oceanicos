@@ -3,6 +3,7 @@ import { summarizeHouseStreamEvent } from '../lib/stream-events';
 import {
   eteQuery,
   requestEteJson,
+  type BiomimeticWaterResponse,
   type EteActionItem,
   type EteCivicExchangeItem,
   type EteConsentRecord,
@@ -162,6 +163,8 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
   const [waveRounds, setWaveRounds] = useState('4');
   const [waveSim, setWaveSim] = useState<OmiWaveSimulationResponse | null>(null);
   const [fourBeatWave, setFourBeatWave] = useState<FourBeatOmiWaveResponse | null>(null);
+  const [biomimeticPhase, setBiomimeticPhase] = useState('0.65');
+  const [biomimeticWater, setBiomimeticWater] = useState<BiomimeticWaterResponse | null>(null);
   const [flowBrowseUrl, setFlowBrowseUrl] = useState('');
   const [flowPcPath, setFlowPcPath] = useState('docs');
   const [flowUseOllama, setFlowUseOllama] = useState(false);
@@ -891,6 +894,34 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
       setFeedback({
         tone: 'ok',
         message: `Four-Beat Wave ${res.data.status} (${res.data.triad?.formula ?? 'Spirit ⊗ Body ⊗ Soul'} · verified=${String(res.data.verified)} · execution=${res.data.execution})`,
+      });
+    });
+
+  const handleRunBiomimeticWater = () =>
+    void runActionWithFeedback(async () => {
+      const parsedPhase = Number(biomimeticPhase);
+      const res = await requestEteJson<BiomimeticWaterResponse>('/v1/house/biomimetic', {
+        method: 'POST',
+        body: {
+          intent: vroIntent,
+          phase_t: Number.isFinite(parsedPhase) ? parsedPhase : 0.65,
+          channels: {
+            flow: 'biomimetic-water-matrix',
+            delta: 'nautilus-ease',
+            vector: 'octopus-8-arms',
+            resonance: 'air-gapped-in-taproot',
+            origin: 'air-gapped-in-sanctuary',
+          },
+        },
+      });
+      if (!res.ok) {
+        setFeedback({ tone: 'error', message: `Biomimetic Water ${res.error} (HTTP ${res.status}): ${res.detail}` });
+        return;
+      }
+      setBiomimeticWater(res.data);
+      setFeedback({
+        tone: 'ok',
+        message: `Biomimetic Water ${res.data.status} (${res.data.receipt.biomimetic_organ} · ${res.data.nautilus.stage} Ease=${res.data.nautilus.ease} · execution=${res.data.execution})`,
       });
     });
 
@@ -1707,11 +1738,18 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
               <span>Rounds (1–8)</span>
               <input value={waveRounds} onChange={(e) => setWaveRounds(e.target.value)} />
             </label>
+            <label className="ete-inline-field">
+              <span>Phase t (0–1)</span>
+              <input value={biomimeticPhase} onChange={(e) => setBiomimeticPhase(e.target.value)} />
+            </label>
             <button type="button" className="ete-btn" disabled={busy} onClick={() => void handleSimulateOmiWave()}>
               Simulate Bounded Omi Wave
             </button>
             <button type="button" className="ete-btn" disabled={busy} onClick={() => void handleRunFourBeatOmiWave()}>
               Run Four-Beat Omi Wave
+            </button>
+            <button type="button" className="ete-btn" disabled={busy} onClick={() => void handleRunBiomimeticWater()}>
+              Run Biomimetic Water Loop
             </button>
           </div>
           {vroSummary && (
@@ -1749,6 +1787,20 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
                   ))}
                 </ul>
               )}
+            </div>
+          )}
+          {biomimeticWater && (
+            <div>
+              <p className="ete-meta-line">
+                Biomimetic Water (<strong>{biomimeticWater.status}</strong> ·{' '}
+                <strong>{biomimeticWater.receipt.biomimetic_organ}</strong>): water_state=
+                <strong>{biomimeticWater.receipt.water_state}</strong> · Nautilus{' '}
+                <strong>{biomimeticWater.nautilus.stage}</strong> (t={biomimeticWater.nautilus.phase_t}, Ease=
+                {biomimeticWater.nautilus.ease}) · arms=
+                <strong>{biomimeticWater.octopusArms.length}/8</strong> · DAV8=
+                <strong>{biomimeticWater.dolphinPod.dav8Checksum ?? 'ERR'}</strong> · hash=
+                <code>{biomimeticWater.receipt.evidence_hash.slice(0, 12)}…</code>
+              </p>
             </div>
           )}
           <form className="ete-form-grid" onSubmit={handleStageVroDelta}>

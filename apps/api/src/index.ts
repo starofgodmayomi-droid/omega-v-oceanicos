@@ -58,6 +58,7 @@ import { registerEteHouseRoutes } from './ete-house-route.js';
 import { registerOmiNullSpaceRoutes } from './omi-null-space-route.js';
 import { VroVaultStore } from './vro-vault-store.js';
 import { registerVroVaultRoutes } from './vro-vault-route.js';
+import { registerBiomimeticWaterRoutes } from './biomimetic-water-route.js';
 import { registerContinuumCompressRoutes } from './continuum-compress-route.js';
 import { registerHouseTotalFlowRoutes } from './house-total-flow-route.js';
 import { registerPcBrowseRoutes } from './pc-browse-route.js';
@@ -593,6 +594,10 @@ export function createApp(
   registerContinuumCompressRoutes(fastify, vroVaultStore, eteConsentStore, jsonError, {
     presenceOptions: options.presenceOptions,
     observationStore: connectorObservationStore,
+    onEvent: broadcastHouseEvent,
+  });
+  registerBiomimeticWaterRoutes(fastify, eteConsentStore, jsonError, {
+    presenceOptions: options.presenceOptions,
     onEvent: broadcastHouseEvent,
   });
 

@@ -487,6 +487,28 @@ export type {
   FourPillarContinuumReport,
   ExpandedFourPillarContinuum,
 } from './four-pillar-continuum.js';
+export {
+  BIOMIMETIC_WATER_VERSION,
+  BIOMIMETIC_ENTITY_ID,
+  BIOMIMETIC_CHECKSUM,
+  OCEAN_ANIMAL_INTELLIGENCES,
+  WATER_PHYSICS_MATRIX,
+  BIOMIMETIC_888HZ_LAYERS,
+  computeNautilusEase,
+  evaluateBiomimeticWaterBody,
+} from './biomimetic-water.js';
+export type {
+  BiomimeticOrganId,
+  WaterState,
+  NautilusPhase,
+  OceanAnimalSpec,
+  WaterPhysicsProperty,
+  OctopusArmReceipt,
+  NautilusCurveEvaluation,
+  BiomimeticOutputReceipt,
+  BiomimeticWaterInput,
+  BiomimeticWaterEvaluation,
+} from './biomimetic-water.js';
 
 export function executeOceanicosMaxExpansion(): CryptographicBlock {
   const kernelChain = new PluralisticHashChain();

@@ -880,4 +880,66 @@ describe('💧 ∆VRØ House panel', () => {
     expect(screen.getByText(/Origin · Stillness & Taproot/)).toBeInTheDocument();
     expect(screen.getByText(/Canopy Tide · Spirit ⊗ Body ⊗ Soul/)).toBeInTheDocument();
   });
+
+  it('runs Biomimetic Water Loop (10 Intelligences × Nautilus Ease(t)) without executing externally', async () => {
+    installFetch({
+      '/api/v1/house/flow/history': () => json({ success: true, count: 0, flows: [] }),
+      '/api/v1/house/biomimetic': () =>
+        json({
+          success: true,
+          version: 'omega.biomimetic-water.v1',
+          checksum: '30013030',
+          status: 'VERIFIED',
+          reasonCode: 'BIOMIMETIC_MANTIS_CAVITATION_VERIFIED',
+          reason: 'Shark scan clear and Dolphin echolocation synchronized.',
+          flipSwitch: false,
+          execution: 'NOT_EXECUTED',
+          externalPayments: 'NONE',
+          ledgerMutation: false,
+          intent: 'Stage bounded Version Zero canopy delta locally',
+          nautilus: {
+            formula: 'Ease(t) = (1 - cos(t * π)) / 2',
+            phase_t: 0.65,
+            ease: 0.727,
+            stage: 'BLOOM',
+            interpretation: 'Harmonic expansion.',
+          },
+          octopusArms: Array.from({ length: 8 }, (_, idx) => ({
+            arm: idx + 1,
+            channel: `arm-${idx + 1}`,
+            role: 'worker',
+            status: 'RESOLVED',
+            digestPrefix: 'e'.repeat(12),
+          })),
+          dolphinPod: {
+            echoMatchesSource: true,
+            web3000Online: true,
+            api5000Online: true,
+            companion8088Online: true,
+            dav8Checksum: 57344,
+          },
+          abundance888Hz: { active: false, frequencyHz: 888, layers: ['HEART', 'VISION', 'PARTNERSHIP', 'SPACE'], externalPayments: 'NONE' },
+          receipt: {
+            entity: 'ΩVØØS_OCEANIC_BIOMIMETIC_WATER_BODY',
+            biomimetic_organ: 'MANTIS_STRIKE',
+            status: 'VERIFIED',
+            water_state: 'INCOMPRESSIBLE_FLOW',
+            phase_t: '0.65',
+            evidence_hash: 'f'.repeat(64),
+            action: 'Evaluated 10 ocean animal intelligences.',
+            next_delta: 'Stage bounded delta in VRØ Vault.',
+          },
+          evidenceBoundary: 'Local biomimetic evaluation only.',
+        }),
+    });
+
+    const user = userEvent.setup();
+    render(<EteHousePanel onClose={() => {}} />);
+    await user.click(screen.getByRole('tab', { name: 'VRØ Vault & 11:11' }));
+
+    await user.click(screen.getByRole('button', { name: 'Run Biomimetic Water Loop' }));
+    expect(await screen.findByText(/INCOMPRESSIBLE_FLOW/)).toBeInTheDocument();
+    expect(screen.getByText(/8\/8/)).toBeInTheDocument();
+    expect(screen.getByText(/57344/)).toBeInTheDocument();
+  });
 });
