@@ -164,6 +164,8 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
   const [waveSim, setWaveSim] = useState<OmiWaveSimulationResponse | null>(null);
   const [fourBeatWave, setFourBeatWave] = useState<FourBeatOmiWaveResponse | null>(null);
   const [biomimeticPhase, setBiomimeticPhase] = useState('0.65');
+  const [biomimeticIncludeEcho, setBiomimeticIncludeEcho] = useState(false);
+  const [biomimeticStageCoral, setBiomimeticStageCoral] = useState(false);
   const [biomimeticWater, setBiomimeticWater] = useState<BiomimeticWaterResponse | null>(null);
   const [flowBrowseUrl, setFlowBrowseUrl] = useState('');
   const [flowPcPath, setFlowPcPath] = useState('docs');
@@ -905,6 +907,14 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
         body: {
           intent: vroIntent,
           phase_t: Number.isFinite(parsedPhase) ? parsedPhase : 0.65,
+          ...(biomimeticIncludeEcho
+            ? {
+                expected: vroExpected,
+                observed: vroObserved,
+                observationSource: vroSource,
+              }
+            : {}),
+          stageCoral: biomimeticStageCoral,
           channels: {
             flow: 'biomimetic-water-matrix',
             delta: 'nautilus-ease',
@@ -915,13 +925,18 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
         },
       });
       if (!res.ok) {
+        setBiomimeticWater((res.data as BiomimeticWaterResponse | null) ?? null);
         setFeedback({ tone: 'error', message: `Biomimetic Water ${res.error} (HTTP ${res.status}): ${res.detail}` });
         return;
       }
       setBiomimeticWater(res.data);
+      const staged = res.data.coralStagedEntry;
+      if (staged) {
+        setVroEntries((prev) => [staged, ...prev.filter((item) => item.id !== staged.id)]);
+      }
       setFeedback({
         tone: 'ok',
-        message: `Biomimetic Water ${res.data.status} (${res.data.receipt.biomimetic_organ} · ${res.data.nautilus.stage} Ease=${res.data.nautilus.ease} · execution=${res.data.execution})`,
+        message: `Biomimetic Water ${res.data.status} (${res.data.receipt.biomimetic_organ} · ${res.data.nautilus.stage} Ease=${res.data.nautilus.ease} · execution=${res.data.execution}${staged ? ` · coral=${staged.id}` : ''})`,
       });
     });
 
@@ -1742,6 +1757,22 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
               <span>Phase t (0–1)</span>
               <input value={biomimeticPhase} onChange={(e) => setBiomimeticPhase(e.target.value)} />
             </label>
+            <label className="ete-checkbox">
+              <input
+                type="checkbox"
+                checked={biomimeticIncludeEcho}
+                onChange={(e) => setBiomimeticIncludeEcho(e.target.checked)}
+              />
+              <span>Bind 11:11 Echo Pair</span>
+            </label>
+            <label className="ete-checkbox">
+              <input
+                type="checkbox"
+                checked={biomimeticStageCoral}
+                onChange={(e) => setBiomimeticStageCoral(e.target.checked)}
+              />
+              <span>Stage Verified Coral (STAGED_ONLY)</span>
+            </label>
             <button type="button" className="ete-btn" disabled={busy} onClick={() => void handleSimulateOmiWave()}>
               Simulate Bounded Omi Wave
             </button>
@@ -1801,6 +1832,60 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
                 <strong>{biomimeticWater.dolphinPod.dav8Checksum ?? 'ERR'}</strong> · hash=
                 <code>{biomimeticWater.receipt.evidence_hash.slice(0, 12)}…</code>
               </p>
+              <p className="ete-meta-line">
+                Dolphin Pod: <code>:3000</code>={String(biomimeticWater.dolphinPod.web3000Online ?? 'UNKNOWN')} ·{' '}
+                <code>:5000</code>={String(biomimeticWater.dolphinPod.api5000Online ?? 'UNKNOWN')} ·{' '}
+                <code>:8088</code>={String(biomimeticWater.dolphinPod.companion8088Online ?? 'UNKNOWN')} ·{' '}
+                Anglerfish <code>:11434</code>=
+                <strong>{biomimeticWater.anglerfishHadal?.hadalMode ?? 'UNPROBED'}</strong> (
+                {biomimeticWater.anglerfishHadal?.models?.length ?? 0} model(s)) · Coral Vault=
+                <strong>{biomimeticWater.coralReef?.entriesTotal ?? 0}</strong> (chainValid=
+                {String(biomimeticWater.coralReef?.chainValid ?? 'UNKNOWN')}) · Jellyfish Checkpoint=
+                <code>{biomimeticWater.jellyfishRecovery?.checkpointId ?? 'GENESIS'}</code> · 888Hz=
+                {biomimeticWater.abundance888Hz.layers.join('/')}
+              </p>
+              {biomimeticWater.coralStagedEntry && (
+                <p className="ete-meta-line">
+                  Coral Staged: <code>{biomimeticWater.coralStagedEntry.id}</code> (
+                  {biomimeticWater.coralStagedEntry.outboxState} · transport=
+                  {biomimeticWater.coralStagedEntry.transport})
+                </p>
+              )}
+              {Array.isArray(biomimeticWater.animalStatuses) && biomimeticWater.animalStatuses.length > 0 && (
+                <ul className="ete-record-list" aria-label="Ten Ocean Animal Intelligences">
+                  {biomimeticWater.animalStatuses.map((organ) => (
+                    <li key={organ.id} className="ete-record-item">
+                      <strong>{organ.animal}</strong> ({organ.principle}) ·{' '}
+                      <span className="ete-badge">{organ.status}</span> · {organ.detail}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {Array.isArray(biomimeticWater.octopusArms) && biomimeticWater.octopusArms.length > 0 && (
+                <ul className="ete-record-list" aria-label="Eight Octopus Worker Arms">
+                  {biomimeticWater.octopusArms.map((arm) => (
+                    <li key={arm.channel} className="ete-record-item">
+                      <strong>
+                        Arm {arm.arm} ({arm.channel})
+                      </strong>{' '}
+                      · <span className="ete-badge">{arm.status}</span> · {arm.role} ·{' '}
+                      <code>{arm.digestPrefix}</code>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {Array.isArray(biomimeticWater.waterPhysics) && biomimeticWater.waterPhysics.length > 0 && (
+                <ul className="ete-record-list" aria-label="Hydrodynamic Water Physics Laws">
+                  {biomimeticWater.waterPhysics.map((prop) => (
+                    <li key={prop.id} className="ete-record-item">
+                      <strong>{prop.id}</strong> ({prop.metric}) · {prop.law}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <pre aria-label="Biomimetic Section VI Output Receipt">
+                {JSON.stringify(biomimeticWater.receipt, null, 2)}
+              </pre>
             </div>
           )}
           <form className="ete-form-grid" onSubmit={handleStageVroDelta}>

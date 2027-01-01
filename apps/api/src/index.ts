@@ -598,7 +598,7 @@ export function createApp(
     observationStore: connectorObservationStore,
     onEvent: broadcastHouseEvent,
   });
-  registerBiomimeticWaterRoutes(fastify, eteConsentStore, jsonError, {
+  registerBiomimeticWaterRoutes(fastify, eteConsentStore, vroVaultStore, jsonError, {
     presenceOptions: options.presenceOptions,
     onEvent: broadcastHouseEvent,
   });

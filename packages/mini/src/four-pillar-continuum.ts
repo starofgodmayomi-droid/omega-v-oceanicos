@@ -149,7 +149,7 @@ export const CONVERSATION_CONTINUUM_WAVES: readonly ContinuumConversationWaveSpe
     id: 'wave-biomimetic-water-intelligence',
     wave: 'Wave 7 · Oceanic Biomimetic Water Intelligence (10 Animal Intelligences × Water Matrix × Nautilus Ease(t))',
     pillar: 'OCEANICOS',
-    summary: 'Executable Shark/Dolphin/Octopus/Whale/Mantis/Nautilus/Jellyfish/Coral/Anglerfish/Ray FSM + incompressible water receipt.',
+    summary: 'Executable Shark/Dolphin/Octopus/Whale/Mantis/Nautilus/Jellyfish/Coral/Anglerfish/Ray FSM bound live to :3000/:5000/:8088/:11434 + Coral VRØ chain + Jellyfish checkpoint.',
     surfaces: ['packages/mini/src/biomimetic-water.ts', 'apps/api/src/biomimetic-water-route.ts', 'apps/web/src/components/EteHouseWorkbench.tsx'],
     layer: 'system',
     organ: 'sense',

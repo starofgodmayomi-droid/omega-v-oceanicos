@@ -89,6 +89,33 @@ test('evaluateBiomimeticWaterBody enforces 10 ocean intelligences, Nautilus Ease
   assert.equal(verified.receipt.biomimetic_organ, 'MANTIS_STRIKE');
   assert.equal(verified.receipt.water_state, 'INCOMPRESSIBLE_FLOW');
   assert.match(verified.receipt.evidence_hash, /^[a-f0-9]{64}$/);
+  assert.equal(verified.animalStatuses.length, 10);
+  assert.equal(verified.whaleBackbone.frequencyHz, 432);
+  assert.equal(verified.whaleBackbone.dav8Checksum, 57344);
+
+  // Broken Coral Vault chain -> fail closed with Immortal Jellyfish checkpoint isolation
+  const coralTampered = await evaluateBiomimeticWaterBody({
+    intent: 'Check sovereign water ledger',
+    phase_t: 0.72,
+    anglerfishBrain: { ollama11434Online: false, models: [] },
+    coralReef: {
+      entriesTotal: 3,
+      verifiedCount: 1,
+      chainValid: false,
+      tipHash: 'deadbeef'.repeat(8),
+      latestVerifiedCheckpoint: {
+        id: 'vr0-safe-1',
+        sequence: 1,
+        entryHash: '1234abcd'.repeat(8),
+      },
+    },
+  });
+  assert.equal(coralTampered.status, 'DIVERGENT');
+  assert.equal(coralTampered.httpStatus, 422);
+  assert.equal(coralTampered.reasonCode, 'CORAL_CHAIN_INTEGRITY_BROKEN');
+  assert.equal(coralTampered.receipt.biomimetic_organ, 'JELLYFISH_REGEN');
+  assert.equal(coralTampered.jellyfishRecovery.checkpointId, 'vr0-safe-1');
+  assert.equal(coralTampered.anglerfishHadal.hadalMode, 'LOCAL_DETERMINISTIC_FALLBACK');
 });
 
 test('GET/POST /v1/house/biomimetic and CLI --biomimetic keep offline ports UNKNOWN and preserve kai_ledger.json', async () => {
@@ -118,6 +145,7 @@ test('GET/POST /v1/house/biomimetic and CLI --biomimetic keep offline ports UNKN
       body: JSON.stringify({
         intent: 'Verify tri-surface biomimetic body',
         phase_t: 0.72,
+        stageCoral: true,
       }),
     });
     assert.equal(res.status, 200);
@@ -128,6 +156,10 @@ test('GET/POST /v1/house/biomimetic and CLI --biomimetic keep offline ports UNKN
     assert.equal(body.ledgerMutation, false);
     assert.equal(body.nautilus.stage, 'PLATEAU');
     assert.equal(body.octopusArms.length, 8);
+    assert.equal(body.animalStatuses.length, 10);
+    assert.equal(body.coralReef.chainValid, true);
+    assert.equal(body.coralStagedEntry?.outboxState, 'STAGED_ONLY');
+    assert.equal(body.coralStagedEntry?.transport, 'NONE');
     assert.equal(body.receipt.entity, BIOMIMETIC_ENTITY_ID);
 
     const { stdout: liveCliRaw } = await execFileAsync(
@@ -140,6 +172,16 @@ test('GET/POST /v1/house/biomimetic and CLI --biomimetic keep offline ports UNKN
     assert.equal(liveCli.source, 'LIVE_API');
     assert.equal(liveCli.biomimetic.nautilus.stage, 'BLOOM');
     assert.equal(liveCli.biomimetic.execution, 'NOT_EXECUTED');
+
+    // Non-JSON text CLI formatter must render cleanly without crashing on browse fallback
+    const { stdout: liveTextOut } = await execFileAsync(
+      process.execPath,
+      [CLI_PATH, 'house', '--biomimetic', '--phase', '0.65', 'Human readable biomimetic check'],
+      { env: { ...process.env, OMEGA_API_URL: apiUrl } },
+    );
+    assert.match(liveTextOut, /INCOMPRESSIBLE_FLOW/);
+    assert.match(liveTextOut, /MANTIS_STRIKE/);
+    assert.match(liveTextOut, /Shark \(SHARK_SHIELD\)/);
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });

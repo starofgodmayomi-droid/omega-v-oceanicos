@@ -411,6 +411,7 @@ async function handleHouse(argsAfterCommand) {
   const waveFlag = argsAfterCommand.includes('--wave');
   const fourBeatFlag = argsAfterCommand.includes('--four-beat');
   const biomimeticFlag = argsAfterCommand.includes('--biomimetic');
+  const stageCoralFlag = argsAfterCommand.includes('--stage-coral');
   const flowFlag = argsAfterCommand.includes('--flow');
   const pcFlag = argsAfterCommand.includes('--pc');
   const pcBrowseFlag = argsAfterCommand.includes('--pc-browse');
@@ -428,16 +429,34 @@ async function handleHouse(argsAfterCommand) {
   let pcPath = null;
   let queryText = null;
   let phaseValue = null;
+  let expectedText = null;
+  let observedText = null;
+  let observationSource = null;
   let organ = 'Soul AI';
   const promptParts = [];
 
   for (let i = 0; i < argsAfterCommand.length; i += 1) {
     const token = argsAfterCommand[i];
-    if (token === '--docker' || token === '--compress' || token === '--expand-body' || token === '--four-beat' || token === '--biomimetic') {
+    if (token === '--docker' || token === '--compress' || token === '--expand-body' || token === '--four-beat' || token === '--biomimetic' || token === '--stage-coral') {
       continue;
     }
     if (token === '--phase' && i + 1 < argsAfterCommand.length) {
       phaseValue = Number(argsAfterCommand[i + 1]);
+      i += 1;
+      continue;
+    }
+    if (token === '--expected' && i + 1 < argsAfterCommand.length) {
+      expectedText = argsAfterCommand[i + 1];
+      i += 1;
+      continue;
+    }
+    if (token === '--observed' && i + 1 < argsAfterCommand.length) {
+      observedText = argsAfterCommand[i + 1];
+      i += 1;
+      continue;
+    }
+    if (token === '--source' && i + 1 < argsAfterCommand.length) {
+      observationSource = argsAfterCommand[i + 1] === 'independent' ? 'independent' : 'caller';
       i += 1;
       continue;
     }
@@ -862,6 +881,10 @@ async function handleHouse(argsAfterCommand) {
       const bioBody = {
         ...(intent ? { intent } : {}),
         ...(Number.isFinite(phaseValue) ? { phase_t: phaseValue } : {}),
+        ...(expectedText ? { expected: expectedText } : {}),
+        ...(observedText ? { observed: observedText } : {}),
+        ...(observationSource ? { observationSource } : {}),
+        ...(stageCoralFlag ? { stageCoral: true } : {}),
       };
       try {
         const biomimetic = await omegaRequest('/v1/house/biomimetic', 'POST', bioBody, 10_000);
@@ -1090,6 +1113,23 @@ async function handleHouse(argsAfterCommand) {
       if (v.entry) {
         console.log(`  Entry    : ${v.entry.id} (#${v.entry.sequence}) · ${v.entry.outboxState} · transport=${v.entry.transport}`);
       }
+    } else if (payload.mode === 'biomimetic') {
+      const b = payload.biomimetic;
+      console.log(`  Source   : ${payload.source === 'LIVE_API' ? ANSI.green : ANSI.yellow}${payload.source ?? 'UNKNOWN'}${ANSI.reset}`);
+      console.log(`  Water    : ${b.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${b.status}${ANSI.reset} · ${b.receipt?.water_state ?? 'UNKNOWN'} · Nautilus ${b.nautilus?.stage ?? 'UNKNOWN'} (t=${b.nautilus?.phase_t ?? 0}, Ease=${b.nautilus?.ease ?? 0}) · execution=${b.execution ?? 'NOT_EXECUTED'}`);
+      console.log(`  Pod/Brain: web=${String(b.dolphinPod?.web3000Online ?? 'UNKNOWN')} api=${String(b.dolphinPod?.api5000Online ?? 'UNKNOWN')} companion=${String(b.dolphinPod?.companion8088Online ?? 'UNKNOWN')} ollama=${b.anglerfishHadal?.hadalMode ?? 'UNKNOWN'} (${(b.anglerfishHadal?.models ?? []).length} model(s))`);
+      if (b.coralReef) {
+        console.log(`  Coral/Jly: total=${b.coralReef.entriesTotal ?? 'UNKNOWN'} verified=${b.coralReef.verifiedCount ?? 'UNKNOWN'} chainValid=${String(b.coralReef.chainValid ?? 'UNKNOWN')} checkpoint=${b.jellyfishRecovery?.checkpointId ?? 'GENESIS'}`);
+      }
+      if (Array.isArray(b.animalStatuses)) {
+        for (const a of b.animalStatuses) {
+          console.log(`  [${a.status}] ${a.animal} (${a.id}): ${a.detail}`);
+        }
+      }
+      if (b.coralStagedEntry) {
+        console.log(`  Staged   : ${b.coralStagedEntry.id} (${b.coralStagedEntry.outboxState} · transport=${b.coralStagedEntry.transport})`);
+      }
+      console.log(`\n${JSON.stringify(b.receipt, null, 2)}\n`);
     } else if (payload.mode === 'wave') {
       const w = payload.wave;
       console.log(`  Source   : ${payload.source === 'LIVE_API' ? ANSI.green : ANSI.yellow}${payload.source ?? 'UNKNOWN'}${ANSI.reset}`);
@@ -1276,7 +1316,7 @@ ${ANSI.bold}USAGE:${ANSI.reset}
   node bin/oceanicos.mjs <command> [options]
 
 ${ANSI.bold}COMMANDS:${ANSI.reset}
-  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --pc, --docker, --pc-browse [PATH] [--query Q], --compress [--expand-body], --biomimetic [--phase T], --flow [--ollama] [--browse URL] [--pc-path PATH], --chat [--ollama], --async, --okun, --body [--expand], --water, --omi, --vault, --wave [--four-beat], --llm, --rag-status, --rag-index TEXT, --rag-search QUERY
+  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --pc, --docker, --pc-browse [PATH] [--query Q], --compress [--expand-body], --biomimetic [--phase T] [--expected TEXT --observed TEXT --source independent|caller] [--stage-coral], --flow [--ollama] [--browse URL] [--pc-path PATH], --chat [--ollama], --async, --okun, --body [--expand], --water, --omi, --vault, --wave [--four-beat], --llm, --rag-status, --rag-index TEXT, --rag-search QUERY
   ${ANSI.green}install${ANSI.reset}     Inspect or install local PC CLI shims (oceanicos, oceanicos.cmd, oceanicos-app.cmd). Flags: --pc, --apply, --target DIR, --root DIR
   ${ANSI.green}sync${ANSI.reset}        Emit lossless # OCEANICOS::SYNC [ENTITY] teleportation snapshot (live or offline UNKNOWN)
   ${ANSI.green}dav${ANSI.reset}         Compute & verify local 4D hypercube DAV tensor invariants (N=4, 6, 8) offline

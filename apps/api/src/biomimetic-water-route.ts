@@ -4,21 +4,25 @@
  *
  * Executes the 4-step biomimetic FSM loop (Shark Scan -> Nautilus Ease(t) &
  * 8 Octopus Worker Arms -> Dolphin/Mantis Echolocation & Cavitation -> Coral
- * Output Contract Receipt) against live House tri-surface probes without
+ * Output Contract Receipt) against live House tri-surface (:3000/:5000/:8088),
+ * Abyssal Anglerfish Ollama (:11434), and VRØ Coral hash-chain telemetry without
  * external execution or kai_ledger.json mutation.
  */
+import { createHash } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import {
   evaluateBiomimeticWaterBody,
   type G0NullSpaceChannelsInput,
 } from '@oceanicos/mini';
 import type { EteConsentStore } from './ete-consent-store.js';
+import { extractOllamaModelNames, resolveConfiguredLlm } from './llm-health.js';
 import {
   checkCompanionTensorHealth,
   collectHousePresenceSnapshot,
   VOICE_BRIDGE_ORGANS,
   type PresenceRouteOptions,
 } from './presence-bridge-route.js';
+import type { VroVaultRecord, VroVaultStore } from './vro-vault-store.js';
 
 type JsonError = (reply: any, status: number, error: string, extra?: Record<string, unknown>) => unknown;
 
@@ -30,12 +34,14 @@ function parseObject(body: unknown): Record<string, unknown> | null {
 
 export type BiomimeticWaterRouteOptions = {
   presenceOptions?: PresenceRouteOptions;
+  ollamaModelsProbe?: () => Promise<string[] | null>;
   onEvent?: (event: string, data: Record<string, unknown>) => void;
 };
 
 export function registerBiomimeticWaterRoutes(
   fastify: FastifyInstance,
   consentStore: EteConsentStore,
+  vroVaultStore: VroVaultStore,
   jsonError: JsonError,
   options: BiomimeticWaterRouteOptions = {},
 ): void {
@@ -53,10 +59,16 @@ export function registerBiomimeticWaterRoutes(
 
     const src = body ?? query;
     const sanctuary = consentStore.getSanctuaryStatus();
+    const { isLocalOllama, ollamaOrigin } = resolveConfiguredLlm();
 
     const settled = await Promise.allSettled([
       collectHousePresenceSnapshot(probeFn),
       checkCompanionTensorHealth({ organ: VOICE_BRIDGE_ORGANS[0], companionFetch }),
+      options.ollamaModelsProbe
+        ? options.ollamaModelsProbe()
+        : isLocalOllama
+          ? extractOllamaModelNames(`${ollamaOrigin}/api/tags`, 800)
+          : Promise.resolve(null),
     ]);
 
     const snapshot =
@@ -64,6 +76,12 @@ export function registerBiomimeticWaterRoutes(
         ? settled[0].value
         : await collectHousePresenceSnapshot(async () => false);
     const companionHealth = settled[1].status === 'fulfilled' ? settled[1].value : null;
+    const ollamaModels = settled[2].status === 'fulfilled' ? settled[2].value : null;
+
+    const vaultSummary = vroVaultStore.summary();
+    const latestVerifiedEntry = vroVaultStore
+      .list(20)
+      .find((entry) => entry.status === 'VERIFIED');
 
     const webPort = snapshot.ports.find((p) => p.id === 'web');
     const apiPort = snapshot.ports.find((p) => p.id === 'api');
@@ -85,7 +103,40 @@ export function registerBiomimeticWaterRoutes(
         api5000: apiPort ? Boolean(apiPort.online) : true,
         companion8088: Boolean(companionHealth?.companionOnline),
       },
+      anglerfishBrain: {
+        ollama11434Online: Array.isArray(ollamaModels),
+        models: ollamaModels ?? [],
+      },
+      coralReef: {
+        entriesTotal: vaultSummary.total,
+        verifiedCount: vaultSummary.verified,
+        chainValid: vaultSummary.chain.valid,
+        tipHash: vaultSummary.chain.tipHash,
+        latestVerifiedCheckpoint: latestVerifiedEntry
+          ? {
+              id: latestVerifiedEntry.id,
+              sequence: latestVerifiedEntry.sequence,
+              entryHash: latestVerifiedEntry.entryHash,
+            }
+          : null,
+      },
     });
+
+    let coralStagedEntry: VroVaultRecord | null = null;
+    const stageCoralRequested = request.method === 'POST' && src.stageCoral === true;
+    if (stageCoralRequested && result.status === 'VERIFIED') {
+      const expectedText = result.receipt.action;
+      const expectedDigest = createHash('sha256').update(expectedText, 'utf8').digest('hex');
+      coralStagedEntry = vroVaultStore.appendStaged({
+        intent: result.intent,
+        expected: expectedText,
+        expectedDigest,
+        target: 'local-coral-vro-vault',
+        vr0Digest: result.receipt.evidence_hash,
+        vectorCount: result.octopusArms.length,
+        g0AnnihilatedCount: 0,
+      });
+    }
 
     if (result.httpStatus === 200) {
       options.onEvent?.('BIOMIMETIC_WATER_PULSE', {
@@ -95,6 +146,7 @@ export function registerBiomimeticWaterRoutes(
         phase_t: result.nautilus.phase_t,
         stage: result.nautilus.stage,
         ease: result.nautilus.ease,
+        coralStagedId: coralStagedEntry?.id ?? null,
         hashPrefix: result.receipt.evidence_hash.slice(0, 12),
       });
     }
@@ -103,6 +155,10 @@ export function registerBiomimeticWaterRoutes(
       success: result.status !== 'DIVERGENT' && result.httpStatus === 200,
       sanctuary,
       ...result,
+      coralStagedEntry,
+      ...(stageCoralRequested && result.status !== 'VERIFIED'
+        ? { stageCoralSkippedReason: 'NOT_VERIFIED_FOR_CORAL_STAGING' }
+        : {}),
       observedAt: new Date().toISOString(),
     });
   };

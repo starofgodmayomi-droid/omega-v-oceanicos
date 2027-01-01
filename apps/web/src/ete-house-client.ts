@@ -303,6 +303,45 @@ export type BiomimeticWaterResponse = {
     layers: string[];
     externalPayments: string;
   };
+  anglerfishHadal?: {
+    status: string;
+    ollama11434Online: boolean | null;
+    hadalMode: string;
+    models: string[];
+  };
+  coralReef?: {
+    status: string;
+    entriesTotal: number | null;
+    verifiedCount: number | null;
+    chainValid: boolean | null;
+    tipPrefix: string | null;
+  };
+  jellyfishRecovery?: {
+    status: string;
+    rollbackReady: boolean;
+    checkpointId: string | null;
+    checkpointSequence: number | null;
+    checkpointHashPrefix: string | null;
+  };
+  whaleBackbone?: {
+    status: string;
+    frequencyHz: number;
+    dav8Checksum: number | null;
+    coralTipPrefix: string | null;
+  };
+  animalStatuses?: Array<{
+    id: string;
+    animal: string;
+    principle: string;
+    status: string;
+    detail: string;
+  }>;
+  waterPhysics?: Array<{
+    id: string;
+    metric: string;
+    law: string;
+  }>;
+  coralStagedEntry?: VroVaultEntryView | null;
   receipt: {
     entity: string;
     biomimetic_organ: string;

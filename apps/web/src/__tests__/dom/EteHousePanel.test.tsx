@@ -919,6 +919,33 @@ describe('💧 ∆VRØ House panel', () => {
             dav8Checksum: 57344,
           },
           abundance888Hz: { active: false, frequencyHz: 888, layers: ['HEART', 'VISION', 'PARTNERSHIP', 'SPACE'], externalPayments: 'NONE' },
+          anglerfishHadal: {
+            status: 'VERIFIED',
+            ollama11434Online: true,
+            hadalMode: 'LOCAL_OLLAMA_READY',
+            models: ['qwen2.5:0.5b'],
+          },
+          coralReef: {
+            status: 'VERIFIED',
+            entriesTotal: 2,
+            verifiedCount: 1,
+            chainValid: true,
+            tipPrefix: 'c'.repeat(12),
+          },
+          jellyfishRecovery: {
+            status: 'VERIFIED',
+            rollbackReady: true,
+            checkpointId: 'vr0-1',
+            checkpointSequence: 1,
+            checkpointHashPrefix: 'd'.repeat(12),
+          },
+          animalStatuses: [
+            { id: 'SHARK_SHIELD', animal: 'Shark', principle: 'Electroreception', status: 'VERIFIED', detail: 'Clear.' },
+            { id: 'CORAL_LEDGER', animal: 'Coral Reef', principle: 'Biomineralization', status: 'VERIFIED', detail: '2 entries.' },
+          ],
+          waterPhysics: [
+            { id: 'INCOMPRESSIBILITY', metric: 'β ≈ 0', law: 'Cannot compress a lie into truth.' },
+          ],
           receipt: {
             entity: 'ΩVØØS_OCEANIC_BIOMIMETIC_WATER_BODY',
             biomimetic_organ: 'MANTIS_STRIKE',
@@ -938,8 +965,14 @@ describe('💧 ∆VRØ House panel', () => {
     await user.click(screen.getByRole('tab', { name: 'VRØ Vault & 11:11' }));
 
     await user.click(screen.getByRole('button', { name: 'Run Biomimetic Water Loop' }));
-    expect(await screen.findByText(/INCOMPRESSIBLE_FLOW/)).toBeInTheDocument();
+    const receiptPre = await screen.findByLabelText('Biomimetic Section VI Output Receipt');
+    expect(receiptPre).toHaveTextContent(/INCOMPRESSIBLE_FLOW/);
+    expect(receiptPre).toHaveTextContent(/ΩVØØS_OCEANIC_BIOMIMETIC_WATER_BODY/);
     expect(screen.getByText(/8\/8/)).toBeInTheDocument();
     expect(screen.getByText(/57344/)).toBeInTheDocument();
+    expect(screen.getByText(/LOCAL_OLLAMA_READY/)).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Ten Ocean Animal Intelligences' })).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Eight Octopus Worker Arms' })).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Hydrodynamic Water Physics Laws' })).toBeInTheDocument();
   });
 });
