@@ -167,18 +167,37 @@ function localBrainEnv() {
   };
 }
 
-const houseApiEnv = fullHouseMode
-  ? {
-      NODE_ENV: process.env.NODE_ENV || 'development',
-      PORT: process.env.PORT || '5000',
-      API_PORT: process.env.API_PORT || '5000',
-      OMEGA_AUTH_MODE: process.env.OMEGA_AUTH_MODE || 'local',
-      OMEGA_ALLOW_UNSIGNED_CYCLE: process.env.OMEGA_ALLOW_UNSIGNED_CYCLE || 'true',
-      OMEGA_LLM_PROVIDER: process.env.OMEGA_LLM_PROVIDER || 'ollama',
-      OMEGA_LLM_BASE_URL: process.env.OMEGA_LLM_BASE_URL || 'http://127.0.0.1:11434/v1',
-      OMEGA_LLM_MODEL: process.env.OMEGA_LLM_MODEL || 'qwen2.5:0.5b',
-    }
-  : {};
+const runtimeDbPath = path.join(root, 'logs', 'oceanicos.db');
+
+function detectOllamaExecutable() {
+  if (process.platform === 'win32') {
+    const localAppOllama = path.join(
+      process.env.LOCALAPPDATA || '',
+      'Programs',
+      'Ollama',
+      'ollama.exe',
+    );
+    if (localAppOllama && existsSync(localAppOllama)) return localAppOllama;
+    return 'ollama.exe';
+  }
+  return 'ollama';
+}
+
+const houseApiEnv = {
+  OMEGA_DB_PATH: process.env.OMEGA_DB_PATH || runtimeDbPath,
+  ...(fullHouseMode
+    ? {
+        NODE_ENV: process.env.NODE_ENV || 'development',
+        PORT: process.env.PORT || '5000',
+        API_PORT: process.env.API_PORT || '5000',
+        OMEGA_AUTH_MODE: process.env.OMEGA_AUTH_MODE || 'local',
+        OMEGA_ALLOW_UNSIGNED_CYCLE: process.env.OMEGA_ALLOW_UNSIGNED_CYCLE || 'true',
+        OMEGA_LLM_PROVIDER: process.env.OMEGA_LLM_PROVIDER || 'ollama',
+        OMEGA_LLM_BASE_URL: process.env.OMEGA_LLM_BASE_URL || 'http://127.0.0.1:11434/v1',
+        OMEGA_LLM_MODEL: process.env.OMEGA_LLM_MODEL || 'qwen2.5:0.5b',
+      }
+    : {}),
+};
 
 async function printHouseStatus() {
   const checks = await Promise.all([
@@ -248,7 +267,7 @@ ${ANSI.cyan}${ANSI.bold}╔═════════════════�
       console.log(`${ANSI.green}▸ Ollama Brain on http://127.0.0.1:11434 already active${ANSI.reset}`);
     } else {
       console.log(`${ANSI.green}▸ Starting Ollama Brain on http://127.0.0.1:11434${ANSI.reset}`);
-      const ollamaCommand = process.platform === 'win32' ? 'ollama.exe' : 'ollama';
+      const ollamaCommand = detectOllamaExecutable();
       const pid = spawnTarget(
         '11434',
         ANSI.green,
@@ -269,6 +288,7 @@ ${ANSI.cyan}${ANSI.bold}╔═════════════════�
     console.log(`${ANSI.green}▸ Fastify API server on http://localhost:5000 already active${ANSI.reset}`);
   } else {
     console.log(`${ANSI.green}▸ Starting API server on http://localhost:5000${ANSI.reset}`);
+    mkdirSync(path.dirname(runtimeDbPath), { recursive: true });
     const pid = spawnTarget(
       'API ',
       ANSI.green,

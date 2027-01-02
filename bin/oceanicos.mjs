@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { inspectAndInstallLocalPc } from '../scripts/install-local-pc.mjs';
 
 const require = createRequire(import.meta.url);
 const __filename = fileURLToPath(import.meta.url);
@@ -14,7 +16,7 @@ const rootDir = path.resolve(__dirname, '..');
 let ObserverEngine, observePlanetaryBase;
 let createTensorDav, verifyPlanetarySovereignty, AsymmetricValidationGuard, MultiRegionMeshConvergence;
 let PluralisticHashChain, RememberEngine;
-let executeOceanicosMaxExpansion, MiniKernel;
+let executeOceanicosMaxExpansion, MiniKernel, evaluateG0OmiPrism, verifyG0NullSpaceLaws, simulateBoundedOmiWave, evaluateFourBeatOmiWave, stageVroDelta, compressFourPillarContinuum, expandFourPillarContinuum, evaluateBiomimeticWaterBody, evaluateOmiSoulAiBridge;
 let AttestationService;
 
 try {
@@ -35,6 +37,15 @@ try {
   const miniPkg = require(path.join(rootDir, 'packages/mini/dist/index.js'));
   executeOceanicosMaxExpansion = miniPkg.executeOceanicosMaxExpansion;
   MiniKernel = miniPkg.MiniKernel;
+  evaluateG0OmiPrism = miniPkg.evaluateG0OmiPrism;
+  verifyG0NullSpaceLaws = miniPkg.verifyG0NullSpaceLaws;
+  simulateBoundedOmiWave = miniPkg.simulateBoundedOmiWave;
+  evaluateFourBeatOmiWave = miniPkg.evaluateFourBeatOmiWave;
+  stageVroDelta = miniPkg.stageVroDelta;
+  compressFourPillarContinuum = miniPkg.compressFourPillarContinuum;
+  expandFourPillarContinuum = miniPkg.expandFourPillarContinuum;
+  evaluateBiomimeticWaterBody = miniPkg.evaluateBiomimeticWaterBody;
+  evaluateOmiSoulAiBridge = miniPkg.evaluateOmiSoulAiBridge;
 
   try {
     const attestPkg = require(path.join(rootDir, 'packages/attestation/dist/index.js'));
@@ -396,6 +407,19 @@ async function handleHouse(argsAfterCommand) {
   const bodyOnly = argsAfterCommand.includes('--body');
   const expandFlag = argsAfterCommand.includes('--expand');
   const waterOnly = argsAfterCommand.includes('--water');
+  const omiFlag = argsAfterCommand.includes('--omi');
+  const vaultFlag = argsAfterCommand.includes('--vault');
+  const waveFlag = argsAfterCommand.includes('--wave');
+  const fourBeatFlag = argsAfterCommand.includes('--four-beat');
+  const biomimeticFlag = argsAfterCommand.includes('--biomimetic');
+  const soulAiFlag = argsAfterCommand.includes('--soul-ai');
+  const stageCoralFlag = argsAfterCommand.includes('--stage-coral');
+  const flowFlag = argsAfterCommand.includes('--flow');
+  const pcFlag = argsAfterCommand.includes('--pc');
+  const pcBrowseFlag = argsAfterCommand.includes('--pc-browse');
+  const compressFlag = argsAfterCommand.includes('--compress');
+  const expandBodyFlag = argsAfterCommand.includes('--expand-body');
+  const dockerFlag = argsAfterCommand.includes('--docker');
   const llmOnly = argsAfterCommand.includes('--llm');
   const ragStatusOnly = argsAfterCommand.includes('--rag-status');
   const ragIndexOnly = argsAfterCommand.includes('--rag-index');
@@ -404,11 +428,69 @@ async function handleHouse(argsAfterCommand) {
   const okunFlag = argsAfterCommand.includes('--okun');
   const chatFlag = argsAfterCommand.includes('--chat');
   let browseUrl = null;
+  let pcPath = null;
+  let queryText = null;
+  let phaseValue = null;
+  let expectedText = null;
+  let observedText = null;
+  let observationSource = null;
+  let agentIdArg = null;
+  let claimArg = null;
   let organ = 'Soul AI';
   const promptParts = [];
 
   for (let i = 0; i < argsAfterCommand.length; i += 1) {
     const token = argsAfterCommand[i];
+    if (token === '--docker' || token === '--compress' || token === '--expand-body' || token === '--four-beat' || token === '--biomimetic' || token === '--soul-ai' || token === '--stage-coral') {
+      continue;
+    }
+    if (token === '--phase' && i + 1 < argsAfterCommand.length) {
+      phaseValue = Number(argsAfterCommand[i + 1]);
+      i += 1;
+      continue;
+    }
+    if (token === '--agent-id' && i + 1 < argsAfterCommand.length) {
+      agentIdArg = argsAfterCommand[i + 1];
+      i += 1;
+      continue;
+    }
+    if (token === '--claim' && i + 1 < argsAfterCommand.length) {
+      claimArg = argsAfterCommand[i + 1];
+      i += 1;
+      continue;
+    }
+    if (token === '--expected' && i + 1 < argsAfterCommand.length) {
+      expectedText = argsAfterCommand[i + 1];
+      i += 1;
+      continue;
+    }
+    if (token === '--observed' && i + 1 < argsAfterCommand.length) {
+      observedText = argsAfterCommand[i + 1];
+      i += 1;
+      continue;
+    }
+    if (token === '--source' && i + 1 < argsAfterCommand.length) {
+      observationSource = argsAfterCommand[i + 1] === 'independent' ? 'independent' : 'caller';
+      i += 1;
+      continue;
+    }
+    if (token === '--pc-browse') {
+      if (i + 1 < argsAfterCommand.length && !argsAfterCommand[i + 1].startsWith('--')) {
+        pcPath = argsAfterCommand[i + 1];
+        i += 1;
+      }
+      continue;
+    }
+    if (token === '--pc-path' && i + 1 < argsAfterCommand.length) {
+      pcPath = argsAfterCommand[i + 1];
+      i += 1;
+      continue;
+    }
+    if (token === '--query' && i + 1 < argsAfterCommand.length) {
+      queryText = argsAfterCommand[i + 1];
+      i += 1;
+      continue;
+    }
     if (
       token === '--json' ||
       token === '--ollama' ||
@@ -416,6 +498,11 @@ async function handleHouse(argsAfterCommand) {
       token === '--body' ||
       token === '--expand' ||
       token === '--water' ||
+      token === '--omi' ||
+      token === '--vault' ||
+      token === '--wave' ||
+      token === '--flow' ||
+      token === '--pc' ||
       token === '--llm' ||
       token === '--rag-status' ||
       token === '--rag-index' ||
@@ -443,7 +530,7 @@ async function handleHouse(argsAfterCommand) {
 
   try {
     let payload;
-    if (browseUrl) {
+    if (browseUrl && !flowFlag) {
       const browseRes = await omegaRequest('/v1/reality/browser/browse', 'POST', { url: browseUrl });
       const intentRes = intent
         ? await omegaRequest('/v1/reality/browser/intent', 'POST', {
@@ -542,6 +629,402 @@ async function handleHouse(argsAfterCommand) {
         dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
         ragSearch,
       };
+    } else if (pcFlag) {
+      const probeLocal = async (url) => {
+        try {
+          const r = await fetch(url, { signal: AbortSignal.timeout(700) });
+          return { reachable: r.ok, httpStatus: r.status };
+        } catch {
+          return { reachable: false, httpStatus: null };
+        }
+      };
+      const [web3000, belville3001, api5000, companion8088, ollamaTags] = await Promise.all([
+        probeLocal('http://127.0.0.1:3000/'),
+        probeLocal('http://127.0.0.1:3001/'),
+        probeLocal(`${apiBase}/health`),
+        probeLocal('http://127.0.0.1:8088/health'),
+        (async () => {
+          try {
+            const r = await fetch('http://127.0.0.1:11434/api/tags', { signal: AbortSignal.timeout(700) });
+            if (!r.ok) return { reachable: false, models: [] };
+            const body = await r.json();
+            const models = Array.isArray(body?.models) ? body.models.map((m) => m?.name).filter(Boolean) : [];
+            return { reachable: true, models };
+          } catch {
+            return { reachable: false, models: [] };
+          }
+        })(),
+      ]);
+      const gpuName = (() => {
+        try {
+          const out = execFileSync('nvidia-smi', ['--query-gpu=name', '--format=csv,noheader'], {
+            encoding: 'utf8',
+            timeout: 3500,
+            stdio: ['ignore', 'pipe', 'ignore'],
+            windowsHide: true,
+          }).trim();
+          return out || null;
+        } catch {
+          return null;
+        }
+      })();
+      const probeTool = (cmd, cmdArgs) => {
+        try {
+          const lines = execFileSync(cmd, cmdArgs, {
+            encoding: 'utf8',
+            timeout: 2000,
+            stdio: ['ignore', 'pipe', 'ignore'],
+            windowsHide: true,
+          })
+            .trim()
+            .split(/\r?\n/)
+            .map((line) => line.trim())
+            .filter(Boolean);
+          return lines.find((line) => !/^warning:/i.test(line)) || lines[0] || null;
+        } catch {
+          return null;
+        }
+      };
+      const dockerVersion = probeTool('docker', ['--version']);
+      const ollamaCli = probeTool('ollama', ['--version']);
+      payload = {
+        mode: 'pc',
+        repoRoot: rootDir,
+        nodeVersion: process.version,
+        platform: process.platform,
+        dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+        execution: 'NOT_EXECUTED',
+        ledgerMutation: false,
+        gpuName,
+        ollamaCli,
+        dockerCli: dockerVersion,
+        assets: {
+          apiDistBuilt: existsSync(path.join(rootDir, 'apps/api/dist/index.js')),
+          companionScript: existsSync(path.join(rootDir, 'companion/python/main.py')),
+          belvilleBuilt: existsSync(path.join(rootDir, 'project-belville/.next/BUILD_ID')),
+          dockerLocalBrainCompose: existsSync(path.join(rootDir, 'docker-compose.local-brain.yml')),
+        },
+        ports: {
+          web3000,
+          belville3001,
+          api5000,
+          companion8088,
+          ollama11434: ollamaTags,
+        },
+      };
+    } else if (dockerFlag) {
+      const runFixed = (cmd, cmdArgs, timeoutMs = 2000) => {
+        try {
+          const out = execFileSync(cmd, cmdArgs, {
+            cwd: rootDir,
+            encoding: 'utf8',
+            timeout: timeoutMs,
+            stdio: ['ignore', 'pipe', 'pipe'],
+            windowsHide: true,
+          }).trim();
+          return { ok: true, output: out.split(/\r?\n/)[0] || 'ok' };
+        } catch (err) {
+          return {
+            ok: false,
+            output: err instanceof Error ? err.message.split(/\r?\n/)[0] : 'unavailable',
+          };
+        }
+      };
+      const dockerCli = runFixed('docker', ['--version']);
+      const composeCli = runFixed('docker', ['compose', 'version']);
+      const localBrainConfig = runFixed('docker', ['compose', '-f', 'docker-compose.local-brain.yml', 'config', '--quiet'], 4000);
+      const daemonInfo = runFixed('docker', ['info', '--format', '{{.ServerVersion}}'], 2500);
+      payload = {
+        mode: 'docker',
+        repoRoot: rootDir,
+        composeFile: 'docker-compose.local-brain.yml',
+        composeFileExists: existsSync(path.join(rootDir, 'docker-compose.local-brain.yml')),
+        dockerCli: dockerCli.ok ? dockerCli.output : null,
+        composeCli: composeCli.ok ? composeCli.output : null,
+        localBrainConfigValid: localBrainConfig.ok,
+        daemonStatus: daemonInfo.ok ? 'ONLINE' : 'UNKNOWN',
+        daemonVersion: daemonInfo.ok ? daemonInfo.output : null,
+        execution: 'NOT_EXECUTED',
+        ledgerMutation: false,
+      };
+    } else if (flowFlag) {
+      const flowIntent = intent || 'Synchronize local PC brain, house async sweep, and Omi prism';
+      try {
+        const flow = await omegaRequest('/v1/house/flow', 'POST', {
+          source: 'pc-cli',
+          intent: flowIntent,
+          ...(browseUrl ? { browseUrl } : {}),
+          ...(pcPath ? { pcPath } : {}),
+          useExternalModel,
+          channels: {
+            flow: 'pc-terminal',
+            delta: 'cli-total-flow',
+            vector: 'V1..V4',
+            resonance: 'air-gapped',
+            origin: 'air-gapped',
+          },
+        }, useExternalModel ? 55_000 : 20_000);
+        payload = {
+          mode: 'flow',
+          source: 'LIVE_API',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          flow,
+        };
+      } catch (error) {
+        const prism = await evaluateG0OmiPrism({ intent: flowIntent, sanctuaryEnforcement: 'UNKNOWN' });
+        const staged = await stageVroDelta({ intent: flowIntent, sanctuaryEnforcement: 'UNKNOWN' });
+        payload = {
+          mode: 'flow',
+          source: 'LOCAL_CHECKOUT',
+          liveError: error instanceof Error ? error.message : 'HOUSE_API_UNREACHABLE',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          flow: {
+            status: 'UNKNOWN',
+            execution: 'NOT_EXECUTED',
+            flipSwitch: false,
+            ledgerMutation: false,
+            g0Prism: prism,
+            vr0Stage: staged,
+          },
+        };
+      }
+    } else if (pcBrowseFlag) {
+      const targetRel = pcPath || intent || '.';
+      try {
+        const browse = await omegaRequest(
+          '/v1/house/pc/browse',
+          'POST',
+          { path: targetRel, ...(queryText ? { query: queryText } : {}) },
+          10_000,
+        );
+        payload = {
+          mode: 'pc-browse',
+          source: 'LIVE_API',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          browse,
+        };
+      } catch (error) {
+        let offlineBrowse;
+        const distBrowsePath = path.join(rootDir, 'apps', 'api', 'dist', 'pc-browse-route.js');
+        if (existsSync(distBrowsePath)) {
+          const { executePcBrowse } = require(distBrowsePath);
+          offlineBrowse = await executePcBrowse(targetRel, queryText, { repoRoot: rootDir });
+        } else {
+          offlineBrowse = {
+            ok: false,
+            status: 'UNKNOWN',
+            code: 'PC_BROWSE_DIST_UNBUILT',
+            message: 'Run pnpm build before offline --pc-browse.',
+          };
+        }
+        payload = {
+          mode: 'pc-browse',
+          source: 'LOCAL_CHECKOUT',
+          liveError: error instanceof Error ? error.message : 'HOUSE_API_UNREACHABLE',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          browse: offlineBrowse,
+        };
+      }
+    } else if (compressFlag) {
+      const compressIntent = intent || 'Compress and expand Meaning, Omi Souls, Notion Soul AI, and Oceanicos';
+      try {
+        const report = await omegaRequest(
+          '/v1/house/continuum/compress',
+          'POST',
+          { intent: compressIntent },
+          15_000,
+        );
+        const expansion = expandBodyFlag && report.compression
+          ? await omegaRequest('/v1/house/continuum/expand', 'POST', { compression: report.compression }, 10_000)
+          : null;
+        payload = {
+          mode: 'compress',
+          source: 'LIVE_API',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          report,
+          ...(expansion ? { expansion } : {}),
+        };
+      } catch (error) {
+        const report = await compressFourPillarContinuum({
+          intent: compressIntent,
+          checkoutRoot: rootDir,
+          sanctuaryEnforcement: 'UNKNOWN',
+        });
+        const expansion = expandBodyFlag && report.compression
+          ? expandFourPillarContinuum({ compression: report.compression })
+          : null;
+        payload = {
+          mode: 'compress',
+          source: 'LOCAL_CHECKOUT',
+          liveError: error instanceof Error ? error.message : 'HOUSE_API_UNREACHABLE',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          report,
+          ...(expansion ? { expansion } : {}),
+        };
+      }
+    } else if (vaultFlag) {
+      try {
+        const vroVault = intent
+          ? await omegaRequest('/v1/house/vro-vault/stage', 'POST', { intent })
+          : await omegaRequest('/v1/house/vro-vault', 'GET');
+        payload = {
+          mode: 'vault',
+          source: 'LIVE_API',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          vroVault,
+        };
+      } catch (error) {
+        const vroVault = intent
+          ? await stageVroDelta({ intent, sanctuaryEnforcement: 'UNKNOWN' })
+          : {
+            version: 'omega.vro-vault.v1',
+            status: 'UNKNOWN',
+            execution: 'NOT_EXECUTED',
+            externalNetworkSent: false,
+            ledgerMutation: false,
+          };
+        payload = {
+          mode: 'vault',
+          source: 'LOCAL_CHECKOUT',
+          liveError: error instanceof Error ? error.message : 'HOUSE_API_UNREACHABLE',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          vroVault,
+        };
+      }
+    } else if (biomimeticFlag && soulAiFlag) {
+      const soulBody = {
+        ...(intent ? { intent } : {}),
+        ...(Number.isFinite(phaseValue) ? { phase_t: phaseValue } : {}),
+        ...(expectedText ? { expected: expectedText } : {}),
+        ...(observedText ? { observed: observedText } : {}),
+        ...(observationSource ? { observationSource } : {}),
+        ...(agentIdArg || claimArg
+          ? { claim: { ...(agentIdArg ? { agentId: agentIdArg } : {}), ...(claimArg ? { claim: claimArg } : {}) } }
+          : {}),
+      };
+      try {
+        const omiSoul = await omegaRequest('/v1/house/omi-soul', 'POST', soulBody, 10_000);
+        payload = {
+          mode: 'omi-soul',
+          source: 'LIVE_API',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          omiSoul,
+        };
+      } catch (error) {
+        const omiSoul = await evaluateOmiSoulAiBridge({
+          ...soulBody,
+          sanctuaryEnforcement: 'UNKNOWN',
+        });
+        payload = {
+          mode: 'omi-soul',
+          source: 'LOCAL_CHECKOUT',
+          liveError: error instanceof Error ? error.message : 'HOUSE_API_UNREACHABLE',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          omiSoul,
+        };
+      }
+    } else if (biomimeticFlag) {
+      const bioBody = {
+        ...(intent ? { intent } : {}),
+        ...(Number.isFinite(phaseValue) ? { phase_t: phaseValue } : {}),
+        ...(expectedText ? { expected: expectedText } : {}),
+        ...(observedText ? { observed: observedText } : {}),
+        ...(observationSource ? { observationSource } : {}),
+        ...(stageCoralFlag ? { stageCoral: true } : {}),
+      };
+      try {
+        const biomimetic = await omegaRequest('/v1/house/biomimetic', 'POST', bioBody, 10_000);
+        payload = {
+          mode: 'biomimetic',
+          source: 'LIVE_API',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          biomimetic,
+        };
+      } catch (error) {
+        const biomimetic = await evaluateBiomimeticWaterBody({
+          ...bioBody,
+          sanctuaryEnforcement: 'UNKNOWN',
+        });
+        payload = {
+          mode: 'biomimetic',
+          source: 'LOCAL_CHECKOUT',
+          liveError: error instanceof Error ? error.message : 'HOUSE_API_UNREACHABLE',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          biomimetic,
+        };
+      }
+    } else if (waveFlag) {
+      if (fourBeatFlag) {
+        try {
+          const wave = await omegaRequest('/v1/house/omi-wave/four-beat', 'POST', {
+            ...(intent ? { intent } : {}),
+            nodes: 8,
+            rounds: 4,
+          });
+          payload = {
+            mode: 'four-beat-wave',
+            source: 'LIVE_API',
+            dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+            wave,
+          };
+        } catch (error) {
+          const wave = await evaluateFourBeatOmiWave({
+            ...(intent ? { intent } : {}),
+            nodes: 8,
+            rounds: 4,
+            sanctuaryEnforcement: 'UNKNOWN',
+          });
+          payload = {
+            mode: 'four-beat-wave',
+            source: 'LOCAL_CHECKOUT',
+            liveError: error instanceof Error ? error.message : 'HOUSE_API_UNREACHABLE',
+            dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+            wave,
+          };
+        }
+      } else {
+        try {
+          const wave = await omegaRequest('/v1/house/omi-wave/simulate', 'POST', { nodes: 8, rounds: 4 });
+          payload = {
+            mode: 'wave',
+            source: 'LIVE_API',
+            dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+            wave,
+          };
+        } catch (error) {
+          const wave = simulateBoundedOmiWave({ nodes: 8, rounds: 4 });
+          payload = {
+            mode: 'wave',
+            source: 'LOCAL_CHECKOUT',
+            liveError: error instanceof Error ? error.message : 'HOUSE_API_UNREACHABLE',
+            dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+            wave,
+          };
+        }
+      }
+    } else if (omiFlag) {
+      try {
+        const omiPrism = intent
+          ? await omegaRequest('/v1/house/omi-prism', 'POST', { intent })
+          : await omegaRequest('/v1/house/omi-prism', 'GET');
+        payload = {
+          mode: 'omi',
+          source: 'LIVE_API',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          omiPrism,
+        };
+      } catch (error) {
+        const omiPrism = intent
+          ? await evaluateG0OmiPrism({ intent, sanctuaryEnforcement: 'UNKNOWN' })
+          : await verifyG0NullSpaceLaws();
+        payload = {
+          mode: 'omi',
+          source: 'LOCAL_CHECKOUT',
+          liveError: error instanceof Error ? error.message : 'HOUSE_API_UNREACHABLE',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          omiPrism,
+        };
+      }
     } else if (intent) {
       const bridgeRes = await omegaRequest('/v1/presence/bridge', 'POST', {
         intent,
@@ -657,6 +1140,72 @@ async function handleHouse(argsAfterCommand) {
         console.log(`  [${s.actor}] ${s.phase}: ${s.status} — ${s.detail}`);
       }
       console.log(`\n${c.response ?? c.reason ?? c.model_error ?? 'NO_OUTPUT'}\n`);
+    } else if (payload.mode === 'pc') {
+      console.log(`  Repo     : ${payload.repoRoot} (${payload.nodeVersion} · ${payload.platform})`);
+      console.log(`  GPU      : ${payload.gpuName ?? 'NONE / UNDETECTED'}`);
+      console.log(`  Ports    : 3000=${payload.ports.web3000.reachable} · 3001=${payload.ports.belville3001.reachable} · 5000=${payload.ports.api5000.reachable} · 8088=${payload.ports.companion8088.reachable} · 11434=${payload.ports.ollama11434.reachable}`);
+      console.log(`  Ollama   : models=${JSON.stringify(payload.ports.ollama11434.models)}`);
+    } else if (payload.mode === 'flow') {
+      const f = payload.flow;
+      console.log(`  Source   : ${payload.source === 'LIVE_API' ? ANSI.green : ANSI.yellow}${payload.source ?? 'UNKNOWN'}${ANSI.reset}`);
+      console.log(`  Flow     : ${f.status ?? 'UNKNOWN'} · brain=${f.brain?.status ?? 'UNKNOWN'} (${f.brain?.engine ?? 'none'}) · execution=${f.execution ?? 'NOT_EXECUTED'} · flipSwitch=${String(f.flipSwitch ?? false)}`);
+      if (f.vaultEntry) {
+        console.log(`  VRØ Vault: ${f.vaultEntry.id} (${f.vaultEntry.outboxState} · transport=${f.vaultEntry.transport})`);
+      }
+    } else if (payload.mode === 'vault') {
+      const v = payload.vroVault;
+      console.log(`  Source   : ${payload.source === 'LIVE_API' ? ANSI.green : ANSI.yellow}${payload.source ?? 'UNKNOWN'}${ANSI.reset}`);
+      console.log(`  VRØ Vault: ${v.status ?? 'UNKNOWN'} · flipSwitch=${String(v.flipSwitch ?? false)} · execution=${v.execution ?? 'NOT_EXECUTED'}`);
+      if (v.entry) {
+        console.log(`  Entry    : ${v.entry.id} (#${v.entry.sequence}) · ${v.entry.outboxState} · transport=${v.entry.transport}`);
+      }
+    } else if (payload.mode === 'biomimetic') {
+      const b = payload.biomimetic;
+      console.log(`  Source   : ${payload.source === 'LIVE_API' ? ANSI.green : ANSI.yellow}${payload.source ?? 'UNKNOWN'}${ANSI.reset}`);
+      console.log(`  Water    : ${b.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${b.status}${ANSI.reset} · ${b.receipt?.water_state ?? 'UNKNOWN'} · Nautilus ${b.nautilus?.stage ?? 'UNKNOWN'} (t=${b.nautilus?.phase_t ?? 0}, Ease=${b.nautilus?.ease ?? 0}) · execution=${b.execution ?? 'NOT_EXECUTED'}`);
+      console.log(`  Pod/Brain: web=${String(b.dolphinPod?.web3000Online ?? 'UNKNOWN')} api=${String(b.dolphinPod?.api5000Online ?? 'UNKNOWN')} companion=${String(b.dolphinPod?.companion8088Online ?? 'UNKNOWN')} ollama=${b.anglerfishHadal?.hadalMode ?? 'UNKNOWN'} (${(b.anglerfishHadal?.models ?? []).length} model(s))`);
+      if (b.coralReef) {
+        console.log(`  Coral/Jly: total=${b.coralReef.entriesTotal ?? 'UNKNOWN'} verified=${b.coralReef.verifiedCount ?? 'UNKNOWN'} chainValid=${String(b.coralReef.chainValid ?? 'UNKNOWN')} checkpoint=${b.jellyfishRecovery?.checkpointId ?? 'GENESIS'}`);
+      }
+      if (Array.isArray(b.animalStatuses)) {
+        for (const a of b.animalStatuses) {
+          console.log(`  [${a.status}] ${a.animal} (${a.id}): ${a.detail}`);
+        }
+      }
+      if (b.coralStagedEntry) {
+        console.log(`  Staged   : ${b.coralStagedEntry.id} (${b.coralStagedEntry.outboxState} · transport=${b.coralStagedEntry.transport})`);
+      }
+      console.log(`\n${JSON.stringify(b.receipt, null, 2)}\n`);
+    } else if (payload.mode === 'omi-soul') {
+      const s = payload.omiSoul;
+      console.log(`  Source   : ${payload.source === 'LIVE_API' ? ANSI.green : ANSI.yellow}${payload.source ?? 'UNKNOWN'}${ANSI.reset}`);
+      console.log(`  Bridge   : ${s.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${s.status}${ANSI.reset} (${s.reasonCode}) · soulBoundary=${s.soulBoundaryStatus} · holder=${s.soulVector?.holder ?? 'HUMAN'} · done=${String(s.soulVector?.omi?.done ?? false)} · execution=${s.execution ?? 'NOT_EXECUTED'}`);
+      console.log(`  Notion   : ${s.notionSoulAi?.rolesCount ?? 12} roles · ${s.notionSoulAi?.roomsCount ?? 10} rooms · auth=${s.notionSoulAi?.externalConnectorAuth ?? 'UNKNOWN'}`);
+      if (s.claimAdmission) {
+        console.log(`  Claim    : ${s.claimAdmission.status} (${s.claimAdmission.reason}) agent=${s.claimAdmission.agentId ?? 'none'}`);
+      }
+      for (const a of s.soulVector?.agents ?? []) {
+        console.log(`  [${a.realization}] ${a.id}: ${a.instruction}`);
+      }
+      console.log(`  Next Δ   : ${s.nextDelta}`);
+      console.log(`\n${JSON.stringify(s.biomimetic?.receipt ?? {}, null, 2)}\n`);
+    } else if (payload.mode === 'wave') {
+      const w = payload.wave;
+      console.log(`  Source   : ${payload.source === 'LIVE_API' ? ANSI.green : ANSI.yellow}${payload.source ?? 'UNKNOWN'}${ANSI.reset}`);
+      console.log(`  Omi Wave : ${w.status} (verified=${String(w.verified)}) · nodes=${w.nodeCount} · rounds=${w.roundCount} · conserved=${w.totalConservedFlow} · skim=${w.middlemanSkim} · payments=${w.externalPayments}`);
+    } else if (payload.mode === 'omi') {
+      const o = payload.omiPrism;
+      console.log(`  Source   : ${payload.source === 'LIVE_API' ? ANSI.green : ANSI.yellow}${payload.source ?? 'UNKNOWN'}${ANSI.reset}`);
+      console.log(`  G_Ø Lock : ${o.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${o.status ?? 'UNKNOWN'}${ANSI.reset} · ker(G_Ø)⊇{R,Ø} · flipSwitch=${String(o.flipSwitch ?? false)} · execution=${o.execution ?? 'NOT_EXECUTED'}`);
+      if (Array.isArray(o.vectors)) {
+        for (const v of o.vectors) {
+          console.log(`  [${v.status}] ${v.symbol} ${v.id} (${v.label}): ${v.vectorDigest.slice(0, 12)}…`);
+        }
+      } else if (o.selfCheck?.cases) {
+        for (const c of o.selfCheck.cases) {
+          console.log(`  [${c.matches ? 'MATCH' : 'FAIL'}] ${c.id}: expected=${c.expected} observed=${c.observed}`);
+        }
+      }
     } else if (payload.mode === 'water') {
       const w = payload.waterSync;
       console.log(`  Entity   : ${ANSI.cyan}${w.identity?.house ?? 'ΔVRØ HOUSE'}${ANSI.reset} · ${w.mode}`);
@@ -775,6 +1324,50 @@ async function handleSync(argsAfterCommand) {
   }
 }
 
+async function handleInstall(argsAfterCommand) {
+  const jsonFlag = argsAfterCommand.includes('--json') || args.includes('--json');
+  const apply = argsAfterCommand.includes('--apply');
+  let targetDir;
+  let customRoot;
+  for (let i = 0; i < argsAfterCommand.length; i += 1) {
+    if (argsAfterCommand[i] === '--target' && i + 1 < argsAfterCommand.length) {
+      targetDir = argsAfterCommand[i + 1];
+      i += 1;
+    } else if (argsAfterCommand[i] === '--root' && i + 1 < argsAfterCommand.length) {
+      customRoot = argsAfterCommand[i + 1];
+      i += 1;
+    }
+  }
+  try {
+    const report = inspectAndInstallLocalPc({
+      rootDir: customRoot || rootDir,
+      targetDir,
+      apply,
+    });
+    if (jsonFlag) {
+      console.log(JSON.stringify(report, null, 2));
+    } else {
+      console.log(`OCEANICOS PC Install (${report.contract})`);
+      console.log(`Repo Root : ${report.repoRoot}`);
+      console.log(`Shim Dir  : ${report.targetDir}`);
+      console.log(`Applied   : ${report.applied ? 'YES' : 'NO (dry-run; pass --apply)'}`);
+      console.log(`Tools     : node=${report.runtime.nodeVersion} ollama=${report.runtime.ollamaVersion ?? 'missing'} docker=${report.runtime.dockerVersion ?? 'missing'}`);
+    }
+    return 0;
+  } catch (error) {
+    const errPayload = {
+      success: false,
+      error: error instanceof Error ? error.message : String(error),
+    };
+    if (jsonFlag) {
+      console.log(JSON.stringify(errPayload, null, 2));
+    } else {
+      console.error(errPayload.error);
+    }
+    return 1;
+  }
+}
+
 function handleHelp() {
   printBanner();
   console.log(`
@@ -782,7 +1375,9 @@ ${ANSI.bold}USAGE:${ANSI.reset}
   node bin/oceanicos.mjs <command> [options]
 
 ${ANSI.bold}COMMANDS:${ANSI.reset}
-  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --chat [--ollama], --async, --okun, --body [--expand], --water, --llm, --rag-status, --rag-index TEXT, --rag-search QUERY
+  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --pc, --docker, --pc-browse [PATH] [--query Q], --compress [--expand-body], --biomimetic [--soul-ai [--agent-id ID --claim CLAIM]] [--phase T] [--expected TEXT --observed TEXT --source independent|caller] [--stage-coral], --flow [--ollama] [--browse URL] [--pc-path PATH], --chat [--ollama], --async, --okun, --body [--expand], --water, --omi, --vault, --wave [--four-beat], --llm, --rag-status, --rag-index TEXT, --rag-search QUERY
+  ${ANSI.green}omi${ANSI.reset}         Run Oceanic Biomimetic & Water Intelligence FSM loop directly (add --soul-ai for Omi × Soul AI Bridge)
+  ${ANSI.green}install${ANSI.reset}     Inspect or install local PC CLI shims (oceanicos, oceanicos.cmd, oceanicos-app.cmd). Flags: --pc, --apply, --target DIR, --root DIR
   ${ANSI.green}sync${ANSI.reset}        Emit lossless # OCEANICOS::SYNC [ENTITY] teleportation snapshot (live or offline UNKNOWN)
   ${ANSI.green}dav${ANSI.reset}         Compute & verify local 4D hypercube DAV tensor invariants (N=4, 6, 8) offline
   ${ANSI.green}status${ANSI.reset}      Show system health, telemetry, genesis anchor, and live API status
@@ -836,8 +1431,14 @@ switch (command) {
   case 'house':
     process.exitCode = await handleHouse(args.slice(1));
     break;
+  case 'omi':
+    process.exitCode = await handleHouse(['--biomimetic', ...args.slice(1)]);
+    break;
   case 'sync':
     process.exitCode = await handleSync(args.slice(1));
+    break;
+  case 'install':
+    process.exitCode = await handleInstall(args.slice(1));
     break;
   case 'help':
   case '--help':

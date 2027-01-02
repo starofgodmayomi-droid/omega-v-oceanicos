@@ -197,6 +197,25 @@ POST /v1/house/ete/bridge/:id/disconnect
 POST /v1/house/soul/preflight
 GET  /v1/house/soul/vector
 POST /v1/house/soul/vector
+GET  /v1/house/omi-prism
+POST /v1/house/omi-prism
+GET  /v1/house/vro-vault
+POST /v1/house/vro-vault/stage
+POST /v1/house/vro-vault/:id/reconcile
+POST /v1/house/omi-wave/simulate
+GET  /v1/house/omi-wave/four-beat
+POST /v1/house/omi-wave/four-beat
+POST /v1/house/flow
+GET  /v1/house/flow/history
+GET  /v1/house/pc/browse
+POST /v1/house/pc/browse
+GET  /v1/house/continuum/compress
+POST /v1/house/continuum/compress
+POST /v1/house/continuum/expand
+GET  /v1/house/biomimetic
+POST /v1/house/biomimetic
+GET  /v1/house/omi-soul
+POST /v1/house/omi-soul
 ```
 
 `POST /v1/therapeutic/transition` records a bounded local transition; it does

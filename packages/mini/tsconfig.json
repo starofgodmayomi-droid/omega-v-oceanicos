@@ -30,6 +30,12 @@
     "src/total-compress.ts",
     "src/single-body.ts",
     "src/taproot.ts",
+    "src/kaixelion-omega.ts",
+    "src/omi-null-space.ts",
+    "src/vr0-vault.ts",
+    "src/four-pillar-continuum.ts",
+    "src/biomimetic-water.ts",
+    "src/omi-soul-bridge.ts",
     "src/local-senderbox.ts",
     "src/okun-os.ts"
   ]

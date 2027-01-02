@@ -494,6 +494,163 @@ function parseObject(value: unknown): Record<string, unknown> | null {
     : null;
 }
 
+export type BoundedBrowseResult =
+  | {
+      ok: true;
+      scope: 'LOCAL_ECOSYSTEM' | 'PUBLIC_WEB';
+      entry: BrowserHistoryEntry;
+      title: string;
+      excerpt: string;
+      links: Array<{ href: string; label: string }>;
+      truncated: boolean;
+    }
+  | {
+      ok: false;
+      statusCode: number;
+      code: string;
+      message: string;
+      sanctuaryBlocked?: boolean;
+    };
+
+/**
+ * Executes one SSRF-hardened, Sanctuary-gated, 64 KB-bounded GET observation
+ * against either an allowlisted local House port or a public HTTPS endpoint.
+ */
+export async function executeBoundedBrowse(
+  rawUrl: string,
+  options: Pick<RealityBrowserOptions, 'browserFetch' | 'checkSanctuaryEgress'> = {},
+): Promise<BoundedBrowseResult> {
+  const cleanUrl = rawUrl.trim();
+  if (!cleanUrl || cleanUrl.length > 2048) {
+    return {
+      ok: false,
+      statusCode: 400,
+      code: 'INVALID_BROWSER_URL',
+      message: 'Browser URL must be non-empty and at most 2048 characters.',
+    };
+  }
+
+  const useInjectedFetcher = Boolean(options.browserFetch);
+  const target = await validateBrowseTarget(cleanUrl, !useInjectedFetcher, options.checkSanctuaryEgress);
+  if (!target.ok) {
+    const statusCode =
+      target.code === 'KAI_SHIELD_BLOCKED' || target.code === 'SANCTUARY_NO_EGRESS_BLOCK' ? 403 : 400;
+    return {
+      ok: false,
+      statusCode,
+      code: target.code,
+      message: target.reason,
+      ...(target.code === 'SANCTUARY_NO_EGRESS_BLOCK' ? { sanctuaryBlocked: true } : {}),
+    };
+  }
+
+  const startedAt = Date.now();
+  try {
+    let status: number;
+    let contentType: string;
+    let text: string;
+    let bytes: number;
+    let truncated: boolean;
+
+    if (useInjectedFetcher && options.browserFetch) {
+      const targetHref = target.scope === 'LOCAL_ECOSYSTEM' ? target.displayUrl : target.parsed.href;
+      const response = await options.browserFetch(targetHref, {
+        method: 'GET',
+        redirect: 'manual',
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
+      status = response.status;
+      if (status >= 300 && status < 400) {
+        return {
+          ok: false,
+          statusCode: 400,
+          code: 'REDIRECT_BLOCKED',
+          message: 'Redirects are disabled on bounded reality browse requests.',
+        };
+      }
+      contentType = response.headers.get('content-type') ?? 'text/plain';
+      const rawText = await response.text();
+      const buf = Buffer.from(rawText, 'utf8');
+      truncated = buf.length > MAX_RESPONSE_BYTES;
+      const sliced = truncated ? buf.subarray(0, MAX_RESPONSE_BYTES) : buf;
+      bytes = sliced.length;
+      text = sliced.toString('utf8');
+    } else if (target.scope === 'LOCAL_ECOSYSTEM') {
+      const res = await executePinnedLocalHttp(target.port, target.pathAndQuery);
+      status = res.status;
+      contentType = res.contentType;
+      text = res.body;
+      bytes = res.bytes;
+      truncated = res.truncated;
+    } else {
+      const res = await executePinnedPublicHttps(target.parsed, target.resolvedIp!);
+      status = res.status;
+      contentType = res.contentType;
+      text = res.body;
+      bytes = res.bytes;
+      truncated = res.truncated;
+    }
+
+    const elapsedMs = Date.now() - startedAt;
+    const finalUrl = target.scope === 'LOCAL_ECOSYSTEM' ? target.displayUrl : target.parsed.href;
+    const isHtml = contentType.toLowerCase().includes('text/html');
+    const isJson = contentType.toLowerCase().includes('json');
+
+    let title = finalUrl;
+    let excerpt = text.slice(0, MAX_EXCERPT_CHARS);
+    let links: Array<{ href: string; label: string }> = [];
+
+    if (isHtml) {
+      const extracted = extractHtmlDocument(text, finalUrl);
+      title = extracted.title || finalUrl;
+      excerpt = extracted.excerpt || '[Empty HTML document body]';
+      links = extracted.links;
+    } else if (isJson) {
+      try {
+        excerpt = JSON.stringify(JSON.parse(text), null, 2).slice(0, MAX_EXCERPT_CHARS);
+      } catch {
+        excerpt = text.slice(0, MAX_EXCERPT_CHARS);
+      }
+    }
+
+    const contentHash = sha256Hex(text);
+    const entry: BrowserHistoryEntry = {
+      id: `brw-${randomUUID()}`,
+      url: finalUrl,
+      scope: target.scope,
+      httpStatus: status,
+      title,
+      contentType,
+      bytes,
+      contentHash,
+      elapsedMs,
+      observedAt: new Date().toISOString(),
+    };
+
+    return {
+      ok: true,
+      scope: target.scope,
+      entry,
+      title,
+      excerpt,
+      links,
+      truncated,
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'BROWSE_FETCH_FAILED';
+    const code = message === 'REDIRECT_BLOCKED' ? 'REDIRECT_BLOCKED' : 'BROWSE_FETCH_FAILED';
+    return {
+      ok: false,
+      statusCode: code === 'REDIRECT_BLOCKED' ? 400 : 502,
+      code,
+      message:
+        code === 'REDIRECT_BLOCKED'
+          ? 'Redirects are blocked to prevent SSRF bypass.'
+          : `Failed to fetch target: ${message}`,
+    };
+  }
+}
+
 export function registerRealityBrowserRoutes(
   fastify: FastifyInstance,
   jsonError: JsonError,
@@ -519,18 +676,14 @@ export function registerRealityBrowserRoutes(
   fastify.post('/v1/reality/browser/browse', async (request, reply) => {
     const body = parseObject(request.body);
     const rawUrl = typeof body?.url === 'string' ? body.url.trim() : '';
-    if (!rawUrl || rawUrl.length > 2048) {
-      return jsonError(reply, 400, 'INVALID_BROWSER_URL');
-    }
-
-    const useInjectedFetcher = Boolean(options.browserFetch);
-    const target = await validateBrowseTarget(rawUrl, !useInjectedFetcher, options.checkSanctuaryEgress);
-    if (!target.ok) {
-      const statusCode =
-        target.code === 'KAI_SHIELD_BLOCKED' || target.code === 'SANCTUARY_NO_EGRESS_BLOCK' ? 403 : 400;
-      return jsonError(reply, statusCode, target.code, {
-        message: target.reason,
-        ...(target.code === 'SANCTUARY_NO_EGRESS_BLOCK'
+    const result = await executeBoundedBrowse(rawUrl, options);
+    if (!result.ok) {
+      if (result.code === 'INVALID_BROWSER_URL') {
+        return jsonError(reply, 400, 'INVALID_BROWSER_URL');
+      }
+      return jsonError(reply, result.statusCode, result.code, {
+        message: result.message,
+        ...(result.sanctuaryBlocked
           ? {
               sanctuaryBlocked: true,
               sanctuaryEnforcement: 'NO_EGRESS_ENFORCED',
@@ -541,112 +694,24 @@ export function registerRealityBrowserRoutes(
       });
     }
 
-    const startedAt = Date.now();
-    try {
-      let status: number;
-      let contentType: string;
-      let text: string;
-      let bytes: number;
-      let truncated: boolean;
+    history.unshift(result.entry);
+    if (history.length > MAX_HISTORY_ENTRIES) history.length = MAX_HISTORY_ENTRIES;
+    options.onEvent?.('REALITY_BROWSE', {
+      scope: result.scope,
+      httpStatus: result.entry.httpStatus,
+      bytes: result.entry.bytes,
+      hashPrefix: result.entry.contentHash.slice(0, 12),
+    });
 
-      if (useInjectedFetcher && options.browserFetch) {
-        const targetHref = target.scope === 'LOCAL_ECOSYSTEM' ? target.displayUrl : target.parsed.href;
-        const response = await options.browserFetch(targetHref, {
-          method: 'GET',
-          redirect: 'manual',
-          signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-        });
-        status = response.status;
-        if (status >= 300 && status < 400) {
-          return jsonError(reply, 400, 'REDIRECT_BLOCKED', {
-            message: 'Redirects are disabled on bounded reality browse requests.',
-          });
-        }
-        contentType = response.headers.get('content-type') ?? 'text/plain';
-        const rawText = await response.text();
-        const buf = Buffer.from(rawText, 'utf8');
-        truncated = buf.length > MAX_RESPONSE_BYTES;
-        const sliced = truncated ? buf.subarray(0, MAX_RESPONSE_BYTES) : buf;
-        bytes = sliced.length;
-        text = sliced.toString('utf8');
-      } else if (target.scope === 'LOCAL_ECOSYSTEM') {
-        const res = await executePinnedLocalHttp(target.port, target.pathAndQuery);
-        status = res.status;
-        contentType = res.contentType;
-        text = res.body;
-        bytes = res.bytes;
-        truncated = res.truncated;
-      } else {
-        const res = await executePinnedPublicHttps(target.parsed, target.resolvedIp!);
-        status = res.status;
-        contentType = res.contentType;
-        text = res.body;
-        bytes = res.bytes;
-        truncated = res.truncated;
-      }
-
-      const elapsedMs = Date.now() - startedAt;
-      const finalUrl = target.scope === 'LOCAL_ECOSYSTEM' ? target.displayUrl : target.parsed.href;
-      const isHtml = contentType.toLowerCase().includes('text/html');
-      const isJson = contentType.toLowerCase().includes('json');
-
-      let title = finalUrl;
-      let excerpt = text.slice(0, MAX_EXCERPT_CHARS);
-      let links: Array<{ href: string; label: string }> = [];
-
-      if (isHtml) {
-        const extracted = extractHtmlDocument(text, finalUrl);
-        title = extracted.title || finalUrl;
-        excerpt = extracted.excerpt || '[Empty HTML document body]';
-        links = extracted.links;
-      } else if (isJson) {
-        try {
-          excerpt = JSON.stringify(JSON.parse(text), null, 2).slice(0, MAX_EXCERPT_CHARS);
-        } catch {
-          excerpt = text.slice(0, MAX_EXCERPT_CHARS);
-        }
-      }
-
-      const contentHash = sha256Hex(text);
-      const entry: BrowserHistoryEntry = {
-        id: `brw-${randomUUID()}`,
-        url: finalUrl,
-        scope: target.scope,
-        httpStatus: status,
-        title,
-        contentType,
-        bytes,
-        contentHash,
-        elapsedMs,
-        observedAt: new Date().toISOString(),
-      };
-      history.unshift(entry);
-      if (history.length > MAX_HISTORY_ENTRIES) history.length = MAX_HISTORY_ENTRIES;
-      options.onEvent?.('REALITY_BROWSE', {
-        scope: target.scope,
-        httpStatus: status,
-        bytes,
-        hashPrefix: contentHash.slice(0, 12),
-      });
-
-      return {
-        success: true,
-        entry,
-        title,
-        excerpt,
-        links,
-        truncated,
-        verificationScope: 'bounded-server-browse-observation',
-      };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'BROWSE_FETCH_FAILED';
-      const code = message === 'REDIRECT_BLOCKED' ? 'REDIRECT_BLOCKED' : 'BROWSE_FETCH_FAILED';
-      return jsonError(reply, code === 'REDIRECT_BLOCKED' ? 400 : 502, code, {
-        message: code === 'REDIRECT_BLOCKED'
-          ? 'Redirects are blocked to prevent SSRF bypass.'
-          : `Failed to fetch target: ${message}`,
-      });
-    }
+    return {
+      success: true,
+      entry: result.entry,
+      title: result.title,
+      excerpt: result.excerpt,
+      links: result.links,
+      truncated: result.truncated,
+      verificationScope: 'bounded-server-browse-observation',
+    };
   });
 
   fastify.post('/v1/reality/browser/intent', async (request, reply) => {

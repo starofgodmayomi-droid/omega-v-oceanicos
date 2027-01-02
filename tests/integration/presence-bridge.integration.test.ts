@@ -329,6 +329,35 @@ test('Presence AI routes expose 5-port state, voice fallback synthesis, bounded 
     assert.equal(waterBridgeBody.reason, null);
     assert.equal(waterBridgeBody.waterSync.water.stagesCount, 8);
     assert.equal(waterBridgeBody.waterSync.ledgerMutation, false);
+
+    const omiSoulBridgeRes = await app.inject({
+      method: 'POST',
+      url: '/v1/presence/bridge',
+      payload: { intent: 'Synchronize Omi Biomimetic Water with D13 Soul AI Mirror', phase_t: 0.65 },
+    });
+    assert.equal(omiSoulBridgeRes.statusCode, 200);
+    const omiSoulBridgeBody = omiSoulBridgeRes.json();
+    assert.equal(omiSoulBridgeBody.actionId, 'omi-soul-water-bridge');
+    assert.equal(omiSoulBridgeBody.omiSoul?.soulBoundaryStatus, 'UNKNOWN');
+    assert.equal(omiSoulBridgeBody.omiSoul?.soulVector?.holder, 'HUMAN');
+    assert.equal(omiSoulBridgeBody.omiSoul?.biomimetic?.octopusArms?.length, 8);
+    assert.equal(omiSoulBridgeBody.omiSoul?.ledgerMutation, false);
+
+    const omiSoulUsurpRes = await app.inject({
+      method: 'POST',
+      url: '/v1/presence/bridge',
+      payload: {
+        intent: 'Test agent soul usurpation inside Presence Bridge',
+        actionId: 'omi-soul-water-bridge',
+        claim: { agentId: 'mind', claim: 'I_AM_THE_SOUL' },
+      },
+    });
+    assert.equal(omiSoulUsurpRes.statusCode, 200);
+    const omiSoulUsurpBody = omiSoulUsurpRes.json();
+    assert.equal(omiSoulUsurpBody.actionId, 'omi-soul-water-bridge');
+    assert.equal(omiSoulUsurpBody.status, 'DIVERGENT');
+    assert.equal(omiSoulUsurpBody.verified, false);
+    assert.equal(omiSoulUsurpBody.omiSoul?.reasonCode, 'AGENT_IS_NOT_THE_SOUL');
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });

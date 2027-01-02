@@ -95,6 +95,26 @@ export async function sha256Hex(text: string): Promise<string> {
   return createHash('sha256').update(text, 'utf8').digest('hex');
 }
 
+/**
+ * Scan one bounded intent against KAI Shield patterns after NFKC
+ * normalization so fullwidth/homoglyph evasion is caught uniformly.
+ */
+export function scanKaixelionShield(intent: string): string[] {
+  const normalized = intent.normalize('NFKC');
+  const matchedLabels: string[] = [];
+  for (const entry of SHIELD) {
+    if (entry.pattern.test(normalized) && !matchedLabels.includes(entry.label)) {
+      matchedLabels.push(entry.label);
+    }
+  }
+  return matchedLabels;
+}
+
+/** Returns true when an intent begins with an action/directive verb requiring AUTONOMOUS authority. */
+export function requiresAutonomousCycle(intent: string): boolean {
+  return DIRECTIVE.test(intent.normalize('NFKC').trim());
+}
+
 function halted(
   status: CycleStatus,
   reason: string,
@@ -166,11 +186,7 @@ export async function runKaixelionOmega(input: KaixelionInput): Promise<Kaixelio
     );
   }
 
-  const matchedLabels: string[] = [];
-  for (const entry of SHIELD) {
-    if (entry.pattern.test(intent) && !matchedLabels.includes(entry.label))
-      matchedLabels.push(entry.label);
-  }
+  const matchedLabels = scanKaixelionShield(intent);
   if (matchedLabels.length > 0) {
     return halted(
       'DIVERGENT',
@@ -190,7 +206,7 @@ export async function runKaixelionOmega(input: KaixelionInput): Promise<Kaixelio
     );
   }
 
-  const required = DIRECTIVE.test(intent) ? 'AUTONOMOUS' : 'READ_ONLY';
+  const required = requiresAutonomousCycle(intent) ? 'AUTONOMOUS' : 'READ_ONLY';
   if (required === 'AUTONOMOUS' && input.authority !== 'AUTONOMOUS') {
     return halted(
       'NOT_EXECUTED',

@@ -3793,4 +3793,57 @@ describe('Vibe OS surface', () => {
       expect(spineCard).toHaveTextContent(/encryption aes-256-gcm \(env\) · 2\/3 surfaces/i);
     });
   });
+
+  it('routes biomimetic water and omi soul intents directly to /v1/house/biomimetic and /v1/house/omi-soul with MIRROR_NOT_SOUL invariants', async () => {
+    const user = userEvent.setup();
+    installFetch({
+      '/api/v1/house/biomimetic': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          flipSwitch: false,
+          execution: 'NOT_EXECUTED',
+          ledgerMutation: false,
+          nautilus: { phase_t: 0.65, ease: 0.727, stage: 'BLOOM' },
+          octopusArms: Array.from({ length: 8 }, (_, idx) => ({ arm: idx + 1, status: 'RESOLVED' })),
+          dolphinPod: { web3000Online: true, api5000Online: true, companion8088Online: true, dav8Checksum: 57344 },
+          anglerfishHadal: { hadalMode: 'LOCAL_OLLAMA_READY' },
+          coralReef: { entriesTotal: 2 },
+          receipt: {
+            entity: 'ΩVØØS_OCEANIC_BIOMIMETIC_WATER_BODY',
+            biomimetic_organ: 'MANTIS_STRIKE',
+            water_state: 'INCOMPRESSIBLE_FLOW',
+            evidence_hash: 'a'.repeat(64),
+          },
+        }),
+      '/api/v1/house/omi-soul': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          execution: 'NOT_EXECUTED',
+          soulBoundaryStatus: 'UNKNOWN',
+          soulVector: { holder: 'HUMAN', omi: { done: false } },
+          claimAdmission: { status: 'NOT_EXECUTED', reason: 'MIRROR_RECORDED' },
+          notionSoulAi: { rolesCount: 12, roomsCount: 10, externalConnectorAuth: 'UNKNOWN' },
+          biomimetic: { nautilus: { stage: 'BLOOM', ease: 0.727 } },
+          bridgeDigest: 'b'.repeat(64),
+          nextDelta: 'Sign in to Notion MCP to verify live Rooms (00-09).',
+        }),
+    });
+
+    render(<VibeOS active={false} />);
+
+    await user.click(screen.getByRole('button', { name: /🌊 Biomimetic Water/i }));
+    expect(await screen.findByText(/Biomimetic Water Body \[VERIFIED\] · Organ=MANTIS_STRIKE · State=INCOMPRESSIBLE_FLOW/i)).toBeInTheDocument();
+    expect(screen.getByText(/Octopus Arms=8\/8 · DAV8=57344/i)).toBeInTheDocument();
+
+    const input = screen.getByRole('textbox', { name: 'Intent' });
+    await user.type(input, 'Run omi soul bridge');
+    await user.click(screen.getByRole('button', { name: /Send intent/i }));
+
+    expect(
+      await screen.findByText(/Omi × Soul AI House Bridge \[VERIFIED\] · soulBoundary=UNKNOWN · holder=HUMAN · done=false/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Notion Soul AI=12 roles \/ 10 rooms \(auth=UNKNOWN\) · execution=NOT_EXECUTED/i)).toBeInTheDocument();
+  });
 });

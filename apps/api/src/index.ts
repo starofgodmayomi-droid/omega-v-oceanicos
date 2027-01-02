@@ -57,6 +57,14 @@ import { registerRepoFoldRoutes } from './repo-fold-route.js';
 import { registerOmiWaveRoutes } from './omi-wave-route.js';
 import { EteConsentStore, type EteActionExecutor } from './ete-consent-store.js';
 import { registerEteHouseRoutes } from './ete-house-route.js';
+import { registerOmiNullSpaceRoutes } from './omi-null-space-route.js';
+import { VroVaultStore } from './vro-vault-store.js';
+import { registerVroVaultRoutes } from './vro-vault-route.js';
+import { registerBiomimeticWaterRoutes } from './biomimetic-water-route.js';
+import { hasVerifiedNotionObservation, registerOmiSoulRoutes } from './omi-soul-route.js';
+import { registerContinuumCompressRoutes } from './continuum-compress-route.js';
+import { registerHouseTotalFlowRoutes } from './house-total-flow-route.js';
+import { registerPcBrowseRoutes } from './pc-browse-route.js';
 import { expandCompressedSingleBodyPayload, foldEteHouseBody } from './single-house-body.js';
 import { registerTaprootRoutes } from './taproot-route.js';
 import { registerNotionUnificationRoutes } from './notion-route.js';
@@ -251,6 +259,8 @@ export function createApp(
     defaultSanctuaryEnabled:
       options.eteSanctuaryEnabled ?? (process.env.OMEGA_ETE_SANCTUARY_MODE === 'on' ? true : undefined),
   });
+  const vroVaultPath = dbPath === ':memory:' ? ':memory:' : `${dbPath}.vro-vault.db`;
+  const vroVaultStore = new VroVaultStore(vroVaultPath);
 
   fastify.addHook('onClose', async () => {
     ledgerMemory.close();
@@ -259,6 +269,7 @@ export function createApp(
     entityVisibilityStore.close();
     okunMemory.close();
     eteConsentStore.close();
+    vroVaultStore.close();
   });
 
   type RevocationRecord = { id: string; attestationId: string; reason: string; revokedBy: string; revokedAt: string };
@@ -568,10 +579,58 @@ export function createApp(
           generationalMemory: eteConsentStore.memorySummary(),
           civicBridge: eteConsentStore.bridgeSummary(),
         })),
+    omiSoulContextProvider:
+      options.presenceOptions?.omiSoulContextProvider ??
+      (async () => {
+        const summary = vroVaultStore.summary();
+        const latestVerified = vroVaultStore.list(20).find((entry) => entry.status === 'VERIFIED');
+        return {
+          sanctuaryEnforcement: eteConsentStore.getSanctuaryStatus().enforcement,
+          notionAuthVerified: hasVerifiedNotionObservation(connectorObservationStore),
+          coralReef: {
+            entriesTotal: summary.total,
+            verifiedCount: summary.verified,
+            chainValid: summary.chain.valid,
+            tipHash: summary.chain.tipHash,
+            latestVerifiedCheckpoint: latestVerified
+              ? {
+                  id: latestVerified.id,
+                  sequence: latestVerified.sequence,
+                  entryHash: latestVerified.entryHash,
+                }
+              : null,
+          },
+        };
+      }),
   });
   registerEteHouseRoutes(fastify, eteConsentStore, jsonError, {
     presenceOptions: options.presenceOptions,
     actionExecutor: options.eteActionExecutor,
+  });
+  registerOmiNullSpaceRoutes(fastify, eteConsentStore, jsonError);
+  registerVroVaultRoutes(fastify, vroVaultStore, eteConsentStore, jsonError, {
+    onEvent: broadcastHouseEvent,
+  });
+  registerHouseTotalFlowRoutes(fastify, vroVaultStore, eteConsentStore, jsonError, {
+    presenceOptions: options.presenceOptions,
+    browserFetch: options.browserFetch,
+    observationStore: connectorObservationStore,
+    onEvent: broadcastHouseEvent,
+  });
+  registerPcBrowseRoutes(fastify, eteConsentStore, jsonError);
+  registerContinuumCompressRoutes(fastify, vroVaultStore, eteConsentStore, jsonError, {
+    presenceOptions: options.presenceOptions,
+    observationStore: connectorObservationStore,
+    onEvent: broadcastHouseEvent,
+  });
+  registerBiomimeticWaterRoutes(fastify, eteConsentStore, vroVaultStore, jsonError, {
+    presenceOptions: options.presenceOptions,
+    onEvent: broadcastHouseEvent,
+  });
+  registerOmiSoulRoutes(fastify, eteConsentStore, vroVaultStore, jsonError, {
+    presenceOptions: options.presenceOptions,
+    observationStore: connectorObservationStore,
+    onEvent: broadcastHouseEvent,
   });
   // The repo/ecosystem ring folded into one attested, expandable body. Read-only:
   // it observes the declared outward ring of this checkout and executes nothing.

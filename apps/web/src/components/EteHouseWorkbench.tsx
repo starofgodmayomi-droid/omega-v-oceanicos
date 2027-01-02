@@ -1,7 +1,9 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { summarizeHouseStreamEvent } from '../lib/stream-events';
 import {
   eteQuery,
   requestEteJson,
+  type BiomimeticWaterResponse,
   type EteActionItem,
   type EteCivicExchangeItem,
   type EteConsentRecord,
@@ -10,10 +12,26 @@ import {
   type EteResourceObservationItem,
   type EteSanctuaryAuditItem,
   type EteSanctuaryState,
+  type FourBeatOmiWaveResponse,
+  type FourPillarCompressResponse,
+  type FourPillarExpandResponse,
+  type HouseFlowHistoryResponse,
+  type HouseTotalFlowHistoryEntry,
+  type HouseTotalFlowResponse,
+  type PcBrowseResponse,
+  eteApiPath,
+  type OmiPrismEvaluateResponse,
+  type OmiPrismLawResponse,
+  type OmiSoulBridgeResponse,
+  type OmiWaveSimulationResponse,
   type SoulPreflightResponse,
+  type VroReconcileResponse,
+  type VroStageResponse,
+  type VroVaultEntryView,
+  type VroVaultOverviewResponse,
 } from '../ete-house-client';
 
-export type EteWorkbenchTab = 'sanctuary' | 'consents' | 'resources' | 'actions' | 'memories' | 'bridge';
+export type EteWorkbenchTab = 'sanctuary' | 'consents' | 'resources' | 'actions' | 'memories' | 'bridge' | 'omi-prism' | 'vro-vault';
 
 const TAB_LABELS: Array<{ id: EteWorkbenchTab; label: string }> = [
   { id: 'sanctuary', label: 'Sanctuary (Slice 3)' },
@@ -22,6 +40,8 @@ const TAB_LABELS: Array<{ id: EteWorkbenchTab; label: string }> = [
   { id: 'actions', label: 'Actions (Slice 5)' },
   { id: 'memories', label: 'Memories (Slice 6)' },
   { id: 'bridge', label: 'Civic Bridge (Slice 7)' },
+  { id: 'omi-prism', label: 'G_Ø Prism (V₁–V₄)' },
+  { id: 'vro-vault', label: 'VRØ Vault & 11:11' },
 ];
 
 type Props = {
@@ -81,6 +101,9 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
   const [culturalImpact, setCulturalImpact] = useState('0.9');
   const [harmRisk, setHarmRisk] = useState('0.05');
   const [soulResult, setSoulResult] = useState<SoulPreflightResponse | null>(null);
+  const [soulMirrorAgentId, setSoulMirrorAgentId] = useState('mind');
+  const [soulMirrorClaim, setSoulMirrorClaim] = useState('MIRROR');
+  const [omiSoulBridge, setOmiSoulBridge] = useState<OmiSoulBridgeResponse | null>(null);
 
   // Slice 5 Actions
   const [actions, setActions] = useState<EteActionItem[]>([]);
@@ -123,6 +146,101 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
   const [bridgeExternalDispatch, setBridgeExternalDispatch] = useState(false);
   const [bridgeObservedSource, setBridgeObservedSource] = useState('manual-community-receipt');
   const [bridgeObservedOutcome, setBridgeObservedOutcome] = useState('ACK_RECEIVED_200');
+
+  // G_Ø Null-Space & Omi Orthogonal Prism
+  const [omiIntent, setOmiIntent] = useState('Reflect cleared Omi flow without leaking protected ancestral or secret state');
+  const [omiAuthority, setOmiAuthority] = useState<'READ_ONLY' | 'AUTONOMOUS'>('READ_ONLY');
+  const [omiSurfacePath, setOmiSurfacePath] = useState('docs/G0-NULL-SPACE-OMI-PRISM.md');
+  const [omiExternalDispatch, setOmiExternalDispatch] = useState(false);
+  const [omiLaw, setOmiLaw] = useState<OmiPrismLawResponse | null>(null);
+  const [omiResult, setOmiResult] = useState<OmiPrismEvaluateResponse | null>(null);
+
+  // VRØ Vault, 11:11 Symmetry & Canopy Wave
+  const [vroIntent, setVroIntent] = useState('Stage bounded Version Zero canopy delta locally');
+  const [vroExpected, setVroExpected] = useState('Local Lagos cistern delta verified');
+  const [vroTarget, setVroTarget] = useState('local-canopy-outbox');
+  const [vroObserved, setVroObserved] = useState('Local Lagos cistern delta verified');
+  const [vroSource, setVroSource] = useState<'caller' | 'independent'>('independent');
+  const [vroEntries, setVroEntries] = useState<VroVaultEntryView[]>([]);
+  const [vroSummary, setVroSummary] = useState<VroVaultOverviewResponse['summary'] | null>(null);
+  const [waveNodes, setWaveNodes] = useState('8');
+  const [waveRounds, setWaveRounds] = useState('4');
+  const [waveSim, setWaveSim] = useState<OmiWaveSimulationResponse | null>(null);
+  const [fourBeatWave, setFourBeatWave] = useState<FourBeatOmiWaveResponse | null>(null);
+  const [biomimeticPhase, setBiomimeticPhase] = useState('0.65');
+  const [biomimeticIncludeEcho, setBiomimeticIncludeEcho] = useState(false);
+  const [biomimeticStageCoral, setBiomimeticStageCoral] = useState(false);
+  const [biomimeticWater, setBiomimeticWater] = useState<BiomimeticWaterResponse | null>(null);
+  const [flowBrowseUrl, setFlowBrowseUrl] = useState('');
+  const [flowPcPath, setFlowPcPath] = useState('docs');
+  const [flowUseOllama, setFlowUseOllama] = useState(false);
+  const [totalFlowResult, setTotalFlowResult] = useState<HouseTotalFlowResponse | null>(null);
+  const [flowHistory, setFlowHistory] = useState<HouseTotalFlowHistoryEntry[]>([]);
+  const [pcBrowseResult, setPcBrowseResult] = useState<PcBrowseResponse | null>(null);
+  const [fourPillarCompress, setFourPillarCompress] = useState<FourPillarCompressResponse | null>(null);
+  const [fourPillarExpand, setFourPillarExpand] = useState<FourPillarExpandResponse | null>(null);
+  const [liveFlowPulse, setLiveFlowPulse] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (activeTab !== 'vro-vault') return;
+    let active = true;
+
+    void requestEteJson<HouseFlowHistoryResponse>('/v1/house/flow/history').then((res) => {
+      if (active && res.ok && Array.isArray(res.data.flows)) {
+        setFlowHistory(res.data.flows);
+      }
+    });
+
+    if (typeof EventSource === 'undefined') {
+      return () => {
+        active = false;
+      };
+    }
+
+    let source: EventSource;
+    try {
+      source = new EventSource(eteApiPath('/v1/stream'));
+    } catch {
+      return () => {
+        active = false;
+      };
+    }
+
+    source.onmessage = (evt) => {
+      if (!active) return;
+      const summary = summarizeHouseStreamEvent(evt.data);
+      if (!summary || summary.event !== 'HOUSE_TOTAL_FLOW') return;
+      setLiveFlowPulse(summary.summary);
+      try {
+        const envelope = JSON.parse(String(evt.data ?? '{}')) as { data?: Record<string, unknown> };
+        const d = envelope.data ?? {};
+        const entry: HouseTotalFlowHistoryEntry = {
+          id: typeof d.flowId === 'string' ? d.flowId : `live-${Date.now()}`,
+          source: typeof d.source === 'string' ? d.source : 'api',
+          intent: typeof d.intent === 'string' ? d.intent : summary.summary,
+          status: typeof d.status === 'string' ? d.status : 'UNKNOWN',
+          wallClockMs: 0,
+          portsActive: typeof d.portsActive === 'number' ? d.portsActive : 0,
+          portsTotal: typeof d.portsTotal === 'number' ? d.portsTotal : 5,
+          brainStatus: typeof d.engine === 'string' ? 'VERIFIED' : 'UNKNOWN',
+          brainEngine: typeof d.engine === 'string' ? d.engine : 'unknown',
+          vaultEntryId: typeof d.vaultEntryId === 'string' ? d.vaultEntryId : null,
+          browseUrl: typeof d.url === 'string' ? d.url : null,
+          pcPath: typeof d.pcPath === 'string' ? d.pcPath : null,
+          evidenceHashPrefix: typeof d.hashPrefix === 'string' ? d.hashPrefix : null,
+          observedAt: typeof d.observedAt === 'string' ? d.observedAt : new Date().toISOString(),
+        };
+        setFlowHistory((prev) => [entry, ...prev.filter((item) => item.id !== entry.id)].slice(0, 20));
+      } catch {
+        // Ignore malformed SSE payload
+      }
+    };
+
+    return () => {
+      active = false;
+      source.close();
+    };
+  }, [activeTab]);
 
   const notifyRefreshOverview = async () => {
     await onRefreshOverview?.();
@@ -351,6 +469,38 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
         });
       });
     })();
+
+  const handleRunOmiSoulBridge = () =>
+    void runActionWithFeedback(async () => {
+      const parsedPhase = Number(biomimeticPhase);
+      const claimPayload = soulMirrorClaim.trim()
+        ? { agentId: soulMirrorAgentId, claim: soulMirrorClaim.trim() }
+        : undefined;
+      const res = await requestEteJson<OmiSoulBridgeResponse>('/v1/house/omi-soul', {
+        method: 'POST',
+        body: {
+          intent: vroIntent,
+          phase_t: Number.isFinite(parsedPhase) ? parsedPhase : 0.65,
+          ...(claimPayload ? { claim: claimPayload } : {}),
+        },
+      });
+      if (!res.ok) {
+        setOmiSoulBridge((res.data as unknown as OmiSoulBridgeResponse | null) ?? null);
+        setFeedback({
+          tone: 'error',
+          message: `Omi × Soul AI ${res.error} (HTTP ${res.status}): ${res.detail}`,
+        });
+        return;
+      }
+      setOmiSoulBridge(res.data);
+      if (res.data.biomimetic) {
+        setBiomimeticWater(res.data.biomimetic);
+      }
+      setFeedback({
+        tone: 'ok',
+        message: `Omi × Soul AI ${res.data.status} · holder=${res.data.soulVector.holder} · soulBoundary=${res.data.soulBoundaryStatus} · notion=${res.data.notionSoulAi.externalConnectorAuth} · execution=${res.data.execution}`,
+      });
+    });
 
   const loadActions = () =>
     runActionWithFeedback(async () => {
@@ -607,6 +757,374 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
       setFeedback({
         tone: 'ok',
         message: `Bridge ${updated.id} -> ${updated.dispatchStatus} · transport=${updated.transport}`,
+      });
+    });
+
+  const loadOmiPrismLaw = () =>
+    runActionWithFeedback(async () => {
+      const res = await requestEteJson<OmiPrismLawResponse>('/v1/house/omi-prism');
+      if (!res.ok) {
+        setOmiLaw(null);
+        setFeedback({ tone: 'error', message: `G_Ø Null-Space check failed (${res.error}): ${res.detail}` });
+        return;
+      }
+      setOmiLaw(res.data);
+      setFeedback({
+        tone: 'ok',
+        message: `G_Ø Null-Space ${res.data.status} · Sanctuary=${res.data.sanctuary?.enforcement ?? 'UNKNOWN'} · flipSwitch=${String(res.data.flipSwitch)} · execution=${res.data.execution}`,
+      });
+    });
+
+  const handleEvaluateOmiPrism = (event: FormEvent) => {
+    event.preventDefault();
+    void runActionWithFeedback(async () => {
+      const trimmedPaths = omiSurfacePath
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean);
+      const res = await requestEteJson<OmiPrismEvaluateResponse>('/v1/house/omi-prism', {
+        method: 'POST',
+        body: {
+          intent: omiIntent,
+          authority: omiAuthority,
+          externalDispatchRequested: omiExternalDispatch,
+          surfacePaths: trimmedPaths,
+          channels: {
+            flow: 'lagos-local-mesh',
+            delta: 'dav-1536',
+            vector: 'V1..V4',
+            resonance: 'air-gapped-in-taproot',
+            origin: 'air-gapped-in-sanctuary',
+          },
+        },
+      });
+      if (!res.ok) {
+        setOmiResult((res.data as OmiPrismEvaluateResponse | null) ?? null);
+        setFeedback({
+          tone: 'error',
+          message: `G_Ø Omi Prism ${res.error} (HTTP ${res.status}): ${res.detail}`,
+        });
+        return;
+      }
+      setOmiResult(res.data);
+      setFeedback({
+        tone: 'ok',
+        message: `G_Ø Omi Prism ${res.data.status} (${res.data.reasonCode}) · vectors=${res.data.vectors?.length ?? 0} · flipSwitch=${String(res.data.flipSwitch)} · execution=${res.data.execution}`,
+      });
+    });
+  };
+
+  const refreshVroVault = () =>
+    runActionWithFeedback(async () => {
+      const res = await requestEteJson<VroVaultOverviewResponse>('/v1/house/vro-vault');
+      if (!res.ok) {
+        setFeedback({ tone: 'error', message: `VRØ Vault check failed (${res.error}): ${res.detail}` });
+        return;
+      }
+      setVroSummary(res.data.summary ?? null);
+      setVroEntries(Array.isArray(res.data.entries) ? res.data.entries : []);
+      setFeedback({
+        tone: 'ok',
+        message: `VRØ Vault total=${res.data.summary?.total ?? 0} · verified=${res.data.summary?.verified ?? 0} · externalSends=0 · execution=${res.data.execution}`,
+      });
+    });
+
+  const handleStageVroDelta = (event: FormEvent) => {
+    event.preventDefault();
+    void runActionWithFeedback(async () => {
+      const res = await requestEteJson<VroStageResponse>('/v1/house/vro-vault/stage', {
+        method: 'POST',
+        body: {
+          intent: vroIntent,
+          expected: vroExpected,
+          target: vroTarget,
+          channels: {
+            flow: 'lagos-local-mesh',
+            delta: 'vr0-delta',
+            vector: 'V1_FLOW',
+            resonance: 'air-gapped-in-taproot',
+            origin: 'air-gapped-in-sanctuary',
+          },
+        },
+      });
+      if (!res.ok || !res.data.entry) {
+        setFeedback({
+          tone: 'error',
+          message: `VRØ stage blocked (${res.ok ? 'ERROR' : res.error}, HTTP ${res.status}): ${res.ok ? 'Missing entry' : res.detail}`,
+        });
+        return;
+      }
+      const created = res.data.entry;
+      setVroEntries((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
+      setFeedback({
+        tone: 'ok',
+        message: `VRØ ${created.id} staged (${created.status} · ${created.outboxState} · transport=${created.transport})`,
+      });
+    });
+  };
+
+  const reconcileVroEntry = (id: string) =>
+    runActionWithFeedback(async () => {
+      const res = await requestEteJson<VroReconcileResponse>(
+        `/v1/house/vro-vault/${encodeURIComponent(id)}/reconcile`,
+        {
+          method: 'POST',
+          body: { observed: vroObserved, source: vroSource },
+        },
+      );
+      if (!res.ok || !res.data.entry) {
+        setFeedback({
+          tone: 'error',
+          message: `11:11 reconcile ${res.ok ? 'ERROR' : res.error} (HTTP ${res.status}): ${res.ok ? 'Missing entry' : res.detail}`,
+        });
+        return;
+      }
+      const updated = res.data.entry;
+      setVroEntries((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      setFeedback({
+        tone: 'ok',
+        message: `11:11 symmetry ${res.data.symmetry11_11} · ${updated.status} · execution=${res.data.execution}`,
+      });
+    });
+
+  const handleSimulateOmiWave = () =>
+    void runActionWithFeedback(async () => {
+      const res = await requestEteJson<OmiWaveSimulationResponse>('/v1/house/omi-wave/simulate', {
+        method: 'POST',
+        body: { nodes: Number(waveNodes) || 8, rounds: Number(waveRounds) || 4, unitFlow: 10, supportWeight: 1 },
+      });
+      if (!res.ok) {
+        setFeedback({ tone: 'error', message: `Omi Wave simulation rejected (${res.error}): ${res.detail}` });
+        return;
+      }
+      setWaveSim(res.data);
+      setFeedback({
+        tone: 'ok',
+        message: `Omi Wave ${res.data.status} (verified=${String(res.data.verified)}, middlemanSkim=${res.data.middlemanSkim}, externalPayments=${res.data.externalPayments})`,
+      });
+    });
+
+  const handleRunFourBeatOmiWave = () =>
+    void runActionWithFeedback(async () => {
+      const res = await requestEteJson<FourBeatOmiWaveResponse>('/v1/house/omi-wave/four-beat', {
+        method: 'POST',
+        body: {
+          intent: vroIntent,
+          context: vroExpected,
+          nodes: Number(waveNodes) || 8,
+          rounds: Number(waveRounds) || 4,
+          unitFlow: 10,
+          supportWeight: 1,
+          channels: {
+            flow: 'canopy-proof-of-flow',
+            delta: 'four-beat',
+            vector: 'V1..V4',
+            resonance: 'air-gapped-in-taproot',
+            origin: 'air-gapped-in-sanctuary',
+          },
+        },
+      });
+      if (!res.ok) {
+        setFeedback({ tone: 'error', message: `Four-Beat Wave ${res.error} (HTTP ${res.status}): ${res.detail}` });
+        return;
+      }
+      setFourBeatWave(res.data);
+      setFeedback({
+        tone: 'ok',
+        message: `Four-Beat Wave ${res.data.status} (${res.data.triad?.formula ?? 'Spirit ⊗ Body ⊗ Soul'} · verified=${String(res.data.verified)} · execution=${res.data.execution})`,
+      });
+    });
+
+  const handleRunBiomimeticWater = () =>
+    void runActionWithFeedback(async () => {
+      const parsedPhase = Number(biomimeticPhase);
+      const res = await requestEteJson<BiomimeticWaterResponse>('/v1/house/biomimetic', {
+        method: 'POST',
+        body: {
+          intent: vroIntent,
+          phase_t: Number.isFinite(parsedPhase) ? parsedPhase : 0.65,
+          ...(biomimeticIncludeEcho
+            ? {
+                expected: vroExpected,
+                observed: vroObserved,
+                observationSource: vroSource,
+              }
+            : {}),
+          stageCoral: biomimeticStageCoral,
+          channels: {
+            flow: 'biomimetic-water-matrix',
+            delta: 'nautilus-ease',
+            vector: 'octopus-8-arms',
+            resonance: 'air-gapped-in-taproot',
+            origin: 'air-gapped-in-sanctuary',
+          },
+        },
+      });
+      if (!res.ok) {
+        setBiomimeticWater((res.data as BiomimeticWaterResponse | null) ?? null);
+        setFeedback({ tone: 'error', message: `Biomimetic Water ${res.error} (HTTP ${res.status}): ${res.detail}` });
+        return;
+      }
+      setBiomimeticWater(res.data);
+      const staged = res.data.coralStagedEntry;
+      if (staged) {
+        setVroEntries((prev) => [staged, ...prev.filter((item) => item.id !== staged.id)]);
+      }
+      setFeedback({
+        tone: 'ok',
+        message: `Biomimetic Water ${res.data.status} (${res.data.receipt.biomimetic_organ} · ${res.data.nautilus.stage} Ease=${res.data.nautilus.ease} · execution=${res.data.execution}${staged ? ` · coral=${staged.id}` : ''})`,
+      });
+    });
+
+  const handleBrowsePcWorkspace = () =>
+    void runActionWithFeedback(async () => {
+      const targetPath = flowPcPath.trim() || '.';
+      const res = await requestEteJson<PcBrowseResponse>('/v1/house/pc/browse', {
+        method: 'POST',
+        body: { path: targetPath },
+      });
+      if (!res.ok) {
+        setFeedback({
+          tone: 'error',
+          message: `PC Browse ${res.error} (HTTP ${res.status}): ${res.detail}`,
+        });
+        return;
+      }
+      setPcBrowseResult(res.data);
+      setFeedback({
+        tone: 'ok',
+        message: `PC Browse ${res.data.kind} (${res.data.relativePath}) · G_Ø enforced · execution=${res.data.execution}`,
+      });
+    });
+
+  const handleRefreshFlowHistory = () =>
+    void runActionWithFeedback(async () => {
+      const res = await requestEteJson<HouseFlowHistoryResponse>('/v1/house/flow/history');
+      if (!res.ok) {
+        setFeedback({
+          tone: 'error',
+          message: `Flow Mirror ${res.error} (HTTP ${res.status}): ${res.detail}`,
+        });
+        return;
+      }
+      const flows = Array.isArray(res.data.flows) ? res.data.flows : [];
+      setFlowHistory(flows);
+      setFeedback({
+        tone: 'ok',
+        message: `PC↔Web Flow Mirror synchronized (${flows.length} recorded flow(s)) · execution=${res.data.execution ?? 'NOT_EXECUTED'}`,
+      });
+    });
+
+  const handleCompressFourPillars = () =>
+    void runActionWithFeedback(async () => {
+      const res = await requestEteJson<FourPillarCompressResponse>('/v1/house/continuum/compress', {
+        method: 'POST',
+        body: { intent: vroIntent },
+      });
+      if (!res.ok) {
+        setFeedback({
+          tone: 'error',
+          message: `4-Pillar Compress ${res.error} (HTTP ${res.status}): ${res.detail}`,
+        });
+        return;
+      }
+      setFourPillarCompress(res.data);
+      setFourPillarExpand(null);
+      setFeedback({
+        tone: 'ok',
+        message: `4-Pillar Compress ${res.data.status} · matrix=${res.data.matrix?.records ?? 0}/${res.data.matrix?.capacity ?? 256} · notion=${res.data.pillars?.notionSoulAi?.externalConnectorAuth ?? 'UNKNOWN'} · execution=${res.data.execution ?? 'NOT_EXECUTED'}`,
+      });
+    });
+
+  const handleExpandFourPillars = () =>
+    void runActionWithFeedback(async () => {
+      if (!fourPillarCompress?.compression) {
+        setFeedback({
+          tone: 'error',
+          message: 'Compress 4 Pillars first so a verified 4×4×4×4 payload is present.',
+        });
+        return;
+      }
+      const res = await requestEteJson<FourPillarExpandResponse>('/v1/house/continuum/expand', {
+        method: 'POST',
+        body: { compression: fourPillarCompress.compression },
+      });
+      if (!res.ok) {
+        setFeedback({
+          tone: 'error',
+          message: `4-Pillar Expand ${res.error} (HTTP ${res.status}): ${res.detail}`,
+        });
+        return;
+      }
+      setFourPillarExpand(res.data);
+      setFeedback({
+        tone: 'ok',
+        message: `4-Pillar Expand ${res.data.status} · restored=${res.data.count ?? 0} · digestMatches=${String(res.data.digestMatches ?? false)} · execution=${res.data.execution ?? 'NOT_EXECUTED'}`,
+      });
+    });
+
+  const handleRunTotalFlow = () =>
+    void runActionWithFeedback(async () => {
+      const parsedPhase = Number(biomimeticPhase);
+      const res = await requestEteJson<HouseTotalFlowResponse>('/v1/house/flow', {
+        method: 'POST',
+        body: {
+          source: 'web-ui',
+          intent: vroIntent,
+          expected: vroExpected,
+          ...(Number.isFinite(parsedPhase) ? { phase_t: parsedPhase } : {}),
+          ...(flowBrowseUrl.trim() ? { browseUrl: flowBrowseUrl.trim() } : {}),
+          ...(flowPcPath.trim() ? { pcPath: flowPcPath.trim() } : {}),
+          useExternalModel: flowUseOllama,
+          channels: {
+            flow: 'lagos-local-mesh',
+            delta: 'total-flow',
+            vector: 'V1..V4',
+            resonance: 'air-gapped-in-taproot',
+            origin: 'air-gapped-in-sanctuary',
+          },
+        },
+      });
+      if (!res.ok) {
+        setFeedback({
+          tone: 'error',
+          message: `Total Flow ${res.error} (HTTP ${res.status}): ${res.detail}`,
+        });
+        return;
+      }
+      setTotalFlowResult(res.data);
+      if (res.data.biomimetic) {
+        setBiomimeticWater(res.data.biomimetic);
+      }
+      if (res.data.omiSoul) {
+        setOmiSoulBridge(res.data.omiSoul);
+      }
+      const createdFlow: HouseTotalFlowHistoryEntry = {
+        id: res.data.flowId ?? `ui-${Date.now()}`,
+        source: res.data.source ?? 'web-ui',
+        intent: res.data.intent,
+        status: res.data.status,
+        wallClockMs: 0,
+        portsActive: res.data.asyncLanes?.presence?.activePortsCount ?? 0,
+        portsTotal: res.data.asyncLanes?.presence?.totalPorts ?? 5,
+        brainStatus: res.data.brain?.status ?? 'UNKNOWN',
+        brainEngine: res.data.brain?.engine ?? 'none',
+        vaultEntryId: res.data.vaultEntry?.id ?? null,
+        browseUrl: res.data.asyncLanes?.browse?.url ?? (flowBrowseUrl.trim() || null),
+        pcPath: res.data.asyncLanes?.pc?.relativePath ?? (flowPcPath.trim() || null),
+        evidenceHashPrefix: res.data.brain?.evidenceHash ? res.data.brain.evidenceHash.slice(0, 12) : null,
+        observedAt: new Date().toISOString(),
+      };
+      setFlowHistory((prev) => [createdFlow, ...prev.filter((item) => item.id !== createdFlow.id)].slice(0, 20));
+      if (res.data.vaultEntry) {
+        setVroEntries((prev) => [
+          res.data.vaultEntry!,
+          ...prev.filter((item) => item.id !== res.data.vaultEntry!.id),
+        ]);
+      }
+      setFeedback({
+        tone: 'ok',
+        message: `Total Flow ${res.data.status} · brain=${res.data.brain?.engine ?? 'none'} · vectors=${res.data.g0Prism?.vectors?.length ?? 0} · execution=${res.data.execution}`,
       });
     });
 
@@ -887,6 +1405,70 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
               )}
             </div>
           </form>
+
+          <div className="ete-subpanel ete-form-grid" aria-label="Omi × Soul AI bridge panel">
+            <p className="ete-meta-line">
+              <strong>Omi × Soul AI House Bridge</strong> · Water FSM + D13 Soul Vector (holder=HUMAN,{' '}
+              <code>MIRROR_NOT_SOUL</code>) + Notion Rooms (00–09).
+            </p>
+            <label>
+              <span>Agent Mirror Layer</span>
+              <select value={soulMirrorAgentId} onChange={(e) => setSoulMirrorAgentId(e.target.value)}>
+                <option value="mind">mind</option>
+                <option value="voice">voice</option>
+                <option value="spine">spine</option>
+                <option value="hands">hands</option>
+                <option value="soul">soul (rejected as agent)</option>
+              </select>
+            </label>
+            <label>
+              <span>Mirror Claim Test</span>
+              <select value={soulMirrorClaim} onChange={(e) => setSoulMirrorClaim(e.target.value)}>
+                <option value="">Mirror Read Only (no claim)</option>
+                <option value="MIRROR">MIRROR (admitted NOT_EXECUTED)</option>
+                <option value="DONE">DONE (held UNKNOWN)</option>
+                <option value="I_AM_THE_SOUL">I_AM_THE_SOUL (halted DIVERGENT)</option>
+                <option value="INFINITE_CREATION_REALIZED">INFINITE_CREATION_REALIZED (halted DIVERGENT)</option>
+              </select>
+            </label>
+            <div className="ete-pane-actions">
+              <button type="button" className="ete-btn" disabled={busy} onClick={() => void handleRunOmiSoulBridge()}>
+                Run Omi × Soul AI Bridge
+              </button>
+            </div>
+            {omiSoulBridge && (
+              <div>
+                <p className="ete-meta-line">
+                  Bridge (<strong>{omiSoulBridge.status}</strong> · {omiSoulBridge.reasonCode}): soulBoundary=
+                  <strong>{omiSoulBridge.soulBoundaryStatus}</strong> · holder=
+                  <strong>{omiSoulBridge.soulVector.holder}</strong> · done=
+                  <strong>{String(omiSoulBridge.soulVector.omi.done)}</strong> · Water=
+                  <strong>{omiSoulBridge.biomimetic.status}</strong> ({omiSoulBridge.biomimetic.nautilus.stage}) · Notion=
+                  <strong>{omiSoulBridge.notionSoulAi.externalConnectorAuth}</strong> (
+                  {omiSoulBridge.notionSoulAi.rolesCount} roles / {omiSoulBridge.notionSoulAi.roomsCount} rooms) · execution=
+                  <strong>{omiSoulBridge.execution}</strong>
+                </p>
+                {omiSoulBridge.claimAdmission && (
+                  <p className="ete-meta-line">
+                    Claim Verdict: <strong>{omiSoulBridge.claimAdmission.status}</strong> (
+                    <code>{omiSoulBridge.claimAdmission.reason}</code> · agent=
+                    {omiSoulBridge.claimAdmission.agentId ?? 'none'})
+                  </p>
+                )}
+                <ul className="ete-record-list" aria-label="D13 Mirror Agents">
+                  {omiSoulBridge.soulVector.agents.map((agent) => (
+                    <li key={agent.id} className="ete-record-item">
+                      <strong>{agent.id}</strong> · <span className="ete-badge">{agent.realization}</span> ·{' '}
+                      {agent.instruction}
+                    </li>
+                  ))}
+                </ul>
+                <p className="ete-meta-line">
+                  Next Δ: {omiSoulBridge.nextDelta}
+                </p>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -1173,6 +1755,411 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
                     </button>
                     <button type="button" className="ete-btn" disabled={busy} onClick={() => void transitionBridge(exchange.id, 'disconnect')}>
                       Disconnect
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {activeTab === 'omi-prism' && (
+        <div className="ete-workbench-pane" role="tabpanel" aria-label="G_Ø Null-Space and Omi Prism panel">
+          <p className="ete-meta-line">
+            Axiom: <strong>ker(G_Ø) ⊇ {'{R, Ø}'}</strong> · <strong>FLIP_SWITCH = false</strong> ·{' '}
+            <strong>transport = NONE</strong> · protected Taproot/Origin keys annihilate to null before Canopy staging.
+          </p>
+          <div className="ete-pane-actions">
+            <button type="button" className="ete-btn" disabled={busy} onClick={() => void loadOmiPrismLaw()}>
+              Verify G_Ø Null-Space Laws
+            </button>
+          </div>
+          {omiLaw && (
+            <p className="ete-meta-line">
+              Law check: <strong>{omiLaw.status}</strong> · Sanctuary:{' '}
+              <strong>{omiLaw.sanctuary?.enforcement ?? 'UNKNOWN'}</strong> · ker(G_Ø)⊇{'{R,Ø}'}=
+              <strong>{String(omiLaw.selfCheck?.kernelBasisCheck?.kerSupersetVerified ?? false)}</strong> · DAV N4=
+              {omiLaw.selfCheck?.dav?.n4 ?? '—'} · N6={omiLaw.selfCheck?.dav?.n6 ?? '—'} · N8=
+              {omiLaw.selfCheck?.dav?.n8 ?? '—'}
+            </p>
+          )}
+          <form className="ete-form-grid" onSubmit={handleEvaluateOmiPrism}>
+            <label>
+              <span>Omi Prism Intent</span>
+              <input value={omiIntent} onChange={(e) => setOmiIntent(e.target.value)} />
+            </label>
+            <label>
+              <span>Authority</span>
+              <select
+                value={omiAuthority}
+                onChange={(e) => setOmiAuthority(e.target.value as 'READ_ONLY' | 'AUTONOMOUS')}
+              >
+                <option value="READ_ONLY">READ_ONLY</option>
+                <option value="AUTONOMOUS">AUTONOMOUS</option>
+              </select>
+            </label>
+            <label>
+              <span>Surface Paths (comma-separated)</span>
+              <input value={omiSurfacePath} onChange={(e) => setOmiSurfacePath(e.target.value)} />
+            </label>
+            <label className="ete-checkbox">
+              <input
+                type="checkbox"
+                checked={omiExternalDispatch}
+                onChange={(e) => setOmiExternalDispatch(e.target.checked)}
+              />
+              <span>External dispatch requested (blocked by FLIP_SWITCH=false / Sanctuary)</span>
+            </label>
+            <div className="ete-pane-actions">
+              <button type="submit" className="ete-btn ete-btn-primary" disabled={busy}>
+                Evaluate G_Ø Prism
+              </button>
+            </div>
+          </form>
+          {omiResult && (
+            <div>
+              <p className="ete-meta-line">
+                Verdict: <strong>{omiResult.status}</strong> ({omiResult.reasonCode}) · Annihilated{' '}
+                {'{R,Ø}'}: <strong>{omiResult.g0Projection?.kernelAnnihilated?.totalCount ?? 0}</strong> · Orthogonal{' '}
+                V₁–V₄: <strong>{omiResult.orthogonality?.vectorCount ?? 0}</strong> (edges=
+                {omiResult.orthogonality?.interVectorEdges ?? 0}) · canopy=
+                <strong>{omiResult.canopy?.status ?? 'HALTED'}</strong> · execution=
+                <strong>{omiResult.execution}</strong>
+              </p>
+              {Array.isArray(omiResult.vectors) && omiResult.vectors.length > 0 && (
+                <ul className="ete-record-list">
+                  {omiResult.vectors.map((vec) => (
+                    <li key={vec.id} className="ete-record-item">
+                      <strong>
+                        {vec.symbol} {vec.id} ({vec.label})
+                      </strong>{' '}
+                      · basis=[{vec.basis.join(',')}] · <span className="ete-badge">{vec.status}</span> · digest=
+                      {vec.vectorDigest.slice(0, 12)}…
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+      {activeTab === 'vro-vault' && (
+        <div className="ete-workbench-pane" role="tabpanel" aria-label="VRØ Vault, 11:11 Symmetry, and Omi Wave panel">
+          <p className="ete-meta-line">
+            <strong>Good - O = God (VRØ Vault)</strong> · 11:11 symmetry separates Expected from Observed ·{' '}
+            <strong>transport = NONE</strong> · <strong>externalSendsExecuted = 0</strong>.
+          </p>
+          <div className="ete-pane-actions">
+            <button type="button" className="ete-btn" disabled={busy} onClick={() => void refreshVroVault()}>
+              Refresh VRØ Vault
+            </button>
+            <label className="ete-inline-field">
+              <span>Wave Nodes (2–64)</span>
+              <input value={waveNodes} onChange={(e) => setWaveNodes(e.target.value)} />
+            </label>
+            <label className="ete-inline-field">
+              <span>Rounds (1–8)</span>
+              <input value={waveRounds} onChange={(e) => setWaveRounds(e.target.value)} />
+            </label>
+            <label className="ete-inline-field">
+              <span>Phase t (0–1)</span>
+              <input value={biomimeticPhase} onChange={(e) => setBiomimeticPhase(e.target.value)} />
+            </label>
+            <label className="ete-checkbox">
+              <input
+                type="checkbox"
+                checked={biomimeticIncludeEcho}
+                onChange={(e) => setBiomimeticIncludeEcho(e.target.checked)}
+              />
+              <span>Bind 11:11 Echo Pair</span>
+            </label>
+            <label className="ete-checkbox">
+              <input
+                type="checkbox"
+                checked={biomimeticStageCoral}
+                onChange={(e) => setBiomimeticStageCoral(e.target.checked)}
+              />
+              <span>Stage Verified Coral (STAGED_ONLY)</span>
+            </label>
+            <button type="button" className="ete-btn" disabled={busy} onClick={() => void handleSimulateOmiWave()}>
+              Simulate Bounded Omi Wave
+            </button>
+            <button type="button" className="ete-btn" disabled={busy} onClick={() => void handleRunFourBeatOmiWave()}>
+              Run Four-Beat Omi Wave
+            </button>
+            <button type="button" className="ete-btn" disabled={busy} onClick={() => void handleRunBiomimeticWater()}>
+              Run Biomimetic Water Loop
+            </button>
+          </div>
+          {vroSummary && (
+            <p className="ete-meta-line">
+              Vault entries: <strong>{vroSummary.total}</strong> · STAGED_ONLY:{' '}
+              <strong>{vroSummary.stagedOnly}</strong> · VERIFIED: <strong>{vroSummary.verified}</strong> · chainValid=
+              <strong>{String(vroSummary.chain?.valid ?? false)}</strong>
+            </p>
+          )}
+          {waveSim && (
+            <p className="ete-meta-line">
+              Wave Simulation: <strong>{waveSim.status}</strong> (verified={String(waveSim.verified)}) · nodes=
+              {waveSim.nodeCount} · rounds={waveSim.roundCount} · conservedFlow={waveSim.totalConservedFlow} ·
+              middlemanSkim={waveSim.middlemanSkim} · payments={waveSim.externalPayments}
+              {waveSim.triad ? ` · ${waveSim.triad.formula} (∂Soul/∂t>=0=${String(waveSim.triad.soul.deltaSoulNonNegative)})` : ''}
+            </p>
+          )}
+          {fourBeatWave && (
+            <div>
+              <p className="ete-meta-line">
+                Four-Beat Wave: <strong>{fourBeatWave.oneLineTruth}</strong> ·{' '}
+                <strong>{fourBeatWave.triad?.formula ?? 'Spirit ⊗ Body ⊗ Soul'}</strong> · status=
+                <strong>{fourBeatWave.status}</strong> (verified={String(fourBeatWave.verified)}, payments=
+                {fourBeatWave.externalPayments}, execution={fourBeatWave.execution})
+              </p>
+              {Array.isArray(fourBeatWave.beats) && fourBeatWave.beats.length > 0 && (
+                <ul className="ete-record-list" aria-label="Four-Beat Engine stages">
+                  {fourBeatWave.beats.map((b) => (
+                    <li key={b.id} className="ete-record-item">
+                      <strong>
+                        Beat {b.beat} {b.symbol} {b.title}
+                      </strong>{' '}
+                      · <span className="ete-badge">{b.status}</span> · {b.summary}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+          {biomimeticWater && (
+            <div>
+              <p className="ete-meta-line">
+                Biomimetic Water (<strong>{biomimeticWater.status}</strong> ·{' '}
+                <strong>{biomimeticWater.receipt.biomimetic_organ}</strong>): water_state=
+                <strong>{biomimeticWater.receipt.water_state}</strong> · Nautilus{' '}
+                <strong>{biomimeticWater.nautilus.stage}</strong> (t={biomimeticWater.nautilus.phase_t}, Ease=
+                {biomimeticWater.nautilus.ease}) · arms=
+                <strong>{biomimeticWater.octopusArms.length}/8</strong> · DAV8=
+                <strong>{biomimeticWater.dolphinPod.dav8Checksum ?? 'ERR'}</strong> · hash=
+                <code>{biomimeticWater.receipt.evidence_hash.slice(0, 12)}…</code>
+              </p>
+              <p className="ete-meta-line">
+                Dolphin Pod: <code>:3000</code>={String(biomimeticWater.dolphinPod.web3000Online ?? 'UNKNOWN')} ·{' '}
+                <code>:5000</code>={String(biomimeticWater.dolphinPod.api5000Online ?? 'UNKNOWN')} ·{' '}
+                <code>:8088</code>={String(biomimeticWater.dolphinPod.companion8088Online ?? 'UNKNOWN')} ·{' '}
+                Anglerfish <code>:11434</code>=
+                <strong>{biomimeticWater.anglerfishHadal?.hadalMode ?? 'UNPROBED'}</strong> (
+                {biomimeticWater.anglerfishHadal?.models?.length ?? 0} model(s)) · Coral Vault=
+                <strong>{biomimeticWater.coralReef?.entriesTotal ?? 0}</strong> (chainValid=
+                {String(biomimeticWater.coralReef?.chainValid ?? 'UNKNOWN')}) · Jellyfish Checkpoint=
+                <code>{biomimeticWater.jellyfishRecovery?.checkpointId ?? 'GENESIS'}</code> · 888Hz=
+                {biomimeticWater.abundance888Hz.layers.join('/')}
+              </p>
+              {biomimeticWater.coralStagedEntry && (
+                <p className="ete-meta-line">
+                  Coral Staged: <code>{biomimeticWater.coralStagedEntry.id}</code> (
+                  {biomimeticWater.coralStagedEntry.outboxState} · transport=
+                  {biomimeticWater.coralStagedEntry.transport})
+                </p>
+              )}
+              {Array.isArray(biomimeticWater.animalStatuses) && biomimeticWater.animalStatuses.length > 0 && (
+                <ul className="ete-record-list" aria-label="Ten Ocean Animal Intelligences">
+                  {biomimeticWater.animalStatuses.map((organ) => (
+                    <li key={organ.id} className="ete-record-item">
+                      <strong>{organ.animal}</strong> ({organ.principle}) ·{' '}
+                      <span className="ete-badge">{organ.status}</span> · {organ.detail}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {Array.isArray(biomimeticWater.octopusArms) && biomimeticWater.octopusArms.length > 0 && (
+                <ul className="ete-record-list" aria-label="Eight Octopus Worker Arms">
+                  {biomimeticWater.octopusArms.map((arm) => (
+                    <li key={arm.channel} className="ete-record-item">
+                      <strong>
+                        Arm {arm.arm} ({arm.channel})
+                      </strong>{' '}
+                      · <span className="ete-badge">{arm.status}</span> · {arm.role} ·{' '}
+                      <code>{arm.digestPrefix}</code>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {Array.isArray(biomimeticWater.waterPhysics) && biomimeticWater.waterPhysics.length > 0 && (
+                <ul className="ete-record-list" aria-label="Hydrodynamic Water Physics Laws">
+                  {biomimeticWater.waterPhysics.map((prop) => (
+                    <li key={prop.id} className="ete-record-item">
+                      <strong>{prop.id}</strong> ({prop.metric}) · {prop.law}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <pre aria-label="Biomimetic Section VI Output Receipt">
+                {JSON.stringify(biomimeticWater.receipt, null, 2)}
+              </pre>
+            </div>
+          )}
+          <form className="ete-form-grid" onSubmit={handleStageVroDelta}>
+            <label>
+              <span>VRØ Intent</span>
+              <input value={vroIntent} onChange={(e) => setVroIntent(e.target.value)} />
+            </label>
+            <label>
+              <span>11:11 Left Pillar (Expected)</span>
+              <input value={vroExpected} onChange={(e) => setVroExpected(e.target.value)} />
+            </label>
+            <label>
+              <span>Outbox Target</span>
+              <input value={vroTarget} onChange={(e) => setVroTarget(e.target.value)} />
+            </label>
+            <label>
+              <span>11:11 Right Pillar (Observed)</span>
+              <input value={vroObserved} onChange={(e) => setVroObserved(e.target.value)} />
+            </label>
+            <label>
+              <span>Observation Source</span>
+              <select
+                value={vroSource}
+                onChange={(e) => setVroSource(e.target.value as 'caller' | 'independent')}
+              >
+                <option value="independent">independent</option>
+                <option value="caller">caller</option>
+              </select>
+            </label>
+            <label>
+              <span>Optional Browse URL (HTTPS / House Port)</span>
+              <input
+                value={flowBrowseUrl}
+                placeholder="http://127.0.0.1:5000/v1/continuum/audit"
+                onChange={(e) => setFlowBrowseUrl(e.target.value)}
+              />
+            </label>
+            <label>
+              <span>Optional PC Repo Path (G_Ø Contained)</span>
+              <input
+                value={flowPcPath}
+                placeholder="docs"
+                onChange={(e) => setFlowPcPath(e.target.value)}
+              />
+            </label>
+            <label className="ete-checkbox">
+              <input
+                type="checkbox"
+                checked={flowUseOllama}
+                onChange={(e) => setFlowUseOllama(e.target.checked)}
+              />
+              <span>Opt in local Ollama Brain (:11434)</span>
+            </label>
+            <div className="ete-pane-actions">
+              <button type="submit" className="ete-btn ete-btn-primary" disabled={busy}>
+                Stage VRØ Delta
+              </button>
+              <button type="button" className="ete-btn" disabled={busy} onClick={() => void handleRunTotalFlow()}>
+                Run Total Async+Sync Flow
+              </button>
+              <button type="button" className="ete-btn" disabled={busy} onClick={() => void handleBrowsePcWorkspace()}>
+                Browse PC Repo
+              </button>
+              <button type="button" className="ete-btn" disabled={busy} onClick={() => void handleRefreshFlowHistory()}>
+                Refresh Flow Mirror
+              </button>
+              <button type="button" className="ete-btn" disabled={busy} onClick={() => void handleCompressFourPillars()}>
+                Compress 4 Pillars
+              </button>
+              {fourPillarCompress?.compression && (
+                <button type="button" className="ete-btn" disabled={busy} onClick={() => void handleExpandFourPillars()}>
+                  Expand 4 Pillars
+                </button>
+              )}
+            </div>
+          </form>
+          {fourPillarCompress && (
+            <p className="ete-meta-line">
+              4 Pillars (<strong>{fourPillarCompress.status}</strong>): Meaning=
+              <strong>{fourPillarCompress.pillars?.meaning?.outwardRingSize ?? 0}</strong> ring · Omi=
+              <strong>{fourPillarCompress.pillars?.omiSouls?.vectorCount ?? 0}</strong> vectors · NotionSoulAI=
+              <strong>{fourPillarCompress.pillars?.notionSoulAi?.externalConnectorAuth ?? 'UNKNOWN'}</strong> (
+              {fourPillarCompress.pillars?.notionSoulAi?.rolesCount ?? 12} roles) · Oceanicos=
+              <strong>{fourPillarCompress.pillars?.oceanicos?.portsSummary ?? 'UNKNOWN'}</strong> · 4×4×4×4=
+              <strong>{fourPillarCompress.matrix?.roundTripStatus ?? 'SKIPPED'}</strong> · next=
+              {fourPillarCompress.upgrade?.nextExpansionDelta ?? '—'}
+            </p>
+          )}
+          {fourPillarExpand && (
+            <p className="ete-meta-line">
+              Expanded: <strong>{fourPillarExpand.status}</strong> · count=
+              <strong>{fourPillarExpand.count ?? 0}</strong> · waves=
+              <strong>{fourPillarExpand.grouped?.conversationWaves?.length ?? 0}</strong> · pillars=
+              <strong>{fourPillarExpand.grouped?.pillars?.length ?? 0}</strong> · digestMatches=
+              <strong>{String(fourPillarExpand.digestMatches ?? false)}</strong> · execution=
+              <strong>{fourPillarExpand.execution}</strong>
+            </p>
+          )}
+          {liveFlowPulse && (
+            <p className="ete-meta-line">
+              Live Stream Pulse: <strong>{liveFlowPulse}</strong>
+            </p>
+          )}
+          {totalFlowResult && (
+            <p className="ete-meta-line">
+              Total Flow: <strong>{totalFlowResult.status}</strong> · ports=
+              {totalFlowResult.asyncLanes?.presence?.activePortsCount ?? 0}/
+              {totalFlowResult.asyncLanes?.presence?.totalPorts ?? 5} · brain=
+              <strong>{totalFlowResult.brain?.status ?? 'UNKNOWN'}</strong> (
+              {totalFlowResult.brain?.engine ?? 'none'}) · canopy=
+              <strong>{totalFlowResult.canopy?.status ?? 'STAGED_ONLY'}</strong> · execution=
+              <strong>{totalFlowResult.execution}</strong>
+              {totalFlowResult.biomimetic
+                ? ` · biomimetic=${totalFlowResult.biomimetic.status} (${totalFlowResult.biomimetic.nautilus.stage} Ease=${totalFlowResult.biomimetic.nautilus.ease})`
+                : ''}
+            </p>
+          )}
+          {pcBrowseResult && (
+            <div>
+              <p className="ete-meta-line">
+                PC Repo (<strong>{pcBrowseResult.machine?.repoName ?? 'workspace'}</strong>):{' '}
+                <strong>{pcBrowseResult.relativePath}</strong> ({pcBrowseResult.kind}) · ollama=
+                <strong>{pcBrowseResult.machine?.ollamaCli ?? 'offline/missing'}</strong> · docker=
+                <strong>{pcBrowseResult.machine?.dockerCli ?? 'missing'}</strong> · composeLocalBrain=
+                <strong>{String(pcBrowseResult.machine?.dockerComposeLocalBrain ?? false)}</strong>
+              </p>
+              {Array.isArray(pcBrowseResult.entries) && pcBrowseResult.entries.length > 0 && (
+                <ul className="ete-record-list">
+                  {pcBrowseResult.entries.slice(0, 12).map((item) => (
+                    <li key={item.path} className="ete-record-item">
+                      <strong>{item.path}</strong> · {item.type}
+                      {typeof item.sizeBytes === 'number' ? ` · ${item.sizeBytes}B` : ''}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+          {flowHistory.length > 0 && (
+            <ul className="ete-record-list" aria-label="PC to Web Live Flow Mirror">
+              {flowHistory.slice(0, 8).map((flowItem) => (
+                <li key={flowItem.id} className="ete-record-item">
+                  <strong>{flowItem.id}</strong> [{flowItem.source}] ·{' '}
+                  <span className="ete-badge">{flowItem.status}</span> · ports={flowItem.portsActive}/
+                  {flowItem.portsTotal} · {flowItem.brainEngine} · {flowItem.intent}
+                </li>
+              ))}
+            </ul>
+          )}
+          {vroEntries.length > 0 && (
+            <ul className="ete-record-list">
+              {vroEntries.map((entry) => (
+                <li key={entry.id} className="ete-record-item">
+                  <div>
+                    <strong>{entry.id}</strong> (#{entry.sequence}) ·{' '}
+                    <span className="ete-badge">{entry.status}</span> · {entry.outboxState} · transport=
+                    {entry.transport} · {entry.expected}
+                  </div>
+                  <div className="ete-row-buttons">
+                    <button
+                      type="button"
+                      className="ete-btn"
+                      disabled={busy}
+                      onClick={() => void reconcileVroEntry(entry.id)}
+                    >
+                      Reconcile 11:11 Symmetry
                     </button>
                   </div>
                 </li>

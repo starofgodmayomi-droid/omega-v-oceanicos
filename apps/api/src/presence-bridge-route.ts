@@ -6,7 +6,15 @@ import { probeLocalEndpoint, readLiveLedgerSummary } from './continuum-activatio
 import { inspectWorkspaceDependencyGraph } from './dependency-route.js';
 import { readWorkspaceEvalManifestCounts } from './evals-status-route.js';
 import { extractOllamaModelNames, matchesOllamaModel, resolveConfiguredLlm } from './llm-health.js';
-import { attestHouseSyncThroughTaproot, attestSingleHouseBodyThroughTaproot, attestWaterSyncThroughTaproot, OKUN_OS_CONTRACT } from '@oceanicos/mini';
+import {
+  attestHouseSyncThroughTaproot,
+  attestSingleHouseBodyThroughTaproot,
+  attestWaterSyncThroughTaproot,
+  evaluateOmiSoulAiBridge,
+  OKUN_OS_CONTRACT,
+  type OmiSoulBridgeEvaluation,
+  type OmiSoulBridgeInput,
+} from '@oceanicos/mini';
 import { API_ROUTE_INVENTORY } from './route-contract.js';
 import type { KaiMemoryStore } from './kai-memory.js';
 import {
@@ -54,6 +62,7 @@ export type PresenceActionId =
   | 'creative-house-expression'
   | 'single-house-body'
   | 'brain-mind-soul-water-sync'
+  | 'omi-soul-water-bridge'
   | 'reality-browser-handoff'
   | 'autonomous-house-dispatch'
   | 'presence-converse';
@@ -124,6 +133,14 @@ export const PRESENCE_ACTION_CATALOG: readonly PresenceActionDescriptor[] = [
     category: 'HOUSE',
     description:
       'Synchronize Brain (:11434), Mind (DAV/KAI :5000), Soul (Voice :8088), and Water Formless 8-stage flow cleanly.',
+  },
+  {
+    id: 'omi-soul-water-bridge',
+    label: 'Omi × Soul AI House Bridge',
+    requiredAuthority: 'READ_ONLY',
+    category: 'HOUSE',
+    description:
+      'Evaluate 10 ocean animal intelligences × D13 Soul AI Vector (holder=HUMAN, MIRROR_NOT_SOUL) × Notion Soul AI posture.',
   },
   {
     id: 'reality-browser-handoff',
@@ -315,6 +332,16 @@ export function inferPresenceAction(intent: string, explicitActionId?: unknown, 
     return 'reality-browser-handoff';
   }
   if (
+    lower.includes('omi soul') ||
+    lower.includes('omi-soul') ||
+    lower.includes('omi × soul') ||
+    lower.includes('omi x soul') ||
+    lower.includes('omi biomimetic') ||
+    lower.includes('biomimetic water')
+  ) {
+    return 'omi-soul-water-bridge';
+  }
+  if (
     lower.includes('brain') ||
     lower.includes('formless') ||
     lower.includes('water') ||
@@ -475,11 +502,18 @@ export async function collectHousePresenceSnapshot(probeFn: ProbeFetcher = defau
   };
 }
 
+export type OmiSoulContextProvider = () => Promise<{
+  sanctuaryEnforcement?: string;
+  notionAuthVerified?: boolean;
+  coralReef?: OmiSoulBridgeInput['coralReef'];
+}>;
+
 export type PresenceRouteOptions = {
   probeUrl?: ProbeFetcher;
   companionFetch?: typeof fetch;
   onEvent?: (event: string, data: Record<string, unknown>) => void;
   eteSummaryProvider?: (body: ReturnType<typeof foldSingleHouseBody>) => ReturnType<typeof foldEteHouseBody>;
+  omiSoulContextProvider?: OmiSoulContextProvider;
 };
 
 export function registerPresenceBridgeRoutes(
@@ -636,6 +670,7 @@ export function registerPresenceBridgeRoutes(
     let proposalSummary: Record<string, unknown> | null = null;
     let houseBody: ReturnType<typeof foldSingleHouseBody> | null = null;
     let waterSync: ReturnType<typeof foldBrainMindSoulWaterSync> | null = null;
+    let omiSoul: OmiSoulBridgeEvaluation | null = null;
 
     if (actionId === 'reality-browser-handoff') {
       const candidateUrl =
@@ -697,6 +732,51 @@ export function registerPresenceBridgeRoutes(
       waterSync = foldBrainMindSoulWaterSync(houseBody, { intent, organ });
       const organLine = waterSync.organs.map((o) => `${o.id.toUpperCase()}=${o.status}`).join(' · ');
       actionOutcome = `Brain·Mind·Soul·Water Sync (${waterSync.status}): ${organLine} · Water=${waterSync.water.stagesCount}-stage Formless Current · incompressibility=${waterSync.water.properties.incompressibility} · 4⁴ reverse=${waterSync.projection360.roundTrip.status}.`;
+    } else if (actionId === 'omi-soul-water-bridge') {
+      houseBody = foldSingleHouseBody(snapshot);
+      const { isLocalOllama, ollamaOrigin } = resolveConfiguredLlm();
+      const [companionHealthRes, ollamaModelsRes, extraContextRes] = await Promise.allSettled([
+        checkCompanionTensorHealth({ organ, companionFetch }),
+        isLocalOllama
+          ? extractOllamaModelNames(`${ollamaOrigin}/api/tags`, 800)
+          : Promise.resolve(null),
+        options.omiSoulContextProvider
+          ? options.omiSoulContextProvider()
+          : Promise.resolve({} as Awaited<ReturnType<OmiSoulContextProvider>>),
+      ]);
+      const companionOnline =
+        companionHealthRes.status === 'fulfilled'
+          ? companionHealthRes.value.companionOnline
+          : false;
+      const ollamaModels =
+        ollamaModelsRes.status === 'fulfilled' ? ollamaModelsRes.value : null;
+      const extraContext =
+        extraContextRes.status === 'fulfilled' ? extraContextRes.value : {};
+      const webPort = snapshot.ports.find((p) => p.id === 'web');
+      const apiPort = snapshot.ports.find((p) => p.id === 'api');
+      const claimObj =
+        body.claim && typeof body.claim === 'object' && !Array.isArray(body.claim)
+          ? (body.claim as { agentId?: string; claim?: string })
+          : null;
+
+      omiSoul = await evaluateOmiSoulAiBridge({
+        intent,
+        phase_t: body.phase_t,
+        sanctuaryEnforcement: extraContext.sanctuaryEnforcement ?? 'UNKNOWN',
+        notionAuthVerified: extraContext.notionAuthVerified,
+        coralReef: extraContext.coralReef,
+        claim: claimObj,
+        triSurfacePorts: {
+          web3000: Boolean(webPort?.online),
+          api5000: apiPort ? Boolean(apiPort.online) : true,
+          companion8088: Boolean(companionOnline),
+        },
+        anglerfishBrain: {
+          ollama11434Online: Array.isArray(ollamaModels),
+          models: ollamaModels ?? [],
+        },
+      });
+      actionOutcome = `Omi × Soul AI Bridge (${omiSoul.status}): soulBoundary=${omiSoul.soulBoundaryStatus} · holder=${omiSoul.soulVector.holder} · done=${String(omiSoul.soulVector.omi.done)} · Water=${omiSoul.biomimetic.status} (${omiSoul.biomimetic.nautilus.stage} Ease=${omiSoul.biomimetic.nautilus.ease}) · arms=${omiSoul.biomimetic.octopusArms.length}/8 · Notion=${omiSoul.notionSoulAi.rolesCount} roles/${omiSoul.notionSoulAi.roomsCount} rooms (${omiSoul.notionSoulAi.externalConnectorAuth}) · bridgeDigest=${omiSoul.bridgeDigest.slice(0, 12)}….`;
     } else if (actionId === 'autonomous-house-dispatch') {
       actionOutcome = `Bounded Autonomous dispatch verified under explicit AUTONOMOUS grant across ${snapshot.activePortsCount}/${snapshot.totalPorts} active ports.`;
     } else {
@@ -732,11 +812,15 @@ export function registerPresenceBridgeRoutes(
         : actionOutcome;
     const evidenceHash = finalOutput ? sha256Hex(finalOutput) : '';
 
-    const verified = verifyOmega({
+    const omegaVerdict = verifyOmega({
       authorityLevel: grantedAuthority,
       output: finalOutput,
       evidenceHash,
     });
+    const verified =
+      omiSoul && omiSoul.status !== 'VERIFIED'
+        ? { status: omiSoul.status as 'DIVERGENT' | 'UNKNOWN', reason: omiSoul.reason }
+        : omegaVerdict;
 
     if (verified.status === 'VERIFIED') {
       kaiMemory.remember({
@@ -786,6 +870,7 @@ export function registerPresenceBridgeRoutes(
       proposalSummary,
       houseBody,
       waterSync,
+      omiSoul,
       snapshot,
       steps,
     });

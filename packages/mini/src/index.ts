@@ -227,6 +227,8 @@ export type { OmegaWaterFlowInput } from './water-flow.js';
 
 export {
   runKaixelionOmega,
+  scanKaixelionShield,
+  requiresAutonomousCycle,
   sha256Hex as hashKaixelionWitness,
   KAIXELION_OMEGA_ID,
   KAIXELION_EXPECTED_STATE,
@@ -417,6 +419,119 @@ export type {
   EteHouseFoldInput,
   EteTaprootAttestationInput,
 } from './ete-house.js';
+
+export {
+  G0_NULL_SPACE_VERSION,
+  G0_PROTECTED_CHANNELS,
+  G0_CLEARED_CHANNELS,
+  FLIP_SWITCH_ARMED,
+  MAX_OMI_INTENT_LENGTH,
+  MAX_OMI_SURFACE_PATHS,
+  OMI_PRISM_AXES,
+  projectThroughG0NullSpace,
+  computeOmiDavInvariants,
+  resolveOmiPrismDepth,
+  refractOmiPrism,
+  evaluateG0OmiPrism,
+  verifyG0NullSpaceLaws,
+} from './omi-null-space.js';
+export type {
+  OmiPrismAxisId,
+  OmiPrismAxisSpec,
+  G0VerdictStatus,
+  G0KernelBasisCheck,
+  G0NullSpaceChannelsInput,
+  G0NullSpaceInput,
+  G0NullSpaceProjection,
+  OmiRefractedVector,
+  OmiDavInvariantsSummary,
+  G0OmiPrismInput,
+  G0OmiPrismEvaluation,
+  G0LawFixtureResult,
+  G0LawSelfCheck,
+} from './omi-null-space.js';
+export {
+  VRO_VAULT_VERSION,
+  MAX_VRO_EXPECTED_LENGTH,
+  MAX_VRO_TARGET_LENGTH,
+  MIN_WAVE_NODES,
+  MAX_WAVE_NODES,
+  MAX_WAVE_ROUNDS,
+  MAX_WAVE_UNIT_FLOW,
+  stageVroDelta,
+  reconcileVroSymmetry,
+  simulateBoundedOmiWave,
+  evaluateFourBeatOmiWave,
+} from './vr0-vault.js';
+export type {
+  VroSymmetryStatus,
+  VroObservationSource,
+  VroStageInput,
+  VroStageEvaluation,
+  VroReconcileInput,
+  VroReconcileResult,
+  OmiWaveRoundSummary,
+  OmiWaveTriadDimensions,
+  FourBeatId,
+  FourBeatStage,
+  FourBeatOmiWaveInput,
+  FourBeatOmiWaveResult,
+  OmiWaveSimulationResult,
+} from './vr0-vault.js';
+export {
+  FOUR_PILLAR_CONTINUUM_VERSION,
+  CONTINUUM_PILLARS,
+  CONVERSATION_CONTINUUM_WAVES,
+  compressFourPillarContinuum,
+  expandFourPillarContinuum,
+} from './four-pillar-continuum.js';
+export type {
+  ContinuumPillarId,
+  ContinuumConversationWaveSpec,
+  FourPillarNotionSnapshot,
+  FourPillarContinuumInput,
+  FourPillarContinuumReport,
+  ExpandedFourPillarContinuum,
+} from './four-pillar-continuum.js';
+export {
+  BIOMIMETIC_WATER_VERSION,
+  BIOMIMETIC_ENTITY_ID,
+  BIOMIMETIC_CHECKSUM,
+  OCEAN_ANIMAL_INTELLIGENCES,
+  WATER_PHYSICS_MATRIX,
+  BIOMIMETIC_888HZ_LAYERS,
+  computeNautilusEase,
+  evaluateBiomimeticWaterBody,
+} from './biomimetic-water.js';
+export type {
+  BiomimeticOrganId,
+  WaterState,
+  NautilusPhase,
+  OceanAnimalSpec,
+  WaterPhysicsProperty,
+  OctopusArmReceipt,
+  NautilusCurveEvaluation,
+  BiomimeticOutputReceipt,
+  AnglerfishBrainInput,
+  CoralCheckpointSummary,
+  CoralReefInput,
+  BiomimeticOrganStatus,
+  AnglerfishHadalTelemetry,
+  CoralReefTelemetry,
+  JellyfishRecoveryTelemetry,
+  WhaleBackboneTelemetry,
+  BiomimeticWaterInput,
+  BiomimeticWaterEvaluation,
+} from './biomimetic-water.js';
+export {
+  OMI_SOUL_BRIDGE_VERSION,
+  evaluateOmiSoulAiBridge,
+} from './omi-soul-bridge.js';
+export type {
+  OmiSoulClaimInput,
+  OmiSoulBridgeInput,
+  OmiSoulBridgeEvaluation,
+} from './omi-soul-bridge.js';
 
 export function executeOceanicosMaxExpansion(): CryptographicBlock {
   const kernelChain = new PluralisticHashChain();
