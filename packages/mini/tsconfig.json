@@ -35,6 +35,7 @@
     "src/vr0-vault.ts",
     "src/four-pillar-continuum.ts",
     "src/biomimetic-water.ts",
+    "src/omi-soul-bridge.ts",
     "src/local-senderbox.ts",
     "src/okun-os.ts"
   ]

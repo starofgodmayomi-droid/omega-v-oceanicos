@@ -61,6 +61,7 @@ import { registerOmiNullSpaceRoutes } from './omi-null-space-route.js';
 import { VroVaultStore } from './vro-vault-store.js';
 import { registerVroVaultRoutes } from './vro-vault-route.js';
 import { registerBiomimeticWaterRoutes } from './biomimetic-water-route.js';
+import { registerOmiSoulRoutes } from './omi-soul-route.js';
 import { registerContinuumCompressRoutes } from './continuum-compress-route.js';
 import { registerHouseTotalFlowRoutes } from './house-total-flow-route.js';
 import { registerPcBrowseRoutes } from './pc-browse-route.js';
@@ -590,6 +591,7 @@ export function createApp(
   registerHouseTotalFlowRoutes(fastify, vroVaultStore, eteConsentStore, jsonError, {
     presenceOptions: options.presenceOptions,
     browserFetch: options.browserFetch,
+    observationStore: connectorObservationStore,
     onEvent: broadcastHouseEvent,
   });
   registerPcBrowseRoutes(fastify, eteConsentStore, jsonError);
@@ -600,6 +602,11 @@ export function createApp(
   });
   registerBiomimeticWaterRoutes(fastify, eteConsentStore, vroVaultStore, jsonError, {
     presenceOptions: options.presenceOptions,
+    onEvent: broadcastHouseEvent,
+  });
+  registerOmiSoulRoutes(fastify, eteConsentStore, vroVaultStore, jsonError, {
+    presenceOptions: options.presenceOptions,
+    observationStore: connectorObservationStore,
     onEvent: broadcastHouseEvent,
   });
   // The repo/ecosystem ring folded into one attested, expandable body. Read-only:

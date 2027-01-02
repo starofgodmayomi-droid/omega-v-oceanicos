@@ -22,6 +22,7 @@ import {
   eteApiPath,
   type OmiPrismEvaluateResponse,
   type OmiPrismLawResponse,
+  type OmiSoulBridgeResponse,
   type OmiWaveSimulationResponse,
   type SoulPreflightResponse,
   type VroReconcileResponse,
@@ -100,6 +101,9 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
   const [culturalImpact, setCulturalImpact] = useState('0.9');
   const [harmRisk, setHarmRisk] = useState('0.05');
   const [soulResult, setSoulResult] = useState<SoulPreflightResponse | null>(null);
+  const [soulMirrorAgentId, setSoulMirrorAgentId] = useState('mind');
+  const [soulMirrorClaim, setSoulMirrorClaim] = useState('MIRROR');
+  const [omiSoulBridge, setOmiSoulBridge] = useState<OmiSoulBridgeResponse | null>(null);
 
   // Slice 5 Actions
   const [actions, setActions] = useState<EteActionItem[]>([]);
@@ -465,6 +469,38 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
         });
       });
     })();
+
+  const handleRunOmiSoulBridge = () =>
+    void runActionWithFeedback(async () => {
+      const parsedPhase = Number(biomimeticPhase);
+      const claimPayload = soulMirrorClaim.trim()
+        ? { agentId: soulMirrorAgentId, claim: soulMirrorClaim.trim() }
+        : undefined;
+      const res = await requestEteJson<OmiSoulBridgeResponse>('/v1/house/omi-soul', {
+        method: 'POST',
+        body: {
+          intent: vroIntent,
+          phase_t: Number.isFinite(parsedPhase) ? parsedPhase : 0.65,
+          ...(claimPayload ? { claim: claimPayload } : {}),
+        },
+      });
+      if (!res.ok) {
+        setOmiSoulBridge((res.data as unknown as OmiSoulBridgeResponse | null) ?? null);
+        setFeedback({
+          tone: 'error',
+          message: `Omi × Soul AI ${res.error} (HTTP ${res.status}): ${res.detail}`,
+        });
+        return;
+      }
+      setOmiSoulBridge(res.data);
+      if (res.data.biomimetic) {
+        setBiomimeticWater(res.data.biomimetic);
+      }
+      setFeedback({
+        tone: 'ok',
+        message: `Omi × Soul AI ${res.data.status} · holder=${res.data.soulVector.holder} · soulBoundary=${res.data.soulBoundaryStatus} · notion=${res.data.notionSoulAi.externalConnectorAuth} · execution=${res.data.execution}`,
+      });
+    });
 
   const loadActions = () =>
     runActionWithFeedback(async () => {
@@ -1060,6 +1096,9 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
       if (res.data.biomimetic) {
         setBiomimeticWater(res.data.biomimetic);
       }
+      if (res.data.omiSoul) {
+        setOmiSoulBridge(res.data.omiSoul);
+      }
       const createdFlow: HouseTotalFlowHistoryEntry = {
         id: res.data.flowId ?? `ui-${Date.now()}`,
         source: res.data.source ?? 'web-ui',
@@ -1366,6 +1405,70 @@ export function EteHouseWorkbench({ activeTab, onTabChange, onRefreshOverview }:
               )}
             </div>
           </form>
+
+          <div className="ete-subpanel ete-form-grid" aria-label="Omi × Soul AI bridge panel">
+            <p className="ete-meta-line">
+              <strong>Omi × Soul AI House Bridge</strong> · Water FSM + D13 Soul Vector (holder=HUMAN,{' '}
+              <code>MIRROR_NOT_SOUL</code>) + Notion Rooms (00–09).
+            </p>
+            <label>
+              <span>Agent Mirror Layer</span>
+              <select value={soulMirrorAgentId} onChange={(e) => setSoulMirrorAgentId(e.target.value)}>
+                <option value="mind">mind</option>
+                <option value="voice">voice</option>
+                <option value="spine">spine</option>
+                <option value="hands">hands</option>
+                <option value="soul">soul (rejected as agent)</option>
+              </select>
+            </label>
+            <label>
+              <span>Mirror Claim Test</span>
+              <select value={soulMirrorClaim} onChange={(e) => setSoulMirrorClaim(e.target.value)}>
+                <option value="">Mirror Read Only (no claim)</option>
+                <option value="MIRROR">MIRROR (admitted NOT_EXECUTED)</option>
+                <option value="DONE">DONE (held UNKNOWN)</option>
+                <option value="I_AM_THE_SOUL">I_AM_THE_SOUL (halted DIVERGENT)</option>
+                <option value="INFINITE_CREATION_REALIZED">INFINITE_CREATION_REALIZED (halted DIVERGENT)</option>
+              </select>
+            </label>
+            <div className="ete-pane-actions">
+              <button type="button" className="ete-btn" disabled={busy} onClick={() => void handleRunOmiSoulBridge()}>
+                Run Omi × Soul AI Bridge
+              </button>
+            </div>
+            {omiSoulBridge && (
+              <div>
+                <p className="ete-meta-line">
+                  Bridge (<strong>{omiSoulBridge.status}</strong> · {omiSoulBridge.reasonCode}): soulBoundary=
+                  <strong>{omiSoulBridge.soulBoundaryStatus}</strong> · holder=
+                  <strong>{omiSoulBridge.soulVector.holder}</strong> · done=
+                  <strong>{String(omiSoulBridge.soulVector.omi.done)}</strong> · Water=
+                  <strong>{omiSoulBridge.biomimetic.status}</strong> ({omiSoulBridge.biomimetic.nautilus.stage}) · Notion=
+                  <strong>{omiSoulBridge.notionSoulAi.externalConnectorAuth}</strong> (
+                  {omiSoulBridge.notionSoulAi.rolesCount} roles / {omiSoulBridge.notionSoulAi.roomsCount} rooms) · execution=
+                  <strong>{omiSoulBridge.execution}</strong>
+                </p>
+                {omiSoulBridge.claimAdmission && (
+                  <p className="ete-meta-line">
+                    Claim Verdict: <strong>{omiSoulBridge.claimAdmission.status}</strong> (
+                    <code>{omiSoulBridge.claimAdmission.reason}</code> · agent=
+                    {omiSoulBridge.claimAdmission.agentId ?? 'none'})
+                  </p>
+                )}
+                <ul className="ete-record-list" aria-label="D13 Mirror Agents">
+                  {omiSoulBridge.soulVector.agents.map((agent) => (
+                    <li key={agent.id} className="ete-record-item">
+                      <strong>{agent.id}</strong> · <span className="ete-badge">{agent.realization}</span> ·{' '}
+                      {agent.instruction}
+                    </li>
+                  ))}
+                </ul>
+                <p className="ete-meta-line">
+                  Next Δ: {omiSoulBridge.nextDelta}
+                </p>
+              </div>
+            )}
+          </div>
         </div>
       )}
 

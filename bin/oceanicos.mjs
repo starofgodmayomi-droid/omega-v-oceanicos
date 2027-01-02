@@ -16,7 +16,7 @@ const rootDir = path.resolve(__dirname, '..');
 let ObserverEngine, observePlanetaryBase;
 let createTensorDav, verifyPlanetarySovereignty, AsymmetricValidationGuard, MultiRegionMeshConvergence;
 let PluralisticHashChain, RememberEngine;
-let executeOceanicosMaxExpansion, MiniKernel, evaluateG0OmiPrism, verifyG0NullSpaceLaws, simulateBoundedOmiWave, evaluateFourBeatOmiWave, stageVroDelta, compressFourPillarContinuum, expandFourPillarContinuum, evaluateBiomimeticWaterBody;
+let executeOceanicosMaxExpansion, MiniKernel, evaluateG0OmiPrism, verifyG0NullSpaceLaws, simulateBoundedOmiWave, evaluateFourBeatOmiWave, stageVroDelta, compressFourPillarContinuum, expandFourPillarContinuum, evaluateBiomimeticWaterBody, evaluateOmiSoulAiBridge;
 let AttestationService;
 
 try {
@@ -45,6 +45,7 @@ try {
   compressFourPillarContinuum = miniPkg.compressFourPillarContinuum;
   expandFourPillarContinuum = miniPkg.expandFourPillarContinuum;
   evaluateBiomimeticWaterBody = miniPkg.evaluateBiomimeticWaterBody;
+  evaluateOmiSoulAiBridge = miniPkg.evaluateOmiSoulAiBridge;
 
   try {
     const attestPkg = require(path.join(rootDir, 'packages/attestation/dist/index.js'));
@@ -411,6 +412,7 @@ async function handleHouse(argsAfterCommand) {
   const waveFlag = argsAfterCommand.includes('--wave');
   const fourBeatFlag = argsAfterCommand.includes('--four-beat');
   const biomimeticFlag = argsAfterCommand.includes('--biomimetic');
+  const soulAiFlag = argsAfterCommand.includes('--soul-ai');
   const stageCoralFlag = argsAfterCommand.includes('--stage-coral');
   const flowFlag = argsAfterCommand.includes('--flow');
   const pcFlag = argsAfterCommand.includes('--pc');
@@ -432,16 +434,28 @@ async function handleHouse(argsAfterCommand) {
   let expectedText = null;
   let observedText = null;
   let observationSource = null;
+  let agentIdArg = null;
+  let claimArg = null;
   let organ = 'Soul AI';
   const promptParts = [];
 
   for (let i = 0; i < argsAfterCommand.length; i += 1) {
     const token = argsAfterCommand[i];
-    if (token === '--docker' || token === '--compress' || token === '--expand-body' || token === '--four-beat' || token === '--biomimetic' || token === '--stage-coral') {
+    if (token === '--docker' || token === '--compress' || token === '--expand-body' || token === '--four-beat' || token === '--biomimetic' || token === '--soul-ai' || token === '--stage-coral') {
       continue;
     }
     if (token === '--phase' && i + 1 < argsAfterCommand.length) {
       phaseValue = Number(argsAfterCommand[i + 1]);
+      i += 1;
+      continue;
+    }
+    if (token === '--agent-id' && i + 1 < argsAfterCommand.length) {
+      agentIdArg = argsAfterCommand[i + 1];
+      i += 1;
+      continue;
+    }
+    if (token === '--claim' && i + 1 < argsAfterCommand.length) {
+      claimArg = argsAfterCommand[i + 1];
       i += 1;
       continue;
     }
@@ -877,6 +891,38 @@ async function handleHouse(argsAfterCommand) {
           vroVault,
         };
       }
+    } else if (biomimeticFlag && soulAiFlag) {
+      const soulBody = {
+        ...(intent ? { intent } : {}),
+        ...(Number.isFinite(phaseValue) ? { phase_t: phaseValue } : {}),
+        ...(expectedText ? { expected: expectedText } : {}),
+        ...(observedText ? { observed: observedText } : {}),
+        ...(observationSource ? { observationSource } : {}),
+        ...(agentIdArg || claimArg
+          ? { claim: { ...(agentIdArg ? { agentId: agentIdArg } : {}), ...(claimArg ? { claim: claimArg } : {}) } }
+          : {}),
+      };
+      try {
+        const omiSoul = await omegaRequest('/v1/house/omi-soul', 'POST', soulBody, 10_000);
+        payload = {
+          mode: 'omi-soul',
+          source: 'LIVE_API',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          omiSoul,
+        };
+      } catch (error) {
+        const omiSoul = await evaluateOmiSoulAiBridge({
+          ...soulBody,
+          sanctuaryEnforcement: 'UNKNOWN',
+        });
+        payload = {
+          mode: 'omi-soul',
+          source: 'LOCAL_CHECKOUT',
+          liveError: error instanceof Error ? error.message : 'HOUSE_API_UNREACHABLE',
+          dav8Checksum: dav8.payload?.invariants?.checksum ?? null,
+          omiSoul,
+        };
+      }
     } else if (biomimeticFlag) {
       const bioBody = {
         ...(intent ? { intent } : {}),
@@ -1130,6 +1176,19 @@ async function handleHouse(argsAfterCommand) {
         console.log(`  Staged   : ${b.coralStagedEntry.id} (${b.coralStagedEntry.outboxState} · transport=${b.coralStagedEntry.transport})`);
       }
       console.log(`\n${JSON.stringify(b.receipt, null, 2)}\n`);
+    } else if (payload.mode === 'omi-soul') {
+      const s = payload.omiSoul;
+      console.log(`  Source   : ${payload.source === 'LIVE_API' ? ANSI.green : ANSI.yellow}${payload.source ?? 'UNKNOWN'}${ANSI.reset}`);
+      console.log(`  Bridge   : ${s.status === 'VERIFIED' ? ANSI.green : ANSI.yellow}${s.status}${ANSI.reset} (${s.reasonCode}) · soulBoundary=${s.soulBoundaryStatus} · holder=${s.soulVector?.holder ?? 'HUMAN'} · done=${String(s.soulVector?.omi?.done ?? false)} · execution=${s.execution ?? 'NOT_EXECUTED'}`);
+      console.log(`  Notion   : ${s.notionSoulAi?.rolesCount ?? 12} roles · ${s.notionSoulAi?.roomsCount ?? 10} rooms · auth=${s.notionSoulAi?.externalConnectorAuth ?? 'UNKNOWN'}`);
+      if (s.claimAdmission) {
+        console.log(`  Claim    : ${s.claimAdmission.status} (${s.claimAdmission.reason}) agent=${s.claimAdmission.agentId ?? 'none'}`);
+      }
+      for (const a of s.soulVector?.agents ?? []) {
+        console.log(`  [${a.realization}] ${a.id}: ${a.instruction}`);
+      }
+      console.log(`  Next Δ   : ${s.nextDelta}`);
+      console.log(`\n${JSON.stringify(s.biomimetic?.receipt ?? {}, null, 2)}\n`);
     } else if (payload.mode === 'wave') {
       const w = payload.wave;
       console.log(`  Source   : ${payload.source === 'LIVE_API' ? ANSI.green : ANSI.yellow}${payload.source ?? 'UNKNOWN'}${ANSI.reset}`);
@@ -1316,8 +1375,8 @@ ${ANSI.bold}USAGE:${ANSI.reset}
   node bin/oceanicos.mjs <command> [options]
 
 ${ANSI.bold}COMMANDS:${ANSI.reset}
-  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --pc, --docker, --pc-browse [PATH] [--query Q], --compress [--expand-body], --biomimetic [--phase T] [--expected TEXT --observed TEXT --source independent|caller] [--stage-coral], --flow [--ollama] [--browse URL] [--pc-path PATH], --chat [--ollama], --async, --okun, --body [--expand], --water, --omi, --vault, --wave [--four-beat], --llm, --rag-status, --rag-index TEXT, --rag-search QUERY
-  ${ANSI.green}omi${ANSI.reset}         Run Oceanic Biomimetic & Water Intelligence FSM loop directly (alias for house --biomimetic)
+  ${ANSI.green}house${ANSI.reset}       Antigravity Terminal Cockpit. Flags: --pc, --docker, --pc-browse [PATH] [--query Q], --compress [--expand-body], --biomimetic [--soul-ai [--agent-id ID --claim CLAIM]] [--phase T] [--expected TEXT --observed TEXT --source independent|caller] [--stage-coral], --flow [--ollama] [--browse URL] [--pc-path PATH], --chat [--ollama], --async, --okun, --body [--expand], --water, --omi, --vault, --wave [--four-beat], --llm, --rag-status, --rag-index TEXT, --rag-search QUERY
+  ${ANSI.green}omi${ANSI.reset}         Run Oceanic Biomimetic & Water Intelligence FSM loop directly (add --soul-ai for Omi × Soul AI Bridge)
   ${ANSI.green}install${ANSI.reset}     Inspect or install local PC CLI shims (oceanicos, oceanicos.cmd, oceanicos-app.cmd). Flags: --pc, --apply, --target DIR, --root DIR
   ${ANSI.green}sync${ANSI.reset}        Emit lossless # OCEANICOS::SYNC [ENTITY] teleportation snapshot (live or offline UNKNOWN)
   ${ANSI.green}dav${ANSI.reset}         Compute & verify local 4D hypercube DAV tensor invariants (N=4, 6, 8) offline

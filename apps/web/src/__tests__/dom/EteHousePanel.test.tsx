@@ -975,4 +975,92 @@ describe('💧 ∆VRØ House panel', () => {
     expect(screen.getByRole('list', { name: 'Eight Octopus Worker Arms' })).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Hydrodynamic Water Physics Laws' })).toBeInTheDocument();
   });
+
+  it('runs Omi × Soul AI Bridge under Resources & SOUL while preserving MIRROR_NOT_SOUL and UNKNOWN boundary', async () => {
+    installFetch({
+      '/api/v1/house/omi-soul': () =>
+        json({
+          success: true,
+          version: 'omega.omi-soul-ai.v1',
+          status: 'VERIFIED',
+          reasonCode: 'BIOMIMETIC_MANTIS_CAVITATION_VERIFIED',
+          reason: 'Shark scan clear and D13 mirror intact.',
+          flipSwitch: false,
+          execution: 'NOT_EXECUTED',
+          ledgerMutation: false,
+          soulBoundaryStatus: 'UNKNOWN',
+          soulVector: {
+            dimension: 'D13',
+            axis: 'D13_SOUL',
+            holder: 'HUMAN',
+            status: 'UNKNOWN',
+            omi: { perfection: 'NOT_REQUIRED', done: false },
+            infinitePossibility: { holder: 'HUMAN', agentClaim: 'REFUSED', epistemic: 'SYMBOL' },
+            agents: [
+              { id: 'mind', instruction: 'KAI observes traps', realization: 'MIRROR_NOT_SOUL', execution: 'NOT_EXECUTED' },
+              { id: 'voice', instruction: 'ELION composes', realization: 'MIRROR_NOT_SOUL', execution: 'NOT_EXECUTED' },
+            ],
+            execution: 'NOT_EXECUTED',
+            ledgerMutation: false,
+            boundary: 'The soul vector is held by a human.',
+          },
+          claimAdmission: {
+            status: 'NOT_EXECUTED',
+            reason: 'MIRROR_RECORDED',
+            agentId: 'mind',
+            holder: 'HUMAN',
+            done: false,
+            execution: 'NOT_EXECUTED',
+          },
+          notionSoulAi: {
+            rolesCount: 12,
+            roomsCount: 10,
+            externalConnectorAuth: 'UNKNOWN',
+            connectorAuthVerified: false,
+          },
+          biomimetic: {
+            success: true,
+            version: 'omega.biomimetic-water.v1',
+            checksum: '30013030',
+            status: 'VERIFIED',
+            reasonCode: 'BIOMIMETIC_MANTIS_CAVITATION_VERIFIED',
+            reason: 'Clear.',
+            flipSwitch: false,
+            execution: 'NOT_EXECUTED',
+            externalPayments: 'NONE',
+            ledgerMutation: false,
+            intent: 'Stage bounded Version Zero canopy delta locally',
+            nautilus: { formula: 'Ease(t) = (1 - cos(t * π)) / 2', phase_t: 0.65, ease: 0.727, stage: 'BLOOM', interpretation: 'Bloom.' },
+            octopusArms: [],
+            dolphinPod: { echoMatchesSource: true, web3000Online: true, api5000Online: true, companion8088Online: true, dav8Checksum: 57344 },
+            abundance888Hz: { active: false, frequencyHz: 888, layers: ['HEART', 'VISION', 'PARTNERSHIP', 'SPACE'], externalPayments: 'NONE' },
+            receipt: {
+              entity: 'ΩVØØS_OCEANIC_BIOMIMETIC_WATER_BODY',
+              biomimetic_organ: 'MANTIS_STRIKE',
+              status: 'VERIFIED',
+              water_state: 'INCOMPRESSIBLE_FLOW',
+              phase_t: '0.65',
+              evidence_hash: 'b'.repeat(64),
+              action: 'Evaluated.',
+              next_delta: 'Next.',
+            },
+            evidenceBoundary: 'Local.',
+          },
+          bridgeDigest: 'c'.repeat(64),
+          nextDelta: 'Sign in to Notion MCP to verify live Rooms (00-09).',
+          boundary: 'The soul vector is held by a human.',
+        }),
+    });
+
+    const user = userEvent.setup();
+    render(<EteHousePanel onClose={() => {}} />);
+    await user.click(screen.getByRole('tab', { name: 'Resources & SOUL (Slice 4)' }));
+
+    await user.click(screen.getByRole('button', { name: 'Run Omi × Soul AI Bridge' }));
+    const mirrorList = await screen.findByRole('list', { name: 'D13 Mirror Agents' });
+    expect(within(mirrorList).getAllByText(/MIRROR_NOT_SOUL/)).toHaveLength(2);
+    expect(screen.getByText(/MIRROR_RECORDED/)).toBeInTheDocument();
+    expect(screen.getByText(/12 roles \/ 10 rooms/)).toBeInTheDocument();
+    expect(screen.getAllByText(/soulBoundary=UNKNOWN/i).length).toBeGreaterThanOrEqual(1);
+  });
 });

@@ -214,6 +214,8 @@ POST /v1/house/continuum/compress
 POST /v1/house/continuum/expand
 GET  /v1/house/biomimetic
 POST /v1/house/biomimetic
+GET  /v1/house/omi-soul
+POST /v1/house/omi-soul
 ```
 
 `POST /v1/therapeutic/transition` records a bounded local transition; it does

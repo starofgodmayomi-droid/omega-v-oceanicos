@@ -17,11 +17,12 @@
  */
 import type { FastifyInstance } from 'fastify';
 import {
-  evaluateBiomimeticWaterBody,
   evaluateG0OmiPrism,
+  evaluateOmiSoulAiBridge,
   FLIP_SWITCH_ARMED,
   MAX_OMI_INTENT_LENGTH,
   stageVroDelta,
+  type ConnectorObservationStore,
   type G0NullSpaceChannelsInput,
   type TaprootAuthority,
 } from '@oceanicos/mini';
@@ -33,6 +34,7 @@ import {
   verifyOmega,
 } from './invisible-computer.js';
 import { inspectLlmHealth } from './llm-health.js';
+import { hasVerifiedNotionObservation } from './omi-soul-route.js';
 import {
   checkCompanionTensorHealth,
   collectHousePresenceSnapshot,
@@ -78,6 +80,7 @@ export type HouseTotalFlowOptions = {
   presenceOptions?: PresenceRouteOptions;
   browserFetch?: typeof fetch;
   pcOptions?: PcBrowseRouteOptions;
+  observationStore?: ConnectorObservationStore;
   onEvent?: (event: string, data: Record<string, unknown>) => void;
 };
 
@@ -343,7 +346,8 @@ export function registerHouseTotalFlowRoutes(
     const latestVerifiedEntry = vaultStore
       .list(20)
       .find((entry) => entry.status === 'VERIFIED');
-    const biomimetic = await evaluateBiomimeticWaterBody({
+    const notionAuthVerified = hasVerifiedNotionObservation(options.observationStore);
+    const omiSoul = await evaluateOmiSoulAiBridge({
       intent,
       phase_t: body.phase_t,
       ...(typeof body.observed === 'string'
@@ -358,6 +362,7 @@ export function registerHouseTotalFlowRoutes(
       channels,
       surfacePaths,
       payload: payloadObj,
+      notionAuthVerified,
       triSurfacePorts: {
         web3000: Boolean(webPort?.online),
         api5000: apiPort ? Boolean(apiPort.online) : true,
@@ -381,6 +386,7 @@ export function registerHouseTotalFlowRoutes(
           : null,
       },
     });
+    const biomimetic = omiSoul.biomimetic;
 
     const browseStatus =
       !rawBrowseResult
@@ -394,7 +400,7 @@ export function registerHouseTotalFlowRoutes(
     const overallStatus =
       companionHealth.status === 'DIVERGENT' ||
       singleBody.status === 'DIVERGENT' ||
-      biomimetic.status === 'DIVERGENT'
+      omiSoul.status === 'DIVERGENT'
         ? ('DIVERGENT' as const)
         : snapshot.activePortsCount === snapshot.totalPorts &&
             brainStatus === 'VERIFIED' &&
@@ -446,6 +452,8 @@ export function registerHouseTotalFlowRoutes(
       biomimeticStatus: biomimetic.status,
       biomimeticStage: biomimetic.nautilus.stage,
       biomimeticHashPrefix: biomimetic.receipt.evidence_hash.slice(0, 12),
+      soulHolder: omiSoul.soulVector.holder,
+      notionAuth: omiSoul.notionSoulAi.externalConnectorAuth,
       pcPath: rawPcResult?.ok ? rawPcResult.relativePath : undefined,
       url: rawBrowseResult?.ok ? rawBrowseResult.entry.url : browseUrl || undefined,
       httpStatus: rawBrowseResult?.ok ? rawBrowseResult.entry.httpStatus : undefined,
@@ -526,6 +534,7 @@ export function registerHouseTotalFlowRoutes(
       },
       g0Prism,
       biomimetic,
+      omiSoul,
       brain: {
         status: brainStatus,
         engine: elion.engine,

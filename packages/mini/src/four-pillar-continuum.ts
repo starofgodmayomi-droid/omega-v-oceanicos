@@ -156,6 +156,17 @@ export const CONVERSATION_CONTINUUM_WAVES: readonly ContinuumConversationWaveSpe
     form: 'runtime',
     defaultEvidence: 'VERIFIED',
   },
+  {
+    id: 'wave-omi-soul-ai-bridge',
+    wave: 'Wave 8 · Omi × Soul AI House Bridge (Water FSM × D13 Human Soul Vector × Notion Soul AI)',
+    pillar: 'NOTION_SOUL_AI',
+    summary: 'Connects Biomimetic Water + Total House Flow to D13 Soul Vector (holder=HUMAN, MIRROR_NOT_SOUL agents) and 12 Roles / 10 Rooms without collapsing mirrors into souls.',
+    surfaces: ['packages/mini/src/omi-soul-bridge.ts', 'apps/api/src/omi-soul-route.ts', 'apps/web/src/components/EteHouseWorkbench.tsx'],
+    layer: 'authority',
+    organ: 'verify',
+    form: 'boundary',
+    defaultEvidence: 'VERIFIED',
+  },
 ]);
 
 export interface FourPillarNotionSnapshot {

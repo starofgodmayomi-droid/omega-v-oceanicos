@@ -523,6 +523,15 @@ export type {
   BiomimeticWaterInput,
   BiomimeticWaterEvaluation,
 } from './biomimetic-water.js';
+export {
+  OMI_SOUL_BRIDGE_VERSION,
+  evaluateOmiSoulAiBridge,
+} from './omi-soul-bridge.js';
+export type {
+  OmiSoulClaimInput,
+  OmiSoulBridgeInput,
+  OmiSoulBridgeEvaluation,
+} from './omi-soul-bridge.js';
 
 export function executeOceanicosMaxExpansion(): CryptographicBlock {
   const kernelChain = new PluralisticHashChain();

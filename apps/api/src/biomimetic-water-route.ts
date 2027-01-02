@@ -38,6 +38,84 @@ export type BiomimeticWaterRouteOptions = {
   onEvent?: (event: string, data: Record<string, unknown>) => void;
 };
 
+export type BiomimeticRuntimeContext = {
+  triSurfacePorts: {
+    web3000: boolean;
+    api5000: boolean;
+    companion8088: boolean;
+  };
+  anglerfishBrain: {
+    ollama11434Online: boolean;
+    models: string[];
+  };
+  coralReef: {
+    entriesTotal: number;
+    verifiedCount: number;
+    chainValid: boolean;
+    tipHash: string | null;
+    latestVerifiedCheckpoint: { id: string; sequence: number; entryHash: string } | null;
+  };
+};
+
+export async function probeBiomimeticRuntimeContext(
+  vroVaultStore: VroVaultStore,
+  options: BiomimeticWaterRouteOptions = {},
+): Promise<BiomimeticRuntimeContext> {
+  const probeFn = options.presenceOptions?.probeUrl;
+  const companionFetch = options.presenceOptions?.companionFetch;
+  const { isLocalOllama, ollamaOrigin } = resolveConfiguredLlm();
+
+  const settled = await Promise.allSettled([
+    collectHousePresenceSnapshot(probeFn),
+    checkCompanionTensorHealth({ organ: VOICE_BRIDGE_ORGANS[0], companionFetch }),
+    options.ollamaModelsProbe
+      ? options.ollamaModelsProbe()
+      : isLocalOllama
+        ? extractOllamaModelNames(`${ollamaOrigin}/api/tags`, 800)
+        : Promise.resolve(null),
+  ]);
+
+  const snapshot =
+    settled[0].status === 'fulfilled'
+      ? settled[0].value
+      : await collectHousePresenceSnapshot(async () => false);
+  const companionHealth = settled[1].status === 'fulfilled' ? settled[1].value : null;
+  const ollamaModels = settled[2].status === 'fulfilled' ? settled[2].value : null;
+
+  const vaultSummary = vroVaultStore.summary();
+  const latestVerifiedEntry = vroVaultStore
+    .list(20)
+    .find((entry) => entry.status === 'VERIFIED');
+
+  const webPort = snapshot.ports.find((p) => p.id === 'web');
+  const apiPort = snapshot.ports.find((p) => p.id === 'api');
+
+  return {
+    triSurfacePorts: {
+      web3000: Boolean(webPort?.online),
+      api5000: apiPort ? Boolean(apiPort.online) : true,
+      companion8088: Boolean(companionHealth?.companionOnline),
+    },
+    anglerfishBrain: {
+      ollama11434Online: Array.isArray(ollamaModels),
+      models: ollamaModels ?? [],
+    },
+    coralReef: {
+      entriesTotal: vaultSummary.total,
+      verifiedCount: vaultSummary.verified,
+      chainValid: vaultSummary.chain.valid,
+      tipHash: vaultSummary.chain.tipHash,
+      latestVerifiedCheckpoint: latestVerifiedEntry
+        ? {
+            id: latestVerifiedEntry.id,
+            sequence: latestVerifiedEntry.sequence,
+            entryHash: latestVerifiedEntry.entryHash,
+          }
+        : null,
+    },
+  };
+}
+
 export function registerBiomimeticWaterRoutes(
   fastify: FastifyInstance,
   consentStore: EteConsentStore,
@@ -45,9 +123,6 @@ export function registerBiomimeticWaterRoutes(
   jsonError: JsonError,
   options: BiomimeticWaterRouteOptions = {},
 ): void {
-  const probeFn = options.presenceOptions?.probeUrl;
-  const companionFetch = options.presenceOptions?.companionFetch;
-
   const biomimeticHandler = async (request: any, reply: any) => {
     const query = (request?.query ?? {}) as Record<string, unknown>;
     const body = request.method === 'POST' ? parseObject(request.body) : null;
@@ -59,32 +134,7 @@ export function registerBiomimeticWaterRoutes(
 
     const src = body ?? query;
     const sanctuary = consentStore.getSanctuaryStatus();
-    const { isLocalOllama, ollamaOrigin } = resolveConfiguredLlm();
-
-    const settled = await Promise.allSettled([
-      collectHousePresenceSnapshot(probeFn),
-      checkCompanionTensorHealth({ organ: VOICE_BRIDGE_ORGANS[0], companionFetch }),
-      options.ollamaModelsProbe
-        ? options.ollamaModelsProbe()
-        : isLocalOllama
-          ? extractOllamaModelNames(`${ollamaOrigin}/api/tags`, 800)
-          : Promise.resolve(null),
-    ]);
-
-    const snapshot =
-      settled[0].status === 'fulfilled'
-        ? settled[0].value
-        : await collectHousePresenceSnapshot(async () => false);
-    const companionHealth = settled[1].status === 'fulfilled' ? settled[1].value : null;
-    const ollamaModels = settled[2].status === 'fulfilled' ? settled[2].value : null;
-
-    const vaultSummary = vroVaultStore.summary();
-    const latestVerifiedEntry = vroVaultStore
-      .list(20)
-      .find((entry) => entry.status === 'VERIFIED');
-
-    const webPort = snapshot.ports.find((p) => p.id === 'web');
-    const apiPort = snapshot.ports.find((p) => p.id === 'api');
+    const runtime = await probeBiomimeticRuntimeContext(vroVaultStore, options);
 
     const result = await evaluateBiomimeticWaterBody({
       intent: src.intent,
@@ -98,28 +148,7 @@ export function registerBiomimeticWaterRoutes(
       channels: parseObject(src.channels) as G0NullSpaceChannelsInput | null,
       surfacePaths: Array.isArray(src.surfacePaths) ? src.surfacePaths : undefined,
       payload: parseObject(src.payload),
-      triSurfacePorts: {
-        web3000: Boolean(webPort?.online),
-        api5000: apiPort ? Boolean(apiPort.online) : true,
-        companion8088: Boolean(companionHealth?.companionOnline),
-      },
-      anglerfishBrain: {
-        ollama11434Online: Array.isArray(ollamaModels),
-        models: ollamaModels ?? [],
-      },
-      coralReef: {
-        entriesTotal: vaultSummary.total,
-        verifiedCount: vaultSummary.verified,
-        chainValid: vaultSummary.chain.valid,
-        tipHash: vaultSummary.chain.tipHash,
-        latestVerifiedCheckpoint: latestVerifiedEntry
-          ? {
-              id: latestVerifiedEntry.id,
-              sequence: latestVerifiedEntry.sequence,
-              entryHash: latestVerifiedEntry.entryHash,
-            }
-          : null,
-      },
+      ...runtime,
     });
 
     let coralStagedEntry: VroVaultRecord | null = null;

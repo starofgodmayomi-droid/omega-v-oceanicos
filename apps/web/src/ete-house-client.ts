@@ -355,6 +355,53 @@ export type BiomimeticWaterResponse = {
   evidenceBoundary: string;
 };
 
+export type OmiSoulBridgeResponse = {
+  success: boolean;
+  version: string;
+  status: 'VERIFIED' | 'DIVERGENT' | 'UNKNOWN';
+  reasonCode: string;
+  reason: string;
+  flipSwitch: boolean;
+  execution: string;
+  ledgerMutation: boolean;
+  soulBoundaryStatus: 'UNKNOWN';
+  soulVector: {
+    dimension: string;
+    axis: string;
+    holder: string;
+    status: string;
+    omi: { perfection: string; done: boolean };
+    infinitePossibility: { holder: string; agentClaim: string; epistemic: string };
+    agents: Array<{
+      id: string;
+      instruction: string;
+      realization: string;
+      execution: string;
+    }>;
+    execution: string;
+    ledgerMutation: boolean;
+    boundary: string;
+  };
+  claimAdmission: {
+    status: string;
+    reason: string;
+    agentId: string | null;
+    holder: string;
+    done: boolean;
+    execution: string;
+  } | null;
+  notionSoulAi: {
+    rolesCount: number;
+    roomsCount: number;
+    externalConnectorAuth: string;
+    connectorAuthVerified: boolean;
+  };
+  biomimetic: BiomimeticWaterResponse;
+  bridgeDigest: string;
+  nextDelta: string;
+  boundary: string;
+};
+
 export type HouseTotalFlowResponse = {
   success: boolean;
   version: string;
@@ -385,6 +432,7 @@ export type HouseTotalFlowResponse = {
   };
   g0Prism?: OmiPrismEvaluateResponse;
   biomimetic?: BiomimeticWaterResponse | null;
+  omiSoul?: OmiSoulBridgeResponse | null;
   brain?: {
     status: string;
     engine: string;

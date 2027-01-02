@@ -186,6 +186,11 @@ test('POST /v1/house/flow unites async probes, G_Ø lock, opted-in brain, SSRF-b
     assert.equal(flowBody.biomimetic?.animalStatuses?.length, 10);
     assert.equal(flowBody.biomimetic?.octopusArms?.length, 8);
     assert.equal(flowBody.biomimetic?.coralReef?.chainValid, true);
+    assert.equal(flowBody.omiSoul?.soulBoundaryStatus, 'UNKNOWN');
+    assert.equal(flowBody.omiSoul?.soulVector?.holder, 'HUMAN');
+    assert.equal(flowBody.omiSoul?.soulVector?.omi?.done, false);
+    assert.equal(flowBody.omiSoul?.notionSoulAi?.rolesCount, 12);
+    assert.equal(flowBody.omiSoul?.notionSoulAi?.roomsCount, 10);
     assert.ok(flowBody.vaultEntry?.id);
     assert.equal(flowBody.vaultEntry.outboxState, 'STAGED_ONLY');
 
@@ -196,6 +201,7 @@ test('POST /v1/house/flow unites async probes, G_Ø lock, opted-in brain, SSRF-b
     const joinedSse = sseEvents.join('');
     assert.match(joinedSse, /HOUSE_TOTAL_FLOW/);
     assert.match(joinedSse, /biomimeticStage/);
+    assert.match(joinedSse, /soulHolder/);
 
     // 4. Test oceanicos house --pc and house --flow CLI commands
     const { stdout: pcRaw } = await execFileAsync(
