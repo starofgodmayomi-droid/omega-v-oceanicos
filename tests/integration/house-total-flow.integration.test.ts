@@ -242,6 +242,22 @@ test('POST /v1/house/flow unites async probes, G_Ø lock, opted-in brain, SSRF-b
     const historyBody = (await historyRes.json()) as any;
     assert.ok(historyBody.count >= 2);
     assert.equal(historyBody.flows[0].source, 'pc-cli');
+
+    // Missing requested pcPath must prevent overall status from claiming VERIFIED
+    const missingPcRes = await app.inject({
+      method: 'POST',
+      url: '/v1/house/flow',
+      payload: {
+        intent: 'Verify missing PC path never collapses to VERIFIED',
+        pcPath: 'does-not-exist-pc-path',
+        useExternalModel: Boolean(llmServer.listening),
+      },
+    });
+    assert.equal(missingPcRes.statusCode, 200);
+    const missingPcBody = missingPcRes.json();
+    assert.equal(missingPcBody.asyncLanes.pc.status, 'UNKNOWN');
+    assert.equal(missingPcBody.asyncLanes.pc.code, 'PC_PATH_NOT_FOUND');
+    assert.equal(missingPcBody.status, 'UNKNOWN');
   } finally {
     await app.close();
     if (llmServer.listening) {

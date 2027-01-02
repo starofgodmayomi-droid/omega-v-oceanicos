@@ -311,9 +311,10 @@ export function registerHouseTotalFlowRoutes(
     const brainStatus: 'VERIFIED' | 'UNKNOWN' =
       elion.error || omega.status !== 'VERIFIED' ? 'UNKNOWN' : 'VERIFIED';
 
-    // 5. Stage in VRØ Vault (STAGED_ONLY, NOT_EXECUTED, zero kai_ledger.json write)
+    // 5. Verify VRØ Vault integrity unconditionally, then stage in VRØ Vault only when opted in
+    const preStageChain = vaultStore.verifyChain();
     let vaultEntry: VroVaultRecord | null = null;
-    if (stageInVault && vaultStore.verifyChain().valid) {
+    if (preStageChain.valid && stageInVault) {
       const expectedText =
         typeof body.expected === 'string' && body.expected.trim().length > 0
           ? body.expected.trim()
@@ -398,14 +399,17 @@ export function registerHouseTotalFlowRoutes(
             : ('UNKNOWN' as const);
 
     const overallStatus =
+      !preStageChain.valid ||
       companionHealth.status === 'DIVERGENT' ||
       singleBody.status === 'DIVERGENT' ||
-      omiSoul.status === 'DIVERGENT'
+      omiSoul.status === 'DIVERGENT' ||
+      Boolean(rawPcResult && !rawPcResult.ok && rawPcResult.g0Violation)
         ? ('DIVERGENT' as const)
         : snapshot.activePortsCount === snapshot.totalPorts &&
             brainStatus === 'VERIFIED' &&
             companionHealth.verified &&
-            (!rawBrowseResult || rawBrowseResult.ok)
+            (!rawBrowseResult || rawBrowseResult.ok) &&
+            (!rawPcResult || rawPcResult.ok)
           ? ('VERIFIED' as const)
           : ('UNKNOWN' as const);
 

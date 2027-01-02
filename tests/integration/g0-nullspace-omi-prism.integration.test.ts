@@ -113,6 +113,25 @@ test('evaluateG0OmiPrism and verifyG0NullSpaceLaws preserve non-collapse invaria
   assert.equal(unicodeShield.status, 'DIVERGENT');
   assert.equal(unicodeShield.reasonCode, 'KAI_SHIELD_BLOCKED');
   assert.equal(unicodeShield.vectors.length, 0);
+
+  // Pathological ReDoS inputs must resolve linearly without stalling
+  const startedRedosMs = Date.now();
+  const omegaFlood = projectThroughG0NullSpace({
+    channels: {
+      flow: '-----begin'.repeat(5000),
+    },
+    surfacePaths: ['/.omega/'.repeat(5000) + 'trail'],
+  });
+  assert.equal(omegaFlood.violationDetected, true);
+  assert.ok(Date.now() - startedRedosMs < 1000);
+
+  const pemBlock = projectThroughG0NullSpace({
+    channels: {
+      flow: '-----BEGIN RSA PRIVATE KEY-----\nMIIE\n-----END RSA PRIVATE KEY-----',
+    },
+  });
+  assert.equal(pemBlock.violationDetected, true);
+  assert.equal(JSON.stringify(pemBlock).includes('MIIE'), false);
 });
 
 test('HTTP /v1/house/omi-prism binds live Sanctuary, fails closed 400/422, stages cleanly 200, and never mutates kai_ledger.json', async () => {

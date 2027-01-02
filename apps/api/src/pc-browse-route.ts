@@ -8,12 +8,14 @@
 import { execFile } from 'node:child_process';
 import {
   closeSync,
+  constants,
   existsSync,
+  fstatSync,
+  lstatSync,
   openSync,
   readdirSync,
   readSync,
   realpathSync,
-  statSync,
 } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -245,16 +247,21 @@ export async function executePcBrowse(
     };
   }
 
-  if (!existsSync(candidatePath)) {
-    return {
-      ok: false,
-      statusCode: 404,
-      code: 'PC_PATH_NOT_FOUND',
-      message: 'Requested relative path does not exist inside the repository.',
-    };
+  let realTarget: string;
+  try {
+    realTarget = realpathSync(candidatePath);
+  } catch (err: any) {
+    if (err?.code === 'ENOENT' || err?.code === 'ENOTDIR') {
+      return {
+        ok: false,
+        statusCode: 404,
+        code: 'PC_PATH_NOT_FOUND',
+        message: 'Requested relative path does not exist inside the repository.',
+      };
+    }
+    throw err;
   }
 
-  const realTarget = realpathSync(candidatePath);
   const realRel = path.relative(canonicalRoot, realTarget);
   if (realRel.startsWith('..') || path.isAbsolute(realRel)) {
     return {
@@ -280,96 +287,127 @@ export async function executePcBrowse(
     ? await options.probeMachine(canonicalRoot)
     : await collectLocalPcMachineSummary(canonicalRoot);
 
-  const stats = statSync(realTarget);
   const queryLower = query.toLowerCase();
-
-  if (stats.isDirectory()) {
-    const dirEntries = readdirSync(realTarget, { withFileTypes: true });
-    const visible: PcBrowseDirectoryEntry[] = [];
-    let omittedProtectedCount = 0;
-
-    for (const dirent of dirEntries) {
-      const childRel = relPosix === '.' ? dirent.name : `${relPosix}/${dirent.name}`;
-      if (await isG0OrInternalPath(childRel)) {
-        omittedProtectedCount += 1;
-        continue;
-      }
-      if (queryLower && !childRel.toLowerCase().includes(queryLower)) {
-        continue;
-      }
-      const isDir = dirent.isDirectory();
-      let sizeBytes: number | null = null;
-      if (!isDir) {
-        try {
-          sizeBytes = statSync(path.join(realTarget, dirent.name)).size;
-        } catch {
-          sizeBytes = null;
-        }
-      }
-      visible.push({
-        name: dirent.name,
-        path: childRel,
-        type: isDir ? 'directory' : 'file',
-        sizeBytes,
-      });
+  let fd: number | null = null;
+  let isDir = false;
+  try {
+    fd = openSync(realTarget, constants.O_RDONLY);
+  } catch (err: any) {
+    if (err?.code === 'ENOENT' || err?.code === 'ENOTDIR') {
+      return {
+        ok: false,
+        statusCode: 404,
+        code: 'PC_PATH_NOT_FOUND',
+        message: 'Requested relative path does not exist inside the repository.',
+      };
     }
+    if (err?.code === 'EISDIR' || err?.code === 'EPERM' || err?.code === 'EACCES') {
+      isDir = true;
+    } else {
+      throw err;
+    }
+  }
 
-    visible.sort((a, b) => {
-      if (a.type !== b.type) return a.type === 'directory' ? -1 : 1;
-      return a.name.localeCompare(b.name);
-    });
+  if (fd !== null) {
+    try {
+      const stats = fstatSync(fd);
+      if (stats.isDirectory()) {
+        isDir = true;
+      } else {
+        const readLen = Math.min(stats.size, MAX_PC_FILE_READ_BYTES);
+        const buffer = Buffer.alloc(readLen);
+        readSync(fd, buffer, 0, readLen, 0);
 
+        const binary = buffer.includes(0);
+        const preview = binary ? null : buffer.toString('utf8');
+        const matchingLines =
+          preview && queryLower
+            ? preview
+                .split(/\r?\n/)
+                .map((lineText, idx) => ({ line: idx + 1, text: lineText.slice(0, 200) }))
+                .filter((item) => item.text.toLowerCase().includes(queryLower))
+                .slice(0, 20)
+            : undefined;
+
+        return {
+          ok: true,
+          version: PC_BROWSE_VERSION,
+          kind: 'file',
+          relativePath: relPosix,
+          query: query || null,
+          machine,
+          sizeBytes: stats.size,
+          truncated: stats.size > MAX_PC_FILE_READ_BYTES,
+          binary,
+          contentHash: sha256Hex(buffer.toString('base64')),
+          preview,
+          ...(matchingLines ? { matchingLines } : {}),
+          g0Filter: 'ker(G_0) >= {R, 0} enforced',
+          readOnly: true,
+          execution: 'NOT_EXECUTED',
+          ledgerMutation: false,
+          observedAt: new Date().toISOString(),
+        };
+      }
+    } finally {
+      closeSync(fd);
+    }
+  }
+
+  if (!isDir) {
     return {
-      ok: true,
-      version: PC_BROWSE_VERSION,
-      kind: 'directory',
-      relativePath: relPosix,
-      query: query || null,
-      machine,
-      entries: visible.slice(0, MAX_PC_ENTRIES),
-      totalEntries: visible.length,
-      omittedProtectedCount,
-      g0Filter: 'ker(G_0) >= {R, 0} enforced',
-      readOnly: true,
-      execution: 'NOT_EXECUTED',
-      ledgerMutation: false,
-      observedAt: new Date().toISOString(),
+      ok: false,
+      statusCode: 404,
+      code: 'PC_PATH_NOT_FOUND',
+      message: 'Requested relative path does not exist inside the repository.',
     };
   }
 
-  const readLen = Math.min(stats.size, MAX_PC_FILE_READ_BYTES);
-  const buffer = Buffer.alloc(readLen);
-  const fd = openSync(realTarget, 'r');
-  try {
-    readSync(fd, buffer, 0, readLen, 0);
-  } finally {
-    closeSync(fd);
+  const dirEntries = readdirSync(realTarget, { withFileTypes: true });
+  const visible: PcBrowseDirectoryEntry[] = [];
+  let omittedProtectedCount = 0;
+
+  for (const dirent of dirEntries) {
+    const childRel = relPosix === '.' ? dirent.name : `${relPosix}/${dirent.name}`;
+    if (await isG0OrInternalPath(childRel)) {
+      omittedProtectedCount += 1;
+      continue;
+    }
+    if (queryLower && !childRel.toLowerCase().includes(queryLower)) {
+      continue;
+    }
+    const childIsDir = dirent.isDirectory();
+    let sizeBytes: number | null = null;
+    if (!childIsDir && !dirent.isSymbolicLink()) {
+      try {
+        sizeBytes = lstatSync(path.join(realTarget, dirent.name)).size;
+      } catch {
+        sizeBytes = null;
+      }
+    }
+    visible.push({
+      name: dirent.name,
+      path: childRel,
+      type: childIsDir ? 'directory' : 'file',
+      sizeBytes,
+    });
   }
 
-  const binary = buffer.includes(0);
-  const preview = binary ? null : buffer.toString('utf8');
-  const matchingLines =
-    preview && queryLower
-      ? preview
-          .split(/\r?\n/)
-          .map((lineText, idx) => ({ line: idx + 1, text: lineText.slice(0, 200) }))
-          .filter((item) => item.text.toLowerCase().includes(queryLower))
-          .slice(0, 20)
-      : undefined;
+  visible.sort((a, b) => {
+    if (a.type !== b.type) return a.type === 'directory' ? -1 : 1;
+    return a.name.localeCompare(b.name);
+  });
 
   return {
     ok: true,
     version: PC_BROWSE_VERSION,
-    kind: 'file',
+    kind: 'directory',
     relativePath: relPosix,
     query: query || null,
     machine,
-    sizeBytes: stats.size,
-    truncated: stats.size > MAX_PC_FILE_READ_BYTES,
-    binary,
-    contentHash: sha256Hex(buffer.toString('base64')),
-    preview,
-    ...(matchingLines ? { matchingLines } : {}),
+    entries: visible.slice(0, MAX_PC_ENTRIES),
+    totalEntries: visible.length,
+    omittedProtectedCount,
     g0Filter: 'ker(G_0) >= {R, 0} enforced',
     readOnly: true,
     execution: 'NOT_EXECUTED',

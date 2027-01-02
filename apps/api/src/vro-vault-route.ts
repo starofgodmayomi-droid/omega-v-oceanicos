@@ -254,15 +254,16 @@ export function registerVroVaultRoutes(
       });
     }
 
+    const chain = vaultStore.verifyChain();
+    if (!chain.valid) {
+      return jsonError(reply, 422, 'VRO_CHAIN_INTEGRITY_DIVERGENT', {
+        detail: chain.reason,
+        chain,
+      });
+    }
+
     let stagedEntry = null;
     if (request.method === 'POST' && body?.stageProofOfFlow === true && evaluation.triad) {
-      const chain = vaultStore.verifyChain();
-      if (!chain.valid) {
-        return jsonError(reply, 422, 'VRO_CHAIN_INTEGRITY_DIVERGENT', {
-          detail: chain.reason,
-          chain,
-        });
-      }
       const expectedSummary = `Spirit=${evaluation.triad.spirit.transparentReceipts} · Body=${evaluation.triad.body.totalConservedFlow} (skim=0) · Soul=${evaluation.triad.soul.soulEnd}`;
       const stagedEval = await stageVroDelta({
         intent: evaluation.intent,

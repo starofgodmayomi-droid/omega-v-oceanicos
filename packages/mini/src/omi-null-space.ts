@@ -195,10 +195,44 @@ const R_PATH_OR_NAME_PATTERN =
 
 const ZERO_KEY_PATTERN =
   /^(?:ø|origin|sanctuarysecret|privatekey|private_key|seedphrase|seed_phrase|recoveryphrase|recovery_phrase|otp|signingkey|signing_key|encryptionkey|encryption_key|password|credential|bearer|apikey|api_key|secret|token|auth_token|accesstoken|access_token)$/i;
-const ZERO_PATH_PATTERN =
-  /(?:^|[\\/])(?:\.env(?:\.[^\\/]*)?|\.omega(?:[\\/].*)?|[^\\/]+\.(?:pem|key|p12|pfx))$|sanctuary[_-]?(?:secret|key)/i;
+const SANCTUARY_SECRET_KEY_PATTERN = /sanctuary[_-]?(?:secret|key)/i;
+const PRIVATE_KEY_FILE_EXTENSIONS = ['.pem', '.key', '.p12', '.pfx'] as const;
 const INLINE_SECRET_PATTERN =
-  /-----BEGIN[\s\S]*PRIVATE KEY-----|\b(?:ghp|gho|ghu|ghs|ghr|github_pat)_[A-Za-z0-9_]{8,}\b|\bsk-[A-Za-z0-9_-]{8,}\b|\b(?:seed|recovery)\s+phrase\b|\bprivate\s+key\b/i;
+  /\b(?:ghp|gho|ghu|ghs|ghr|github_pat)_[A-Za-z0-9_]{8,}\b|\bsk-[A-Za-z0-9_-]{8,}\b|\b(?:seed|recovery)\s+phrase\b|\bprivate\s+key\b/i;
+
+function isZeroPath(normalized: string): boolean {
+  if (SANCTUARY_SECRET_KEY_PATTERN.test(normalized)) {
+    return true;
+  }
+  const segments = normalized.split(/[\\/]/);
+  for (let i = 0; i < segments.length; i += 1) {
+    const seg = segments[i];
+    if (!seg) continue;
+    const lower = seg.toLowerCase();
+    if (lower === '.omega' || lower === '.env' || lower.startsWith('.env.')) {
+      return true;
+    }
+  }
+  const lastSeg = segments[segments.length - 1] ?? '';
+  const lastLower = lastSeg.toLowerCase();
+  for (const ext of PRIVATE_KEY_FILE_EXTENSIONS) {
+    if (lastLower.endsWith(ext) && lastLower.length > ext.length) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function hasInlinePemPrivateKey(normalized: string): boolean {
+  const upper = normalized.toUpperCase();
+  const beginIdx = upper.indexOf('-----BEGIN');
+  if (beginIdx === -1) return false;
+  return upper.indexOf('PRIVATE KEY-----', beginIdx + 10) !== -1;
+}
+
+function hasInlineSecret(normalized: string): boolean {
+  return hasInlinePemPrivateKey(normalized) || INLINE_SECRET_PATTERN.test(normalized);
+}
 
 function classifyProtectedKeyOrPath(label: string): 'R' | 'Ø' | null {
   const normalized = label.normalize('NFKC').trim();
@@ -210,7 +244,7 @@ function classifyProtectedKeyOrPath(label: string): 'R' | 'Ø' | null {
     normalized === 'Ø' ||
     normalized === 'ø' ||
     ZERO_KEY_PATTERN.test(normalized.replace(/\s+/g, '_').toLowerCase()) ||
-    ZERO_PATH_PATTERN.test(normalized)
+    isZeroPath(normalized)
   ) {
     return 'Ø';
   }
@@ -220,7 +254,7 @@ function classifyProtectedKeyOrPath(label: string): 'R' | 'Ø' | null {
 function classifyValuePathOrSecret(rawValue: string): 'R' | 'Ø' | null {
   const normalized = rawValue.normalize('NFKC').trim();
   if (R_PATH_OR_NAME_PATTERN.test(normalized)) return 'R';
-  if (ZERO_PATH_PATTERN.test(normalized) || INLINE_SECRET_PATTERN.test(normalized)) return 'Ø';
+  if (isZeroPath(normalized) || hasInlineSecret(normalized)) return 'Ø';
   return null;
 }
 
@@ -233,11 +267,12 @@ function sanitizeScalar(value: unknown, counts: { r: number; zero: number; label
     return { kept: Number.isNaN(value) ? null : value, triggeredFromOutward: false };
   }
   if (typeof value === 'string') {
-    const cls = classifyValuePathOrSecret(value);
+    const normalized = value.normalize('NFKC');
+    const cls = classifyValuePathOrSecret(normalized);
     if (cls) {
       if (cls === 'R') counts.r += 1;
       else counts.zero += 1;
-      const suffix = INLINE_SECRET_PATTERN.test(value.normalize('NFKC')) ? '[inline-secret]' : '';
+      const suffix = hasInlineSecret(normalized) ? '[inline-secret]' : '';
       if (counts.labels.length < 32) counts.labels.push(`${cls}:${label}${suffix}`);
       return { kept: null, triggeredFromOutward: true };
     }
