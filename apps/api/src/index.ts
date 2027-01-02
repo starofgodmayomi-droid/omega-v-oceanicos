@@ -61,7 +61,7 @@ import { registerOmiNullSpaceRoutes } from './omi-null-space-route.js';
 import { VroVaultStore } from './vro-vault-store.js';
 import { registerVroVaultRoutes } from './vro-vault-route.js';
 import { registerBiomimeticWaterRoutes } from './biomimetic-water-route.js';
-import { registerOmiSoulRoutes } from './omi-soul-route.js';
+import { hasVerifiedNotionObservation, registerOmiSoulRoutes } from './omi-soul-route.js';
 import { registerContinuumCompressRoutes } from './continuum-compress-route.js';
 import { registerHouseTotalFlowRoutes } from './house-total-flow-route.js';
 import { registerPcBrowseRoutes } from './pc-browse-route.js';
@@ -579,6 +579,29 @@ export function createApp(
           generationalMemory: eteConsentStore.memorySummary(),
           civicBridge: eteConsentStore.bridgeSummary(),
         })),
+    omiSoulContextProvider:
+      options.presenceOptions?.omiSoulContextProvider ??
+      (async () => {
+        const summary = vroVaultStore.summary();
+        const latestVerified = vroVaultStore.list(20).find((entry) => entry.status === 'VERIFIED');
+        return {
+          sanctuaryEnforcement: eteConsentStore.getSanctuaryStatus().enforcement,
+          notionAuthVerified: hasVerifiedNotionObservation(connectorObservationStore),
+          coralReef: {
+            entriesTotal: summary.total,
+            verifiedCount: summary.verified,
+            chainValid: summary.chain.valid,
+            tipHash: summary.chain.tipHash,
+            latestVerifiedCheckpoint: latestVerified
+              ? {
+                  id: latestVerified.id,
+                  sequence: latestVerified.sequence,
+                  entryHash: latestVerified.entryHash,
+                }
+              : null,
+          },
+        };
+      }),
   });
   registerEteHouseRoutes(fastify, eteConsentStore, jsonError, {
     presenceOptions: options.presenceOptions,

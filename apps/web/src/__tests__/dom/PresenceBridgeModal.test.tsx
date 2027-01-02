@@ -652,4 +652,37 @@ describe('PresenceBridgeModal', () => {
       globalThis.EventSource = previous;
     }
   });
+
+  it('triggers Omi × Soul AI Bridge from Presence AI and renders the non-collapse boundary summary', async () => {
+    installFetch({
+      '/api/v1/presence/bridge': () =>
+        json({
+          success: true,
+          status: 'VERIFIED',
+          verified: true,
+          actionId: 'omi-soul-water-bridge',
+          output: 'Omi × Soul AI Bridge (VERIFIED): soulBoundary=UNKNOWN · holder=HUMAN.',
+          hash: 'e'.repeat(64),
+          engine: 'local-deterministic',
+          provenance: 'LOCAL_DETERMINISTIC',
+          omiSoul: {
+            status: 'VERIFIED',
+            soulBoundaryStatus: 'UNKNOWN',
+            soulVector: { holder: 'HUMAN', omi: { done: false } },
+            notionSoulAi: { rolesCount: 12, roomsCount: 10, externalConnectorAuth: 'UNKNOWN' },
+            biomimetic: { nautilus: { stage: 'BLOOM', ease: 0.727 }, octopusArms: new Array(8).fill({}) },
+            bridgeDigest: 'f'.repeat(64),
+          },
+        }),
+    });
+
+    const user = userEvent.setup();
+    render(<PresenceBridgeModal onClose={jest.fn()} />);
+
+    await user.click(screen.getByRole('button', { name: /🌊 Omi × Soul AI/i }));
+    const summary = await screen.findByLabelText(/Omi × Soul AI Presence Summary/i);
+    expect(summary).toHaveTextContent(/Omi × Soul AI \(VERIFIED\)/i);
+    expect(summary).toHaveTextContent(/soulBoundary=UNKNOWN · holder=HUMAN · done=false/i);
+    expect(summary).toHaveTextContent(/Nautilus=BLOOM \(Ease=0\.727\) · arms=8\/8 · Notion=12 roles\/10 rooms \(UNKNOWN\)/i);
+  });
 });

@@ -67,6 +67,15 @@ type PresenceBridgeReceipt = {
   modelError?: string | null;
   browserHandoffUrl?: string | null;
   organ?: VoiceOrganSpec;
+  omiSoul?: {
+    status: string;
+    soulBoundaryStatus: string;
+    soulVector?: { holder?: string; omi?: { done?: boolean } };
+    notionSoulAi?: { rolesCount?: number; roomsCount?: number; externalConnectorAuth?: string };
+    biomimetic?: { nautilus?: { stage?: string; ease?: number }; octopusArms?: unknown[] };
+    bridgeDigest?: string;
+    nextDelta?: string;
+  } | null;
   steps?: Array<{ actor: string; phase: string; status: string; detail: string; at: string }>;
 };
 
@@ -1179,6 +1188,19 @@ export function PresenceBridgeModal({
               disabled={submitting}
               onClick={() =>
                 void runPresenceAction(
+                  'Synchronize Omi Biomimetic Water with D13 Soul AI Mirror',
+                  'omi-soul-water-bridge',
+                )
+              }
+            >
+              🌊 Omi × Soul AI
+            </button>
+            <button
+              type="button"
+              className="presence-btn presence-btn--primary"
+              disabled={submitting}
+              onClick={() =>
+                void runPresenceAction(
                   'ΔVRØ HOUSE Creative Expression: reality meets creativity',
                   'creative-house-expression',
                 )
@@ -1562,6 +1584,20 @@ node bin/oceanicos.mjs house --browse https://example.com/ "Summarize safely"`}
               )}
               {receipt.hash && (
                 <div className="presence-meta-line">SHA-256: {receipt.hash}</div>
+              )}
+              {receipt.omiSoul && (
+                <div className="presence-meta-line" aria-label="Omi × Soul AI Presence Summary">
+                  Omi × Soul AI ({receipt.omiSoul.status}): soulBoundary=
+                  {receipt.omiSoul.soulBoundaryStatus} · holder=
+                  {receipt.omiSoul.soulVector?.holder ?? 'HUMAN'} · done=
+                  {String(receipt.omiSoul.soulVector?.omi?.done ?? false)} · Nautilus=
+                  {receipt.omiSoul.biomimetic?.nautilus?.stage ?? 'UNKNOWN'} (Ease=
+                  {receipt.omiSoul.biomimetic?.nautilus?.ease ?? '—'}) · arms=
+                  {receipt.omiSoul.biomimetic?.octopusArms?.length ?? 0}/8 · Notion=
+                  {receipt.omiSoul.notionSoulAi?.rolesCount ?? 12} roles/
+                  {receipt.omiSoul.notionSoulAi?.roomsCount ?? 10} rooms (
+                  {receipt.omiSoul.notionSoulAi?.externalConnectorAuth ?? 'UNKNOWN'})
+                </div>
               )}
               {receipt.browserHandoffUrl && onOpenBrowser && (
                 <div>

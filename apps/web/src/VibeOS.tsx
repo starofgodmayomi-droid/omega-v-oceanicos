@@ -1917,7 +1917,25 @@ export function VibeOS({
       await runStudioSynthesisCheck(true);
       return;
     }
-    if (lower.includes('water flow') || lower.includes('water magic') || lower.includes('biomimetic water')) {
+    if (
+      lower.includes('omi soul') ||
+      lower.includes('omi-soul') ||
+      lower.includes('omi × soul') ||
+      lower.includes('omi x soul')
+    ) {
+      await runOmiSoulBridgeCheck(true, intent);
+      return;
+    }
+    if (
+      lower.includes('omi biomimetic') ||
+      lower.includes('biomimetic water') ||
+      lower.includes('next omi wave') ||
+      lower.includes('run omi wave')
+    ) {
+      await runBiomimeticWaterCheck(true, intent);
+      return;
+    }
+    if (lower.includes('water flow') || lower.includes('water magic')) {
       setWaterFrames(generateWaterFlowFrames('VERIFIED', intent));
       setWaterOpen(true);
     }
@@ -4085,6 +4103,121 @@ export function VibeOS({
         verified: false,
         status: 'UNKNOWN',
         detail: `Whole House Matrix unavailable${error instanceof Error ? ` · ${error.message}` : ''}`,
+      };
+    }
+    setMessages((previous) => [...previous, result]);
+    setVerifying(false);
+  };
+
+  const runBiomimeticWaterCheck = async (fromComposer = false, customIntent?: string) => {
+    if (!fromComposer && verifying) return;
+    const intentText =
+      customIntent?.trim() || 'Run Oceanic Biomimetic & Water Intelligence FSM across House organs';
+    beginQuickAction('Run Oceanic Biomimetic Water Intelligence Loop', fromComposer);
+    let result: ChatMessage;
+    try {
+      const response = await fetch(apiUrl('/v1/house/biomimetic'), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ intent: intentText, phase_t: 0.65 }),
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || !payload?.receipt) {
+        result = {
+          role: 'ai',
+          content: '[UNKNOWN]',
+          verified: false,
+          status: payload?.status === 'DIVERGENT' ? 'DIVERGENT' : 'UNKNOWN',
+          detail: `POST /v1/house/biomimetic · HTTP ${response.status}${payload?.reason ? ` · ${payload.reason}` : ''}`,
+        };
+      } else {
+        const statusRaw: Verdict =
+          payload.status === 'VERIFIED' || payload.status === 'DIVERGENT' ? payload.status : 'UNKNOWN';
+        const verified = statusRaw === 'VERIFIED';
+        const armsCount = Array.isArray(payload.octopusArms) ? payload.octopusArms.length : 0;
+        const resolvedArms = Array.isArray(payload.octopusArms)
+          ? payload.octopusArms.filter((arm: { status?: string }) => arm.status === 'RESOLVED').length
+          : 0;
+        result = {
+          role: 'ai',
+          content: [
+            `💧 Biomimetic Water Body [${statusRaw}] · Organ=${payload.receipt.biomimetic_organ} · State=${payload.receipt.water_state}`,
+            `• Nautilus ${payload.nautilus?.stage ?? 'UNKNOWN'} (t=${payload.nautilus?.phase_t ?? 0.65}, Ease=${payload.nautilus?.ease ?? 0}) · Octopus Arms=${resolvedArms}/${armsCount} · DAV8=${payload.dolphinPod?.dav8Checksum ?? 'UNKNOWN'}`,
+            `• Pod (:3000=${String(payload.dolphinPod?.web3000Online)}, :5000=${String(payload.dolphinPod?.api5000Online)}, :8088=${String(payload.dolphinPod?.companion8088Online)}) · Anglerfish :11434=${payload.anglerfishHadal?.hadalMode ?? 'UNPROBED'} · Coral=${payload.coralReef?.entriesTotal ?? 0} · execution=${payload.execution ?? 'NOT_EXECUTED'}`,
+          ].join('\n'),
+          verified,
+          status: statusRaw,
+          hash: typeof payload.receipt.evidence_hash === 'string' ? payload.receipt.evidence_hash : undefined,
+          engine: 'biomimetic-water-fsm',
+          detail: `POST /v1/house/biomimetic · 10 Ocean Intelligences · FLIP_SWITCH=${String(payload.flipSwitch ?? false)} · ledgerMutation=${String(payload.ledgerMutation ?? false)}.`,
+        };
+        setWaterFrames(generateWaterFlowFrames(statusRaw, intentText));
+        if (verified) triggerWavePulse(432);
+      }
+    } catch (error) {
+      result = {
+        role: 'ai',
+        content: '[UNKNOWN]',
+        verified: false,
+        status: 'UNKNOWN',
+        detail: `POST /v1/house/biomimetic unavailable${error instanceof Error ? ` · ${error.message}` : ''}`,
+      };
+    }
+    setMessages((previous) => [...previous, result]);
+    setVerifying(false);
+  };
+
+  const runOmiSoulBridgeCheck = async (fromComposer = false, customIntent?: string) => {
+    if (!fromComposer && verifying) return;
+    const intentText =
+      customIntent?.trim() || 'Bridge Omi Biomimetic Water with D13 Soul AI Mirror and Notion posture';
+    beginQuickAction('Run Omi × Soul AI House Bridge', fromComposer);
+    let result: ChatMessage;
+    try {
+      const response = await fetch(apiUrl('/v1/house/omi-soul'), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({
+          intent: intentText,
+          phase_t: 0.65,
+          claim: { agentId: 'mind', claim: 'MIRROR' },
+        }),
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || !payload?.soulVector) {
+        result = {
+          role: 'ai',
+          content: '[UNKNOWN]',
+          verified: false,
+          status: payload?.status === 'DIVERGENT' ? 'DIVERGENT' : 'UNKNOWN',
+          detail: `POST /v1/house/omi-soul · HTTP ${response.status}${payload?.reason ? ` · ${payload.reason}` : ''}`,
+        };
+      } else {
+        const statusRaw: Verdict =
+          payload.status === 'VERIFIED' || payload.status === 'DIVERGENT' ? payload.status : 'UNKNOWN';
+        const verified = statusRaw === 'VERIFIED';
+        result = {
+          role: 'ai',
+          content: [
+            `🌊 Omi × Soul AI House Bridge [${statusRaw}] · soulBoundary=${payload.soulBoundaryStatus ?? 'UNKNOWN'} · holder=${payload.soulVector.holder ?? 'HUMAN'} · done=${String(payload.soulVector.omi?.done ?? false)}`,
+            `• Water=${payload.biomimetic?.status ?? 'UNKNOWN'} (${payload.biomimetic?.nautilus?.stage ?? 'UNKNOWN'} Ease=${payload.biomimetic?.nautilus?.ease ?? 0}) · Claim=${payload.claimAdmission?.status ?? 'NONE'} (${payload.claimAdmission?.reason ?? 'none'})`,
+            `• Notion Soul AI=${payload.notionSoulAi?.rolesCount ?? 12} roles / ${payload.notionSoulAi?.roomsCount ?? 10} rooms (auth=${payload.notionSoulAi?.externalConnectorAuth ?? 'UNKNOWN'}) · execution=${payload.execution ?? 'NOT_EXECUTED'}`,
+          ].join('\n'),
+          verified,
+          status: statusRaw,
+          hash: typeof payload.bridgeDigest === 'string' ? payload.bridgeDigest : undefined,
+          engine: 'omi-soul-ai-bridge',
+          detail: `POST /v1/house/omi-soul · MIRROR_NOT_SOUL enforced · Next Δ: ${payload.nextDelta ?? 'Sign in to Notion MCP to verify live Rooms (00-09).'}.`,
+        };
+        if (verified) triggerWavePulse(528);
+      }
+    } catch (error) {
+      result = {
+        role: 'ai',
+        content: '[UNKNOWN]',
+        verified: false,
+        status: 'UNKNOWN',
+        detail: `POST /v1/house/omi-soul unavailable${error instanceof Error ? ` · ${error.message}` : ''}`,
       };
     }
     setMessages((previous) => [...previous, result]);
@@ -6332,6 +6465,12 @@ export function VibeOS({
               </button>
               <button type="button" className="vibe-action" onClick={() => void runWholeHouseAsyncCheck()} disabled={verifying}>
                 ⚡ Whole House Async
+              </button>
+              <button type="button" className="vibe-action" onClick={() => void runBiomimeticWaterCheck()} disabled={verifying}>
+                🌊 Biomimetic Water
+              </button>
+              <button type="button" className="vibe-action" onClick={() => void runOmiSoulBridgeCheck()} disabled={verifying}>
+                💧 Omi × Soul AI
               </button>
               <button type="button" className="vibe-action" onClick={() => void runRealityToolsGatewayCheck()} disabled={verifying}>
                 🛠️ Reality Tools

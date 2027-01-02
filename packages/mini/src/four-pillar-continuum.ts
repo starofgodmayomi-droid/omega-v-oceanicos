@@ -167,6 +167,17 @@ export const CONVERSATION_CONTINUUM_WAVES: readonly ContinuumConversationWaveSpe
     form: 'boundary',
     defaultEvidence: 'VERIFIED',
   },
+  {
+    id: 'wave-vibeos-presence-omi-unification',
+    wave: 'Wave 9 · VibeOS & Presence AI Live Omi × Soul AI Surface Convergence',
+    pillar: 'OCEANICOS',
+    summary: 'Wires omi-soul-water-bridge into POST /v1/presence/bridge and connects live Biomimetic Water + Omi × Soul AI checks directly from VibeOS landing and Presence AI.',
+    surfaces: ['apps/api/src/presence-bridge-route.ts', 'apps/web/src/VibeOS.tsx', 'apps/web/src/components/PresenceBridgeModal.tsx'],
+    layer: 'reality',
+    organ: 'express',
+    form: 'runtime',
+    defaultEvidence: 'VERIFIED',
+  },
 ]);
 
 export interface FourPillarNotionSnapshot {
